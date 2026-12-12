@@ -1,0 +1,65 @@
+{
+  "expo": {
+    "name": "GoAn Driver",
+    "slug": "goan-driver",
+    "scheme": "goandriver",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "vn.goan.driver",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSCameraUsageDescription": "GoAn dùng camera để chụp giấy tờ và selfie xác minh trước khi nhận chuyến.",
+        "NSLocationWhenInUseUsageDescription": "GoAn dùng vị trí để gửi chuyến gần bạn.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Khi đang chở khách, GoAn ghi vị trí cả lúc khoá màn hình để tính cước đúng quãng đường.",
+        "UIBackgroundModes": [
+          "location"
+        ]
+      }
+    },
+    "android": {
+      "package": "vn.goan.driver",
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
+      ],
+      "config": {
+        "googleMaps": {
+          "apiKey": "${GOOGLE_MAPS_API_KEY}"
+        }
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "GoAn dùng camera để chụp selfie xác minh."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Khi đang chở khách, GoAn ghi vị trí cả lúc khoá màn hình để tính cước đúng quãng đường.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "GoAn cần ảnh giấy tờ để duyệt hồ sơ tài xế."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

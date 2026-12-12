@@ -34,7 +34,10 @@ from app.domains.support.schemas import (
     TicketEventOut,
     TicketOut,
     TransferRequest,
+    TriageItemOut,
+    TriageOut,
 )
+from app.domains.support.triage import TriageInput, TriageTier, triage_inbox
 
 router = APIRouter(prefix="/ops/support", tags=["ops-support"])
 chat_router = APIRouter(prefix="/ops/chat", tags=["ops-support"])
@@ -66,6 +69,77 @@ async def support_queue(
     agent_id = staff.id if (mine or not _read_all(staff)) else None
     rows = await service.queue(db, team=team, status=status, agent_id=agent_id, limit=limit)
     return [TicketOut.model_validate(t) for t in rows]
+
+
+@router.get("/triage", response_model=TriageOut)
+async def support_triage(
+    team: TicketTeam | None = Query(default=None),
+    mine: bool = Query(default=False),
+    limit: int = Query(default=100, ge=1, le=200),
+    db: AsyncSession = Depends(get_db),
+    staff: StaffUser = Depends(require_permission("support:ticket:write")),
+) -> TriageOut:
+    """Hộp thư điều phối: hàng đợi đã chia 4 mức, kèm bản nháp trả lời cho việc cần làm.
+
+    Cùng ranh giới quyền với `/queue`. Mức `skip` chỉ trả số đếm. Mọi bản nháp vẫn phải gửi
+    qua `/tickets/{id}/reply` để hệ thống tự ghi phản hồi đầu tiên và nhận việc.
+    """
+    agent_id = staff.id if (mine or not _read_all(staff)) else None
+    tickets = await service.queue(db, team=team, status=None, agent_id=agent_id, limit=limit)
+    by_ref = {t.code: t for t in tickets}
+    inputs: list[TriageInput] = []
+    for t in tickets:
+        last_customer: Message | None = None
+        last_agent_at = None
+        if t.conversation_id is not None:
+            rows = (
+                await db.execute(
+                    select(Message)
+                    .where(Message.conversation_id == t.conversation_id)
+                    .order_by(Message.created_at.desc())
+                    .limit(20)
+                )
+            ).scalars().all()
+            last_customer = next((m for m in rows if m.sender_user_id is not None), None)
+            last_agent_at = next((m.created_at for m in rows if m.sender_staff_id is not None), None)
+        inputs.append(
+            TriageInput(
+                ref=t.code,
+                sender_type=t.subject_type.value,
+                body=last_customer.body if last_customer else t.subject,
+                received_at=last_customer.created_at if last_customer else t.created_at,
+                category=t.category.value,
+                priority=t.priority.value,
+                sla_due_at=t.sla_due_at,
+                first_response_at=t.first_response_at,
+                last_agent_reply_at=last_agent_at,
+                has_attachment=bool(last_customer and last_customer.attachment_id),
+            )
+        )
+    results = triage_inbox(inputs)
+    items = [
+        TriageItemOut(
+            ticket_id=by_ref[r.ref].id,
+            code=r.ref,
+            tier=r.tier.value,
+            topic=r.topic,
+            reasons=r.reasons,
+            summary=r.summary,
+            subject_type=by_ref[r.ref].subject_type,
+            priority=by_ref[r.ref].priority,
+            status=by_ref[r.ref].status,
+            trip_id=by_ref[r.ref].trip_id,
+            trip_code=r.trip_code,
+            draft_reply=r.draft_reply,
+            stale=r.stale,
+            overdue=r.overdue,
+            minutes_to_sla=r.minutes_to_sla,
+            follow_through=r.follow_through,
+        )
+        for r in results
+        if r.tier is not TriageTier.SKIP
+    ]
+    return TriageOut(skipped=len(results) - len(items), items=items)
 
 
 @router.get("/tickets/{ticket_id}", response_model=TicketOut)

@@ -12,12 +12,19 @@ import { StaffPage } from "@/pages/StaffPage";
 import { SupportPage } from "@/pages/SupportPage";
 import { SupportStatsPage } from "@/pages/SupportStatsPage";
 import { TripsPage } from "@/pages/TripsPage";
+import { TriagePage } from "@/pages/TriagePage";
 
 /** Menu dựng theo quyền: mỗi mục chỉ hiện khi người đăng nhập có quyền tương ứng. */
 const MENU = [
   { to: "/fleet", label: "Live Ops", permission: "ops:fleet:read", element: <FleetPage /> },
   { to: "/drivers", label: "Tài xế", permission: "driver:profile:read", element: <DriversPage /> },
   { to: "/trips", label: "Chuyến đi", permission: "trip:trip:read_all", element: <TripsPage /> },
+  {
+    to: "/triage",
+    label: "Hộp thư điều phối",
+    permission: "support:ticket:write",
+    element: <TriagePage />,
+  },
   {
     to: "/support",
     label: "Hỗ trợ",

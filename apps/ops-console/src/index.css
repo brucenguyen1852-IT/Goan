@@ -218,3 +218,22 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; }
   aside { flex-direction: row; align-items: center; flex-wrap: wrap; }
   .who { margin-top: 0; }
 }
+
+/* Hộp thư điều phối (TriagePage) */
+.triage { display: flex; flex-direction: column; gap: 16px; }
+.triage-brief { font-size: 17px; font-weight: 600; margin: 0; }
+.triage-brief .bad { color: #e11900; }
+.triage-body { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.triage-list { flex: 1 1 320px; max-width: 420px; max-height: 70vh; overflow-y: auto; }
+.triage-list h3 { font-size: 14px; margin: 14px 0 6px; }
+.triage-list h3 span { color: #757575; font-weight: 500; }
+.triage-list button { display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; border: 0; border-left: 3px solid transparent; background: transparent; padding: 10px 12px; cursor: pointer; font: inherit; }
+.triage-list button[aria-current="true"] { background: #f3f3f3; border-left-color: #000; }
+.triage-list .row-head { display: flex; justify-content: space-between; }
+.triage-list .row-body { color: #545454; font-size: 14px; }
+.triage-list .row-foot { display: flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600; }
+.triage-detail { flex: 2 1 420px; display: flex; flex-direction: column; gap: 12px; }
+.triage-detail blockquote { margin: 0; padding: 14px 16px; background: #f3f3f3; border-radius: 10px; font-size: 17px; }
+.triage-detail textarea { width: 100%; font: inherit; font-size: 15px; padding: 12px; border-radius: 8px; border: 1px solid #d6d6d6; }
+.triage-detail .muted { color: #545454; }
+.triage-detail .checklist { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }

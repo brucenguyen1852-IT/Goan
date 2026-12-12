@@ -1,0 +1,47 @@
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { Button, Field, H1, P, Screen, color, font } from "@goan/mobile";
+import { useRider, type Vehicle } from "@/store";
+
+const PLATE = /^\d{2}[A-Z][A-Z0-9]?-?\d{3}\.?\d{1,2}$/;
+
+export default function VehicleScreen() {
+  const router = useRouter();
+  const { vehicle, emergency, save } = useRider();
+  const [model, setModel] = useState(vehicle?.model ?? "");
+  const [plate, setPlate] = useState(vehicle?.plate ?? "");
+  const [gearbox, setGearbox] = useState<Vehicle["gearbox"]>(vehicle?.gearbox ?? "auto");
+  const [ename, setEname] = useState(emergency?.name ?? "");
+  const [ephone, setEphone] = useState(emergency?.phone ?? "");
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit() {
+    const p = plate.trim().toUpperCase();
+    if (!model.trim()) return setError("Nhập dòng xe, ví dụ Toyota Vios.");
+    if (!PLATE.test(p)) return setError("Biển số chưa đúng dạng, ví dụ 51K-123.45.");
+    await save({ vehicle: { model: model.trim(), plate: p, gearbox }, emergency: ename.trim() ? { name: ename.trim(), phone: ephone.replace(/\D/g, "") } : null });
+    router.back();
+  }
+
+  return (
+    <Screen footer={<Button title="Lưu" onPress={submit} />}>
+      <H1>Xe tài xế sẽ lái</H1>
+      <Field label="Dòng xe" value={model} onChangeText={setModel} placeholder="Ví dụ: Mazda CX-5" />
+      <Field label="Biển số" value={plate} onChangeText={setPlate} autoCapitalize="characters" placeholder="51K-123.45" error={error} />
+      <View style={{ gap: 6 }}>
+        <Text style={{ fontFamily: font.semibold, fontSize: 15 }}>Hộp số</Text>
+        <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: 8 }}>
+          {(["auto", "manual"] as const).map((g) => (
+            <Pressable key={g} accessibilityRole="radio" accessibilityState={{ checked: gearbox === g }} onPress={() => setGearbox(g)} style={{ flex: 1, minHeight: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: gearbox === g ? color.ink : color.field }}>
+              <Text style={{ fontFamily: font.semibold, fontSize: 16, color: gearbox === g ? color.paper : color.ink }}>{g === "auto" ? "Số tự động" : "Số sàn"}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+      <P muted>Người liên hệ khẩn cấp nhận tin khi bạn bấm SOS trong chuyến. Không bắt buộc.</P>
+      <Field label="Tên người liên hệ khẩn cấp" value={ename} onChangeText={setEname} />
+      <Field label="Số điện thoại người đó" keyboardType="phone-pad" value={ephone} onChangeText={setEphone} />
+    </Screen>
+  );
+}

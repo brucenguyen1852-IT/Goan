@@ -140,3 +140,29 @@ class SupportStatsOut(BaseModel):
     ty_le_reopen: float
     ty_le_dat_sla: float | None = None
     agents: list[AgentPerformanceOut]
+
+
+class TriageItemOut(BaseModel):
+    """Một dòng trong hộp thư điều phối (xem `support/triage.py`)."""
+
+    ticket_id: uuid.UUID
+    code: str
+    tier: str  # skip | info_only | trip_context | action_required
+    topic: str
+    reasons: list[str]
+    summary: str
+    subject_type: SubjectType
+    priority: TicketPriority
+    status: TicketStatus
+    trip_id: uuid.UUID | None = None
+    trip_code: str | None = None
+    draft_reply: str | None = None
+    stale: bool
+    overdue: bool
+    minutes_to_sla: int | None = None
+    follow_through: list[str]
+
+
+class TriageOut(BaseModel):
+    skipped: int  # mức skip chỉ trả về số đếm, như mô hình gốc
+    items: list[TriageItemOut]

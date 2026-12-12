@@ -168,3 +168,11 @@ so `driver_payout` với `wallet_transactions + escrow accrual`, ghi `reconcilia
 - Phase 0 nền tảng, 1 pricing, 2 trips, 3 matching, 4 fraud+escrow, 5 payments, 6 partners,
   7 hardening (rate limit, JSON log, `/health`) — đã cài đặt.
 - Test tự động: pricing, state machine, escrow, fraud, luồng chuyến, ví/đối soát.
+
+## Hộp thư điều phối CSKH (triage 4 mức)
+
+`GET /api/v1/ops/support/triage` chia hàng đợi ticket thành `action_required`, `trip_context`,
+`info_only` (tin `skip` chỉ trả số đếm), soạn sẵn câu trả lời cho việc cần làm, gắn cờ quá hạn
+SLA và khách chờ quá 10 phút. Luật nằm ở `app/domains/support/triage.py`, test bằng bảng tin
+nhắn thật ở `tests/domains/test_support_triage.py`. An toàn và tiền luôn được xét trước mức
+"liên quan chuyến" để không bao giờ bị chìm.
