@@ -15,7 +15,12 @@ depends_on = None
 
 
 def _ts(name: str, *, nullable: bool = False) -> sa.Column:
-    return sa.Column(name, sa.DateTime(timezone=True), nullable=nullable, server_default=None if nullable else sa.func.now())
+    return sa.Column(
+        name,
+        sa.DateTime(timezone=True),
+        nullable=nullable,
+        server_default=None if nullable else sa.func.now(),
+    )
 
 
 def upgrade() -> None:
@@ -24,7 +29,9 @@ def upgrade() -> None:
         op.execute("ALTER TYPE wallet_transaction_type ADD VALUE IF NOT EXISTS 'incentive'")
 
     op.add_column("trips", sa.Column("promo_code", sa.String(length=32), nullable=True))
-    op.add_column("trips", sa.Column("discount_amount", sa.Numeric(12, 0), nullable=False, server_default="0"))
+    op.add_column(
+        "trips", sa.Column("discount_amount", sa.Numeric(12, 0), nullable=False, server_default="0")
+    )
 
     op.create_table(
         "driver_contract_signatures",
@@ -38,7 +45,9 @@ def upgrade() -> None:
         sa.Column("signed_at", sa.DateTime(timezone=True), nullable=False),
         sa.UniqueConstraint("driver_id", "version", name="uq_contract_driver_version"),
     )
-    op.create_index("ix_driver_contract_signatures_driver_id", "driver_contract_signatures", ["driver_id"])
+    op.create_index(
+        "ix_driver_contract_signatures_driver_id", "driver_contract_signatures", ["driver_id"]
+    )
 
     op.create_table(
         "promotions",
@@ -72,7 +81,9 @@ def upgrade() -> None:
         sa.Column("discount_amount", sa.Numeric(12, 0), nullable=False, server_default="0"),
         _ts("created_at"),
     )
-    op.create_index("ix_promotion_redemptions_promotion_id", "promotion_redemptions", ["promotion_id"])
+    op.create_index(
+        "ix_promotion_redemptions_promotion_id", "promotion_redemptions", ["promotion_id"]
+    )
     op.create_index("ix_promotion_redemptions_rider_id", "promotion_redemptions", ["rider_id"])
 
     op.create_table(
@@ -85,7 +96,9 @@ def upgrade() -> None:
         _ts("created_at"),
         sa.UniqueConstraint("referred_user_id", name="uq_referral_reward_referred"),
     )
-    op.create_index("ix_referral_rewards_referrer_user_id", "referral_rewards", ["referrer_user_id"])
+    op.create_index(
+        "ix_referral_rewards_referrer_user_id", "referral_rewards", ["referrer_user_id"]
+    )
 
     op.create_table(
         "incentive_awards",
@@ -95,9 +108,16 @@ def upgrade() -> None:
         sa.Column("period_key", sa.String(length=16), nullable=False),
         sa.Column("amount", sa.Numeric(12, 0), nullable=False),
         sa.Column("trip_id", sa.Uuid(), sa.ForeignKey("trips.id"), nullable=True),
-        sa.Column("wallet_transaction_id", sa.Uuid(), sa.ForeignKey("wallet_transactions.id"), nullable=True),
+        sa.Column(
+            "wallet_transaction_id",
+            sa.Uuid(),
+            sa.ForeignKey("wallet_transactions.id"),
+            nullable=True,
+        ),
         _ts("created_at"),
-        sa.UniqueConstraint("driver_id", "program_code", "period_key", name="uq_incentive_award_period"),
+        sa.UniqueConstraint(
+            "driver_id", "program_code", "period_key", name="uq_incentive_award_period"
+        ),
     )
     op.create_index("ix_incentive_awards_driver_id", "incentive_awards", ["driver_id"])
 
@@ -112,7 +132,9 @@ def downgrade() -> None:
     op.drop_table("promotion_redemptions")
     op.drop_index("ix_promotions_code", table_name="promotions")
     op.drop_table("promotions")
-    op.drop_index("ix_driver_contract_signatures_driver_id", table_name="driver_contract_signatures")
+    op.drop_index(
+        "ix_driver_contract_signatures_driver_id", table_name="driver_contract_signatures"
+    )
     op.drop_table("driver_contract_signatures")
     op.drop_column("trips", "discount_amount")
     op.drop_column("trips", "promo_code")

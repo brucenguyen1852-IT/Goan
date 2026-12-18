@@ -75,7 +75,7 @@ export function ChatView({ api, id, peer, onBack }: { api: Api; id: string; peer
             const mine = !!me && item.sender_user_id === me;
             return (
               <View style={{ alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "80%", backgroundColor: mine ? color.ink : color.field, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 }}>
-                {item.sender_staff_id ? <Text style={{ fontFamily: font.semibold, fontSize: 13 }}>CSKH GoAn</Text> : null}
+                {item.sender_staff_id ? <Text style={{ fontFamily: font.semibold, fontSize: 13, color: color.text }}>CSKH GoAn</Text> : null}
                 <Text style={{ fontFamily: font.regular, fontSize: 16, color: mine ? color.paper : color.ink }}>{item.body}</Text>
                 <Text style={{ fontSize: 12, opacity: 0.6, color: mine ? color.paper : color.ink }}>{formatTime(item.created_at)}</Text>
               </View>

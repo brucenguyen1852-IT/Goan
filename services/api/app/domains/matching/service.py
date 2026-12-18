@@ -149,6 +149,8 @@ async def start_matching(db: AsyncSession, redis: Redis, trip: Trip) -> list[Nea
         dropoff={"lat": trip.dropoff_lat, "lng": trip.dropoff_lng, "address": trip.dropoff_address},
         estimated_fare=str(trip.estimated_fare or 0),
         expires_in_sec=settings.MATCHING_OFFER_TTL_SECONDS,
+        vehicle_model=trip.vehicle_model,
+        vehicle_gearbox=trip.vehicle_gearbox,
     )
     # Push: tài xế đang khoá màn hình/đóng app vẫn biết có chuyến (WebSocket chỉ tới app đang mở).
     fare = f"{int(trip.estimated_fare or 0):,}".replace(",", ".")

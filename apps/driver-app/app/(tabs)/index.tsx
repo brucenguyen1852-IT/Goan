@@ -244,6 +244,13 @@ export default function Shift() {
                   <Text numberOfLines={2} style={type.bodyStrong}>{offer.dropoff.address ?? tr("Điểm đến")}</Text>
                 </View>
               </View>
+              {offer.vehicle_model ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                  <Icon name="car" size={20} color={color.muted} />
+                  <Text style={type.bodyStrong}>{offer.vehicle_model}</Text>
+                  <Text style={type.caption}>{offer.vehicle_gearbox === "manual" ? tr("Số sàn") : tr("Số tự động")}</Text>
+                </View>
+              ) : null}
               {toPickup != null && toPickup > 5 ? <Note>{tr("Bạn ở xa hơn 5 km nên được cộng 20.000đ phụ thu đón xa, nhận 100%.")}</Note> : null}
               <View style={{ flexDirection: "row", gap: 10 }}>
                 <View style={{ width: 100 }}><Button variant="secondary" title={tr("Bỏ qua")} onPress={decline} /></View>

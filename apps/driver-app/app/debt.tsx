@@ -62,7 +62,7 @@ export default function Debt() {
           </View>
           <View style={{ backgroundColor: color.paper, borderRadius: 14, padding: 14, flexDirection: "row", gap: 10, alignItems: "center" }}>
             <ActivityIndicator color={color.green} />
-            <Text style={[type.body, { flex: 1 }]}>{tr("Đang chờ tiền về. Giữ đúng nội dung")} <Text style={{ fontFamily: font.bold }}>{info.transfer_note}</Text> {tr("để GoAn tự ghi nhận, không cần gửi ảnh chụp.")}</Text>
+            <Text style={[type.body, { flex: 1 }]}>{tr("Đang chờ tiền về. Giữ đúng nội dung")} <Text style={{ fontFamily: font.bold, color: color.text }}>{info.transfer_note}</Text> {tr("để GoAn tự ghi nhận, không cần gửi ảnh chụp.")}</Text>
           </View>
           <View style={{ flexDirection: "row", gap: 8 }}>
             <View style={{ flex: 1 }}><Button variant="secondary" title={tr("Chia sẻ mã")} onPress={() => Share.share({ message: tr("Chuyển {0} tới {1} – {2}, nội dung: {3}\n{4}", formatVnd(info.amount), info.account_name, info.account_no, info.transfer_note, info.qr_image_url ?? "") })} /></View>

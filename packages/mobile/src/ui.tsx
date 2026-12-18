@@ -10,7 +10,7 @@ import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, type ReactNode } from "react";
 import {
-  AccessibilityInfo, ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  AccessibilityInfo, ActivityIndicator, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type PressableProps, type StyleProp, type TextInputProps, type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -47,13 +47,13 @@ export function P({ children, muted, style }: { children: ReactNode; muted?: boo
   return <Text style={[muted ? type.caption : type.body, style]}>{children}</Text>;
 }
 
-/** Lún 3% khi chạm, bật lại có lò xo. Dùng chung cho nút và các khối bấm được. */
+/** Lún nhẹ 2% khi chạm, nhả ra trở lại ngay — không nảy (nảy làm nút trông như đồ chơi). */
 export function usePressScale() {
   const v = useRef(new Animated.Value(1)).current;
   return {
     style: { transform: [{ scale: v }] } as unknown as ViewStyle,
-    onPressIn: () => Animated.spring(v, { toValue: 0.97, useNativeDriver: true, speed: 40, bounciness: 0 }).start(),
-    onPressOut: () => Animated.spring(v, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 8 }).start(),
+    onPressIn: () => Animated.timing(v, { toValue: 0.98, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(),
+    onPressOut: () => Animated.timing(v, { toValue: 1, duration: 160, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(),
   };
 }
 
@@ -79,6 +79,7 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
   const off = disabled || loading;
   const press = usePressScale();
   const light = variant === "primary" || variant === "go";
+  const fg = light ? color.onColor : variant === "danger" ? color.danger : color.text;
   return (
     <Animated.View style={press.style}>
       <Pressable
@@ -91,9 +92,9 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
         style={[s.btn, s[variant], off && variant !== "danger" && s.btnOff, right ? { justifyContent: "space-between" } : null]}
         {...rest}
       >
-        {loading ? <ActivityIndicator color={light ? (variant === "go" ? color.onColor : color.onInk) : color.ink} /> : (
+        {loading ? <ActivityIndicator color={fg} /> : (
           <>
-            <Text style={[s.btnText, light && { color: variant === "go" ? color.onColor : color.onInk }, variant === "danger" && { color: color.danger }, off && variant !== "danger" && { color: color.disabled }]}>{title}</Text>
+            <Text style={[s.btnText, { color: fg }, off && variant !== "danger" && { color: color.disabled }]}>{title}</Text>
             {right}
           </>
         )}
@@ -112,33 +113,33 @@ export function Section({ children, title, action, style }: { children: ReactNod
   );
 }
 
-/** Ô lối tắt: biểu tượng trong ô màu nhạt + nhãn ngắn bên dưới. */
-export function Tile({ label, icon, tint, onPress }: { label: string; icon: ReactNode; tint: string; onPress: () => void }) {
+/** Ô lối tắt: biểu tượng màu logo trên nền trung tính + nhãn ngắn. Không dùng nền màu pastel. */
+export function Tile({ label, icon, onPress }: { label: string; icon: ReactNode; tint?: string; onPress: () => void }) {
   const press = usePressScale();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }} onPressIn={press.onPressIn} onPressOut={press.onPressOut} style={{ flex: 1, alignItems: "center", gap: 6 }}>
-      <Animated.View style={[{ width: 52, height: 52, borderRadius: 14, backgroundColor: tint, alignItems: "center", justifyContent: "center" }, press.style]}>{icon}</Animated.View>
-      <Text numberOfLines={1} style={{ fontFamily: font.medium, fontSize: 12.5, color: color.text }}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }} onPressIn={press.onPressIn} onPressOut={press.onPressOut} style={{ flex: 1, alignItems: "center", gap: 8 }}>
+      <Animated.View style={[{ width: 56, height: 56, borderRadius: 18, backgroundColor: color.field, alignItems: "center", justifyContent: "center" }, press.style]}>{icon}</Animated.View>
+      <Text numberOfLines={1} style={{ fontFamily: font.medium, fontSize: 13, color: color.text }}>{label}</Text>
     </Pressable>
   );
 }
 
 /** Nhãn nhỏ nền màu (Đặt hộ, Về hướng nhà…). */
 export function Tag({ children, tone = "green" }: { children: ReactNode; tone?: "green" | "navy" | "grey" | "amber" }) {
-  const map = { green: [color.greenSoft, color.greenDeep], navy: [color.ink, color.paper], grey: [color.field, color.text], amber: [color.amberSoft, color.warning] } as const;
+  const map = { green: [color.greenSoft, color.greenDeep], navy: [color.navySoft, color.ink], grey: [color.field, color.text], amber: [color.amberSoft, color.warning] } as const;
   const [bg, fg] = map[tone];
-  return <View style={{ alignSelf: "flex-start", backgroundColor: bg, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}><Text style={{ fontFamily: font.semibold, fontSize: 12.5, color: fg }}>{children}</Text></View>;
+  return <View style={{ alignSelf: "flex-start", backgroundColor: bg, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}><Text style={{ fontFamily: font.semibold, fontSize: 12, letterSpacing: 0.1, color: fg }}>{children}</Text></View>;
 }
 
-/** Hiện dần + trượt lên một lần khi xuất hiện. */
+/** Hiện dần + nhích lên 6pt một lần khi xuất hiện (ngắn, không trễ dây chuyền). */
 export function Appear({ children, delay = 0, style }: { children: ReactNode; delay?: number; style?: StyleProp<ViewStyle> }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled()
-      .then((reduce) => (reduce ? v.setValue(1) : Animated.timing(v, { toValue: 1, duration: 320, delay, useNativeDriver: true }).start()))
+      .then((reduce) => (reduce ? v.setValue(1) : Animated.timing(v, { toValue: 1, duration: 220, delay: Math.min(delay, 120), easing: Easing.out(Easing.cubic), useNativeDriver: true }).start()))
       .catch(() => v.setValue(1));
   }, [v, delay]);
-  return <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }]}>{children}</Animated.View>;
+  return <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] }]}>{children}</Animated.View>;
 }
 
 export function Field({ label, error, style, ...input }: { label: string; error?: string | null } & TextInputProps) {
@@ -201,20 +202,20 @@ const makeStyles = () => StyleSheet.create({
   body: { padding: space.xl, gap: space.lg, paddingBottom: space.xxl },
   footer: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.lg, gap: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, backgroundColor: color.paper },
   section: { backgroundColor: color.paper, borderRadius: radius.card, paddingHorizontal: space.lg, paddingVertical: 4 },
-  btn: { minHeight: 54, borderRadius: radius.control, paddingHorizontal: space.lg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm },
-  primary: { backgroundColor: color.ink },
+  btn: { minHeight: 52, borderRadius: radius.control, paddingHorizontal: space.lg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm },
+  primary: { backgroundColor: color.green },
   go: { backgroundColor: color.green },
-  secondary: { backgroundColor: color.field },
+  secondary: { backgroundColor: color.paper, borderWidth: 1, borderColor: color.border },
   danger: { backgroundColor: "transparent", minHeight: HIT },
-  btnOff: { backgroundColor: color.field },
-  btnText: { fontFamily: font.bold, fontSize: 16.5, color: color.ink },
-  label: { fontFamily: font.semibold, fontSize: 15, color: color.text },
-  input: { height: 54, borderRadius: radius.control, backgroundColor: color.field, paddingHorizontal: space.lg, fontSize: 17, fontFamily: font.regular, color: color.text },
+  btnOff: { backgroundColor: color.field, borderWidth: 0 },
+  btnText: { fontFamily: font.semibold, fontSize: 16, letterSpacing: -0.1, color: color.text },
+  label: { fontFamily: font.medium, fontSize: 14, color: color.muted },
+  input: { height: 52, borderRadius: radius.control, backgroundColor: color.paper, borderWidth: 1, borderColor: color.border, paddingHorizontal: space.lg, fontSize: 16, fontFamily: font.regular, color: color.text },
   error: { color: color.danger, fontFamily: font.semibold, fontSize: 14.5 },
   row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 64, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
-  icoWrap: { width: 42, height: 42, borderRadius: 21, backgroundColor: color.field, alignItems: "center", justifyContent: "center" },
-  plate: { borderWidth: 2, borderColor: color.ink, borderRadius: 5, paddingHorizontal: 10, paddingVertical: 2 },
-  plateText: { fontFamily: font.bold, fontSize: 18, letterSpacing: 0.8, fontVariant: ["tabular-nums"] },
+  icoWrap: { width: 40, height: 40, borderRadius: 12, backgroundColor: color.field, alignItems: "center", justifyContent: "center" },
+  plate: { borderWidth: 1.5, borderColor: color.text, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: color.paper },
+  plateText: { fontFamily: font.bold, fontSize: 17, letterSpacing: 0.8, color: color.text, fontVariant: ["tabular-nums"] },
   kv: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 3 },
   kvTotal: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, paddingTop: 12, marginTop: 4 },
   note: { borderRadius: 10, padding: 14 },

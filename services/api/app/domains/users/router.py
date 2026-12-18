@@ -34,6 +34,11 @@ def _me_out(user: User) -> UserOut:
         avatar_url=user.avatar_url,
         email=user.email,
         terms_accepted=user.terms_accepted_at is not None,
+        vehicle_model=user.vehicle_model,
+        vehicle_plate=user.vehicle_plate,
+        vehicle_gearbox=user.vehicle_gearbox,
+        emergency_name=user.emergency_name,
+        emergency_phone=user.emergency_phone,
     )
 
 
@@ -46,6 +51,11 @@ class ProfileUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
     email: EmailStr | None = None
     accept_terms: bool = False
+    vehicle_model: str | None = Field(default=None, max_length=60)
+    vehicle_plate: str | None = Field(default=None, max_length=20)
+    vehicle_gearbox: str | None = Field(default=None, pattern="^(auto|manual)$")
+    emergency_name: str | None = Field(default=None, max_length=80)
+    emergency_phone: str | None = Field(default=None, max_length=20)
 
 
 @router.put("/users/me", response_model=UserOut)
@@ -66,6 +76,19 @@ async def update_me(
         user.email = payload.email.lower()
     if payload.accept_terms and user.terms_accepted_at is None:
         user.terms_accepted_at = datetime.now(timezone.utc)
+    # Xe và người liên hệ khẩn cấp: gửi chuỗi rỗng để xoá.
+    for field in (
+        "vehicle_model",
+        "vehicle_plate",
+        "vehicle_gearbox",
+        "emergency_name",
+        "emergency_phone",
+    ):
+        value = getattr(payload, field)
+        if value is not None:
+            setattr(user, field, value.strip() or None)
+    if user.vehicle_plate:
+        user.vehicle_plate = user.vehicle_plate.upper()
     await db.commit()
     return _me_out(user)
 

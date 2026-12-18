@@ -103,6 +103,11 @@ class Trip(Base, TimestampMixin):
     passenger_pin: Mapped[str | None] = mapped_column(String(8), nullable=True)
     passenger_pin_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
+    # Xe tài xế sẽ lái (chụp lại lúc đặt; khách đổi xe sau đó không làm sai chuyến cũ).
+    vehicle_model: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    vehicle_plate: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    vehicle_gearbox: Mapped[str | None] = mapped_column(String(10), nullable=True)
+
     # Phí chờ: tính một lần lúc chuyến bắt đầu, từ mốc tài xế báo đã tới.
     waiting_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     waiting_fee: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"), nullable=False)

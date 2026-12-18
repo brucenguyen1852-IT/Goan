@@ -88,3 +88,6 @@ export function paidAmount(t: { final_fare: string | null; estimated_fare?: stri
   const gross = Number(t.final_fare ?? t.estimated_fare ?? 0);
   return Math.max(0, gross - Number(t.discount_amount ?? 0));
 }
+
+/** Tên ngắn của parseServerDate cho mã giao diện. */
+export const parseTs = (iso: string) => parseServerDate(iso);

@@ -11,17 +11,20 @@ from datetime import datetime, timezone
 
 from sqlalchemy import select
 
-from app.core.constants import DriverApprovalStatus, UserRole, UserStatus
+from app.core.constants import DriverApprovalStatus, OnlineStatus, UserRole, UserStatus
 from app.core.security import encrypt_national_id
 from app.database import SessionFactory
 from app.domains.contracts import content as contract_content
 from app.domains.contracts.models import DriverContractSignature
 from app.domains.onboarding.models import DriverApplication
 from app.domains.onboarding.service import CHECKLIST
+from app.domains.places.models import SavedPlace
 from app.domains.users.models import DriverProfile, User
 from app.models_registry import Base  # noqa: F401
 
 RIDER = ("0901000111", "Khách Thử Nghiệm")
+# Tài xế mẫu của seed demo: không bao giờ bấm nhận, nếu còn "trực" sẽ giành lời mời của tài xế thử.
+DEMO_DRIVERS = ("0902000001", "0902000002", "0902000003")
 DRIVER = ("0902000111", "Tài Xế Thử Nghiệm")
 
 
@@ -37,17 +40,42 @@ async def _user(db, phone: str, name: str, role: UserRole) -> User:
 
 async def main() -> None:
     async with SessionFactory() as db:
-        await _user(db, *RIDER, UserRole.RIDER)
+        rider = await _user(db, *RIDER, UserRole.RIDER)
+        # Khách thử dùng được ngay: có xe, người liên hệ khẩn cấp, nhà và công ty, đã đồng ý điều khoản.
+        rider.vehicle_model = rider.vehicle_model or "Mazda CX-5"
+        rider.vehicle_plate = rider.vehicle_plate or "43A-123.45"
+        rider.vehicle_gearbox = rider.vehicle_gearbox or "auto"
+        rider.emergency_name = rider.emergency_name or "Người nhà"
+        rider.terms_accepted_at = rider.terms_accepted_at or datetime.now(timezone.utc)
+        kinds = set(
+            (
+                await db.execute(select(SavedPlace.kind).where(SavedPlace.user_id == rider.id))
+            ).scalars()
+        )
+        for kind, label, addr, lat, lng in (
+            ("home", "Nhà", "Mỹ Khê, Phước Mỹ, Sơn Trà, Đà Nẵng", 16.0680, 108.2470),
+            ("work", "Công ty", "255 Hùng Vương, Hải Châu, Đà Nẵng", 16.0679, 108.2161),
+        ):
+            if kind not in kinds:
+                db.add(
+                    SavedPlace(
+                        user_id=rider.id, kind=kind, label=label, address=addr, lat=lat, lng=lng
+                    )
+                )
         driver = await _user(db, *DRIVER, UserRole.DRIVER)
         if not driver.national_id_verified:
             driver.national_id_number = encrypt_national_id("048090000111")
             driver.national_id_verified = True
         profile = await db.scalar(select(DriverProfile).where(DriverProfile.user_id == driver.id))
         if profile is None:
-            profile = DriverProfile(user_id=driver.id, license_number="B2-TEST-0111", license_years_experience=5)
+            profile = DriverProfile(
+                user_id=driver.id, license_number="B2-TEST-0111", license_years_experience=5
+            )
             db.add(profile)
         profile.approval_status = DriverApprovalStatus.APPROVED
-        profile.ekyc_selfie_reference_url = profile.ekyc_selfie_reference_url or "private://driver-docs/test/0902000111-selfie.jpg"
+        profile.ekyc_selfie_reference_url = (
+            profile.ekyc_selfie_reference_url or "private://driver-docs/test/0902000111-selfie.jpg"
+        )
         profile.fraud_strikes = 0
         signed = await db.scalar(
             select(DriverContractSignature).where(
@@ -56,26 +84,70 @@ async def main() -> None:
             )
         )
         if signed is None:
-            db.add(DriverContractSignature(
-                driver_id=driver.id, version=contract_content.current_version(),
-                content_sha256=contract_content.content_sha256(), signer_name=driver.full_name,
-                ip_address="seed", user_agent="seed_test_accounts", signed_at=datetime.now(timezone.utc),
-            ))
+            db.add(
+                DriverContractSignature(
+                    driver_id=driver.id,
+                    version=contract_content.current_version(),
+                    content_sha256=contract_content.content_sha256(),
+                    signer_name=driver.full_name,
+                    ip_address="seed",
+                    user_agent="seed_test_accounts",
+                    signed_at=datetime.now(timezone.utc),
+                )
+            )
         # Hồ sơ đăng ký ở trạng thái đã kích hoạt, để app tài xế vào thẳng màn ca làm.
-        application = await db.scalar(select(DriverApplication).where(DriverApplication.user_id == driver.id))
+        application = await db.scalar(
+            select(DriverApplication).where(DriverApplication.user_id == driver.id)
+        )
         now = datetime.now(timezone.utc)
         if application is None:
-            db.add(DriverApplication(
-                user_id=driver.id, full_name=driver.full_name, email="taixe.test@goan.vn",
-                national_id_enc=encrypt_national_id("048090000111"), national_id_last4="0111",
-                license_class="B2", license_number="B2-TEST-0111", license_years=5, area="Hải Châu",
-                docs={}, status="activated", checklist={k: True for k in CHECKLIST},
-                video_verified_at=now, activated_at=now,
-            ))
+            db.add(
+                DriverApplication(
+                    user_id=driver.id,
+                    full_name=driver.full_name,
+                    email="taixe.test@goan.vn",
+                    national_id_enc=encrypt_national_id("048090000111"),
+                    national_id_last4="0111",
+                    license_class="B2",
+                    license_number="B2-TEST-0111",
+                    license_years=5,
+                    area="Hải Châu",
+                    docs={},
+                    status="activated",
+                    checklist=dict.fromkeys(CHECKLIST, True),
+                    video_verified_at=now,
+                    activated_at=now,
+                )
+            )
         else:
             application.status = "activated"
             application.activated_at = application.activated_at or now
+        demo = (
+            (
+                await db.execute(
+                    select(DriverProfile)
+                    .join(User, User.id == DriverProfile.user_id)
+                    .where(User.phone.in_(DEMO_DRIVERS))
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for prof in demo:
+            prof.online_status = OnlineStatus.OFFLINE
         await db.commit()
+        try:
+            from redis.asyncio import from_url
+
+            from app.config import settings
+            from app.redis_client import DRIVER_GEO_KEY
+
+            r = from_url(settings.REDIS_URL)
+            for prof in demo:
+                await r.zrem(DRIVER_GEO_KEY, str(prof.user_id))
+            await r.aclose()
+        except Exception as exc:  # Redis chưa chạy thì bỏ qua, tài xế mẫu đã offline trong DB
+            print("Bỏ qua Redis:", exc)
         print(f"OK khach={RIDER[0]} taixe={DRIVER[0]}")
 
 

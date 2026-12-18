@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState, useRef } from "react";
 import { Linking, Modal, Pressable, Text, TextInput, View } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
 import QRCode from "react-native-qrcode-svg";
-import { Button, DEMO, SIM, DRIVER_DEMO_START, fetchRoute, parsePolyline, resample, toCoords, type LL, H1, KV, MAP_PROVIDER, MAP_STYLE, sendRealtime, Note, P, color, font, formatKm, formatVnd, haversineKm, s, type, useRealtime, type CompleteTripResponse, type Conversation, type Trip, paidAmount, type Handover, WAIT_FREE_MINUTES, WAIT_FEE_PER_MINUTE, tr, lz, Icon } from "@goan/mobile";
+import { Button, DEMO, SIM, DRIVER_DEMO_START, fetchRoute, parsePolyline, resample, toCoords, type LL, H1, KV, MAP_PROVIDER, MAP_STYLE, sendRealtime, Note, P, color, font, formatKm, formatVnd, haversineKm, s, type, useRealtime, type CompleteTripResponse, type Conversation, type Trip, paidAmount, type Handover, WAIT_FREE_MINUTES, WAIT_FEE_PER_MINUTE, tr, lz, Icon, parseTs, billableWait } from "@goan/mobile";
 import { api } from "@/api";
 import { startTripGps, stopTripGps } from "@/background";
 import { useShift } from "@/shift";
@@ -94,8 +94,8 @@ export default function DriverTrip() {
   const pickupDone = handovers.some((h) => h.phase === "pickup");
   const dropoffDone = handovers.some((h) => h.phase === "dropoff");
   const forOther = !!trip.passenger_phone;
-  const waitedMin = waiting && trip.driver_arrived_at ? Math.max(0, Math.floor((now - new Date(trip.driver_arrived_at).getTime()) / 60000)) : 0;
-  const billableMin = Math.max(0, waitedMin - WAIT_FREE_MINUTES);
+  const waitedMin = waiting && trip.driver_arrived_at ? Math.max(0, Math.floor((now - parseTs(trip.driver_arrived_at).getTime()) / 60000)) : 0;
+  const billableMin = billableWait(waitedMin);
 
   async function run(fn: () => Promise<unknown>) {
     setBusy(true);
@@ -205,6 +205,16 @@ export default function DriverTrip() {
             <QRCode value={qrToken} size={180} />
             <Text selectable style={{ fontFamily: font.bold, fontSize: 16, letterSpacing: 0.6, textAlign: "center", color: color.ink, alignSelf: "stretch" }}>{qrToken.slice(0, 16)}{"\n"}{qrToken.slice(16)}</Text>
             <P muted>{tr("Chuyến chỉ bắt đầu khi khách quét đúng mã này. Không có QR thì không tính cước và không có bảo hiểm.")}</P>
+          </View>
+        ) : null}
+        {trip.vehicle_model ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 4 }}>
+            <Icon name="car" size={22} color={color.muted} />
+            <View style={{ flex: 1 }}>
+              <Text style={type.bodyStrong}>{trip.vehicle_model} · {trip.vehicle_gearbox === "manual" ? tr("Số sàn") : tr("Số tự động")}</Text>
+              <Text style={type.caption}>{tr("Xe của khách")}</Text>
+            </View>
+            {trip.vehicle_plate ? <View style={s.plate}><Text style={s.plateText}>{trip.vehicle_plate}</Text></View> : null}
           </View>
         ) : null}
         <View style={{ gap: 2 }}>

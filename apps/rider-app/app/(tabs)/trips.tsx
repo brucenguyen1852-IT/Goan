@@ -2,12 +2,12 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Appear, Empty, Note, TRIP_STATUS_LABEL, color, font, formatDate, formatTime, formatVnd, paidAmount, tap, type, type Trip, tr, Icon } from "@goan/mobile";
+import { Appear, Empty, Note, TRIP_STATUS_LABEL, color, font, formatDate, formatTime, formatVnd, paidAmount, tap, type, type Trip, tr, Icon, parseTs } from "@goan/mobile";
 import { api } from "@/api";
 
 const LIVE = ["requested", "matching", "matched", "driver_arriving", "qr_verified", "in_progress"];
 const short = (a: string | null) => (a ? a.split(",")[0]!.trim() : tr("Chuyến lái hộ"));
-const isScheduled = (t: Trip) => t.status === "requested" && !!t.scheduled_at && new Date(t.scheduled_at).getTime() - Date.now() > 20 * 60000;
+const isScheduled = (t: Trip) => t.status === "requested" && !!t.scheduled_at && parseTs(t.scheduled_at).getTime() - Date.now() > 20 * 60000;
 
 function dayLabel(iso: string): string {
   const d = new Date(iso);

@@ -26,3 +26,4 @@ export * from "./prefs";
 export * from "./display";
 export * from "./Icon";
 export * from "./LogoIntro";
+export * from "./BrandBanner";

@@ -2,7 +2,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Image, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import { Button, Field, H1, Note, P, Screen, color, font, useSession, tr, lz, locale, Icon } from "@goan/mobile";
+import { Button, Field, H1, Note, P, Screen, color, font, useSession, tr, lz, locale, Icon, parseTs } from "@goan/mobile";
 import { api } from "@/api";
 import { uploadImage, type DocKind } from "@/upload";
 
@@ -100,7 +100,7 @@ function StatusView({ app, reload, onActivated }: { app: Application; reload: ()
     }
   }
 
-  const when = app.appointment_at ? new Date(app.appointment_at).toLocaleString(locale(), { weekday: "long", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : null;
+  const when = app.appointment_at ? parseTs(app.appointment_at).toLocaleString(locale(), { weekday: "long", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : null;
   return (
     <Screen
       scroll={false}

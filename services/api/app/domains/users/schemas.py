@@ -17,6 +17,11 @@ class UserOut(BaseModel):
     avatar_url: str | None = None
     email: str | None = None
     terms_accepted: bool = False
+    vehicle_model: str | None = None
+    vehicle_plate: str | None = None
+    vehicle_gearbox: str | None = None
+    emergency_name: str | None = None
+    emergency_phone: str | None = None
 
 
 class DriverProfileOut(BaseModel):

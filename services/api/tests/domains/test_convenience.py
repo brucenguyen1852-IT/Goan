@@ -233,3 +233,43 @@ async def test_nop_cong_no_vietqr_tu_khop_va_khong_cong_trung(db, api_client, mo
     assert again.json().get("duplicate") is True
     assert await payments_service.driver_balance(db, driver.id) == 0
     assert len((await db.execute(select(WalletTransaction))).scalars().all()) == 1
+
+
+@pytest.mark.api
+async def test_xe_luu_o_ho_so_va_theo_chuyen_de_tai_xe_biet_xe_nao(db, api_client):
+    """Tài xế phải biết xe sẽ lái (số tự động hay số sàn) trước khi nhận; đổi máy khách không mất xe."""
+    rider = await create_rider(db)
+    h = _auth(rider)
+    r = await api_client.put(
+        "/api/v1/rider/users/me",
+        json={
+            "vehicle_model": "Mazda CX-5",
+            "vehicle_plate": "43a-123.45",
+            "vehicle_gearbox": "auto",
+        },
+        headers=h,
+    )
+    assert r.status_code == 200 and r.json()["vehicle_plate"] == "43A-123.45"
+    at = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
+    body = {
+        "pickup": {"lat": 10.776, "lng": 106.700},
+        "dropoff": {"lat": 10.800, "lng": 106.660},
+        "scheduled_at": at,
+    }
+    trip = (await api_client.post("/api/v1/rider/trips", json=body, headers=h)).json()["trip"]
+    assert (trip["vehicle_model"], trip["vehicle_plate"], trip["vehicle_gearbox"]) == (
+        "Mazda CX-5",
+        "43A-123.45",
+        "auto",
+    )
+    # Gửi kèm xe khác lúc đặt thì chuyến dùng xe đó, hồ sơ giữ nguyên.
+    body2 = {
+        **body,
+        "scheduled_at": (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat(),
+        "vehicle": {"model": "Kia Morning", "plate": "43B-999.99", "gearbox": "manual"},
+    }
+    trip2 = (await api_client.post("/api/v1/rider/trips", json=body2, headers=h)).json()["trip"]
+    assert trip2["vehicle_gearbox"] == "manual"
+    assert (await api_client.get("/api/v1/rider/users/me", headers=h)).json()[
+        "vehicle_model"
+    ] == "Mazda CX-5"

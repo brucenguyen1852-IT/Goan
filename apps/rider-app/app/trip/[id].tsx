@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal, Pressable, Share, Text, TextInput, View } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
-import { paidAmount, Button, H1, MAP_PROVIDER, haversineKm, formatKm, parsePolyline, toCoords, MAP_STYLE, Note, P, Plate, color, font, formatVnd, s, type, useRealtime, type Conversation, type Trip, type Handover, WAIT_FREE_MINUTES, WAIT_FEE_PER_MINUTE, tr, lz, Icon } from "@goan/mobile";
+import { paidAmount, Button, H1, MAP_PROVIDER, haversineKm, formatKm, parsePolyline, toCoords, MAP_STYLE, Note, P, Plate, color, font, formatVnd, s, type, useRealtime, type Conversation, type Trip, type Handover, WAIT_FREE_MINUTES, WAIT_FEE_PER_MINUTE, tr, lz, Icon, parseTs, billableWait } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider } from "@/store";
 
@@ -125,7 +125,7 @@ export default function TripScreen() {
   const forOther = !!trip.passenger_phone;
   const pickupH = handovers.find((h) => h.phase === "pickup");
   const dropoffH = handovers.find((h) => h.phase === "dropoff");
-  const waitedMin = arrived && trip.driver_arrived_at ? Math.max(0, Math.floor((Date.now() - new Date(trip.driver_arrived_at).getTime()) / 60000)) : 0;
+  const waitedMin = arrived && trip.driver_arrived_at ? Math.max(0, Math.floor((Date.now() - parseTs(trip.driver_arrived_at).getTime()) / 60000)) : 0;
   const title =
     st === "matching" || st === "requested" ? tr("Đang tìm tài xế gần bạn")
     : st === "no_driver_found" ? tr("Chưa tìm được tài xế")
@@ -166,7 +166,7 @@ export default function TripScreen() {
         {arrived ? <Note>{forOther ? tr("Tài xế đã tới. Nhắc người đi đọc mã nhận xe cho tài xế.") : tr("Kiểm tra tài xế mặc đồng phục GoAn, rồi quét mã QR trên điện thoại tài xế. Chuyến chỉ bắt đầu khi mã khớp. Đừng giao chìa khoá nếu mã sai.")}</Note> : null}
         {arrived ? (
           <Text style={type.caption}>
-            {tr("Tài xế đã chờ")} {waitedMin} {tr("phút. Miễn phí")} {WAIT_FREE_MINUTES} {tr("phút đầu, sau đó")} {formatVnd(WAIT_FEE_PER_MINUTE)}{tr("/phút")}{waitedMin > WAIT_FREE_MINUTES ? tr(" (hiện {0})", formatVnd((waitedMin - WAIT_FREE_MINUTES) * WAIT_FEE_PER_MINUTE)) : ""}.
+            {tr("Tài xế đã chờ")} {waitedMin} {tr("phút. Miễn phí")} {WAIT_FREE_MINUTES} {tr("phút đầu, sau đó")} {formatVnd(WAIT_FEE_PER_MINUTE)}{tr("/phút")}{waitedMin > WAIT_FREE_MINUTES ? tr(" (hiện {0})", formatVnd(billableWait(waitedMin) * WAIT_FEE_PER_MINUTE)) : ""}.
           </Text>
         ) : null}
         {arrived && !pickupH ? <P muted>{tr("Tài xế đang chụp ảnh xe (biên bản nhận xe) trước khi lái.")}</P> : null}

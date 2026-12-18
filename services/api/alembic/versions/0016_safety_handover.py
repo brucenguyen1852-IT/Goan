@@ -30,17 +30,24 @@ def upgrade() -> None:
     op.add_column("trips", sa.Column("passenger_phone", sa.String(length=20), nullable=True))
     op.add_column("trips", sa.Column("passenger_pin", sa.String(length=8), nullable=True))
     op.add_column(
-        "trips", sa.Column("passenger_pin_attempts", sa.Integer(), nullable=False, server_default="0")
+        "trips",
+        sa.Column("passenger_pin_attempts", sa.Integer(), nullable=False, server_default="0"),
     )
-    op.add_column("trips", sa.Column("waiting_minutes", sa.Integer(), nullable=False, server_default="0"))
-    op.add_column("trips", sa.Column("waiting_fee", sa.Numeric(12, 0), nullable=False, server_default="0"))
+    op.add_column(
+        "trips", sa.Column("waiting_minutes", sa.Integer(), nullable=False, server_default="0")
+    )
+    op.add_column(
+        "trips", sa.Column("waiting_fee", sa.Numeric(12, 0), nullable=False, server_default="0")
+    )
     op.add_column("trips", sa.Column("share_token", sa.String(length=40), nullable=True))
     op.create_index("ix_trips_share_token", "trips", ["share_token"], unique=True)
 
     op.create_table(
         "trip_handovers",
         sa.Column("id", sa.Uuid(), primary_key=True),
-        sa.Column("trip_id", sa.Uuid(), sa.ForeignKey("trips.id", ondelete="CASCADE"), nullable=False),
+        sa.Column(
+            "trip_id", sa.Uuid(), sa.ForeignKey("trips.id", ondelete="CASCADE"), nullable=False
+        ),
         sa.Column("phase", sa.String(length=10), nullable=False),
         sa.Column("photo_keys", sa.JSON(), nullable=False),
         sa.Column("odometer_km", sa.Integer(), nullable=True),
@@ -59,7 +66,9 @@ def upgrade() -> None:
     op.create_table(
         "safety_alerts",
         sa.Column("id", sa.Uuid(), primary_key=True),
-        sa.Column("trip_id", sa.Uuid(), sa.ForeignKey("trips.id", ondelete="SET NULL"), nullable=True),
+        sa.Column(
+            "trip_id", sa.Uuid(), sa.ForeignKey("trips.id", ondelete="SET NULL"), nullable=True
+        ),
         sa.Column("raised_by", sa.Uuid(), sa.ForeignKey("users.id"), nullable=False),
         sa.Column("raised_by_role", sa.String(length=10), nullable=False),
         sa.Column("lat", sa.Float(), nullable=True),

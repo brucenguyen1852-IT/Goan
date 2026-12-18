@@ -1,11 +1,18 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.constants import TimeBand, TripActorType, TripEventType, TripStatus
 from app.domains.pricing.schemas import Coordinate, FareBreakdown
+
+
+class VehicleIn(BaseModel):
+    model: str = Field(min_length=2, max_length=60)
+    plate: str = Field(min_length=4, max_length=20)
+    gearbox: Literal["auto", "manual"] = "auto"
 
 
 class TripCreate(BaseModel):
@@ -21,6 +28,8 @@ class TripCreate(BaseModel):
     passenger_phone: str | None = Field(default=None, max_length=20)
     # Đặt trước: giờ tài xế có mặt ở điểm đón. Để trống = đi ngay.
     scheduled_at: datetime | None = None
+    # Xe tài xế sẽ lái. Không gửi thì lấy xe đã lưu trong hồ sơ khách.
+    vehicle: VehicleIn | None = None
 
     @field_validator("passenger_phone")
     @classmethod
@@ -83,6 +92,9 @@ class TripOut(BaseModel):
     waiting_minutes: int = 0
     waiting_fee: Decimal = Decimal("0")
     scheduled_at: datetime | None = None
+    vehicle_model: str | None = None
+    vehicle_plate: str | None = None
+    vehicle_gearbox: str | None = None
 
 
 class TripCreateResponse(BaseModel):

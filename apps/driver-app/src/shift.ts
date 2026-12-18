@@ -9,6 +9,8 @@ export interface Offer {
   pickup: { lat: number; lng: number; address: string | null };
   dropoff: { lat: number; lng: number; address: string | null };
   estimated_fare?: string;
+  vehicle_model?: string | null;
+  vehicle_gearbox?: string | null;
   driver_payout?: string;
   pickup_surcharge?: string;
   distance_km?: string;

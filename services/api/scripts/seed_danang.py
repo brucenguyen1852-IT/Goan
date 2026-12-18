@@ -25,9 +25,39 @@ DRIVER_POS = {
 }
 PROMOS = [
     # code, tiêu đề, mô tả, % giảm, số tiền giảm, trần, cước tối thiểu, lượt/khách, chỉ chuyến đầu
-    ("GOAN50", "Giảm 50% chuyến đầu tiên", "Tối đa 50.000đ cho chuyến lái hộ đầu tiên của bạn.", 50, None, 50000, 0, 1, True),
-    ("DANANG20", "Đà Nẵng giảm 20.000đ", "Cho chuyến từ 100.000đ, mỗi tài khoản dùng 3 lần.", None, 20000, None, 100000, 3, False),
-    ("CUOITUAN", "Cuối tuần về nhà an toàn", "Giảm 15%, tối đa 30.000đ.", 15, None, 30000, 0, 2, False),
+    (
+        "GOAN50",
+        "Giảm 50% chuyến đầu tiên",
+        "Tối đa 50.000đ cho chuyến lái hộ đầu tiên của bạn.",
+        50,
+        None,
+        50000,
+        0,
+        1,
+        True,
+    ),
+    (
+        "DANANG20",
+        "Đà Nẵng giảm 20.000đ",
+        "Cho chuyến từ 100.000đ, mỗi tài khoản dùng 3 lần.",
+        None,
+        20000,
+        None,
+        100000,
+        3,
+        False,
+    ),
+    (
+        "CUOITUAN",
+        "Cuối tuần về nhà an toàn",
+        "Giảm 15%, tối đa 30.000đ.",
+        15,
+        None,
+        30000,
+        0,
+        2,
+        False,
+    ),
 ]
 ZONES = [
     ("Phố An Thượng (Mỹ An)", 16.0498, 108.2452, 900),
@@ -40,7 +70,11 @@ async def main() -> None:
     async with SessionFactory() as db:
         for phone, (lat, lng) in DRIVER_POS.items():
             row = (
-                await db.execute(select(DriverProfile).join(User, User.id == DriverProfile.user_id).where(User.phone == phone))
+                await db.execute(
+                    select(DriverProfile)
+                    .join(User, User.id == DriverProfile.user_id)
+                    .where(User.phone == phone)
+                )
             ).scalar_one_or_none()
             if row is not None:
                 row.current_lat, row.current_lng = lat, lng
@@ -56,7 +90,8 @@ async def main() -> None:
                         await db.execute(
                             select(DriverContractSignature).where(
                                 DriverContractSignature.driver_id == user.id,
-                                DriverContractSignature.version == contract_content.current_version(),
+                                DriverContractSignature.version
+                                == contract_content.current_version(),
                             )
                         )
                     ).scalar_one_or_none()
@@ -65,9 +100,13 @@ async def main() -> None:
 
                         db.add(
                             DriverContractSignature(
-                                driver_id=user.id, version=contract_content.current_version(),
-                                content_sha256=contract_content.content_sha256(), signer_name=user.full_name,
-                                ip_address="seed", user_agent="seed_danang", signed_at=datetime.now(timezone.utc),
+                                driver_id=user.id,
+                                version=contract_content.current_version(),
+                                content_sha256=contract_content.content_sha256(),
+                                signer_name=user.full_name,
+                                ip_address="seed",
+                                user_agent="seed_danang",
+                                signed_at=datetime.now(timezone.utc),
                             )
                         )
                 from app.core.constants import DriverApprovalStatus
@@ -76,7 +115,9 @@ async def main() -> None:
                 if not row.ekyc_selfie_reference_url:
                     row.ekyc_selfie_reference_url = f"private://driver-docs/demo/{phone}-selfie.jpg"
 
-        partner = (await db.execute(select(Partner).where(Partner.qr_code_token == "goan-danang-demo"))).scalar_one_or_none()
+        partner = (
+            await db.execute(select(Partner).where(Partner.qr_code_token == "goan-danang-demo"))
+        ).scalar_one_or_none()
         if partner is None:
             partner = Partner(
                 type=PartnerType.RESTAURANT,
@@ -96,9 +137,16 @@ async def main() -> None:
             if code not in codes:
                 db.add(
                     Promotion(
-                        code=code, kind="public", title=title, description=desc, percent_off=pct,
-                        amount_off=Decimal(amt) if amt else None, max_discount=Decimal(cap) if cap else None,
-                        min_fare=Decimal(min_fare), per_user_limit=per_user, first_trip_only=first,
+                        code=code,
+                        kind="public",
+                        title=title,
+                        description=desc,
+                        percent_off=pct,
+                        amount_off=Decimal(amt) if amt else None,
+                        max_discount=Decimal(cap) if cap else None,
+                        min_fare=Decimal(min_fare),
+                        per_user_limit=per_user,
+                        first_trip_only=first,
                     )
                 )
 
@@ -122,12 +170,20 @@ async def main() -> None:
 
         redis = get_redis()
         profiles = (
-            await db.execute(select(DriverProfile).where(DriverProfile.online_status != OnlineStatus.OFFLINE))
-        ).scalars().all()
+            (
+                await db.execute(
+                    select(DriverProfile).where(DriverProfile.online_status != OnlineStatus.OFFLINE)
+                )
+            )
+            .scalars()
+            .all()
+        )
         for p in profiles:
             if p.current_lat is not None and p.current_lng is not None:
                 await redis.geoadd(DRIVER_GEO_KEY, (p.current_lng, p.current_lat, str(p.user_id)))
-        print(f"Đà Nẵng: {len(DRIVER_POS)} tài xế mẫu (đã ký hợp đồng), {len(ZONES)} vùng trực, {len(PROMOS)} mã khuyến mãi")
+        print(
+            f"Đà Nẵng: {len(DRIVER_POS)} tài xế mẫu (đã ký hợp đồng), {len(ZONES)} vùng trực, {len(PROMOS)} mã khuyến mãi"
+        )
 
 
 if __name__ == "__main__":

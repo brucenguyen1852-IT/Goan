@@ -86,6 +86,7 @@ export default function Quote() {
         dropoff: { lat: dropoff!.lat, lng: dropoff!.lng }, dropoff_address: fullAddress(dropoff!),
         restaurant_partner_qr_token: partnerToken, idempotency_key: idem,
         promo_code: promo ? promo.promotion.code : null,
+        vehicle: vehicle ? { model: vehicle.model, plate: vehicle.plate, gearbox: vehicle.gearbox } : null,
         passenger_name: other?.name || null, passenger_phone: other?.phone || null,
         scheduled_at: when ? when.toISOString() : null,
       });

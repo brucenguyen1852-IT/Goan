@@ -1,6 +1,7 @@
 /* Bản dịch tiếng Anh. Khoá là câu gốc tiếng Việt (xem i18n.ts). */
 export const EN: Record<string, string> = {
  "Voucher hôm nay": "Today's vouchers",
+ "Xe của khách": "Rider's car",
  "Còn {0} phút": "{0} min left",
  "Còn {0} giờ": "{0}h left",
  "Còn {0} ngày": "{0} days left",
@@ -84,7 +85,7 @@ export const EN: Record<string, string> = {
  "Chuyến đang diễn ra · chạm để mở": "Trip in progress · tap to open",
  "Chuyến vừa rồi thế nào? Đánh giá tài xế": "How was your last ride? Rate your driver",
  "Lái hộ": "Drive me",
- "Đặt hộ": "Book for others",
+ "Đặt hộ": "For others",
  "Địa chỉ quen": "Saved places",
  "Thêm": "Add",
  "Thêm địa chỉ nhà": "Add home address",
@@ -481,7 +482,7 @@ export const EN: Record<string, string> = {
  "Dùng tối đa 2 lần mỗi ngày. Nhận được một cuốc về hướng nhà thì chế độ tự tắt.": "Use up to 2 times a day. It turns off after you accept a trip towards home.",
  "Đang bật chế độ về nhà": "Home mode is on",
  "Bật chế độ về nhà": "Turn on home mode",
- "Còn": "",
+ "Còn": "Left",
  "lần dùng hôm nay": "uses left today",
  "Thưởng do GoAn chi riêng, không lấy từ cước của khách. Đạt mốc là cộng vào ví ngay, khả dụng sau 24 giờ như thu nhập chuyến.": "Bonuses are paid by GoAn, not taken from rider fares. Reach a goal and it's added to your wallet right away, available after 24 hours like trip earnings.",
  "Chuyến được tính: từ 1 km và 5 phút trở lên; mỗi khách tính tối đa 2 chuyến trong một kỳ.": "Counted trips: at least 1 km and 5 minutes; at most 2 trips per rider per period.",

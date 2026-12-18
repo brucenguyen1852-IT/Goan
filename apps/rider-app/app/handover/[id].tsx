@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
-import { Button, FUEL_LABEL, Field, H1, KV, Note, P, Screen, color, type, type Handover, type HandoverPhase, tr, locale } from "@goan/mobile";
+import { Button, FUEL_LABEL, Field, H1, KV, Note, P, Screen, color, type, type Handover, type HandoverPhase, tr, locale, parseTs } from "@goan/mobile";
 import { api } from "@/api";
 
 export default function HandoverReview() {
@@ -63,7 +63,7 @@ export default function HandoverReview() {
             <KV k={tr("Mức xăng")} v={h.fuel_level ? FUEL_LABEL[h.fuel_level] ?? h.fuel_level : "—"} />
             <KV k={tr("Đồ trong xe")} v={h.belongings ?? "—"} />
             <KV k={tr("Ghi chú của tài xế")} v={h.note ?? "—"} />
-            <KV k={tr("Lập lúc")} v={new Date(h.submitted_at).toLocaleString(locale())} />
+            <KV k={tr("Lập lúc")} v={parseTs(h.submitted_at).toLocaleString(locale())} />
           </View>
           {h.rider_status === "confirmed" ? <Note>{tr("Bạn đã xác nhận biên bản này.")}</Note> : null}
           {h.rider_status === "disputed" ? <Note tone="warning">{tr("Bạn đã khiếu nại:")} {h.rider_note}{tr(". CSKH GoAn sẽ liên hệ trong mục Hỗ trợ.")}</Note> : null}

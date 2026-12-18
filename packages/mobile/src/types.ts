@@ -35,6 +35,7 @@ export interface Trip {
   started_at: string | null; completed_at: string | null; cancelled_at: string | null;
   cancellation_reason: string | null;
   passenger_name?: string | null; passenger_phone?: string | null;
+  vehicle_model?: string | null; vehicle_plate?: string | null; vehicle_gearbox?: string | null;
   waiting_minutes?: number; waiting_fee?: string; scheduled_at?: string | null;
 }
 export type HandoverPhase = "pickup" | "dropoff";
@@ -47,6 +48,9 @@ export const FUEL_LABEL: Record<string, string> = lz(() => ({ empty: tr("Gần h
 /** Phí chờ: miễn phí 10 phút đầu, sau đó 2.000đ/phút (khớp cấu hình máy chủ). */
 export const WAIT_FREE_MINUTES = 10;
 export const WAIT_FEE_PER_MINUTE = 2000;
+export const WAIT_MAX_BILLABLE_MINUTES = 60;
+/** Số phút tính phí chờ: bỏ 10 phút đầu, tối đa 60 phút (khớp máy chủ). */
+export const billableWait = (waited: number) => Math.min(WAIT_MAX_BILLABLE_MINUTES, Math.max(0, waited - WAIT_FREE_MINUTES));
 export interface SosResult { alert_id: string; status: string; share_url: string | null; emergency_notified: boolean }
 export interface TripCreateResponse { trip: Trip; estimate: FareBreakdown }
 export interface TripEvent { id: string; event_type: string; actor_type: string; created_at: string; payload?: Record<string, unknown> | null }

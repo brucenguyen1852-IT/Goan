@@ -1,9 +1,8 @@
 /**
  * Trạng thái cục bộ của app khách: bản nháp đặt xe và thông tin chỉ nằm trên máy.
  *
- * Xe của khách (dòng xe, biển số, hộp số) hiện CHƯA có trường trong API (TripCreate không nhận
- * vehicle). App lưu trên máy để hiển thị và để khách đọc cho tài xế; khi backend bổ sung trường
- * `vehicle` thì gửi kèm trong `createTrip` — xem ghi chú ở README.
+ * Xe của khách và người liên hệ khẩn cấp lưu ở máy chủ (PUT /users/me) và một bản trên máy để
+ * mở app là có ngay. Mỗi chuyến gửi kèm xe để tài xế biết trước xe số tự động hay số sàn.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create, tr } from "@goan/mobile";
@@ -26,6 +25,9 @@ interface State extends LocalProfile, Draft {
   rememberDropoff: (p: Place) => Promise<void>;
   /** Lấy địa chỉ quen từ máy chủ (đổi máy vẫn còn); lỗi mạng thì giữ bản trên máy. */
   syncPlaces: () => Promise<void>;
+  /** Lấy xe + người liên hệ khẩn cấp từ máy chủ; lưu thì ghi cả máy chủ lẫn máy. */
+  syncProfile: () => Promise<void>;
+  saveVehicle: (v: Vehicle | null, e?: EmergencyContact | null) => Promise<void>;
   savePlace: (kind: "home" | "work" | "other", p: Place, label?: string) => Promise<void>;
   removeFavorite: (p: Place) => Promise<void>;
   resetDraft: () => void;
@@ -79,6 +81,24 @@ export const useRider = create<State>((set, get) => ({
       work: work ? toPlace(work) : get().work,
       favorites: rows.filter((r) => r.kind === "other").map(toPlace),
     });
+  },
+  async syncProfile() {
+    const { api } = await import("@/api");
+    const me = await api.get<{ vehicle_model?: string | null; vehicle_plate?: string | null; vehicle_gearbox?: string | null; emergency_name?: string | null; emergency_phone?: string | null }>("/users/me").catch(() => null);
+    if (!me) return;
+    const vehicle = me.vehicle_model && me.vehicle_plate ? { model: me.vehicle_model, plate: me.vehicle_plate, gearbox: me.vehicle_gearbox === "manual" ? "manual" as const : "auto" as const } : get().vehicle;
+    const emergency = me.emergency_phone ? { name: me.emergency_name ?? "", phone: me.emergency_phone } : get().emergency;
+    // Máy có xe mà máy chủ chưa có (bản cũ lưu trên máy): đẩy lên.
+    if (!me.vehicle_model && get().vehicle) await get().saveVehicle(get().vehicle, get().emergency).catch(() => undefined);
+    else await get().save({ vehicle, emergency });
+  },
+  async saveVehicle(v, e) {
+    const { api } = await import("@/api");
+    await api.put("/users/me", {
+      vehicle_model: v?.model ?? "", vehicle_plate: v?.plate ?? "", vehicle_gearbox: v?.gearbox ?? "auto",
+      ...(e !== undefined ? { emergency_name: e?.name ?? "", emergency_phone: e?.phone ?? "" } : {}),
+    });
+    await get().save(e !== undefined ? { vehicle: v, emergency: e } : { vehicle: v });
   },
   async savePlace(kind, p, label) {
     const { api } = await import("@/api");

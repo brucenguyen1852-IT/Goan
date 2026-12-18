@@ -14,7 +14,9 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("promotions", sa.Column("featured", sa.Boolean(), server_default=sa.false(), nullable=False))
+    op.add_column(
+        "promotions", sa.Column("featured", sa.Boolean(), server_default=sa.false(), nullable=False)
+    )
 
 
 def downgrade() -> None:

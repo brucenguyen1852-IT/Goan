@@ -4413,6 +4413,28 @@
             "format": "uuid",
             "title": "Trip Id",
             "type": "string"
+          },
+          "vehicle_gearbox": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Gearbox"
+          },
+          "vehicle_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Model"
           }
         },
         "required": [
@@ -4701,6 +4723,30 @@
             ],
             "title": "Email"
           },
+          "emergency_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emergency Name"
+          },
+          "emergency_phone": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emergency Phone"
+          },
           "full_name": {
             "anyOf": [
               {
@@ -4713,6 +4759,42 @@
               }
             ],
             "title": "Full Name"
+          },
+          "vehicle_gearbox": {
+            "anyOf": [
+              {
+                "pattern": "^(auto|manual)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Gearbox"
+          },
+          "vehicle_model": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Model"
+          },
+          "vehicle_plate": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Plate"
           }
         },
         "title": "ProfileUpdate",
@@ -6791,6 +6873,16 @@
               }
             ],
             "title": "Scheduled At"
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VehicleIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -7241,6 +7333,39 @@
           "time_band": {
             "$ref": "#/components/schemas/TimeBand"
           },
+          "vehicle_gearbox": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Gearbox"
+          },
+          "vehicle_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Model"
+          },
+          "vehicle_plate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Plate"
+          },
           "waiting_fee": {
             "default": "0",
             "title": "Waiting Fee",
@@ -7482,6 +7607,28 @@
             ],
             "title": "Email"
           },
+          "emergency_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emergency Name"
+          },
+          "emergency_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emergency Phone"
+          },
           "full_name": {
             "title": "Full Name",
             "type": "string"
@@ -7520,6 +7667,39 @@
             "default": false,
             "title": "Terms Accepted",
             "type": "boolean"
+          },
+          "vehicle_gearbox": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Gearbox"
+          },
+          "vehicle_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Model"
+          },
+          "vehicle_plate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Plate"
           }
         },
         "required": [
@@ -7582,6 +7762,37 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VehicleIn": {
+        "properties": {
+          "gearbox": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "manual"
+            ],
+            "title": "Gearbox",
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 60,
+            "minLength": 2,
+            "title": "Model",
+            "type": "string"
+          },
+          "plate": {
+            "maxLength": 20,
+            "minLength": 4,
+            "title": "Plate",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "plate"
+        ],
+        "title": "VehicleIn",
         "type": "object"
       },
       "VerifyPinRequest": {

@@ -34,6 +34,12 @@ class User(Base, TimestampMixin):
         DateTime(timezone=True), nullable=True
     )
     avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Xe của khách (tài xế lái xe này) và người liên hệ khẩn cấp — lưu ở máy chủ để đổi máy không mất.
+    vehicle_model: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    vehicle_plate: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    vehicle_gearbox: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    emergency_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    emergency_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
     status: Mapped[UserStatus] = mapped_column(
         pg_enum(UserStatus, "user_status"), default=UserStatus.ACTIVE, nullable=False
     )

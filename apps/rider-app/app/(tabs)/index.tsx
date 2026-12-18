@@ -3,7 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Appear, DEMO, DEMO_START, LOGO, Section, Pressy, Tile, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, tr, scheme, Icon, type IconName } from "@goan/mobile";
+import { Appear, DEMO, DEMO_START, LOGO, Section, Pressy, Tile, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, tr, scheme, Icon, type IconName, parseTs, BrandBanner } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider, type Place } from "@/store";
 
@@ -15,7 +15,7 @@ function greeting(): string {
   return h < 11 ? tr("Chào buổi sáng") : h < 14 ? tr("Chào buổi trưa") : h < 18 ? tr("Chào buổi chiều") : tr("Chào buổi tối");
 }
 const short = (a: string | null) => (a ? a.split(",")[0]!.trim() : tr("Chuyến lái hộ"));
-const isScheduled = (t: Trip) => t.status === "requested" && !!t.scheduled_at && new Date(t.scheduled_at).getTime() - Date.now() > 20 * 60000;
+const isScheduled = (t: Trip) => t.status === "requested" && !!t.scheduled_at && parseTs(t.scheduled_at).getTime() - Date.now() > 20 * 60000;
 
 function PlaceRow({ icon, title, subtitle, right, onPress, last }: { icon: IconName; title: string; subtitle: string; right?: React.ReactNode; onPress: () => void; last?: boolean }) {
   return (
@@ -84,6 +84,7 @@ export default function Home() {
 
   useEffect(() => {
     syncPlaces().catch(() => undefined);
+    useRider.getState().syncProfile().catch(() => undefined);
     api.get<User>("/users/me").then((u) => setName(u.full_name)).catch(() => undefined);
     (async () => {
       if (DEMO) return setDraft({ pickup: pickup ?? DEMO_START });
@@ -147,7 +148,7 @@ export default function Home() {
           </Pressable>
         </View>
         <Pressy accessibilityRole="search" accessibilityLabel={tr("Bạn muốn về đâu?")} onPress={() => startSearch()}
-            style={{ height: 50, borderRadius: 12, backgroundColor: color.field, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 14, paddingRight: 8 }}>
+            style={{ height: 52, borderRadius: 14, backgroundColor: color.field, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 14, paddingRight: 8 }}>
             <Icon name="search" size={19} color={color.green} />
             <Text style={{ flex: 1, fontFamily: font.medium, fontSize: 16, color: color.muted }}>{tr("Bạn muốn về đâu?")}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={tr("Hẹn giờ")} onPress={() => { tap(); startSearch({ later: true }); }} style={{ height: 32, paddingHorizontal: 10, borderRadius: 16, backgroundColor: color.paper, flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -163,11 +164,13 @@ export default function Home() {
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}>
         {active ? (
           <Appear>
-            <Pressable accessibilityRole="button" onPress={() => router.push(`/trip/${active.id}`)} style={{ backgroundColor: color.brand, borderRadius: 14, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color.green }} />
-              <Text style={{ flex: 1, fontFamily: font.semibold, fontSize: 15, color: color.onColor }}>{tr("Chuyến đang diễn ra · chạm để mở")}</Text>
-              <Icon name="chevron-right" size={18} color={color.onColor} mono />
-            </Pressable>
+            <BrandBanner road={false} onPress={() => router.push(`/trip/${active.id}`)} style={{ minHeight: 0, paddingVertical: 14 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#5BD07E" }} />
+                <Text style={{ flex: 1, fontFamily: font.semibold, fontSize: 15, color: "#FFFFFF" }}>{tr("Chuyến đang diễn ra · chạm để mở")}</Text>
+                <Icon name="chevron-right" size={18} color="#FFFFFF" />
+              </View>
+            </BrandBanner>
           </Appear>
         ) : unrated ? (
           <Appear>
@@ -179,11 +182,11 @@ export default function Home() {
           </Appear>
         ) : null}
 
-        <View style={{ backgroundColor: color.paper, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 8, flexDirection: "row" }}>
-          <Tile label={tr("Lái hộ")} tint={color.greenSoft} icon={<Icon name="navigation" size={24} color={color.greenDeep} />} onPress={() => startSearch()} />
-          <Tile label={tr("Hẹn giờ")} tint={color.navySoft} icon={<Icon name="calendar" size={24} color={color.ink} />} onPress={() => startSearch({ later: true })} />
-          <Tile label={tr("Đặt hộ")} tint={color.amberSoft} icon={<Icon name="user-plus" size={24} color={color.warning} />} onPress={() => startSearch({ forOther: true })} />
-          <Tile label={tr("Ưu đãi")} tint={color.roseSoft} icon={<Icon name="tag" size={24} color="#B4233F" />} onPress={() => router.push("/promotions")} />
+        <View style={{ backgroundColor: color.paper, borderRadius: 18, paddingVertical: 16, paddingHorizontal: 6, flexDirection: "row" }}>
+          <Tile label={tr("Lái hộ")} icon={<Icon name="steering" size={28} brand />} onPress={() => startSearch()} />
+          <Tile label={tr("Hẹn giờ")} icon={<Icon name="calendar" size={28} brand />} onPress={() => startSearch({ later: true })} />
+          <Tile label={tr("Đặt hộ")} icon={<Icon name="user-plus" size={28} brand />} onPress={() => startSearch({ forOther: true })} />
+          <Tile label={tr("Ưu đãi")} icon={<Icon name="ticket" size={28} brand />} onPress={() => router.push("/promotions")} />
         </View>
 
         {today.length ? (
@@ -206,7 +209,7 @@ export default function Home() {
           <Section title={tr("Đi lại chuyến cũ")}>
             {again.map((t, i) => (
               <PlaceRow key={t.id} icon="rotate-ccw" title={`${short(t.pickup_address)} → ${short(t.dropoff_address)}`} subtitle={`${formatTime(t.completed_at ?? t.requested_at)} · ${formatVnd(paidAmount(t))}`} onPress={() => rebook(t)} last={i === again.length - 1}
-                right={<View style={{ height: 32, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: color.border, justifyContent: "center" }}><Text style={{ fontFamily: font.semibold, fontSize: 13 }}>{tr("Đặt lại")}</Text></View>} />
+                right={<View style={{ height: 32, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: color.border, justifyContent: "center" }}><Text style={{ fontFamily: font.semibold, fontSize: 13, color: color.text }}>{tr("Đặt lại")}</Text></View>} />
             ))}
           </Section>
         ) : null}
@@ -221,14 +224,14 @@ export default function Home() {
             <Icon name="chevron-right" size={18} color={color.muted} />
           </Pressable>
         ) : (
-          <Pressable accessibilityRole="button" onPress={() => startSearch({ later: true })} style={{ backgroundColor: color.brand, borderRadius: 14, padding: 16, flexDirection: "row", alignItems: "center", gap: 14 }}>
-            <View style={{ flex: 1, gap: 6 }}>
-              <Text style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 22, color: color.onColor }}>{tr("Tiệc tối nay? Hẹn tài xế từ bây giờ")}</Text>
-              <Text style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: "#C9D6E6" }}>{tr("Tài xế tới đúng giờ bạn chọn. Huỷ miễn phí trước 30 phút.")}</Text>
-              <View style={{ alignSelf: "flex-start", marginTop: 4, height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: color.green, justifyContent: "center" }}><Text style={{ fontFamily: font.bold, fontSize: 13.5, color: color.onColor }}>{tr("Hẹn ngay")}</Text></View>
+          <BrandBanner onPress={() => startSearch({ later: true })} accessibilityLabel={tr("Tiệc tối nay? Hẹn tài xế từ bây giờ")}>
+            <Text style={{ fontFamily: font.bold, fontSize: 18, lineHeight: 23, letterSpacing: -0.3, color: "#FFFFFF" }}>{tr("Tiệc tối nay? Hẹn tài xế từ bây giờ")}</Text>
+            <Text style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: "rgba(255,255,255,0.78)" }}>{tr("Tài xế tới đúng giờ bạn chọn. Huỷ miễn phí trước 30 phút.")}</Text>
+            <View style={{ alignSelf: "flex-start", marginTop: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: "#FFFFFF", flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Icon name="calendar" size={15} color="#13386B" />
+              <Text style={{ fontFamily: font.semibold, fontSize: 13.5, color: "#13386B" }}>{tr("Hẹn ngay")}</Text>
             </View>
-            <Image source={LOGO.mark} style={{ width: 72, height: 72, opacity: 0.95 }} resizeMode="contain" />
-          </Pressable>
+          </BrandBanner>
         )}
 
         {promos.length ? (

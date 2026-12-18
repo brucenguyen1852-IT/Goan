@@ -275,6 +275,19 @@ async def create_trip(
         idempotency_key=payload.idempotency_key,
         scheduled_at=scheduled_at,
     )
+    v = payload.vehicle
+    if v is not None:
+        trip.vehicle_model, trip.vehicle_plate, trip.vehicle_gearbox = (
+            v.model.strip(),
+            v.plate.strip().upper(),
+            v.gearbox,
+        )
+    elif rider.vehicle_model:
+        trip.vehicle_model, trip.vehicle_plate, trip.vehicle_gearbox = (
+            rider.vehicle_model,
+            rider.vehicle_plate,
+            rider.vehicle_gearbox,
+        )
     if payload.passenger_phone and payload.passenger_phone != rider.phone:
         trip.passenger_name = payload.passenger_name
         trip.passenger_phone = payload.passenger_phone

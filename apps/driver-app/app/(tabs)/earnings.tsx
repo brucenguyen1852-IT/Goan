@@ -123,7 +123,7 @@ export default function Earnings() {
             <Text style={{ color: color.onColor, fontFamily: font.bold, fontSize: 40, letterSpacing: -1 }}>{formatVnd(wallet?.available_balance)}</Text>
             <Text style={{ color: "#BDBDBD", fontFamily: font.regular, fontSize: 14.5 }}>{tr("Đang chờ 24 giờ:")} {formatVnd(wallet?.pending_balance)}</Text>
             <Pressable accessibilityRole="button" disabled={Number(wallet?.available_balance ?? 0) <= 0} onPress={() => { setAmount(String(Math.floor(Number(wallet?.available_balance ?? 0)))); setOpen(true); }} style={{ marginTop: 8, minHeight: 52, borderRadius: 8, backgroundColor: color.paper, alignItems: "center", justifyContent: "center", opacity: Number(wallet?.available_balance ?? 0) > 0 ? 1 : 0.5 }}>
-              <Text style={{ fontFamily: font.semibold, fontSize: 17 }}>{tr("Rút tiền")}</Text>
+              <Text style={{ fontFamily: font.semibold, fontSize: 17, color: color.text }}>{tr("Rút tiền")}</Text>
             </Pressable>
           </>
         )}
