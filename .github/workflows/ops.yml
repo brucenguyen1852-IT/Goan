@@ -1,0 +1,43 @@
+# Xem nhật ký máy chủ khi cần điều tra lỗi (bấm tay trong tab Actions). Chỉ đọc, không thay đổi gì.
+name: Ops
+
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: "Dịch vụ"
+        type: choice
+        options: [api, worker, beat, caddy]
+        default: api
+      lines:
+        description: "Số dòng cuối"
+        default: "300"
+
+jobs:
+  logs:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Khoá SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          python3 - <<'PY'
+          import os, re
+          k = os.environ["VPS_SSH_KEY"].replace("\r", "").strip()
+          m = re.match(r"(-----BEGIN [A-Z ]+-----)\s*(.*?)\s*(-----END [A-Z ]+-----)", k, re.S)
+          body = re.sub(r"\s+", "", m.group(2))
+          lines = [body[i:i + 70] for i in range(0, len(body), 70)]
+          path = os.path.expanduser("~/.ssh/id_deploy")
+          open(path, "w").write(m.group(1) + "\n" + "\n".join(lines) + "\n" + m.group(3) + "\n")
+          os.chmod(path, 0o600)
+          PY
+          ssh-keyscan -T 15 "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+      - name: Nhật ký
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/id_deploy "root@$VPS_HOST" \
+            "cd /opt/goan/deploy && docker compose -f docker-compose.prod.yml logs --no-color --tail ${{ inputs.lines }} ${{ inputs.service }}"
