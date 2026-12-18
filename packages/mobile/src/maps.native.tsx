@@ -142,7 +142,7 @@ export function Polyline(props: { coordinates: LatLng[]; strokeColor?: string; s
         id={`ll${id}`}
         type="line"
         layout={{ "line-cap": "round", "line-join": "round" }}
-        paint={{ "line-color": props.strokeColor ?? "#27A243", "line-width": props.strokeWidth ?? 4 }}
+        paint={{ "line-color": props.strokeColor ?? "#1C8A44", "line-width": props.strokeWidth ?? 4 }}
       />
     </ML.GeoJSONSource>
   );

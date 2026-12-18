@@ -13,8 +13,8 @@ export type Scheme = "light" | "dark";
 
 const LIGHT = {
   ink: "#13386B", // navy GoAn — tiêu đề thương hiệu, điểm đón, thẻ thương hiệu
-  green: "#1F9D48", // xanh lá GoAn — nút hành động chính, tuyến đường, trạng thái bật
-  greenDeep: "#17803A", // xanh lá đậm cho chữ trên nền trắng (đủ tương phản)
+  green: "#1C8A44", // xanh lá GoAn (đậm, đúng màu con đường trong logo — không dùng xanh chói) — nút hành động chính, tuyến đường, trạng thái bật
+  greenDeep: "#16733A", // xanh lá đậm cho chữ trên nền trắng (đủ tương phản)
   navySoft: "#EBF0F7",
   greenSoft: "#EAF5ED",
   amberSoft: "#FBF2E2",
@@ -42,9 +42,9 @@ const LIGHT = {
 
 /** Tối: nền gần đen hơi xanh, bề mặt nâng nhẹ; navy GoAn sáng lên để còn đọc được trên nền tối. */
 const DARK: typeof LIGHT = {
-  ink: "#7FB0EE",
-  green: "#2EAB55",
-  greenDeep: "#5BD07E",
+  ink: "#9DB6D8",
+  green: "#25864A",
+  greenDeep: "#7FB894",
   navySoft: "#172437",
   greenSoft: "#132A1C",
   amberSoft: "#30240F",
@@ -59,7 +59,7 @@ const DARK: typeof LIGHT = {
   muted: "#99A2AD",
   disabled: "#5D646E",
   danger: "#FF6B60",
-  positive: "#5BD07E",
+  positive: "#7FB894",
   warning: "#EBA445",
   water: "#1E3347",
   map: "#1A1C20",

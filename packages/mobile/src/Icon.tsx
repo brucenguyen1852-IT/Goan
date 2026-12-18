@@ -65,7 +65,7 @@ const GLYPHS = {
 export type IconName = keyof typeof GLYPHS;
 export const ICON_NAMES = Object.keys(GLYPHS) as IconName[];
 // Trên nền tối, navy của logo chìm mất: dùng cặp màu sáng hơn cùng sắc độ.
-const STOPS = { light: ["#14386A", "#2DA845"], dark: ["#8DB8F2", "#5BD07E"] } as const;
+const STOPS = { light: ["#14386A", "#1F8B45"], dark: ["#A7BCD8", "#7FB894"] } as const;
 
 export function Icon({ name, size = 22, color, brand, style }: {
   name: IconName; size?: number; color?: string; brand?: boolean; style?: object;

@@ -14,8 +14,8 @@ export default function Welcome() {
           {tr("Đã uống thì để tài xế GoAn lái xe đưa bạn về.")}
         </Text>
         <Link href="/(auth)/phone" asChild>
-          <Pressable accessibilityRole="button" style={{ minHeight: 56, borderRadius: 10, backgroundColor: color.ink, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 18, color: color.onInk }}>{tr("Tiếp tục bằng số điện thoại")}</Text>
+          <Pressable accessibilityRole="button" style={{ minHeight: 56, borderRadius: 14, backgroundColor: color.green, alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ fontFamily: font.semibold, fontSize: 18, color: color.onColor }}>{tr("Tiếp tục bằng số điện thoại")}</Text>
           </Pressable>
         </Link>
         <Text style={{ color: color.muted, fontFamily: font.regular, fontSize: 13.5, textAlign: "center" }}>

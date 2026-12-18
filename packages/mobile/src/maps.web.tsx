@@ -86,7 +86,7 @@ export function Polyline(props: { coordinates: LatLng[]; strokeColor?: string; s
   const c = useContext(Ctx);
   useEffect(() => {
     if (!c || props.coordinates.length < 2) return;
-    const line = c.L.polyline(props.coordinates.map(ll), { color: props.strokeColor ?? "#27A243", weight: props.strokeWidth ?? 4 }).addTo(c.map);
+    const line = c.L.polyline(props.coordinates.map(ll), { color: props.strokeColor ?? "#1C8A44", weight: props.strokeWidth ?? 4 }).addTo(c.map);
     c.map.fitBounds(line.getBounds(), { padding: [40, 40] });
     return () => line.remove();
   }, [c, JSON.stringify(props.coordinates)]);
@@ -97,7 +97,7 @@ export function Circle(props: { center: LatLng; radius: number; fillColor?: stri
   const c = useContext(Ctx);
   useEffect(() => {
     if (!c) return;
-    const circle = c.L.circle(ll(props.center), { radius: props.radius, color: "#1B8A3E", weight: 1, opacity: 0.5, fillColor: "#27A243", fillOpacity: 0.12 }).addTo(c.map);
+    const circle = c.L.circle(ll(props.center), { radius: props.radius, color: "#1B8A3E", weight: 1, opacity: 0.5, fillColor: "#1C8A44", fillOpacity: 0.12 }).addTo(c.map);
     return () => circle.remove();
   }, [c, props.center.latitude, props.center.longitude, props.radius]);
   return null;

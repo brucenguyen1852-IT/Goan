@@ -166,7 +166,7 @@ export default function Home() {
           <Appear>
             <BrandBanner road={false} onPress={() => router.push(`/trip/${active.id}`)} style={{ minHeight: 0, paddingVertical: 14 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#5BD07E" }} />
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#8FC6A2" }} />
                 <Text style={{ flex: 1, fontFamily: font.semibold, fontSize: 15, color: "#FFFFFF" }}>{tr("Chuyến đang diễn ra · chạm để mở")}</Text>
                 <Icon name="chevron-right" size={18} color="#FFFFFF" />
               </View>

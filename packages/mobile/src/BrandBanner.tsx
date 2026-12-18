@@ -18,11 +18,11 @@ export function BrandBanner({ children, onPress, style, road = true, accessibili
         <Defs>
           <LinearGradient id={`b${id}`} x1="0" y1="0" x2="360" y2="140" gradientUnits="userSpaceOnUse">
             <Stop offset="0.45" stopColor="#13386B" />
-            <Stop offset="1" stopColor="#176B43" />
+            <Stop offset="1" stopColor="#1A5A3F" />
           </LinearGradient>
           <LinearGradient id={`r${id}`} x1="300" y1="0" x2="300" y2="140" gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor="#2DA845" stopOpacity="0.15" />
-            <Stop offset="1" stopColor="#2DA845" stopOpacity="0.9" />
+            <Stop offset="0" stopColor="#1F8B45" stopOpacity="0.12" />
+            <Stop offset="1" stopColor="#1F8B45" stopOpacity="0.75" />
           </LinearGradient>
         </Defs>
         <Rect width="360" height="140" fill={`url(#b${id})`} />
