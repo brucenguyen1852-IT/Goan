@@ -49,7 +49,9 @@ jobs:
           k = os.environ["VPS_SSH_KEY"].replace("\r", "").strip()
           m = re.match(r"(-----BEGIN [A-Z ]+-----)\s*(.*?)\s*(-----END [A-Z ]+-----)", k, re.S)
           if not m:
-              raise SystemExit("VPS_SSH_KEY không phải khoá riêng (thiếu dòng BEGIN/END)")
+              # Chỉ in phần đầu ngắn để biết dán nhầm gì (khoá công khai "ssh-…", đường dẫn…), không in khoá.
+              head = k[:8].replace("-", "") if k.startswith("ssh-") or k.startswith("/") or k.startswith("~") else ("rỗng" if not k else "khác")
+              raise SystemExit(f"VPS_SSH_KEY không phải khoá riêng (thiếu dòng BEGIN/END). Dài {len(k)} ký tự, {k.count(chr(10)) + 1} dòng, đầu: {head}")
           body = re.sub(r"\s+", "", m.group(2))
           lines = [body[i:i + 70] for i in range(0, len(body), 70)]
           path = os.path.expanduser("~/.ssh/id_deploy")
