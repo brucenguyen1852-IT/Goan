@@ -31,15 +31,60 @@ EXEMPT_PATHS = {"/health", "/ready", "/docs", "/openapi.json", "/redoc", "/docs/
 STRICT_RULES: tuple[tuple[str, int, int], ...] = (
     ("/api/v1/auth/request-otp", 60, 300),  # chặn quét hàng loạt từ một IP
     ("/api/v1/auth/verify-otp", 60, 300),  # dò mã OTP còn bị chặn bởi OTP_MAX_ATTEMPTS
-    ("/api/v1/trips", 20, 60),  # chặn spam tạo chuyến
 )
+# Chỉ áp cho lệnh TẠO chuyến (POST đúng đường dẫn), không áp cho GPS ping hay theo dõi chuyến —
+# app gọi các đường đó vài giây một lần.
+TRIP_CREATE_RULE: tuple[str, int, int] = ("/api/v1/trips", 20, 60)
 
 
-def _resolve_rule(path: str) -> tuple[str, int, int]:
+_AUDIENCE_SEGMENTS = ("public", "rider", "driver", "ops")
+
+
+def _canonical_path(path: str) -> str:
+    """`/api/v1/public/auth/verify-otp` -> `/api/v1/auth/verify-otp`.
+
+    API theo đối tượng (rider/driver/ops/public) là bản sao của API cũ. Không quy về một dạng
+    thì hạn mức chặt cho OTP và đặt chuyến chỉ áp lên đường dẫn cũ — kẻ dò OTP chỉ cần gọi
+    đường dẫn mới là thoát hạn mức.
+    """
+    base = settings.API_V1_PREFIX + "/"
+    if path.startswith(base):
+        rest = path[len(base) :]
+        head, _, tail = rest.partition("/")
+        if head in _AUDIENCE_SEGMENTS and tail:
+            return base + tail
+    return path
+
+
+def _resolve_rule(path: str, method: str = "GET") -> tuple[str, int, int]:
+    path = _canonical_path(path).rstrip("/")
+    if method == "POST" and path == TRIP_CREATE_RULE[0]:
+        return TRIP_CREATE_RULE
     for prefix, limit, window in STRICT_RULES:
         if path.startswith(prefix):
             return prefix, limit, window
     return "default", settings.RATE_LIMIT_PER_MINUTE, 60
+
+
+def _identity(request: Request) -> str:
+    """Ai đang gọi: người dùng (theo token đã KÝ HỢP LỆ) hoặc địa chỉ IP.
+
+    Trước đây lấy 16 ký tự cuối của header Authorization làm danh tính — gửi một chuỗi ngẫu
+    nhiên khác mỗi lần là có xô hạn mức mới, tức không bị giới hạn. Token không hợp lệ thì
+    tính theo IP.
+    """
+    client_ip = request.client.host if request.client else "unknown"
+    auth = request.headers.get("authorization", "")
+    if auth.lower().startswith("bearer "):
+        try:
+            from app.core.security import decode_token
+
+            sub = decode_token(auth[7:].strip()).get("sub")
+            if sub:
+                return f"u:{sub}"
+        except Exception:
+            pass
+    return f"ip:{client_ip}"
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
@@ -47,10 +92,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if request.scope["type"] != "http" or request.url.path in EXEMPT_PATHS:
             return await call_next(request)
 
-        bucket, limit, window = _resolve_rule(request.url.path)
-        client_ip = request.client.host if request.client else "unknown"
-        auth = request.headers.get("authorization", "")
-        identity = f"{client_ip}:{auth[-16:]}" if auth else client_ip
+        bucket, limit, window = _resolve_rule(request.url.path, request.method)
+        identity = _identity(request)
         key = RATE_LIMIT_KEY.format(scope=f"{bucket}:{identity}")
 
         now = time.time()

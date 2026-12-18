@@ -41,6 +41,8 @@ async def verify_otp(
         full_name=payload.full_name,
         role=payload.role,
         license_number=payload.license_number,
+        email=payload.email,
+        accept_terms=payload.accept_terms,
     )
     return tokens
 

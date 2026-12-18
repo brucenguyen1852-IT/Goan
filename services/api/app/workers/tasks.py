@@ -141,3 +141,20 @@ def anonymize_expired_chat() -> int:
         return await chat_service.anonymize_expired_conversations(db)
 
     return _run(run)
+
+
+@celery_app.task(name="app.workers.tasks.dispatch_scheduled_trips")
+def dispatch_scheduled_trips() -> int:
+    """Chuyến hẹn giờ tới lúc thì bắt đầu tìm tài xế."""
+    from app.domains.trips import service as trips_service
+    from app.redis_client import close_redis, get_redis
+
+    async def job(db):
+        try:
+            return await trips_service.dispatch_due_scheduled(db, get_redis())
+        finally:
+            # Mỗi lần chạy là một event loop mới: trả kết nối về để lần sau không dùng lại
+            # kết nối gắn với loop đã đóng.
+            await close_redis()
+
+    return _run(job)

@@ -1,19 +1,25 @@
-import { InterTight_400Regular, InterTight_500Medium, InterTight_600SemiBold, InterTight_700Bold, useFonts } from "@expo-google-fonts/inter-tight";
-import { Stack, useRouter, useSegments } from "expo-router";
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, useFonts } from "@expo-google-fonts/inter";
+import { Stack, usePathname, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { useSession } from "@goan/mobile";
+import { useSession, color, statusBarStyle, useDisplayKey, LogoIntro } from "@goan/mobile";
 import { useRider } from "@/store";
+import { usePushRegistration } from "@/push";
 
 SplashScreen.preventAutoHideAsync();
+
+/** Màn chính, nơi dựng lại giao diện (đổi sáng/tối, ngôn ngữ) không làm mất việc đang dở. */
+const SAFE_ROUTE = /^\/(|trips|support|account|earnings|welcome|phone|otp|onboarding)$/;
+
 
 /** Cổng đăng nhập: chưa có phiên thì luôn ở nhóm (auth), có phiên thì không quay lại đó. */
 function useAuthGate(ready: boolean) {
   const signedIn = useSession((s) => !!s.accessToken);
   const segments = useSegments();
   const router = useRouter();
+  usePushRegistration(signedIn && ready);
   useEffect(() => {
     if (!ready) return;
     const inAuth = segments[0] === "(auth)";
@@ -23,7 +29,7 @@ function useAuthGate(ready: boolean) {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({ InterTight_400Regular, InterTight_500Medium, InterTight_600SemiBold, InterTight_700Bold });
+  const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   const sessionReady = useSession((s) => s.ready);
   const localLoaded = useRider((s) => s.loaded);
   useEffect(() => {
@@ -35,13 +41,15 @@ export default function RootLayout() {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
   useAuthGate(ready);
+  const displayKey = useDisplayKey(SAFE_ROUTE.test(usePathname()));
   if (!ready) return null;
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#fff" } }}>
+      <StatusBar style={statusBarStyle()} />
+      <Stack key={displayKey} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.paper } }}>
         <Stack.Screen name="scan/[id]" options={{ presentation: "fullScreenModal" }} />
       </Stack>
+      <LogoIntro />
     </SafeAreaProvider>
   );
 }

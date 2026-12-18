@@ -1,25 +1,28 @@
 import { Link } from "expo-router";
-import { Pressable, Text, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { color, font } from "@goan/mobile";
+import { LOGO, color, font, tr, scheme } from "@goan/mobile";
 
 export default function Welcome() {
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: color.ink, padding: 24, justifyContent: "space-between" }}>
-      <View style={{ marginTop: 48, gap: 22 }}>
-        <Text style={{ color: color.paper, fontFamily: font.bold, fontSize: 64, letterSpacing: -2.5 }}>GoAn{"\n"}Driver</Text>
-        <Text style={{ color: color.paper, fontFamily: font.semibold, fontSize: 24, lineHeight: 30, maxWidth: 310 }}>
-          Lái hộ gần nhà, nhận tiền rõ ràng từng chuyến.
-        </Text>
+    <SafeAreaView style={{ flex: 1, backgroundColor: color.paper, padding: 24, justifyContent: "space-between" }}>
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 28 }}>
+        <View style={scheme() === "dark" ? { backgroundColor: "#FFFFFF", borderRadius: 28, padding: 14 } : null}><Image source={LOGO.full} accessibilityLabel={tr("GoAn — Lái hộ an toàn, về nhà an tâm")} resizeMode="contain" style={{ width: 260, height: 274 }} /></View>
+        <View style={{ backgroundColor: color.greenSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
+          <Text style={{ color: color.greenDeep, fontFamily: font.semibold, fontSize: 15 }}>{tr("Ứng dụng dành cho tài xế")}</Text>
+        </View>
       </View>
       <View style={{ gap: 14 }}>
+        <Text style={{ color: color.ink, fontFamily: font.semibold, fontSize: 20, lineHeight: 27, textAlign: "center", marginBottom: 6 }}>
+          {tr("Lái hộ gần nhà, nhận tiền rõ ràng từng chuyến.")}
+        </Text>
         <Link href="/(auth)/phone" asChild>
-          <Pressable accessibilityRole="button" style={{ minHeight: 56, borderRadius: 8, backgroundColor: color.paper, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 18 }}>Tiếp tục bằng số điện thoại</Text>
+          <Pressable accessibilityRole="button" style={{ minHeight: 56, borderRadius: 10, backgroundColor: color.ink, alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ fontFamily: font.semibold, fontSize: 18, color: color.onInk }}>{tr("Tiếp tục bằng số điện thoại")}</Text>
           </Pressable>
         </Link>
-        <Text style={{ color: "#A6A6A6", fontFamily: font.regular, fontSize: 13.5 }}>
-          Khi tiếp tục, bạn đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư của GoAn.
+        <Text style={{ color: color.muted, fontFamily: font.regular, fontSize: 13.5, textAlign: "center" }}>
+          {tr("Khi tiếp tục, bạn đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư của GoAn.")}
         </Text>
       </View>
     </SafeAreaView>

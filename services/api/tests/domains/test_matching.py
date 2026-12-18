@@ -110,6 +110,9 @@ async def test_chi_mot_tai_xe_thang_khi_cung_nhan(db, fake_redis):
     d1, _ = await create_driver(db, phone="0900000021")
     d2, _ = await create_driver(db, phone="0900000022")
     trip = await create_trip(db, rider, status=TripStatus.MATCHING)
+    from app.redis_client import TRIP_OFFER_KEY
+
+    await fake_redis.sadd(TRIP_OFFER_KEY.format(trip_id=trip.id), str(d1.id), str(d2.id))
 
     await matching.accept_offer(db, fake_redis, trip, d1.id)
 
@@ -132,6 +135,16 @@ async def test_tai_xe_ngoai_danh_sach_moi_khong_nhan_duoc(db, fake_redis):
 
     with pytest.raises(PermissionDeniedError):
         await matching.accept_offer(db, fake_redis, trip, outsider.id)
+
+
+@pytest.mark.security
+async def test_loi_moi_het_han_thi_khong_ai_nhan_duoc(db, fake_redis):
+    """Fail closed: danh sách mời đã hết hạn/không tồn tại thì KHÔNG mở cửa cho mọi tài xế."""
+    rider = await create_rider(db)
+    driver, _ = await create_driver(db, phone="0900000033")
+    trip = await create_trip(db, rider, status=TripStatus.MATCHING)
+    with pytest.raises(PermissionDeniedError):
+        await matching.accept_offer(db, fake_redis, trip, driver.id)
 
 
 async def test_qua_han_khong_ai_nhan_thi_bao_khong_co_tai_xe(db, fake_redis):

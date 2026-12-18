@@ -1,64 +1,71 @@
-import { Feather } from "@expo/vector-icons";
-import * as Location from "expo-location";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
-import { Empty, Field, H1, Row, Screen, formatKm, haversineKm, type } from "@goan/mobile";
+import { CITY_CENTER, DEMO, DEMO_START, Empty, Field, H1, Note, Row, Screen, formatKm, haversineKm, searchPlaces, type, tr, Icon } from "@goan/mobile";
 import { useRider, type Place } from "@/store";
 
-/**
- * Tìm điểm đến bằng geocoder của hệ điều hành (expo-location). Khi có Goong/Mapbox Places
- * thì thay `geocode()` — phần còn lại giữ nguyên.
- */
-async function geocode(q: string): Promise<Place[]> {
-  const hits = await Location.geocodeAsync(`${q}, Việt Nam`);
-  const out: Place[] = [];
-  for (const h of hits.slice(0, 5)) {
-    const [a] = await Location.reverseGeocodeAsync({ latitude: h.latitude, longitude: h.longitude }).catch(() => []);
-    out.push({ lat: h.latitude, lng: h.longitude, name: a?.name || q, address: a ? [a.street, a.district, a.city].filter(Boolean).join(", ") : q });
-  }
-  return out;
-}
-
+/** Tìm địa chỉ thật (OpenStreetMap). `?k=pickup` đổi điểm đón, `?k=home|work` lưu địa chỉ Nhà/Công ty, mặc định chọn điểm đến. */
 export default function Search() {
   const router = useRouter();
-  const { pickup, recent, home, setDraft, rememberDropoff } = useRider();
+  const { k } = useLocalSearchParams<{ k?: string }>();
+  const forPickup = k === "pickup";
+  const saving = k === "home" || k === "work" || k === "other" ? k : null;
+  const { pickup, recent, home, work, favorites, setDraft, rememberDropoff, savePlace } = useRider();
+  // Gốc để ưu tiên kết quả gần và tính khoảng cách: điểm đón, hoặc trung tâm vùng phục vụ.
+  const origin = pickup ?? (DEMO ? DEMO_START : CITY_CENTER);
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Place[]>([]);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (q.trim().length < 3) return setResults([]);
+    if (q.trim().length < 3) {
+      setResults([]);
+      return;
+    }
     const t = setTimeout(async () => {
       setBusy(true);
+      setError(null);
       try {
-        setResults(await geocode(q.trim()));
-      } catch {
-        setResults([]);
+        setResults(await searchPlaces(q.trim(), origin));
+      } catch (e) {
+        setError((e as Error).message);
       } finally {
         setBusy(false);
       }
-    }, 400);
+    }, 450);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, origin.lat, origin.lng]);
 
-  const list = q.trim().length >= 3 ? results : [home, ...recent].filter((p): p is Place => !!p);
+  const list = q.trim().length >= 3 ? results : (saving ? recent : [home, work, ...favorites, ...recent]).filter((p): p is Place => !!p);
 
   async function pick(p: Place) {
+    if (saving) {
+      await savePlace(saving, p);
+      router.canGoBack() ? router.back() : router.replace("/account");
+      return;
+    }
+    if (forPickup) {
+      setDraft({ pickup: p, partnerToken: null });
+      router.back();
+      return;
+    }
     setDraft({ dropoff: p });
     await rememberDropoff(p);
     router.replace("/quote");
   }
 
   return (
-    <Screen>
-      <H1>Về đâu?</H1>
-      <Field label="Tìm địa chỉ" placeholder="Số nhà, tên đường, toà nhà" value={q} onChangeText={setQ} autoFocus returnKeyType="search" />
+    <Screen back>
+      <H1>{saving === "home" ? tr("Địa chỉ nhà") : saving === "work" ? tr("Địa chỉ công ty") : saving === "other" ? tr("Thêm địa chỉ quen") : forPickup ? tr("Đón ở đâu?") : tr("Về đâu?")}</H1>
+      <Field label={tr("Tìm địa chỉ")} placeholder={tr("Số nhà, tên đường, quán, toà nhà")} value={q} onChangeText={setQ} autoFocus returnKeyType="search" />
+      {error ? <Note tone="danger">{error}</Note> : null}
       <View>
         {list.map((p, i) => (
-          <Row key={`${p.lat},${p.lng}`} title={p.name} subtitle={p.address} icon={<Feather name="map-pin" size={20} />} right={pickup ? <Text style={type.caption}>{formatKm(haversineKm(pickup, p))}</Text> : null} onPress={() => pick(p)} last={i === list.length - 1} />
+          <Row key={`${p.lat},${p.lng},${i}`} title={p.name} subtitle={p.address} icon={<Icon name="map-pin" size={20} />}
+            right={!forPickup && !saving ? <Text style={type.caption}>{formatKm(haversineKm(origin, p))}</Text> : null} onPress={() => pick(p)} last={i === list.length - 1} />
         ))}
-        {!list.length ? <Empty title={busy ? "Đang tìm…" : q.trim().length >= 3 ? "Không tìm thấy địa chỉ này. Thử ghi rõ quận hoặc thành phố." : "Gõ ít nhất 3 ký tự để tìm."} /> : null}
+        {!list.length ? <Empty title={busy ? tr("Đang tìm…") : q.trim().length >= 3 ? tr("Không tìm thấy. Thử thêm tên quận hoặc thành phố.") : tr("Gõ ít nhất 3 ký tự, ví dụ: Landmark 81, Bùi Viện, 45 Lê Lợi.")} /> : null}
       </View>
     </Screen>
   );

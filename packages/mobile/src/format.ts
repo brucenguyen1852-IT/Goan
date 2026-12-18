@@ -1,3 +1,4 @@
+import { tr, lz } from "./i18n";
 /**
  * Định dạng hiển thị. Backend trả tiền dưới dạng CHUỖI Decimal (xem CLAUDE.md) — không ép về
  * number để tính toán ở client; chỉ đổi sang số tại đúng lúc in ra màn hình.
@@ -6,7 +7,9 @@ export function formatVnd(value: string | number | null | undefined): string {
   if (value === null || value === undefined || value === "") return "—";
   const n = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(n)) return "—";
-  return `${Math.round(n).toLocaleString("vi-VN")}đ`;
+  // Tự chèn dấu chấm hàng nghìn: không phụ thuộc Intl của từng máy (Hermes/Android cũ).
+  const r = Math.round(n);
+  return tr("{0}{1}đ", r < 0 ? "−" : "", String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, "."));
 }
 
 export function formatKm(km: string | number | null | undefined): string {
@@ -28,36 +31,48 @@ export function normalizePhone(input: string): string | null {
   return /^0\d{9}$/.test(d) ? d : null;
 }
 
+/**
+ * Máy chủ lưu giờ UTC; với SQLite chuỗi trả về không kèm múi giờ ("2026-12-12T17:56:00").
+ * Thiếu múi giờ thì hiểu là UTC, nếu không trình duyệt coi là giờ địa phương và lệch 7 tiếng.
+ */
+export function parseServerDate(iso: string): Date {
+  return new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`);
+}
+
 export function formatTime(iso: string | null | undefined): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  // Tự cộng 7 giờ thay vì dùng Intl timeZone: Hermes trên một số máy Android không hỗ trợ tuỳ chọn này.
+  const d = new Date(parseServerDate(iso).getTime() + 7 * 3600_000);
+  return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
 }
 
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return "";
-  const d = new Date(iso);
-  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+  // Giờ Việt Nam (UTC+7) cố định, không đổi theo múi giờ máy.
+  const d = new Date(parseServerDate(iso).getTime() + 7 * 3600_000);
+  return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-export const TIME_BAND_LABEL: Record<string, string> = {
-  normal: "Giờ thường 06–21h",
-  night: "Giờ đêm 21–06h",
-  peak: "Cao điểm",
-};
 
-export const TRIP_STATUS_LABEL: Record<string, string> = {
-  requested: "Vừa tạo",
-  matching: "Đang tìm tài xế",
-  matched: "Đã có tài xế",
-  driver_arriving: "Tài xế đang đến",
-  qr_verified: "Đã quét QR",
-  in_progress: "Đang chạy",
-  completed: "Hoàn tất",
-  rated: "Đã đánh giá",
-  cancelled_by_rider: "Khách huỷ",
-  cancelled_by_driver: "Tài xế huỷ",
-  no_driver_found: "Không có tài xế",
-};
+export const TIME_BAND_LABEL: Record<string, string> = lz(() => ({
+  normal: tr("Giờ thường 06–21h"),
+  night: tr("Giờ đêm 21–06h"),
+  peak: tr("Cao điểm"),
+}));
+
+export const TRIP_STATUS_LABEL: Record<string, string> = lz(() => ({
+  requested: tr("Vừa tạo"),
+  matching: tr("Đang tìm tài xế"),
+  matched: tr("Đã có tài xế"),
+  driver_arriving: tr("Tài xế đang đến"),
+  qr_verified: tr("Đã quét QR"),
+  in_progress: tr("Đang chạy"),
+  completed: tr("Hoàn tất"),
+  rated: tr("Đã đánh giá"),
+  cancelled_by_rider: tr("Khách huỷ"),
+  cancelled_by_driver: tr("Tài xế huỷ"),
+  no_driver_found: tr("Không có tài xế"),
+}));
 
 /** Khoảng cách đường chim bay (km) — chỉ dùng để hiển thị, KHÔNG dùng để tính cước. */
 export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -66,4 +81,10 @@ export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; l
   const dLng = r(b.lng - a.lng);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+/** Số tiền khách thực trả: cước gộp trừ khuyến mãi (phần giảm do nền tảng chịu). */
+export function paidAmount(t: { final_fare: string | null; estimated_fare?: string | null; discount_amount?: string }): number {
+  const gross = Number(t.final_fare ?? t.estimated_fare ?? 0);
+  return Math.max(0, gross - Number(t.discount_amount ?? 0));
 }

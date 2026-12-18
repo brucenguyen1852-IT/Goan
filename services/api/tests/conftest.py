@@ -43,6 +43,20 @@ def khong_day_viec_vao_broker(monkeypatch):
 
     settings = get_settings()
     monkeypatch.setattr(settings, "PUSH_ON_MESSAGE_ENABLED", False)
+    # Bắt ký hợp đồng trước khi online có test riêng (test_contracts); các test cũ về online
+    # không liên quan tới hợp đồng nên tắt yêu cầu này đi.
+    monkeypatch.setattr(settings, "DRIVER_CONTRACT_REQUIRED", False)
+    # Bắt có vị trí khi kết thúc chuyến có test riêng (test_anti_fraud); các test cũ về tiền
+    # gọi complete_trip không kèm toạ độ.
+    monkeypatch.setattr(settings, "TRIP_COMPLETE_REQUIRE_POSITION", False)
+    # Bộ test cũ viết cho luồng thu qua cổng thanh toán và tài xế đã duyệt sẵn. Luồng tiền mặt
+    # và bước duyệt có test riêng (test_cash_payment.py).
+    monkeypatch.setattr(settings, "PAYMENT_MODE", "in_app")
+    monkeypatch.setattr(settings, "DRIVER_APPROVAL_REQUIRED", False)
+    # Biên bản giao/nhận xe có test riêng (test_safety.py).
+    monkeypatch.setattr(settings, "HANDOVER_REQUIRED", False)
+    # Kích hoạt tài xế bằng mã có test riêng (test_onboarding.py).
+    monkeypatch.setattr(settings, "DRIVER_ACTIVATION_REQUIRED", False)
 
 
 @pytest.fixture

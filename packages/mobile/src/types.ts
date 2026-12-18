@@ -1,3 +1,4 @@
+import { tr, lz } from "./i18n";
 /**
  * Kiểu dữ liệu theo đúng schema trong packages/api-client/openapi.json.
  * Tiền và quãng đường là chuỗi Decimal — giữ nguyên kiểu string.
@@ -15,24 +16,38 @@ export interface OtpRequestResponse { phone: string; expires_in_sec: number; deb
 export interface FareBreakdown {
   base_fee: string; distance_fee: string; time_fee: string; pickup_surcharge: string;
   subtotal: string; final_fare: string; driver_payout: string; platform_commission: string;
-  insurance_fee: string; payment_gateway_fee: string;
+  insurance_fee: string; payment_gateway_fee: string; waiting_fee?: string;
 }
 export interface FareEstimate {
   time_band: "normal" | "night" | "peak"; distance_km: string; duration_minutes: number;
   breakdown: FareBreakdown;
+  route_polyline?: string | null;
 }
 
 export interface Trip {
   id: string; rider_id: string; driver_id: string | null; status: TripStatus;
   time_band: string; pickup_lat: number; pickup_lng: number; pickup_address: string | null;
   dropoff_lat: number | null; dropoff_lng: number | null; dropoff_address: string | null;
-  estimated_fare: string | null; final_fare: string | null; distance_km: string | null;
+  estimated_fare: string | null; final_fare: string | null; distance_km: string | null; route_polyline?: string | null; promo_code?: string | null; discount_amount?: string;
   duration_minutes: number | null; pickup_surcharge: string; driver_payout: string | null;
   cancellation_fee: string; qr_verified_at: string | null; driver_arrived_at: string | null;
   rated_at: string | null; requested_at: string | null; matched_at: string | null;
   started_at: string | null; completed_at: string | null; cancelled_at: string | null;
   cancellation_reason: string | null;
+  passenger_name?: string | null; passenger_phone?: string | null;
+  waiting_minutes?: number; waiting_fee?: string; scheduled_at?: string | null;
 }
+export type HandoverPhase = "pickup" | "dropoff";
+export interface Handover {
+  phase: HandoverPhase; photo_urls: string[]; odometer_km: number | null; fuel_level: string | null;
+  belongings: string | null; note: string | null; submitted_at: string;
+  rider_status: "pending" | "confirmed" | "disputed"; rider_note: string | null; rider_responded_at: string | null;
+}
+export const FUEL_LABEL: Record<string, string> = lz(() => ({ empty: tr("Gần hết"), "1/4": "1/4", "1/2": "1/2", "3/4": "3/4", full: tr("Đầy") }));
+/** Phí chờ: miễn phí 10 phút đầu, sau đó 2.000đ/phút (khớp cấu hình máy chủ). */
+export const WAIT_FREE_MINUTES = 10;
+export const WAIT_FEE_PER_MINUTE = 2000;
+export interface SosResult { alert_id: string; status: string; share_url: string | null; emergency_notified: boolean }
 export interface TripCreateResponse { trip: Trip; estimate: FareBreakdown }
 export interface TripEvent { id: string; event_type: string; actor_type: string; created_at: string; payload?: Record<string, unknown> | null }
 export interface CompleteTripResponse {
@@ -41,6 +56,7 @@ export interface CompleteTripResponse {
 }
 
 export interface User {
+  email?: string | null; terms_accepted?: boolean;
   id: string; phone: string; full_name: string; role: "rider" | "driver" | "admin";
   status: "active" | "suspended" | "banned"; national_id_verified: boolean;
   national_id_masked?: string | null; avatar_url?: string | null;
@@ -48,13 +64,14 @@ export interface User {
 export interface DriverProfile {
   id: string; user_id: string; license_number: string; license_years_experience: number | null;
   online_status: "offline" | "online" | "on_trip"; escrow_balance: string; escrow_target: string;
-  escrow_status: "accumulating" | "fulfilled"; rating_avg: string; total_trips: number; fraud_strikes: number;
+  escrow_status: "accumulating" | "fulfilled"; rating_avg: string; total_trips: number; fraud_strikes: number; approval_status?: string;
 }
+export interface EkycResult { national_id_verified: boolean; national_id_masked: string | null }
 export interface GoOnlineResponse { online_status: string; qr_token: string }
 export interface SelfieCheckResult { passed: boolean; match_score: number; account_status: string }
 export interface Wallet { driver_id: string; available_balance: string; pending_balance: string; updated_at: string }
 export interface WalletTransaction {
-  id: string; trip_id: string | null; type: "trip_payout" | "escrow_hold" | "payout_withdrawal";
+  id: string; trip_id: string | null; type: "trip_payout" | "escrow_hold" | "payout_withdrawal" | "incentive" | "cash_collected" | "debt_settlement";
   amount: string; available_at: string | null; released: boolean; created_at: string;
 }
 export interface EscrowSummary {
@@ -79,3 +96,33 @@ export interface Ticket {
   status: string; trip_id: string | null; conversation_id: string | null; created_at: string;
 }
 export interface PartnerQrInfo { partner_id: string; name: string; address: string | null; pickup: Coordinate | null; type: string }
+
+// --- Hợp đồng, thưởng, vi phạm (tài xế) ---
+export interface Contract {
+  version: string; title: string; sections: { heading: string; body: string }[];
+  content_sha256: string; signed: boolean; signed_at: string | null; signer_name: string | null;
+}
+export interface IncentiveProgram {
+  code: string; title: string; description: string; period: "day" | "week"; period_key: string; ends_at: string;
+  target_trips: number; trips: number; min_rating: number | null; rating: number | null; reward: string;
+  achieved: boolean; awarded: boolean;
+}
+export interface Incentives {
+  programs: IncentiveProgram[];
+  history: { program_code: string; title: string; period_key: string; amount: string; created_at: string }[];
+}
+export interface Violation {
+  id: string; trip_id: string | null; type: string; title: string; severity: string; severity_label: string;
+  penalty_amount: string; created_at: string; appeal_status: string | null; appeal_ticket_code: string | null;
+}
+export interface Violations { strikes: number; lock_threshold: number; items: Violation[] }
+
+// --- Ưu đãi (khách) ---
+export interface Promotion {
+  code: string; kind: "public" | "referral" | "reward"; title: string; description: string | null;
+  percent_off: number | null; amount_off: string | null; max_discount: string | null; min_fare: string;
+  ends_at: string | null; first_trip_only: boolean; usable: boolean; reason: string | null;
+  starts_at?: string | null; featured?: boolean; remaining?: number | null;
+}
+export interface PromotionCheck { promotion: Promotion; discount: string; fare_after: string }
+export interface Referral { code: string; friend_discount: string; reward: string; reward_valid_days: number; friends_rewarded: number }

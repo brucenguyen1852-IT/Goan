@@ -118,6 +118,8 @@ class Settings(BaseSettings):
     )  # trợ cấp vùng mới, lấy từ ngân sách marketing
 
     # --- Chống gian lận (SPEC 7) ---
+    MAPS_PROVIDER: str = "haversine"  # "osrm" = đường bộ thật qua OSRM
+    OSRM_URL: str = "https://router.project-osrm.org"
     ROUTE_DEVIATION_FACTOR: Decimal = Decimal("1.5")
     ROUTE_DEVIATION_PENALTY_MULTIPLIER: Decimal = Decimal("2")
     FRAUD_STRIKE_LOCK_THRESHOLD: int = 3
@@ -129,7 +131,133 @@ class Settings(BaseSettings):
     CANCELLATION_GRACE_MINUTES: int = 5
     CANCELLATION_FEE: Decimal = Decimal("20000")
     WALLET_HOLD_HOURS: int = 24  # pending_balance -> available_balance
+
+    # --- Hợp đồng hợp tác tài xế (ký điện tử trong app) ---
+    DRIVER_CONTRACT_REQUIRED: bool = True  # chưa ký phiên bản hiện hành thì không bật nhận chuyến
+    DRIVER_CONTRACT_VERSION: str = "2026.12"
+
+    # --- Khuyến mãi & giới thiệu bạn (ngân sách marketing; tài xế KHÔNG bị trừ) ---
+    REFERRAL_FRIEND_DISCOUNT: Decimal = Decimal("30000")  # bạn mới: giảm chuyến đầu
+    REFERRAL_REWARD: Decimal = Decimal("30000")  # người giới thiệu: voucher sau khi bạn chạy xong
+    REFERRAL_REWARD_VALID_DAYS: int = 90
     TRIP_COMPLETE_RADIUS_M: int = 300  # tài xế phải ở gần điểm đến khi bấm kết thúc
+
+    # --- Duyệt tài xế ---
+    # Tài xế phải được nhân sự duyệt hồ sơ trên Console thì mới bật nhận chuyến. eKYC hiện là
+    # bản giả lập nên bước duyệt bằng người là lớp kiểm tra thật duy nhất.
+    DRIVER_APPROVAL_REQUIRED: bool = True
+
+    # --- Thanh toán ---
+    # cash_to_driver: khách trả thẳng cho tài xế (tiền mặt/chuyển khoản). Tài xế giữ tiền cước,
+    # GoAn ghi phần của nền tảng thành công nợ trên ví tài xế và thu lại khi tài xế nộp tiền.
+    # in_app: thu qua cổng thanh toán (chưa tích hợp — chỉ dùng khi có VNPay).
+    PAYMENT_MODE: str = "cash_to_driver"
+    # Nợ hoa hồng quá mức này thì tài xế phải nộp tiền rồi mới bật nhận chuyến được.
+    DRIVER_CASH_DEBT_LIMIT: Decimal = Decimal("500000")
+
+    # --- Thông báo đẩy ---
+    PUSH_PROVIDER: str = "mock"  # mock | expo
+    EXPO_PUSH_ACCESS_TOKEN: str = ""
+    # Khoá tài khoản dịch vụ Firebase (JSON mã hoá base64) để gửi thẳng qua FCM tới app Android.
+    FCM_SERVICE_ACCOUNT_B64: str = ""  # tuỳ chọn: bật "enhanced security" trên expo.dev thì điền
+
+    # --- SMS OTP (xem app/integrations/sms.py) ---
+    SMS_PROVIDER: str = "log"  # log | esms
+    SMS_API_KEY: str = ""
+    SMS_SECRET_KEY: str = ""
+    SMS_BRANDNAME: str = ""
+    SMS_OTP_TEMPLATE: str = ""
+
+    # --- Link tải app hiển thị trong Console (trang Hệ thống) ---
+    APP_RIDER_ANDROID_URL: str = "https://expo.dev/artifacts/eas/YZKMgynYsPaWwbmgestIW5JOl22Rc2JXge-1xoj5vns.apk"
+    APP_DRIVER_ANDROID_URL: str = "https://expo.dev/artifacts/eas/qUe-SjUouGwPKBtNTwLwGD7cJmpJKyYOzPskPE-rSrk.apk"
+
+    # --- Địa chỉ công khai (link theo dõi chuyến gửi cho người nhà) ---
+    PUBLIC_BASE_URL: str = "http://103.167.88.194:8090"
+    # Link theo dõi còn xem được bao lâu sau khi chuyến kết thúc.
+    SHARE_LINK_GRACE_MINUTES: int = 30
+
+    # --- Biên bản giao/nhận xe ---
+    # Bắt tài xế lập biên bản nhận xe trước khi bắt đầu chuyến, và biên bản trả xe trước khi kết thúc.
+    HANDOVER_REQUIRED: bool = True
+    HANDOVER_MIN_PHOTOS: int = 4  # bốn góc xe
+    HANDOVER_MAX_PHOTOS: int = 10
+    HANDOVER_PHOTO_MAX_BYTES: int = 8 * 1024 * 1024
+    # Khách không phản hồi biên bản trả xe trong thời gian này thì coi như đồng ý.
+    HANDOVER_DISPUTE_WINDOW_HOURS: int = 24
+
+    # --- Phí chờ: tài xế đã tới điểm đón mà chuyến chưa bắt đầu ---
+    WAIT_FREE_MINUTES: int = 10
+    WAIT_FEE_PER_MINUTE: Decimal = Decimal("2000")
+    WAIT_MAX_BILLABLE_MINUTES: int = 60  # trần: tối đa 120.000đ phí chờ
+
+    # --- Đặt hộ người khác ---
+    PASSENGER_PIN_MAX_ATTEMPTS: int = 5
+
+    # --- Đặt trước, hẹn giờ ---
+    SCHEDULE_MIN_LEAD_MINUTES: int = 30  # hẹn sớm nhất sau 30 phút
+    SCHEDULE_MAX_DAYS: int = 7
+    SCHEDULE_DISPATCH_LEAD_MINUTES: int = 20  # bắt đầu tìm tài xế trước giờ hẹn
+    SCHEDULE_MAX_PER_RIDER: int = 3
+    SCHEDULE_FREE_CANCEL_MINUTES: int = 30  # huỷ miễn phí trước giờ hẹn
+
+    # --- Địa chỉ quen ---
+    SAVED_PLACES_MAX: int = 10
+
+    # --- Tài xế: chế độ về nhà ---
+    HOME_MODE_USES_PER_DAY: int = 2
+    HOME_MODE_RADII_KM: tuple[int, ...] = (2, 3, 5)
+
+    # --- Nộp công nợ bằng chuyển khoản VietQR ---
+    # Mã BIN ngân hàng (vd 970436 = Vietcombank), số tài khoản, tên chủ tài khoản. Trống = chưa bật.
+    BANK_BIN: str = ""
+    BANK_ACCOUNT_NO: str = ""
+    BANK_ACCOUNT_NAME: str = ""
+    # Khoá xác thực webhook báo tiền về (định dạng SePay: header "Authorization: Apikey <khoá>").
+    BANK_WEBHOOK_KEY: str = ""
+
+    # --- Kích hoạt tài xế: chỉ bằng mã GoAn cấp tận tay tại văn phòng ---
+    # Bật thì Console không "duyệt thẳng" được nữa; tài xế được nhận chuyến khi nhập đúng mã.
+    DRIVER_ACTIVATION_REQUIRED: bool = True
+    ACTIVATION_CODE_TTL_HOURS: int = 24
+    ACTIVATION_MAX_ATTEMPTS: int = 5
+    # Gọi video xác minh hồ sơ (Jitsi Meet; đổi sang máy chủ riêng thì sửa ở đây).
+    VIDEO_CALL_BASE_URL: str = "https://meet.jit.si"
+
+    # --- Chống gian lận (bảng ngưỡng; chỉnh ở đây, không rải trong code) ---
+    # GPS: tốc độ suy ra giữa hai điểm vượt ngưỡng này là "dịch chuyển tức thời" (fake GPS).
+    GPS_MAX_SPEED_KMH: float = 150.0
+    GPS_JUMP_MIN_M: int = 300  # nhảy ngắn hơn coi là nhiễu GPS, không xét tốc độ
+    GPS_SPOOF_FLAGS_FOR_INCIDENT: int = 3  # số lần nhảy bất thường trước khi lập hồ sơ
+    # Quét QR: tài xế phải đang ở gần điểm đón (chặn gửi mã QR cho người ở xa để tạo chuyến ma).
+    QR_REQUIRE_DRIVER_NEAR_PICKUP: bool = True
+    QR_PICKUP_RADIUS_M: int = 500
+    QR_RIDER_DRIVER_RADIUS_M: int = 300  # khi app khách gửi vị trí: khách và tài xế phải ở cạnh nhau
+    DRIVER_POSITION_MAX_AGE_SECONDS: int = 180
+    # Báo "đã tới": xa hơn ngưỡng này thì từ chối (để không ăn phí huỷ khi chưa tới).
+    ARRIVE_RADIUS_M: int = 500
+    # Kết thúc chuyến phải có vị trí (app gửi hoặc GPS ping gần nhất), không có thì từ chối.
+    TRIP_COMPLETE_REQUIRE_POSITION: bool = True
+    # Phụ thu đón xa chỉ trả khi GPS lúc đi đón cho thấy tài xế thật sự chạy ít nhất tỉ lệ này.
+    PICKUP_SURCHARGE_MIN_TRAVEL_RATIO: Decimal = Decimal("0.5")
+    # Tài xế huỷ nhiều chuyến đã nhận trong 24 giờ thì lập hồ sơ cảnh báo.
+    DRIVER_CANCEL_ABUSE_PER_DAY: int = 3
+    # Chuyến được tính cho thưởng: đủ dài, đủ lâu, và mỗi khách chỉ góp tối đa N chuyến/kỳ.
+    INCENTIVE_MIN_TRIP_KM: Decimal = Decimal("1.0")
+    INCENTIVE_MIN_TRIP_MINUTES: int = 5
+    INCENTIVE_MAX_TRIPS_PER_RIDER: int = 2
+    # Cùng một cặp khách–tài xế đi quá số chuyến này trong 24 giờ: nghi thông đồng.
+    COLLUSION_PAIR_TRIPS_PER_DAY: int = 3
+    # Giới thiệu bạn: chuyến của bạn mới phải là chuyến thật, và có trần thưởng mỗi tháng.
+    REFERRAL_MIN_TRIP_KM: Decimal = Decimal("1.0")
+    REFERRAL_MIN_TRIP_MINUTES: int = 5
+    REFERRAL_MAX_REWARDS_PER_MONTH: int = 20
+    # Một tài xế chở quá nhiều "khách mới dùng mã chuyến đầu" trong 24 giờ: nghi tạo tài khoản ảo.
+    FIRST_TRIP_PROMO_RIDERS_PER_DRIVER_DAY: int = 3
+    # Mỗi khách chỉ có một chuyến đang mở cùng lúc.
+    RIDER_MAX_ACTIVE_TRIPS: int = 1
+    # Tài xế bị nghi gian lận (có hồ sơ chưa xử lý) thì tạm giữ lệnh rút tiền.
+    WITHDRAW_BLOCK_ON_OPEN_INCIDENT: bool = True
 
     # --- Hardening ---
     RATE_LIMIT_PER_MINUTE: int = 120
@@ -165,3 +293,25 @@ def get_settings() -> Settings:
 
 
 settings = get_settings()
+
+_DEV_ENVS = {"dev", "local", "test", "ci"}
+_WEAK_SECRETS = {"change-me-in-production", "dev-only-32-bytes-key-change-me!", ""}
+
+
+def assert_production_safe(s: Settings) -> None:
+    """Chặn khởi động máy chủ thật với cấu hình dev.
+
+    DEBUG=True trả mã OTP thẳng trong response (ai cũng đăng nhập được mọi số điện thoại),
+    và JWT_SECRET mặc định cho phép tự ký token với bất kỳ vai trò nào, kể cả quản trị.
+    """
+    if s.ENV.lower() in _DEV_ENVS:
+        return
+    problems = []
+    if s.DEBUG:
+        problems.append("DEBUG phải là false")
+    if s.JWT_SECRET in _WEAK_SECRETS or len(s.JWT_SECRET) < 32:
+        problems.append("JWT_SECRET phải là chuỗi ngẫu nhiên >= 32 ký tự")
+    if s.NATIONAL_ID_ENCRYPTION_KEY in _WEAK_SECRETS:
+        problems.append("NATIONAL_ID_ENCRYPTION_KEY phải được đặt riêng")
+    if problems:
+        raise RuntimeError("Cấu hình không an toàn cho ENV=%s: %s" % (s.ENV, "; ".join(problems)))

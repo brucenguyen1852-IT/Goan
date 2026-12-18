@@ -28,9 +28,18 @@ export function LoginPage() {
 
   return (
     <div className="login">
+      <div className="login-side">
+        <img src="/wordmark-white.png" alt="GoAn" />
+        <div>
+          <h2>Bảng điều khiển vận hành dịch vụ lái hộ</h2>
+          <p>Theo dõi đội xe, xử lý phiếu hỗ trợ, duyệt hồ sơ tài xế và kiểm soát gian lận ở một nơi.</p>
+        </div>
+        <small>Chỉ dành cho nhân sự nội bộ GoAn. Mọi thao tác đều được ghi nhật ký kèm tên người thực hiện.</small>
+      </div>
+      <div className="login-form">
       <form className="login-box" onSubmit={submit}>
-        <h1>GoAn Console</h1>
-        <p className="muted">Chỉ dành cho nhân sự nội bộ. Mọi thao tác đều được ghi nhật ký.</p>
+        <h1>Đăng nhập</h1>
+        <p className="muted" style={{ margin: 0 }}>Dùng email công ty và mã từ ứng dụng xác thực.</p>
 
         <label>
           Email công ty
@@ -82,6 +91,7 @@ export function LoginPage() {
           nhập mã — mật khẩu thì lần nào cũng phải gõ.
         </p>
       </form>
+      </div>
     </div>
   );
 }

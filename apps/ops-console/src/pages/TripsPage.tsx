@@ -36,12 +36,41 @@ function vnd(value: string | null): string {
   return `${Number(value).toLocaleString("vi-VN")}đ`;
 }
 
+const TEN_TRANG_THAI: Record<string, string> = {
+  requested: "Mới đặt",
+  matching: "Đang tìm tài xế",
+  matched: "Đã có tài xế",
+  driver_arriving: "Tài xế đang tới",
+  qr_verified: "Đã quét mã",
+  in_progress: "Đang chở",
+  completed: "Hoàn thành",
+  rated: "Đã đánh giá",
+  cancelled_by_rider: "Khách huỷ",
+  cancelled_by_driver: "Tài xế huỷ",
+  no_driver_found: "Không có tài xế",
+};
+
+interface Handover {
+  phase: "pickup" | "dropoff";
+  photo_urls: string[];
+  odometer_km: number | null;
+  fuel_level: string | null;
+  belongings: string | null;
+  note: string | null;
+  submitted_at: string;
+  rider_status: string;
+  rider_note: string | null;
+}
+
+const RIDER_STATUS: Record<string, string> = { pending: "Khách chưa phản hồi", confirmed: "Khách đã xác nhận", disputed: "Khách khiếu nại" };
+
 export function TripsPage() {
   const [status, setStatus] = useState("");
   const [rows, setRows] = useState<OpsTrip[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [gps, setGps] = useState<{ tripId: string; points: GpsPoint[] } | null>(null);
+  const [handover, setHandover] = useState<{ tripId: string; items: Handover[] } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -81,6 +110,14 @@ export function TripsPage() {
     }
   }
 
+  async function showHandover(tripId: string) {
+    try {
+      setHandover({ tripId, items: await api.get<Handover[]>(`/ops/safety/trips/${tripId}/handover`) });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không tải được biên bản");
+    }
+  }
+
   return (
     <>
       <Card
@@ -107,7 +144,7 @@ export function TripsPage() {
                 <tr key={t.id}>
                   <td className="mono">{t.id.slice(0, 8)}</td>
                   <td>
-                    <Badge kind={TRANG_THAI_XAU.includes(t.status) ? "bad" : "ok"}>{t.status}</Badge>
+                    <Badge kind={TRANG_THAI_XAU.includes(t.status) ? "bad" : ["completed", "rated"].includes(t.status) ? "ok" : "warn"}>{TEN_TRANG_THAI[t.status] ?? t.status}</Badge>
                   </td>
                   <td>{t.distance_km ? `${t.distance_km} km` : "—"}</td>
                   <td>{vnd(t.final_fare ?? t.estimated_fare)}</td>
@@ -116,7 +153,8 @@ export function TripsPage() {
                     {t.requested_at ? new Date(t.requested_at).toLocaleString("vi-VN") : "—"}
                   </td>
                   <td>
-                    <Button onClick={() => void showGps(t.id)}>Lộ trình</Button>
+                    <Button onClick={() => void showGps(t.id)}>Lộ trình</Button>{" "}
+                    <Button onClick={() => void showHandover(t.id)}>Biên bản xe</Button>
                   </td>
                 </tr>
               ))}
@@ -125,6 +163,35 @@ export function TripsPage() {
           </>
         )}
       </Card>
+
+      {handover && (
+        <Card title={`Biên bản giao/nhận xe · chuyến ${handover.tripId.slice(0, 8)}`} action={<Button onClick={() => setHandover(null)}>Đóng</Button>}>
+          {handover.items.length === 0 ? (
+            <Empty>Chuyến này chưa có biên bản nào.</Empty>
+          ) : (
+            handover.items.map((h) => (
+              <div key={h.phase}>
+                <h3 style={{ fontSize: 14, margin: "4px 0" }}>
+                  {h.phase === "pickup" ? "Lúc nhận xe" : "Lúc trả xe"} · {new Date(h.submitted_at).toLocaleString("vi-VN")}{" "}
+                  <Badge kind={h.rider_status === "disputed" ? "bad" : h.rider_status === "confirmed" ? "ok" : "muted"}>{RIDER_STATUS[h.rider_status] ?? h.rider_status}</Badge>
+                </h3>
+                <div className="handover-photos">
+                  {h.photo_urls.map((u) => (
+                    <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="Ảnh xe" loading="lazy" /></a>
+                  ))}
+                </div>
+                <dl className="facts">
+                  <dt>Số km</dt><dd>{h.odometer_km?.toLocaleString("vi-VN") ?? "—"}</dd>
+                  <dt>Mức xăng</dt><dd>{h.fuel_level ?? "—"}</dd>
+                  <dt>Đồ trong xe</dt><dd>{h.belongings ?? "—"}</dd>
+                  <dt>Ghi chú tài xế</dt><dd>{h.note ?? "—"}</dd>
+                  {h.rider_note ? (<><dt>Khách phản hồi</dt><dd>{h.rider_note}</dd></>) : null}
+                </dl>
+              </div>
+            ))
+          )}
+        </Card>
+      )}
 
       {gps && (
         <Card title={`Lộ trình chuyến ${gps.tripId.slice(0, 8)}`} action={<Button onClick={() => setGps(null)}>Đóng</Button>}>

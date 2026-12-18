@@ -1,5 +1,7 @@
 """Auth service: đăng nhập bằng SĐT + OTP. MVP gửi OTP qua log thay vì SMS thật (SPEC 12 Phase 0)."""
 
+from datetime import datetime, timezone
+import hmac
 import logging
 
 from redis.asyncio import Redis
@@ -8,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.core.constants import UserRole, UserStatus
 from app.core.exceptions import (
+    SignupRequiredError,
     AppError,
     PermissionDeniedError,
     RateLimitedError,
@@ -63,25 +66,74 @@ async def _consume_otp_quota(redis: Redis, phone: str) -> None:
             )
 
 
+PILOT_OTP_LIST = "otp:pilot:recent"
+
+
+async def _remember_pilot_otp(redis: Redis, phone: str, otp: str) -> None:
+    """Giai đoạn chạy thử chưa có SMS: lưu mã gần nhất để nhân viên xem trong Console và đọc cho
+    người đang đăng nhập. Chỉ bật khi SMS_PROVIDER=log; có SMS thật là tự tắt."""
+    import json
+    import time
+
+    try:
+        item = json.dumps({"phone": phone, "code": otp, "at": int(time.time())})
+        await redis.lpush(PILOT_OTP_LIST, item)
+        await redis.ltrim(PILOT_OTP_LIST, 0, 49)
+        await redis.expire(PILOT_OTP_LIST, settings.OTP_TTL_SECONDS * 4)
+    except Exception:
+        logger.warning("Không lưu được OTP chạy thử", exc_info=True)
+
+
 async def request_otp(redis: Redis, phone: str) -> str:
     await _consume_otp_quota(redis, phone)
     otp = generate_otp()
     await redis.set(OTP_KEY.format(phone=phone), otp, ex=settings.OTP_TTL_SECONDS)
-    # Không log OTP ra plaintext ở production.
-    log_event(logger, "otp_issued", phone=phone, channel="log_mock")
+    await redis.delete(_attempts_key(phone))
+    # Không log OTP ra plaintext ở production (ngoại trừ chế độ chạy thử SMS_PROVIDER=log).
+    if not settings.DEBUG:
+        from app.integrations.sms import SmsError, send_otp
+
+        try:
+            await send_otp(phone, otp)
+        except SmsError as exc:
+            await redis.delete(OTP_KEY.format(phone=phone))
+            raise AppError(str(exc)) from exc
+    if not settings.DEBUG and settings.SMS_PROVIDER == "log":
+        await _remember_pilot_otp(redis, phone, otp)
+    log_event(logger, "otp_issued", phone=phone, channel=settings.SMS_PROVIDER)
     if settings.DEBUG:
         logger.debug("DEV OTP %s -> %s", phone, otp)
     return otp
 
 
+def _attempts_key(phone: str) -> str:
+    return OTP_KEY.format(phone=phone) + ":attempts"
+
+
 async def _consume_otp(redis: Redis, phone: str, otp: str) -> None:
+    """Kiểm tra OTP, đếm số lần sai cho TỪNG mã.
+
+    Mã 6 số chỉ có 1 triệu khả năng. Hạn mức theo IP không đủ: kẻ xấu xoay IP (proxy, 4G)
+    dò được mã của số người khác và chiếm tài khoản — kể cả tài khoản tài xế có tiền trong ví.
+    Sai quá OTP_MAX_ATTEMPTS lần thì huỷ mã, buộc xin mã mới (vốn bị giới hạn theo số).
+    """
     key = OTP_KEY.format(phone=phone)
     stored = await redis.get(key)
     if stored is None:
         raise UnauthorizedError("OTP đã hết hạn, vui lòng gửi lại")
-    if stored != otp:
+    if isinstance(stored, bytes):
+        stored = stored.decode()
+    if not hmac.compare_digest(str(stored), str(otp)):
+        attempts_key = _attempts_key(phone)
+        attempts = await redis.incr(attempts_key)
+        if attempts == 1:
+            await redis.expire(attempts_key, settings.OTP_TTL_SECONDS)
+        if attempts >= settings.OTP_MAX_ATTEMPTS:
+            await redis.delete(key, attempts_key)
+            log_event(logger, "otp_attempts_exhausted", phone=phone)
+            raise UnauthorizedError("Nhập sai quá nhiều lần, mã đã bị huỷ. Vui lòng gửi mã mới")
         raise UnauthorizedError("OTP không đúng")
-    await redis.delete(key)
+    await redis.delete(key, _attempts_key(phone))
 
 
 async def verify_otp_and_login(
@@ -93,6 +145,8 @@ async def verify_otp_and_login(
     full_name: str | None,
     role: UserRole,
     license_number: str | None,
+    email: str | None = None,
+    accept_terms: bool = False,
 ) -> tuple[User, TokenPair]:
     """Xác thực OTP rồi đăng nhập, hoặc đăng ký nếu số này chưa có tài khoản.
 
@@ -112,7 +166,9 @@ async def verify_otp_and_login(
     await _consume_otp(redis, phone, otp)
 
     if user is None:
-        user = User(phone=phone, full_name=full_name or "", role=role)
+        user = User(phone=phone, full_name=full_name or "", role=role, email=email or None)
+        if accept_terms:
+            user.terms_accepted_at = datetime.now(timezone.utc)
         db.add(user)
         await db.flush()
         if role is UserRole.DRIVER:
@@ -139,9 +195,8 @@ def _validate_signup(
             "Không thể tự đăng ký với vai trò này. Tài khoản nội bộ do quản trị viên tạo."
         )
     if not full_name:
-        raise AppError("Cần full_name khi đăng ký lần đầu")
-    if role is UserRole.DRIVER and not license_number:
-        raise AppError("Tài xế cần license_number khi đăng ký")
+        raise SignupRequiredError("Số này chưa có tài khoản. Điền thông tin để đăng ký")
+    # Tài xế khai GPLX trong hồ sơ đăng ký (domains/onboarding), không bắt ở bước OTP.
 
 
 async def issue_tokens(redis: Redis, user: User, *, family: str | None = None) -> TokenPair:

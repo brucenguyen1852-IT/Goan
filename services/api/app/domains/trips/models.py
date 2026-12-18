@@ -30,6 +30,8 @@ class Trip(Base, TimestampMixin):
         Index("ix_trips_status_requested_at", "status", "requested_at"),
         Index("ix_trips_driver_id", "driver_id"),
         Index("ix_trips_rider_id", "rider_id"),
+        Index("ix_trips_share_token", "share_token", unique=True),
+        Index("ix_trips_scheduled", "status", "scheduled_at"),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -65,6 +67,10 @@ class Trip(Base, TimestampMixin):
     driver_payout: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     insurance_fee: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     cancellation_fee: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"), nullable=False)
+    # Khuyến mãi: final_fare giữ nguyên cước gộp (để tính phần tài xế), khách trả
+    # final_fare - discount_amount. Phần giảm do nền tảng chịu.
+    promo_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    discount_amount: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"), nullable=False)
 
     # Trợ cấp vùng mới lấy từ ngân sách marketing, KHÔNG trừ vào payout/commission (SPEC 6.4)
     pickup_surcharge_subsidized: Mapped[Decimal] = mapped_column(
@@ -89,6 +95,23 @@ class Trip(Base, TimestampMixin):
         Uuid, ForeignKey("partners.id"), nullable=True
     )
     insurance_voided: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    # Đặt hộ người khác: người đi không phải người đặt. Người đi nhận mã PIN qua SMS và đọc
+    # cho tài xế khi gặp — thay cho việc quét QR, vì người đặt không có mặt ở điểm đón.
+    passenger_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    passenger_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    passenger_pin: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    passenger_pin_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+    # Phí chờ: tính một lần lúc chuyến bắt đầu, từ mốc tài xế báo đã tới.
+    waiting_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    waiting_fee: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"), nullable=False)
+
+    # Đặt trước: chuyến nằm ở `requested` tới gần giờ hẹn mới bắt đầu tìm tài xế.
+    scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    # Link theo dõi chuyến cho người nhà (không đăng nhập). Chuỗi ngẫu nhiên, không đoán được.
+    share_token: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
     # Idempotency cho POST /trips và /complete (SPEC 13)
     idempotency_key: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)

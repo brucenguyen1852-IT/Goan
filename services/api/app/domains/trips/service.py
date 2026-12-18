@@ -4,6 +4,7 @@ Toàn bộ logic nghiệp vụ nằm ở đây; router chỉ điều phối requ
 """
 
 import logging
+import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -12,6 +13,7 @@ from decimal import Decimal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.core.constants import FraudType, PaymentMethod
 from app.core.constants import (
     SETTLED_TRIP_STATUSES,
     OnlineStatus,
@@ -27,6 +29,7 @@ from app.core.logging import log_event
 from app.core.money import vnd
 from app.core.timeutil import ensure_utc
 from app.domains.escrow import service as escrow_service
+from app.domains.fraud import guards as fraud_guards
 from app.domains.fraud import service as fraud_service
 from app.domains.notifications import service as notifications
 from app.domains.partners import service as partners_service
@@ -98,14 +101,70 @@ async def _set_status(
     return trip
 
 
-async def _notify_status(trip: Trip) -> None:
+PUSH_TEXT = {
+    TripStatus.DRIVER_ARRIVING: ("rider", "Đã có tài xế", "Tài xế đang tới điểm đón của bạn."),
+    TripStatus.NO_DRIVER_FOUND: ("rider", "Chưa tìm được tài xế", "Bạn có thể thử đặt lại sau ít phút."),
+    TripStatus.CANCELLED_BY_DRIVER: ("rider", "Tài xế đã huỷ chuyến", "Mở app để đặt lại chuyến khác."),
+    TripStatus.CANCELLED_BY_RIDER: ("driver", "Khách đã huỷ chuyến", "Bạn có thể tiếp tục nhận chuyến khác."),
+}
+
+
+async def _notify_status(trip: Trip, db: AsyncSession | None = None) -> None:
     targets = [trip.rider_id] + ([trip.driver_id] if trip.driver_id else [])
     await notifications.notify_users(
         targets, ServerEvent.TRIP_STATUS_CHANGED, trip_id=str(trip.id), status=trip.status.value
     )
+    text = PUSH_TEXT.get(trip.status)
+    if db is not None and text:
+        who, title, body = text
+        target = trip.rider_id if who == "rider" else trip.driver_id
+        if target:
+            await notifications.send_push(db, target, title=title, body=body, data={"type": "trip_status", "trip_id": str(trip.id)})
 
 
 # --- Tạo chuyến -----------------------------------------------------------
+
+
+ACTIVE_TRIP_STATUSES = frozenset(
+    {
+        TripStatus.REQUESTED,
+        TripStatus.MATCHING,
+        TripStatus.MATCHED,
+        TripStatus.DRIVER_ARRIVING,
+        TripStatus.QR_VERIFIED,
+        TripStatus.IN_PROGRESS,
+    }
+)
+
+
+def _since(points: list, moment: datetime | None) -> list:
+    """GPS ping từ một mốc trở đi (mốc None = lấy hết)."""
+    if moment is None:
+        return list(points)
+    moment = ensure_utc(moment)
+    return [p for p in points if ensure_utc(p.recorded_at) >= moment]
+
+
+def _before(points: list, moment: datetime | None) -> list:
+    if moment is None:
+        return []
+    moment = ensure_utc(moment)
+    return [p for p in points if ensure_utc(p.recorded_at) < moment]
+
+
+async def _latest_driver_position(
+    db: AsyncSession, trip: Trip, profile: DriverProfile | None
+) -> tuple[float, float] | None:
+    """Vị trí tài xế máy chủ đang tin: GPS ping mới nhất của chuyến, rồi tới vị trí hồ sơ."""
+    points = await trips_repo.list_gps_logs(db, trip.id)
+    if points:
+        last = points[-1]
+        age = datetime.now(timezone.utc) - ensure_utc(last.recorded_at)
+        if age <= timedelta(seconds=settings.DRIVER_POSITION_MAX_AGE_SECONDS):
+            return last.lat, last.lng
+    if profile is not None and profile.current_lat is not None and profile.current_lng is not None:
+        return profile.current_lat, profile.current_lng
+    return None
 
 
 async def create_trip(
@@ -114,7 +173,31 @@ async def create_trip(
     if payload.idempotency_key:
         existing = await trips_repo.get_trip_by_idempotency_key(db, payload.idempotency_key)
         if existing is not None:
+            # Khoá idempotency do client tự đặt: chỉ trả lại chuyến của CHÍNH người gọi.
+            # Không kiểm tra thì đoán/nhặt được khoá của người khác là đọc được chuyến của họ.
+            if existing.rider_id != rider.id:
+                raise ConflictError("Mã yêu cầu đã được dùng, vui lòng thử lại")
             return existing, await _rebuild_estimate(db, existing)
+
+    # Mỗi khách một chuyến đang mở: chặn đặt hàng loạt để giữ nhiều mã khuyến mãi một lúc,
+    # và chặn spam gọi tài xế.
+    now = datetime.now(timezone.utc)
+    lead = timedelta(minutes=settings.SCHEDULE_DISPATCH_LEAD_MINUTES)
+    scheduled_at = ensure_utc(payload.scheduled_at) if payload.scheduled_at else None
+    if scheduled_at is not None:
+        if scheduled_at < now + timedelta(minutes=settings.SCHEDULE_MIN_LEAD_MINUTES):
+            raise AppError(f"Hẹn giờ cần sau ít nhất {settings.SCHEDULE_MIN_LEAD_MINUTES} phút. Gần hơn thì chọn Đi ngay")
+        if scheduled_at > now + timedelta(days=settings.SCHEDULE_MAX_DAYS):
+            raise AppError(f"Chỉ hẹn trước tối đa {settings.SCHEDULE_MAX_DAYS} ngày")
+        if await trips_repo.count_upcoming_scheduled(db, rider.id, now) >= settings.SCHEDULE_MAX_PER_RIDER:
+            raise ConflictError(f"Bạn đã có {settings.SCHEDULE_MAX_PER_RIDER} chuyến hẹn. Huỷ bớt rồi hẹn thêm")
+    else:
+        # Chuyến hẹn còn xa không tính là "đang mở": vẫn đặt được chuyến đi ngay.
+        active = await trips_repo.count_active_trips_for_rider(
+            db, rider.id, ACTIVE_TRIP_STATUSES, scheduled_after=now + lead
+        )
+        if active >= settings.RIDER_MAX_ACTIVE_TRIPS:
+            raise ConflictError("Bạn đang có một chuyến chưa xong. Hoàn tất hoặc huỷ chuyến đó trước")
 
     pickup_lat, pickup_lng = payload.pickup.lat, payload.pickup.lng
     pickup_address = payload.pickup_address
@@ -130,7 +213,8 @@ async def create_trip(
                 pickup_address = pickup_address or partner.address
 
     requested_at = datetime.now(timezone.utc)
-    time_band = await pricing_service.resolve_time_band_db(db, requested_at)
+    # Giá theo khung giờ của lúc đi thật, không phải lúc bấm đặt.
+    time_band = await pricing_service.resolve_time_band_db(db, scheduled_at or requested_at)
     rule = await pricing_service.get_fare_rule(db, time_band)
 
     route = await get_maps_provider().get_route(
@@ -161,9 +245,18 @@ async def create_trip(
         requested_at=requested_at,
         restaurant_partner_id=restaurant_partner_id,
         idempotency_key=payload.idempotency_key,
+        scheduled_at=scheduled_at,
     )
+    if payload.passenger_phone and payload.passenger_phone != rider.phone:
+        trip.passenger_name = payload.passenger_name
+        trip.passenger_phone = payload.passenger_phone
+        trip.passenger_pin = f"{secrets.randbelow(10000):04d}"
     db.add(trip)
     await db.flush()
+    if payload.promo_code:
+        from app.domains.promotions import service as promotions_service
+
+        await promotions_service.reserve(db, rider, trip, payload.promo_code)
     await trip_events.record(
         db,
         trip.id,
@@ -177,6 +270,14 @@ async def create_trip(
     )
     await db.commit()
     await db.refresh(trip)
+    if trip.passenger_phone:
+        # Báo cho người đi: ai đặt, mã PIN, link theo dõi. Lỗi SMS không được làm hỏng chuyến.
+        try:
+            from app.domains.safety import service as safety_service
+
+            await safety_service.notify_passenger_booked(db, trip, rider)
+        except Exception:  # pragma: no cover - phòng thủ
+            logger.exception("passenger_sms_failed")
     log_event(
         logger,
         "trip_created",
@@ -211,37 +312,162 @@ async def get_trip_for_user(db: AsyncSession, trip_id: uuid.UUID, user: User) ->
 # --- 7.1 Quét QR -> in_progress -----------------------------------------
 
 
-async def verify_qr(db: AsyncSession, trip: Trip, rider: User, qr_token: str) -> Trip:
-    """Rider quét QR tài xế. Không qua bước này thì chuyến KHÔNG thể vào in_progress."""
-    if trip.rider_id != rider.id:
-        raise PermissionDeniedError("Chỉ khách của chuyến mới được quét QR")
-    if trip.driver_id is None:
-        raise ConflictError("Chuyến chưa có tài xế")
+async def _assert_driver_at_pickup(
+    db: AsyncSession, trip: Trip, profile: DriverProfile
+) -> tuple[float, float] | None:
+    """Tài xế phải đang ở gần điểm đón thì chuyến mới bắt đầu được."""
+    if not settings.QR_REQUIRE_DRIVER_NEAR_PICKUP:
+        return None
+    pos = await _latest_driver_position(db, trip, profile)
+    if pos is None:
+        raise ConflictError("Chưa có vị trí của tài xế. Nhờ tài xế bật định vị rồi thử lại")
+    gap = haversine_m(pos[0], pos[1], trip.pickup_lat, trip.pickup_lng)
+    if gap > settings.QR_PICKUP_RADIUS_M:
+        log_event(logger, "qr_driver_far_from_pickup", trip_id=str(trip.id), gap_m=str(int(gap)))
+        raise ConflictError(
+            f"Tài xế đang cách điểm đón {int(gap)}m. Chỉ bắt đầu khi đã gặp tài xế"
+        )
+    return pos
 
-    profile = await _get_driver_profile(db, trip.driver_id)
-    await fraud_service.check_qr_verified(db, trip, profile, qr_token)
 
+def waiting_minutes_for(trip: Trip, started: datetime) -> int:
+    """Số phút chờ tính tiền: từ lúc tài xế báo đã tới, trừ phần miễn phí, có trần."""
+    if trip.driver_arrived_at is None:
+        return 0
+    waited = int((ensure_utc(started) - ensure_utc(trip.driver_arrived_at)).total_seconds() // 60)
+    billable = waited - settings.WAIT_FREE_MINUTES
+    return max(0, min(billable, settings.WAIT_MAX_BILLABLE_MINUTES))
+
+
+async def _begin_ride(
+    db: AsyncSession,
+    trip: Trip,
+    profile: DriverProfile,
+    actor_type: TripActorType,
+    actor_id: uuid.UUID,
+    event: TripEventType,
+) -> None:
+    """Chung cho quét QR và nhập PIN: kiểm biên bản nhận xe, chốt phí chờ, chuyển in_progress."""
+    if settings.HANDOVER_REQUIRED:
+        from app.domains.safety import repository as safety_repo
+
+        if await safety_repo.get_handover(db, trip.id, "pickup") is None:
+            raise ConflictError(
+                "Tài xế chưa lập biên bản nhận xe. Nhờ tài xế chụp ảnh xe trước khi bắt đầu"
+            )
+    now = datetime.now(timezone.utc)
+    trip.waiting_minutes = waiting_minutes_for(trip, now)
+    trip.waiting_fee = vnd(settings.WAIT_FEE_PER_MINUTE * trip.waiting_minutes)
     await _set_status(
-        db,
-        trip,
-        TripStatus.QR_VERIFIED,
-        event=TripEventType.QR_VERIFIED,
-        actor_type=TripActorType.RIDER,
-        actor_id=rider.id,
+        db, trip, TripStatus.QR_VERIFIED, event=event, actor_type=actor_type, actor_id=actor_id
     )
-    trip.qr_verified_at = datetime.now(timezone.utc)
-    # qr_verified -> in_progress là tự động ngay sau khi quét thành công (SPEC 5.1).
+    trip.qr_verified_at = now
+    # qr_verified -> in_progress là tự động ngay sau khi xác nhận gặp mặt (SPEC 5.1).
     await _set_status(
         db,
         trip,
         TripStatus.IN_PROGRESS,
-        event=TripEventType.QR_VERIFIED,
-        actor_type=TripActorType.RIDER,
-        actor_id=rider.id,
+        event=event,
+        actor_type=actor_type,
+        actor_id=actor_id,
+        waiting_minutes=trip.waiting_minutes,
+        waiting_fee=str(trip.waiting_fee),
     )
     profile.online_status = OnlineStatus.ON_TRIP
     await db.commit()
     await _notify_status(trip)
+
+
+async def verify_passenger_pin(
+    db: AsyncSession,
+    trip: Trip,
+    driver: User,
+    pin: str,
+    *,
+    lat: float | None = None,
+    lng: float | None = None,
+) -> Trip:
+    """Chuyến đặt hộ: tài xế nhập mã PIN người đi đọc cho, thay cho bước khách quét QR.
+
+    Mã 4 số đoán được nếu thử mãi, nên khoá sau vài lần sai và đưa vào hàng chờ kiểm soát.
+    """
+    if trip.driver_id != driver.id:
+        raise PermissionDeniedError("Chuyến không thuộc về tài xế này")
+    if not trip.passenger_pin:
+        raise ConflictError("Chuyến này không đặt hộ, cần khách quét mã QR")
+    if trip.status is not TripStatus.DRIVER_ARRIVING:
+        raise ConflictError("Chuyến không ở bước chờ đón khách")
+    if trip.passenger_pin_attempts >= settings.PASSENGER_PIN_MAX_ATTEMPTS:
+        raise ConflictError("Nhập sai mã quá nhiều lần. Gọi tổng đài để được hỗ trợ")
+
+    profile = await _get_driver_profile(db, driver.id)
+    if lat is not None and lng is not None:
+        profile.current_lat, profile.current_lng = lat, lng
+    if not secrets.compare_digest(pin.strip(), trip.passenger_pin):
+        trip.passenger_pin_attempts += 1
+        if trip.passenger_pin_attempts >= settings.PASSENGER_PIN_MAX_ATTEMPTS:
+            await fraud_guards.open_review(
+                db,
+                driver_id=driver.id,
+                kind=FraudType.COLLUSION,
+                reason="Nhập sai mã PIN người đi quá số lần cho phép",
+                score=0.6,
+                trip_id=trip.id,
+            )
+        await db.commit()
+        left = settings.PASSENGER_PIN_MAX_ATTEMPTS - trip.passenger_pin_attempts
+        raise ConflictError(f"Mã không đúng. Còn {max(left, 0)} lần thử")
+
+    await _assert_driver_at_pickup(db, trip, profile)
+    await _begin_ride(
+        db, trip, profile, TripActorType.DRIVER, driver.id, TripEventType.PASSENGER_PIN_VERIFIED
+    )
+    log_event(logger, "trip_pin_verified", trip_id=str(trip.id), driver_id=str(driver.id))
+    return trip
+
+
+async def verify_qr(
+    db: AsyncSession,
+    trip: Trip,
+    rider: User,
+    qr_token: str,
+    *,
+    rider_lat: float | None = None,
+    rider_lng: float | None = None,
+) -> Trip:
+    """Rider quét QR tài xế. Không qua bước này thì chuyến KHÔNG thể vào in_progress.
+
+    QR chứng minh hai người gặp nhau. Mã QR lại là một chuỗi chữ — tài xế gửi ảnh mã cho người
+    quen ở xa quét là có "chuyến" mà không ai lái. Vì vậy máy chủ đòi thêm: tài xế đang ở gần
+    điểm đón, và nếu app khách gửi vị trí thì khách phải ở cạnh tài xế.
+    """
+    if trip.rider_id != rider.id:
+        raise PermissionDeniedError("Chỉ khách của chuyến mới được quét QR")
+    if trip.driver_id is None:
+        raise ConflictError("Chuyến chưa có tài xế")
+    if trip.status is not TripStatus.DRIVER_ARRIVING:
+        raise ConflictError("Chuyến không ở bước chờ quét mã")
+
+    profile = await _get_driver_profile(db, trip.driver_id)
+    await fraud_service.check_qr_verified(db, trip, profile, qr_token)
+
+    pos = await _assert_driver_at_pickup(db, trip, profile)
+    if pos is not None and rider_lat is not None and rider_lng is not None:
+        apart = haversine_m(pos[0], pos[1], rider_lat, rider_lng)
+        if apart > settings.QR_RIDER_DRIVER_RADIUS_M:
+            await fraud_guards.open_review(
+                db,
+                driver_id=trip.driver_id,
+                kind=FraudType.COLLUSION,
+                reason="Khách quét mã QR khi đang ở xa tài xế",
+                score=0.8,
+                trip_id=trip.id,
+                distance_m=int(apart),
+            )
+            await db.commit()
+            raise ConflictError("Bạn và tài xế đang ở xa nhau. Chỉ quét mã khi đã gặp tài xế")
+
+    await _begin_ride(db, trip, profile, TripActorType.RIDER, rider.id, TripEventType.QR_VERIFIED)
     log_event(logger, "trip_qr_verified", trip_id=str(trip.id), driver_id=str(trip.driver_id))
     return trip
 
@@ -254,7 +480,40 @@ async def record_gps_ping(
     if trip.status not in {TripStatus.DRIVER_ARRIVING, TripStatus.IN_PROGRESS}:
         raise ConflictError("Chỉ ghi GPS khi đang đón khách hoặc đang chạy")
 
-    await trips_repo.add_gps_log(db, trip.id, lat, lng, recorded_at or datetime.now(timezone.utc))
+    # Thời gian do app gửi: chấp nhận cho điểm ghi lúc mất sóng, nhưng không cho ở tương lai
+    # hay trước lúc nhận chuyến (dùng để chèn điểm giả vào giữa lộ trình).
+    now = datetime.now(timezone.utc)
+    floor = ensure_utc(trip.matched_at) - timedelta(minutes=1) if trip.matched_at else now
+    when = ensure_utc(recorded_at) if recorded_at is not None else now
+    if when > now + timedelta(seconds=30) or when < floor:
+        when = now
+
+    points = await trips_repo.list_gps_logs(db, trip.id)
+    if points:
+        last = points[-1]
+        meters, speed = fraud_guards.implied_speed_kmh(
+            last.lat, last.lng, ensure_utc(last.recorded_at), lat, lng, when
+        )
+        if fraud_guards.is_teleport(meters, speed):
+            # Không ghi điểm này: một điểm "dịch chuyển tức thời" cộng thẳng vào quãng đường tính tiền.
+            item = await fraud_guards.open_review(
+                db,
+                driver_id=driver.id,
+                kind=FraudType.GPS_SPOOFING,
+                reason="Vị trí nhảy bất thường trong chuyến",
+                score=0.6,
+                trip_id=trip.id,
+                hold_payout=False,
+                jump_m=int(meters),
+                speed_kmh=int(speed),
+            )
+            if item is not None and int(item.details.get("occurrences", 1)) >= settings.GPS_SPOOF_FLAGS_FOR_INCIDENT:
+                item.details = {**item.details, "hold_payout": True}
+            await db.commit()
+            log_event(logger, "gps_teleport_dropped", trip_id=str(trip.id), jump_m=str(int(meters)))
+            return
+
+    await trips_repo.add_gps_log(db, trip.id, lat, lng, when)
     await db.commit()
     await notifications.notify_user(
         trip.rider_id, ServerEvent.DRIVER_LOCATION, trip_id=str(trip.id), lat=lat, lng=lng
@@ -300,27 +559,65 @@ async def complete_trip(
             await db.commit()
         raise ConflictError("Chuyến chưa ở trạng thái đang chạy")
 
-    if (
-        lat is not None
-        and lng is not None
-        and trip.dropoff_lat is not None
-        and trip.dropoff_lng is not None
-    ):
-        distance_to_dropoff = haversine_m(lat, lng, trip.dropoff_lat, trip.dropoff_lng)
-        if distance_to_dropoff > settings.TRIP_COMPLETE_RADIUS_M:
-            raise ConflictError(
-                f"Tài xế đang cách điểm đến {int(distance_to_dropoff)}m, cần ở trong bán kính "
-                f"{settings.TRIP_COMPLETE_RADIUS_M}m để kết thúc chuyến"
-            )
+    if settings.HANDOVER_REQUIRED:
+        from app.domains.safety import repository as safety_repo
+
+        if await safety_repo.get_handover(db, trip.id, "dropoff") is None:
+            raise ConflictError("Cần lập biên bản trả xe (chụp ảnh xe) trước khi kết thúc chuyến")
+
+    all_points = await trips_repo.list_gps_logs(db, trip.id)
+    ride_points = _since(all_points, trip.qr_verified_at)
+
+    # Vị trí lúc bấm kết thúc: app gửi lên, và điểm GPS cuối máy chủ đã ghi. Cả hai (nếu có)
+    # phải ở gần điểm đến. Trước đây bỏ trống lat/lng là kết thúc được ở bất cứ đâu.
+    if trip.dropoff_lat is not None and trip.dropoff_lng is not None:
+        positions: list[tuple[str, float, float]] = []
+        if lat is not None and lng is not None:
+            positions.append(("app", lat, lng))
+        if ride_points:
+            positions.append(("gps", ride_points[-1].lat, ride_points[-1].lng))
+        if not positions and settings.TRIP_COMPLETE_REQUIRE_POSITION:
+            raise ConflictError("Cần bật định vị để kết thúc chuyến")
+        for _source, plat, plng in positions:
+            distance_to_dropoff = haversine_m(plat, plng, trip.dropoff_lat, trip.dropoff_lng)
+            if distance_to_dropoff > settings.TRIP_COMPLETE_RADIUS_M:
+                raise ConflictError(
+                    f"Tài xế đang cách điểm đến {int(distance_to_dropoff)}m, cần ở trong bán kính "
+                    f"{settings.TRIP_COMPLETE_RADIUS_M}m để kết thúc chuyến"
+                )
 
     now = datetime.now(timezone.utc)
     started_at = ensure_utc(trip.started_at) or now
     duration_minutes = max(int((now - started_at).total_seconds() // 60), 1)
 
-    points = await trips_repo.list_gps_logs(db, trip.id)
-    actual_distance_km = trips_repo.total_gps_distance_km(points)
+    # Chỉ tính quãng đường SAU khi khách quét mã. Điểm GPS lúc đi đón khách trước đây bị cộng
+    # luôn vào cước — tài xế càng đón xa, khách càng trả nhiều cho đoạn mình không đi.
+    actual_distance_km = trips_repo.total_gps_distance_km(ride_points)
     if actual_distance_km <= 0:
         actual_distance_km = trip.optimal_distance_km or Decimal("0")
+
+    # Phụ thu đón xa tính theo vị trí tài xế báo lúc nhận chuyến — con số đó app tự khai.
+    # Chỉ trả khi GPS lúc đi đón cho thấy tài xế thật sự chạy một quãng tương xứng.
+    pickup_km = trip.driver_to_pickup_distance_km
+    if pickup_km and pickup_km > 0 and (trip.pickup_surcharge or 0) > 0:
+        approach = _before(all_points, trip.qr_verified_at)
+        evidence_km = (
+            haversine_km(approach[0].lat, approach[0].lng, trip.pickup_lat, trip.pickup_lng)
+            if approach
+            else Decimal("0")
+        )
+        if evidence_km < pickup_km * settings.PICKUP_SURCHARGE_MIN_TRAVEL_RATIO:
+            await fraud_guards.open_review(
+                db,
+                driver_id=driver.id,
+                kind=FraudType.GPS_SPOOFING,
+                reason="Phụ thu đón xa không khớp quãng đường đi đón thực tế",
+                score=0.5,
+                trip_id=trip.id,
+                claimed_km=str(pickup_km),
+                gps_km=str(evidence_km),
+            )
+            pickup_km = evidence_km
 
     rule = await pricing_service.get_fare_rule(db, trip.time_band)
 
@@ -338,8 +635,9 @@ async def complete_trip(
         distance_km=deviation.billable_distance_km,
         duration_minutes=duration_minutes,
         time_band=trip.time_band,
-        driver_to_pickup_distance_km=trip.driver_to_pickup_distance_km,
+        driver_to_pickup_distance_km=pickup_km,
         rule=rule,
+        waiting_fee=trip.waiting_fee,
     )
 
     insurance_rate = await partners_service.get_insurance_fee_rate(db)
@@ -360,16 +658,44 @@ async def complete_trip(
     actual_payout = await escrow_service.accrue(db, profile, fare.driver_payout, trip_id=trip.id)
     escrow_deducted = vnd(fare.driver_payout - actual_payout)
 
-    # (5) Thu tiền rider + cộng ví tài xế (pending).
-    await payments_service.charge_trip(
-        db, trip, amount=fare.final_fare, idempotency_key=idempotency_key
-    )
+    # (5) Thu tiền rider + cộng ví tài xế (pending). Khuyến mãi chỉ giảm phần khách trả —
+    # nền tảng chịu, phần của tài xế vẫn tính trên cước gộp ở bước (1).
+    from app.domains.promotions import service as promotions_service
+
+    discount = await promotions_service.apply_on_complete(db, trip)
+    rider_pays = fare.final_fare - discount
+    if settings.PAYMENT_MODE == "cash_to_driver":
+        # Khách trả thẳng tài xế: ghi nhận đã thu, rồi trừ đúng số tiền tài xế cầm vào ví
+        # của tài xế. Phần của tài xế vẫn cộng như thường bên dưới.
+        await payments_service.charge_trip(
+            db, trip, amount=rider_pays, method=PaymentMethod.CASH_TO_DRIVER, idempotency_key=idempotency_key
+        )
+        await payments_service.record_cash_collected(db, driver.id, rider_pays, trip_id=trip.id)
+    else:
+        await payments_service.charge_trip(db, trip, amount=rider_pays, idempotency_key=idempotency_key)
     await payments_service.credit_driver_wallet(db, driver.id, actual_payout, trip_id=trip.id)
 
     await partners_service.record_trip_commission(db, trip)
 
     profile.total_trips += 1
     profile.online_status = OnlineStatus.ONLINE
+
+    # Cùng một khách đi với cùng một tài xế quá nhiều chuyến trong ngày: dấu hiệu tạo chuyến
+    # giả để ăn thưởng/khuyến mãi. Vào hàng chờ duyệt, giữ tiền rút trong lúc chờ.
+    pair = await fraud_guards.count_pair_trips(
+        db, trip.rider_id, driver.id, now - timedelta(hours=24)
+    )
+    if pair + 1 >= settings.COLLUSION_PAIR_TRIPS_PER_DAY:
+        await fraud_guards.open_review(
+            db,
+            driver_id=driver.id,
+            kind=FraudType.COLLUSION,
+            reason="Một khách đi liên tục với cùng tài xế trong 24 giờ",
+            score=0.7,
+            trip_id=trip.id,
+            rider_id=str(trip.rider_id),
+            pair_trips_24h=pair + 1,
+        )
     await _set_status(
         db,
         trip,
@@ -382,8 +708,19 @@ async def complete_trip(
         escrow_deducted=str(escrow_deducted),
         distance_km=str(actual_distance_km),
         route_deviation=deviation.is_deviation,
+        discount=str(discount),
     )
     await db.commit()
+
+    # Thưởng chương trình: tính sau khi chuyến đã chốt, lỗi ở đây không được làm hỏng chuyến.
+    try:
+        from app.domains.incentives import service as incentives_service
+
+        if await incentives_service.evaluate(db, driver.id, trip_id=trip.id):
+            await db.commit()
+    except Exception:  # pragma: no cover - phòng thủ
+        await db.rollback()
+        logger.exception("incentive_evaluate_failed")
 
     # Hoá đơn VAT cho chuyến từ khách sạn đối tác (SPEC 10.2).
     if trip.restaurant_partner_id is not None:
@@ -425,6 +762,7 @@ async def _rebuild_final_fare(db: AsyncSession, trip: Trip) -> FareBreakdown:
         time_band=trip.time_band,
         driver_to_pickup_distance_km=trip.driver_to_pickup_distance_km,
         rule=rule,
+        waiting_fee=trip.waiting_fee,
     )
 
 
@@ -469,6 +807,16 @@ async def cancel_trip(
         and datetime.now(timezone.utc) - ensure_utc(trip.matched_at)
         > timedelta(minutes=settings.CANCELLATION_GRACE_MINUTES)
     )
+    # Phí huỷ là tiền của khách trả cho công tài xế chạy tới. Tài xế nhận chuyến rồi đứng yên
+    # chờ khách sốt ruột huỷ thì không có công nào cả. Chỉ thu khi tài xế đã ở gần điểm đón,
+    # hoặc đã đi được ít nhất một nửa quãng tới điểm đón theo GPS.
+    if charge_fee and trip.driver_id is not None:
+        charge_fee = await _driver_made_real_progress(db, trip)
+    # Khách trả tiền mặt cho tài xế: khi huỷ thì không có kênh nào để thu phí huỷ.
+    if charge_fee and settings.PAYMENT_MODE == "cash_to_driver":
+        charge_fee = False
+
+    previous_status = trip.status
     if charge_fee:
         trip.cancellation_fee = vnd(settings.CANCELLATION_FEE)
 
@@ -484,6 +832,11 @@ async def cancel_trip(
         on_behalf_of_ops=on_behalf_of_ops,
     )
     trip.cancellation_reason = reason
+    if target is TripStatus.CANCELLED_BY_DRIVER and not on_behalf_of_ops:
+        await _watch_driver_cancellation(db, trip, previous_status)
+    from app.domains.promotions import service as promotions_service
+
+    await promotions_service.release(db, trip)
 
     if trip.driver_id is not None:
         profile = await _get_driver_profile(db, trip.driver_id)
@@ -501,7 +854,7 @@ async def cancel_trip(
             )
 
     await db.commit()
-    await _notify_status(trip)
+    await _notify_status(trip, db)
     log_event(
         logger,
         "trip_cancelled",
@@ -511,6 +864,49 @@ async def cancel_trip(
         cancellation_fee=str(trip.cancellation_fee),
     )
     return trip
+
+
+async def _driver_made_real_progress(db: AsyncSession, trip: Trip) -> bool:
+    profile = await _get_driver_profile(db, trip.driver_id)
+    pos = await _latest_driver_position(db, trip, profile)
+    if pos is None:
+        return False
+    now_gap_km = haversine_km(pos[0], pos[1], trip.pickup_lat, trip.pickup_lng)
+    if now_gap_km * 1000 <= settings.ARRIVE_RADIUS_M:
+        return True
+    start_km = trip.driver_to_pickup_distance_km
+    if start_km is None or start_km <= 0:
+        return False
+    return now_gap_km <= start_km * Decimal("0.5")
+
+
+async def _watch_driver_cancellation(db: AsyncSession, trip: Trip, previous: TripStatus) -> None:
+    """Tài xế huỷ: huỷ GIỮA chuyến là dấu hiệu nhận tiền mặt ngoài app; huỷ hàng loạt là lựa cuốc."""
+    if previous is TripStatus.IN_PROGRESS:
+        await fraud_guards.open_review(
+            db,
+            driver_id=trip.driver_id,
+            kind=FraudType.OFF_APP_PAYMENT,
+            reason="Tài xế huỷ khi chuyến đang chạy",
+            score=0.8,
+            trip_id=trip.id,
+            reason_given=trip.cancellation_reason or "",
+        )
+        return
+    since = datetime.now(timezone.utc) - timedelta(hours=24)
+    # Trạng thái huỷ của chuyến này đã được đặt nên đã nằm trong số đếm.
+    count = await trips_repo.count_driver_cancellations(db, trip.driver_id, since)
+    if count >= settings.DRIVER_CANCEL_ABUSE_PER_DAY:
+        await fraud_guards.open_review(
+            db,
+            driver_id=trip.driver_id,
+            kind=FraudType.CANCEL_ABUSE,
+            reason="Tài xế huỷ nhiều chuyến đã nhận trong 24 giờ",
+            score=0.4,
+            trip_id=trip.id,
+            hold_payout=False,
+            cancellations_24h=count,
+        )
 
 
 # --- Tài xế báo đã tới điểm đón ------------------------------------------
@@ -536,6 +932,9 @@ async def mark_driver_arrived(
     distance_m: float | None = None
     if lat is not None and lng is not None:
         distance_m = haversine_m(lat, lng, trip.pickup_lat, trip.pickup_lng)
+        # Báo "đã tới" khi còn ở xa: khách tưởng tài xế đang đợi, sốt ruột huỷ và chịu phí.
+        if distance_m > settings.ARRIVE_RADIUS_M:
+            raise ConflictError(f"Bạn còn cách điểm đón {int(distance_m)}m")
 
     trip.driver_arrived_at = datetime.now(timezone.utc)
     await trip_events.record(
@@ -610,6 +1009,14 @@ async def rate_trip(
         stars=stars,
     )
     await db.commit()
+    try:
+        from app.domains.incentives import service as incentives_service
+
+        if trip.driver_id and await incentives_service.evaluate(db, trip.driver_id, trip_id=trip.id):
+            await db.commit()
+    except Exception:  # pragma: no cover - phòng thủ
+        await db.rollback()
+        logger.exception("incentive_evaluate_failed")
     log_event(
         logger,
         "trip_rated",
@@ -632,3 +1039,53 @@ async def _get_driver_profile(db: AsyncSession, driver_user_id: uuid.UUID) -> Dr
 
 def distance_driver_to_pickup(driver_lat: float, driver_lng: float, trip: Trip) -> Decimal:
     return haversine_km(driver_lat, driver_lng, trip.pickup_lat, trip.pickup_lng)
+
+
+# --- Chuyến hẹn giờ -------------------------------------------------------
+
+
+def is_future_scheduled(trip: Trip, now: datetime | None = None) -> bool:
+    """Chuyến hẹn chưa tới lúc tìm tài xế."""
+    if trip.scheduled_at is None or trip.status is not TripStatus.REQUESTED:
+        return False
+    now = now or datetime.now(timezone.utc)
+    return ensure_utc(trip.scheduled_at) > now + timedelta(minutes=settings.SCHEDULE_DISPATCH_LEAD_MINUTES)
+
+
+async def dispatch_due_scheduled(db: AsyncSession, redis) -> int:
+    """Celery beat mỗi phút: chuyến hẹn tới giờ thì bắt đầu tìm tài xế.
+
+    Chưa có tài xế quanh đó mà vẫn còn trước giờ hẹn thì chờ phút sau tìm lại, không báo
+    "không tìm được" sớm cho khách.
+    """
+    from sqlalchemy import select
+
+    from app.domains.matching import service as matching_service
+
+    now = datetime.now(timezone.utc)
+    lead = timedelta(minutes=settings.SCHEDULE_DISPATCH_LEAD_MINUTES)
+    rows = await db.scalars(
+        select(Trip).where(
+            Trip.status == TripStatus.REQUESTED,
+            Trip.scheduled_at.is_not(None),
+            Trip.scheduled_at <= now + lead,
+        )
+    )
+    started = 0
+    for trip in list(rows):
+        drivers = await matching_service.find_nearby_drivers(
+            db, redis, lat=trip.pickup_lat, lng=trip.pickup_lng,
+            dropoff_lat=trip.dropoff_lat, dropoff_lng=trip.dropoff_lng,
+        )
+        if not drivers and now < ensure_utc(trip.scheduled_at):
+            continue
+        trip.requested_at = now
+        await db.commit()
+        await matching_service.start_matching(db, redis, trip)
+        await notifications.send_push(
+            db, trip.rider_id, title="Đang tìm tài xế cho chuyến hẹn",
+            body="GoAn đang tìm tài xế đón bạn đúng giờ đã hẹn.",
+            data={"type": "trip_status", "trip_id": str(trip.id)},
+        )
+        started += 1
+    return started

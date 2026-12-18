@@ -1,0 +1,424 @@
+"""Biên bản giao/nhận xe, SOS và link theo dõi chuyến cho người nhà."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import logging
+import secrets
+import time
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import settings
+from app.core.constants import TripActorType, TripEventType, TripStatus, UserRole
+from app.core.exceptions import AppError, ConflictError, NotFoundError, PermissionDeniedError
+from app.core.logging import log_event
+from app.core.timeutil import ensure_utc
+from app.domains.notifications import service as notifications
+from app.domains.safety import repository as repo
+from app.domains.safety.models import SafetyAlert, TripHandover
+from app.domains.safety.schemas import HandoverOut, HandoverSubmit
+from app.domains.trips import events as trip_events
+from app.domains.trips.models import Trip
+from app.domains.users.models import User
+from app.integrations import sms
+
+logger = logging.getLogger("goan.safety")
+
+PHOTO_ROOT = Path("var/private/handover")
+PHOTO_TYPES = {"image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic"}
+PHOTO_URL_TTL = 900  # 15 phút
+ACTIVE = {
+    TripStatus.MATCHED,
+    TripStatus.DRIVER_ARRIVING,
+    TripStatus.QR_VERIFIED,
+    TripStatus.IN_PROGRESS,
+}
+
+
+def _strip_accents(text: str) -> str:
+    """SMS gửi dạng không dấu (IsUnicode=0) — tin có dấu tốn gấp đôi và hay bị nhà mạng lọc."""
+    import unicodedata
+
+    text = text.replace("đ", "d").replace("Đ", "D")
+    return "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn")
+
+
+# --- Ảnh biên bản: lưu riêng tư, xem bằng URL ký hạn ---------------------------------
+
+
+def _sign(key: str, exp: int) -> str:
+    return hmac.new(settings.JWT_SECRET.encode(), f"handover:{key}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def photo_url(key: str) -> str:
+    exp = int(time.time()) + PHOTO_URL_TTL
+    base = settings.PUBLIC_BASE_URL.rstrip("/")
+    return f"{base}{settings.API_V1_PREFIX}/public/handover-photo/{key.removeprefix('handover/')}?e={exp}&s={_sign(key, exp)}"
+
+
+def resolve_photo(key: str, exp: int, sig: str) -> Path:
+    if exp < int(time.time()) or not hmac.compare_digest(sig, _sign(key, exp)):
+        raise PermissionDeniedError("Đường dẫn ảnh đã hết hạn")
+    parts = key.split("/")
+    if len(parts) != 3 or parts[0] != "handover" or "." not in parts[2] or ".." in key:
+        raise NotFoundError("Không tìm thấy ảnh")
+    path = PHOTO_ROOT / parts[1] / parts[2]
+    if not path.is_file():
+        raise NotFoundError("Không tìm thấy ảnh")
+    return path
+
+
+def _assert_driver(trip: Trip, user: User) -> None:
+    if trip.driver_id != user.id:
+        raise PermissionDeniedError("Chỉ tài xế của chuyến mới lập biên bản")
+
+
+async def save_photo(trip: Trip, driver: User, content_type: str, data: bytes) -> str:
+    _assert_driver(trip, driver)
+    if trip.status not in (TripStatus.DRIVER_ARRIVING, TripStatus.IN_PROGRESS):
+        raise ConflictError("Chỉ chụp ảnh biên bản lúc nhận xe hoặc trả xe")
+    ext = PHOTO_TYPES.get((content_type or "").lower())
+    if ext is None:
+        raise AppError("Chỉ nhận ảnh JPG, PNG, WEBP hoặc HEIC")
+    if len(data) > settings.HANDOVER_PHOTO_MAX_BYTES:
+        raise AppError("Ảnh quá lớn, chụp lại với chất lượng thấp hơn")
+    if len(data) < 1024:
+        raise AppError("Ảnh trống hoặc hỏng, chụp lại")
+    folder = PHOTO_ROOT / str(trip.id)
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"{uuid.uuid4().hex}.{ext}"
+    (folder / name).write_bytes(data)
+    return f"handover/{trip.id}/{name}"
+
+
+def _to_out(h: TripHandover) -> HandoverOut:
+    return HandoverOut(
+        phase=h.phase,  # type: ignore[arg-type]
+        photo_urls=[photo_url(k) for k in h.photo_keys or []],
+        odometer_km=h.odometer_km,
+        fuel_level=h.fuel_level,
+        belongings=h.belongings,
+        note=h.note,
+        submitted_at=h.submitted_at,
+        rider_status=h.rider_status,
+        rider_note=h.rider_note,
+        rider_responded_at=h.rider_responded_at,
+    )
+
+
+async def list_handovers(db: AsyncSession, trip: Trip) -> list[HandoverOut]:
+    return [_to_out(h) for h in await repo.list_handovers(db, trip.id)]
+
+
+async def submit_handover(db: AsyncSession, trip: Trip, driver: User, payload: HandoverSubmit) -> HandoverOut:
+    """Tài xế lập (hoặc lập lại) biên bản. Chỉ sửa được trong đúng bước của nó."""
+    _assert_driver(trip, driver)
+    if payload.phase == "pickup":
+        if trip.status is not TripStatus.DRIVER_ARRIVING or trip.driver_arrived_at is None:
+            raise ConflictError("Bấm \"Đã tới điểm đón\" trước, rồi mới lập biên bản nhận xe")
+    elif trip.status is not TripStatus.IN_PROGRESS:
+        raise ConflictError("Chỉ lập biên bản trả xe khi chuyến đang chạy")
+
+    keys = list(dict.fromkeys(payload.photo_keys))
+    if len(keys) < settings.HANDOVER_MIN_PHOTOS:
+        raise AppError(f"Cần ít nhất {settings.HANDOVER_MIN_PHOTOS} ảnh: trước, sau, hai bên xe")
+    if len(keys) > settings.HANDOVER_MAX_PHOTOS:
+        raise AppError(f"Tối đa {settings.HANDOVER_MAX_PHOTOS} ảnh")
+    prefix = f"handover/{trip.id}/"
+    for k in keys:
+        # Ảnh phải là ảnh đã tải lên cho CHÍNH chuyến này — không dùng lại ảnh chuyến khác.
+        if not k.startswith(prefix) or "/" in k[len(prefix):] or not (PHOTO_ROOT / str(trip.id) / k[len(prefix):]).is_file():
+            raise AppError("Có ảnh không thuộc chuyến này, chụp lại")
+
+    h = await repo.get_handover(db, trip.id, payload.phase)
+    if h is None:
+        h = TripHandover(trip_id=trip.id, phase=payload.phase, submitted_by=driver.id)
+        db.add(h)
+    h.photo_keys = keys
+    h.odometer_km = payload.odometer_km
+    h.fuel_level = payload.fuel_level
+    h.belongings = (payload.belongings or "").strip() or None
+    h.note = (payload.note or "").strip() or None
+    h.submitted_at = datetime.now(timezone.utc)
+    h.rider_status = "pending"
+    h.rider_note = None
+    h.rider_responded_at = None
+    await trip_events.record(
+        db,
+        trip.id,
+        TripEventType.HANDOVER_SUBMITTED,
+        actor_type=TripActorType.DRIVER,
+        actor_id=driver.id,
+        phase=payload.phase,
+        photos=len(keys),
+        odometer_km=payload.odometer_km,
+        fuel_level=payload.fuel_level,
+    )
+    await db.commit()
+    await db.refresh(h)
+    title, body = (
+        ("Biên bản nhận xe", "Tài xế đã chụp ảnh xe lúc nhận. Kiểm tra trước khi bắt đầu chuyến.")
+        if payload.phase == "pickup"
+        else ("Biên bản trả xe", "Tài xế đã chụp ảnh xe lúc trả. Kiểm tra xe và xác nhận trong app.")
+    )
+    try:
+        await notifications.send_push(db, trip.rider_id, title=title, body=body, data={"type": "handover", "trip_id": str(trip.id)})
+    except Exception:  # pragma: no cover
+        logger.exception("handover_push_failed")
+    return _to_out(h)
+
+
+async def respond_handover(db: AsyncSession, trip: Trip, rider: User, phase: str, agree: bool, note: str | None) -> HandoverOut:
+    """Khách xác nhận biên bản, hoặc khiếu nại (bắt buộc ghi lý do, mở phiếu hỗ trợ)."""
+    if trip.rider_id != rider.id:
+        raise PermissionDeniedError("Chỉ khách của chuyến mới xác nhận biên bản")
+    h = await repo.get_handover(db, trip.id, phase)
+    if h is None:
+        raise NotFoundError("Chưa có biên bản này")
+    if h.rider_status != "pending":
+        raise ConflictError("Biên bản đã được phản hồi")
+    if phase == "dropoff" and trip.completed_at is not None:
+        deadline = ensure_utc(trip.completed_at) + timedelta(hours=settings.HANDOVER_DISPUTE_WINDOW_HOURS)
+        if datetime.now(timezone.utc) > deadline:
+            raise ConflictError("Đã quá hạn phản hồi biên bản trả xe")
+    note = (note or "").strip() or None
+    if not agree and not note:
+        raise AppError("Ghi rõ điểm chưa đúng (vd: vết trầy mới ở cửa sau bên phải)")
+    h.rider_status = "confirmed" if agree else "disputed"
+    h.rider_note = note
+    h.rider_responded_at = datetime.now(timezone.utc)
+    await trip_events.record(
+        db,
+        trip.id,
+        TripEventType.HANDOVER_CONFIRMED if agree else TripEventType.HANDOVER_DISPUTED,
+        actor_type=TripActorType.RIDER,
+        actor_id=rider.id,
+        phase=phase,
+        note=note,
+    )
+    await db.commit()
+    if not agree:
+        from app.domains.support import service as support_service
+        from app.domains.support.constants import TicketCategory, TicketPriority
+
+        label = "nhận xe" if phase == "pickup" else "trả xe"
+        ticket = await support_service.create_ticket(
+            db,
+            user=rider,
+            subject=f"Khiếu nại biên bản {label}",
+            category=TicketCategory.DRIVER_CONDUCT,
+            priority=TicketPriority.HIGH,
+            trip_id=trip.id,
+            body=note,
+        )
+        h.ticket_id = ticket.id
+        await db.commit()
+    await db.refresh(h)
+    return _to_out(h)
+
+
+# --- Link theo dõi -----------------------------------------------------------------
+
+
+async def ensure_share_token(db: AsyncSession, trip: Trip) -> str:
+    if not trip.share_token:
+        trip.share_token = secrets.token_urlsafe(18)
+        await db.commit()
+    return trip.share_token
+
+
+def share_url(token: str) -> str:
+    return f"{settings.PUBLIC_BASE_URL.rstrip('/')}/t/{token}"
+
+
+async def create_share_link(db: AsyncSession, trip: Trip, user: User) -> str:
+    if user.id not in {trip.rider_id, trip.driver_id}:
+        raise PermissionDeniedError("Không có quyền với chuyến này")
+    if trip.status not in ACTIVE and trip.status not in (TripStatus.REQUESTED, TripStatus.MATCHING):
+        raise ConflictError("Chuyến đã kết thúc, không chia sẻ được nữa")
+    return share_url(await ensure_share_token(db, trip))
+
+
+async def notify_passenger_booked(db: AsyncSession, trip: Trip, booker: User) -> None:
+    """Báo người đi (chuyến đặt hộ): ai đặt, mã PIN đưa tài xế, link theo dõi."""
+    if not trip.passenger_phone or not trip.passenger_pin:
+        return
+    link = share_url(await ensure_share_token(db, trip))
+    who = booker.full_name or booker.phone
+    text = _strip_accents(
+        f"GoAn: {who} da dat tai xe lai ho dua ban ve. Ma nhan xe: {trip.passenger_pin} "
+        f"- doc ma nay cho tai xe khi gap. Theo doi: {link}"
+    )
+    await sms.send_text(trip.passenger_phone, text)
+
+
+# --- SOS -----------------------------------------------------------------------------
+
+
+async def raise_sos(
+    db: AsyncSession,
+    trip: Trip,
+    user: User,
+    *,
+    lat: float | None,
+    lng: float | None,
+    note: str | None,
+    emergency_phone: str | None,
+) -> tuple[SafetyAlert, str | None, bool]:
+    if user.id not in {trip.rider_id, trip.driver_id}:
+        raise PermissionDeniedError("Không có quyền với chuyến này")
+    # Cho bấm trong chuyến và một giờ sau khi kết thúc (sự cố ngay sau khi xuống xe).
+    if trip.status not in ACTIVE:
+        ended = trip.completed_at or trip.cancelled_at
+        if ended is None or datetime.now(timezone.utc) - ensure_utc(ended) > timedelta(hours=1):
+            raise ConflictError("Chuyến đã kết thúc. Nếu nguy hiểm, gọi ngay 113")
+
+    existing = await repo.open_alert_for(db, trip.id, user.id)
+    link = share_url(await ensure_share_token(db, trip)) if trip.status in ACTIVE else None
+    if existing is not None:
+        # Bấm lại nhiều lần (hoảng loạn) không tạo thêm cảnh báo, chỉ cập nhật vị trí mới nhất.
+        if lat is not None and lng is not None:
+            existing.lat, existing.lng = lat, lng
+            await db.commit()
+        return existing, link, False
+
+    role = "driver" if user.id == trip.driver_id else "rider"
+    phone = None
+    if emergency_phone:
+        from app.core.phone import InvalidPhoneError, normalize_phone
+
+        try:
+            phone = normalize_phone(emergency_phone)
+        except InvalidPhoneError:
+            phone = None
+    alert = SafetyAlert(
+        trip_id=trip.id,
+        raised_by=user.id,
+        raised_by_role=role,
+        lat=lat,
+        lng=lng,
+        note=(note or "").strip() or None,
+        emergency_phone=phone,
+    )
+    db.add(alert)
+    await trip_events.record(
+        db,
+        trip.id,
+        TripEventType.SOS_RAISED,
+        actor_type=TripActorType.DRIVER if role == "driver" else TripActorType.RIDER,
+        actor_id=user.id,
+        lat=lat,
+        lng=lng,
+    )
+    await db.commit()
+    await db.refresh(alert)
+    log_event(logger, "sos_raised", trip_id=str(trip.id), role=role, alert_id=str(alert.id))
+
+    # Phiếu hỗ trợ khẩn để CSKH theo dõi tới khi xong.
+    try:
+        from app.domains.support import service as support_service
+        from app.domains.support.constants import TicketCategory, TicketPriority
+
+        ticket = await support_service.create_ticket(
+            db,
+            user=user,
+            subject="SOS trong chuyến",
+            category=TicketCategory.SAFETY,
+            priority=TicketPriority.URGENT,
+            trip_id=trip.id,
+            body=alert.note or ("Tài xế bấm SOS." if role == "driver" else "Khách bấm SOS."),
+        )
+        alert.ticket_id = ticket.id
+        await db.commit()
+    except Exception:  # pragma: no cover
+        await db.rollback()
+        logger.exception("sos_ticket_failed")
+
+    notified = False
+    if phone:
+        who = user.full_name or user.phone
+        where = f" Vi tri: https://maps.google.com/?q={lat},{lng}" if lat is not None and lng is not None else ""
+        text = _strip_accents(f"GoAn KHAN CAP: {who} vua bam SOS trong chuyen lai ho.{where}")
+        if link:
+            text += f" Theo doi: {link}"
+        try:
+            await sms.send_text(phone, text)
+            notified = True
+        except Exception:  # pragma: no cover
+            logger.exception("sos_sms_failed")
+    return alert, link, notified
+
+
+# --- Trang theo dõi công khai -----------------------------------------------------------
+
+STATUS_LABEL = {
+    TripStatus.REQUESTED: "Đang tìm tài xế",
+    TripStatus.MATCHING: "Đang tìm tài xế",
+    TripStatus.MATCHED: "Tài xế đã nhận chuyến",
+    TripStatus.DRIVER_ARRIVING: "Tài xế đang tới điểm đón",
+    TripStatus.QR_VERIFIED: "Đang trên đường",
+    TripStatus.IN_PROGRESS: "Đang trên đường",
+    TripStatus.COMPLETED: "Đã tới nơi",
+    TripStatus.RATED: "Đã tới nơi",
+    TripStatus.CANCELLED_BY_RIDER: "Chuyến đã huỷ",
+    TripStatus.CANCELLED_BY_DRIVER: "Chuyến đã huỷ",
+    TripStatus.NO_DRIVER_FOUND: "Chưa tìm được tài xế",
+}
+
+
+async def public_track(db: AsyncSession, token: str) -> dict:
+    from sqlalchemy import select
+
+    from app.domains.trips import repository as trips_repo
+    from app.domains.users import repository as users_repo
+
+    if not token or len(token) > 40:
+        raise NotFoundError("Link không tồn tại")
+    trip = await db.scalar(select(Trip).where(Trip.share_token == token))
+    if trip is None:
+        raise NotFoundError("Link không tồn tại")
+    ended = trip.completed_at or trip.cancelled_at
+    if ended is not None and datetime.now(timezone.utc) - ensure_utc(ended) > timedelta(
+        minutes=settings.SHARE_LINK_GRACE_MINUTES
+    ):
+        raise NotFoundError("Link đã hết hạn")
+
+    live = trip.status in ACTIVE
+    driver = None
+    position = None
+    if trip.driver_id is not None:
+        duser = await db.get(User, trip.driver_id)
+        profile = await users_repo.get_driver_profile_by_user(db, trip.driver_id)
+        # Người xem link không đăng nhập: chỉ để tên gọi, không họ đầy đủ, không số điện thoại.
+        given = duser.full_name.split()[-1] if duser and duser.full_name else None
+        driver = {
+            "name": f"Tài xế {given}" if given else "Tài xế GoAn",
+            "rating": str(profile.rating_avg) if profile and profile.rating_avg is not None else None,
+        }
+        if live:
+            points = await trips_repo.list_gps_logs(db, trip.id)
+            if points:
+                position = {"lat": points[-1].lat, "lng": points[-1].lng, "at": ensure_utc(points[-1].recorded_at).isoformat()}
+            elif profile and profile.current_lat is not None:
+                position = {"lat": profile.current_lat, "lng": profile.current_lng, "at": None}
+    return {
+        "status": trip.status.value,
+        "status_label": STATUS_LABEL.get(trip.status, trip.status.value),
+        "live": live,
+        "pickup": {"lat": trip.pickup_lat, "lng": trip.pickup_lng, "address": trip.pickup_address},
+        "dropoff": {"lat": trip.dropoff_lat, "lng": trip.dropoff_lng, "address": trip.dropoff_address},
+        "driver": driver,
+        "position": position,
+        "started_at": trip.started_at.isoformat() if trip.started_at else None,
+        "completed_at": trip.completed_at.isoformat() if trip.completed_at else None,
+    }
+
+
+def assert_rider_or_driver(user: User) -> None:
+    if user.role not in (UserRole.RIDER, UserRole.DRIVER):
+        raise PermissionDeniedError("Không có quyền")

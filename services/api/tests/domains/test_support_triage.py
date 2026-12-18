@@ -116,3 +116,14 @@ def test_inbox_order() -> None:
         item("Tài xế say", ref="e", sla_due_at=NOW + timedelta(minutes=1)),
     ]
     assert [r.ref for r in triage_inbox(items, now=NOW)] == ["e", "d", "c", "a", "b"]
+
+
+def test_naive_datetimes_from_sqlite_are_treated_as_utc() -> None:
+    """SQLite trả datetime không múi giờ; endpoint từng lỗi 500 vì trừ naive với aware."""
+    naive_now = NOW.replace(tzinfo=None)
+    items = [
+        item("Sao bị trừ tiền?", ref="x", received_at=naive_now - timedelta(minutes=30), sla_due_at=naive_now - timedelta(minutes=5)),
+        item("Cảm ơn", ref="y", received_at=naive_now - timedelta(minutes=2)),
+    ]
+    results = triage_inbox(items, now=NOW)
+    assert results[0].ref == "x" and results[0].overdue and results[0].minutes_to_sla == -5

@@ -34,6 +34,10 @@ celery_app.conf.beat_schedule = {
         "task": "app.workers.tasks.release_wallet_pending",
         "schedule": crontab(minute="*/15"),
     },
+    "dispatch-scheduled-trips": {
+        "task": "app.workers.tasks.dispatch_scheduled_trips",
+        "schedule": 60.0,
+    },
     "expire-stale-matching": {
         "task": "app.workers.tasks.expire_stale_matching",
         "schedule": 60.0,

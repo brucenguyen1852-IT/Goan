@@ -1,0 +1,39 @@
+"""Trang Điều khoản sử dụng và Chính sách bảo mật (bản nháp, cần luật sư rà soát trước khi chạy thật)."""
+
+from fastapi import APIRouter
+from fastapi.responses import HTMLResponse
+
+router = APIRouter(prefix="/public/legal", tags=["public"])
+
+_DOCS = {
+    "terms": ("Điều khoản sử dụng GoAn", [
+        ("Dịch vụ", "GoAn kết nối khách hàng cần người lái hộ xe ô tô với tài xế đối tác đã được GoAn xác minh. Tài xế lái chính xe của khách; GoAn không cung cấp xe."),
+        ("Tài khoản", "Mỗi số điện thoại một tài khoản. Bạn chịu trách nhiệm giữ an toàn điện thoại và mã OTP. Thông tin đăng ký phải đúng sự thật."),
+        ("Đặt chuyến và giá", "Giá ước tính hiện trước khi đặt. Giá cuối có thể thay đổi theo quãng đường thực tế, phí chờ quá thời gian miễn phí và phụ phí đã báo trước."),
+        ("Bàn giao xe", "Trước và sau chuyến, tài xế chụp ảnh tình trạng xe làm biên bản. Khách có 24 giờ để khiếu nại sau khi nhận lại xe."),
+        ("Huỷ chuyến", "Huỷ sau khi tài xế đã nhận chuyến có thể chịu phí huỷ theo mức hiển thị trong app."),
+        ("An toàn", "Nút SOS và chia sẻ hành trình có sẵn trong mọi chuyến. Lạm dụng SOS hoặc có hành vi đe doạ sẽ bị khoá tài khoản."),
+        ("Tài xế đối tác", "Tài xế chỉ nhận chuyến sau khi hoàn tất xác minh tại văn phòng GoAn và ký hợp đồng hợp tác. Tài xế tuân thủ luật giao thông và không sử dụng rượu bia khi làm việc."),
+        ("Liên hệ", "Tổng đài và mục Hỗ trợ trong app."),
+    ]),
+    "privacy": ("Chính sách bảo mật GoAn", [
+        ("Dữ liệu thu thập", "Số điện thoại, họ tên, email (nếu cung cấp), vị trí trong chuyến, lịch sử chuyến. Với tài xế: thêm CCCD, GPLX, ảnh chân dung."),
+        ("Mục đích", "Ghép chuyến, tính giá, đảm bảo an toàn, giải quyết khiếu nại, đối soát thanh toán và tuân thủ pháp luật."),
+        ("Bảo vệ", "Số CCCD được mã hoá khi lưu. Ảnh giấy tờ lưu ở vùng riêng, chỉ nhân viên có quyền mới xem qua đường dẫn có thời hạn."),
+        ("Chia sẻ", "Tài xế và khách chỉ thấy tên và số điện thoại được che một phần của nhau trong chuyến. GoAn không bán dữ liệu cá nhân."),
+        ("Quyền của bạn", "Bạn có thể yêu cầu xem, sửa hoặc xoá dữ liệu qua mục Hỗ trợ, trừ dữ liệu pháp luật yêu cầu lưu giữ."),
+    ]),
+}
+
+
+@router.get("/{doc}", response_class=HTMLResponse, include_in_schema=False)
+async def legal_page(doc: str) -> HTMLResponse:
+    title, sections = _DOCS.get(doc, _DOCS["terms"])
+    body = "".join(f"<h2>{h}</h2><p>{p}</p>" for h, p in sections)
+    return HTMLResponse(
+        f"""<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title}</title><style>body{{font:16px/1.6 -apple-system,Inter,system-ui,sans-serif;color:#1C1C1C;max-width:680px;margin:0 auto;padding:24px 20px 48px}}
+h1{{font-size:24px;margin:8px 0 4px}}h2{{font-size:17px;margin:24px 0 4px}}p{{margin:0;color:#374151}}.m{{color:#6B7280;font-size:14px}}</style></head>
+<body><h1>{title}</h1><p class="m">Cập nhật 12/2026</p>{body}</body></html>""",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )

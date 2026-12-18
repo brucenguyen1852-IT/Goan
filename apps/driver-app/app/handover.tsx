@@ -1,0 +1,107 @@
+import * as ImagePicker from "expo-image-picker";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
+import { Image, Pressable, Text, View } from "react-native";
+import { Button, FUEL_LABEL, Field, H1, Note, P, Screen, color, font, type, type HandoverPhase, tr, lz, Icon } from "@goan/mobile";
+import { api } from "@/api";
+import { uploadHandoverPhoto } from "@/upload";
+
+const SHOTS = lz(() => ([tr("Đầu xe"), tr("Đuôi xe"), tr("Bên trái"), tr("Bên phải"), tr("Đồng hồ km & xăng"), tr("Nội thất")]));
+const REQUIRED = 4;
+
+type Shot = { uri: string; key: string | null; error?: string };
+
+export default function HandoverScreen() {
+  const { trip, phase } = useLocalSearchParams<{ trip: string; phase: HandoverPhase }>();
+  const router = useRouter();
+  const pickup = phase !== "dropoff";
+  const [shots, setShots] = useState<(Shot | null)[]>(SHOTS.map(() => null));
+  const [odo, setOdo] = useState("");
+  const [fuel, setFuel] = useState<string | null>(null);
+  const [belongings, setBelongings] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function shoot(i: number) {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) return setError(tr("Cần quyền camera để chụp ảnh xe."));
+    const r = await ImagePicker.launchCameraAsync({ quality: 0.5 });
+    if (r.canceled || !r.assets[0]) return;
+    const uri = r.assets[0].uri;
+    setShots((p) => p.map((x, j) => (j === i ? { uri, key: null } : x)));
+    try {
+      const up = await uploadHandoverPhoto(trip!, uri);
+      setShots((p) => p.map((x, j) => (j === i ? { uri, key: up.key } : x)));
+    } catch (e) {
+      setShots((p) => p.map((x, j) => (j === i ? { uri, key: null, error: (e as Error).message } : x)));
+    }
+  }
+
+  const done = shots.filter((x) => x?.key).length;
+  const uploading = shots.some((x) => x && !x.key && !x.error);
+  const coreDone = shots.slice(0, REQUIRED).every((x) => x?.key);
+
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(`/trips/${trip}/handover`, {
+        phase: pickup ? "pickup" : "dropoff",
+        photo_keys: shots.filter((x): x is Shot => !!x?.key).map((x) => x.key),
+        odometer_km: odo ? Number(odo.replace(/\D/g, "")) : null,
+        fuel_level: fuel,
+        belongings: belongings || null,
+        note: note || null,
+      });
+      router.back();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Screen back footer={<Button title={pickup ? tr("Lưu biên bản nhận xe") : tr("Lưu biên bản trả xe")} disabled={!coreDone || uploading} loading={busy} onPress={submit} />}>
+      <H1>{pickup ? tr("Biên bản nhận xe") : tr("Biên bản trả xe")}</H1>
+      <P muted>
+        {pickup
+          ? tr("Chụp xe của khách trước khi lái: bốn góc, đồng hồ km và mức xăng. Có vết trầy sẵn thì chụp cận và ghi chú. Đây là bằng chứng bảo vệ bạn nếu khách khiếu nại.")
+          : tr("Chụp lại xe tại điểm trả, cùng các góc như lúc nhận. Khách xem ảnh và xác nhận trong app.")}
+      </P>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+        {SHOTS.map((label, i) => {
+          const sh = shots[i];
+          return (
+            <Pressable key={label} accessibilityRole="button" accessibilityLabel={tr("Chụp {0}", label)} onPress={() => shoot(i)}
+              style={{ width: "48%", aspectRatio: 4 / 3, borderRadius: 10, overflow: "hidden", backgroundColor: color.field, alignItems: "center", justifyContent: "center", borderWidth: sh?.error ? 1.5 : 0, borderColor: color.danger }}>
+              {sh ? <Image source={{ uri: sh.uri }} style={{ position: "absolute", width: "100%", height: "100%" }} /> : <Icon name="camera" size={22} color={color.ink} />}
+              <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: 6, backgroundColor: sh ? "rgba(11,54,99,.72)" : "transparent" }}>
+                <Text style={{ fontFamily: font.bold, fontSize: 13, color: sh ? color.onColor : color.ink, textAlign: "center" }}>
+                  {label}{i < REQUIRED ? "" : tr(" (nên có)")}{sh ? (sh.key ? " ✓" : sh.error ? tr(" · lỗi, chụp lại") : tr(" · đang tải")) : ""}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={type.caption}>{tr("Đã tải")} {done}/{SHOTS.length} {tr("ảnh · bắt buộc")} {REQUIRED} {tr("góc xe")}</Text>
+      <Field label={tr("Số km trên đồng hồ")} keyboardType="number-pad" value={odo} onChangeText={setOdo} placeholder={tr("Ví dụ 52340")} />
+      <View style={{ gap: 8 }}>
+        <Text style={type.caption}>{tr("Mức xăng")}</Text>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          {Object.entries(FUEL_LABEL).map(([k, v]) => (
+            <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: fuel === k }} onPress={() => setFuel(k)}
+              style={{ flex: 1, minHeight: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: fuel === k ? color.ink : color.field }}>
+              <Text style={{ fontFamily: font.bold, color: fuel === k ? color.paper : color.ink }}>{v}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+      <Field label={tr("Đồ trong xe")} value={belongings} onChangeText={setBelongings} placeholder={tr("Ví dụ: túi xách ghế sau, ô dưới ghế phụ")} />
+      <Field label={pickup ? tr("Tình trạng xe khi nhận") : tr("Ghi chú khi trả xe")} value={note} onChangeText={setNote} multiline placeholder={pickup ? tr("Ví dụ: vết trầy sẵn ở cản sau bên trái") : tr("Ví dụ: đã đỗ trong hầm B1")} />
+      {error ? <Note tone="danger">{error}</Note> : null}
+    </Screen>
+  );
+}

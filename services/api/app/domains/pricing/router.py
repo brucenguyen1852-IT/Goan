@@ -18,9 +18,13 @@ async def estimate_fare(
     requested_at = payload.requested_at or datetime.now(timezone.utc)
     time_band = await pricing_service.resolve_time_band_db(db, requested_at)
     rule = await pricing_service.get_fare_rule(db, time_band)
-    distance_km, duration_minutes = pricing_service.estimate_distance_and_duration(
+    # Cùng một nguồn đường đi với lúc tạo chuyến, để giá ước tính khớp giá lúc đặt.
+    from app.integrations.maps import get_maps_provider
+
+    route = await get_maps_provider().get_route(
         payload.pickup.lat, payload.pickup.lng, payload.dropoff.lat, payload.dropoff.lng
     )
+    distance_km, duration_minutes = route.distance_km, route.duration_minutes
     breakdown = pricing_service.calculate_fare(
         distance_km=distance_km,
         duration_minutes=duration_minutes,
@@ -33,4 +37,5 @@ async def estimate_fare(
         distance_km=distance_km,
         duration_minutes=duration_minutes,
         breakdown=breakdown,
+        route_polyline=route.polyline,
     )

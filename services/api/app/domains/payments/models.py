@@ -93,3 +93,23 @@ class ReconciliationReport(Base, TimestampMixin):
     payout_wallet_diff: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"), nullable=False)
     balanced: Mapped[bool] = mapped_column(default=True, nullable=False)
     details: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+
+
+class BankTransfer(Base):
+    """Tiền chuyển khoản về tài khoản GoAn, do dịch vụ ngân hàng báo qua webhook.
+
+    Mỗi giao dịch ngân hàng chỉ ghi một lần (khoá `provider_ref`): webhook gửi lặp lại không
+    cộng tiền hai lần.
+    """
+
+    __tablename__ = "bank_transfers"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    provider_ref: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
+    content: Mapped[str] = mapped_column(String(500), nullable=False)
+    driver_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"), nullable=True)
+    matched: Mapped[bool] = mapped_column(default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

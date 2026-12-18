@@ -101,7 +101,7 @@ export function ChatHistoryPage() {
                 </td>
                 <td>{c.subject ?? (c.trip_id ? `Chuyến ${c.trip_id.slice(0, 8)}` : "—")}</td>
                 <td>
-                  <Badge kind={c.status === "open" ? "ok" : "muted"}>{c.status}</Badge>
+                  <Badge kind={c.status === "open" ? "ok" : "muted"}>{c.status === "open" ? "Đang mở" : c.status === "closed" ? "Đã đóng" : c.status}</Badge>
                 </td>
                 <td>
                   {c.last_message_at ? new Date(c.last_message_at).toLocaleString("vi-VN") : "—"}

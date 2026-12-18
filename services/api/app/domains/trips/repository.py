@@ -81,3 +81,40 @@ async def driver_rating_stats(db: AsyncSession, driver_id: uuid.UUID) -> tuple[D
     if not total:
         return Decimal("0.00"), 0
     return Decimal(str(average)).quantize(Decimal("0.01")), total
+
+
+async def count_active_trips_for_rider(
+    db: AsyncSession, rider_id: uuid.UUID, statuses, *, scheduled_after=None
+) -> int:
+    """Số chuyến đang mở. `scheduled_after`: bỏ qua chuyến hẹn giờ còn xa hơn mốc này."""
+    from sqlalchemy import func, or_
+
+    stmt = select(func.count(Trip.id)).where(Trip.rider_id == rider_id, Trip.status.in_(tuple(statuses)))
+    if scheduled_after is not None:
+        stmt = stmt.where(or_(Trip.scheduled_at.is_(None), Trip.scheduled_at <= scheduled_after))
+    return int((await db.execute(stmt)).scalar_one())
+
+
+async def count_upcoming_scheduled(db: AsyncSession, rider_id: uuid.UUID, now) -> int:
+    from sqlalchemy import func
+
+    from app.core.constants import TripStatus
+
+    stmt = select(func.count(Trip.id)).where(
+        Trip.rider_id == rider_id, Trip.status == TripStatus.REQUESTED, Trip.scheduled_at > now
+    )
+    return int((await db.execute(stmt)).scalar_one())
+
+
+async def count_driver_cancellations(db: AsyncSession, driver_id: uuid.UUID, since) -> int:
+    """Số chuyến tài xế đã huỷ (sau khi nhận) kể từ `since`."""
+    from sqlalchemy import func
+
+    from app.core.constants import TripStatus
+
+    stmt = select(func.count(Trip.id)).where(
+        Trip.driver_id == driver_id,
+        Trip.status == TripStatus.CANCELLED_BY_DRIVER,
+        Trip.matched_at >= since,
+    )
+    return int((await db.execute(stmt)).scalar_one())

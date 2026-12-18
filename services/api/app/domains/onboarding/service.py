@@ -1,0 +1,173 @@
+"""Quy trình đăng ký – xác minh – kích hoạt tài xế."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import secrets
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import settings
+from app.core.constants import DriverApprovalStatus
+from app.core.exceptions import AppError, ConflictError, NotFoundError, PermissionDeniedError
+from app.core.security import decrypt_national_id, encrypt_national_id
+from app.domains.onboarding.models import DriverActivationCode, DriverApplication
+from app.domains.users.models import DriverProfile, User
+
+DOC_KINDS = ("id_front", "id_back", "license", "selfie")
+DOC_LABEL = {"id_front": "CCCD mặt trước", "id_back": "CCCD mặt sau", "license": "Giấy phép lái xe", "selfie": "Ảnh chân dung"}
+LICENSE_CLASSES = ("B1", "B2", "B", "C1", "C", "D", "E", "FB2", "FC")
+# Việc nhân viên kiểm tại văn phòng. Thiếu một mục bắt buộc thì không cấp được mã.
+CHECKLIST = {
+    "id_original": "Đã đối chiếu CCCD bản gốc",
+    "license_original": "Đã đối chiếu GPLX bản gốc",
+    "portrait_taken": "Đã chụp ảnh chân dung tại văn phòng",
+    "contract_signed": "Đã ký hợp đồng hợp tác",
+    "driving_test": "Đã lái thử đạt",
+    "uniform_given": "Đã nhận đồng phục (không bắt buộc)",
+}
+CHECKLIST_REQUIRED = ("id_original", "license_original", "portrait_taken", "contract_signed", "driving_test")
+STATUS_LABEL = {
+    "submitted": "Chờ GoAn xem hồ sơ",
+    "needs_changes": "Cần bổ sung",
+    "video_verified": "Đã xác minh video, chờ hẹn lên văn phòng",
+    "appointment": "Đã hẹn lên văn phòng",
+    "activated": "Đã kích hoạt",
+    "rejected": "Không được duyệt",
+}
+DOC_ROOT = Path("var/private/driver-docs")
+CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def _hash_code(code: str) -> str:
+    return hmac.new(settings.JWT_SECRET.encode(), f"activation:{code.upper()}".encode(), hashlib.sha256).hexdigest()
+
+
+def _sign_doc(ref: str, exp: int) -> str:
+    return hmac.new(settings.JWT_SECRET.encode(), f"doc:{ref}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def doc_url(ref: str) -> str:
+    """URL ký hạn 15 phút để nhân viên xem ảnh giấy tờ (riêng tư)."""
+    rel = ref.removeprefix("private://driver-docs/")
+    exp = int(time.time()) + 900
+    return f"{settings.PUBLIC_BASE_URL.rstrip('/')}{settings.API_V1_PREFIX}/public/driver-doc/{rel}?e={exp}&s={_sign_doc(rel, exp)}"
+
+
+def resolve_doc(rel: str, exp: int, sig: str) -> Path:
+    if exp < int(time.time()) or not hmac.compare_digest(sig, _sign_doc(rel, exp)):
+        raise PermissionDeniedError("Đường dẫn đã hết hạn")
+    parts = rel.split("/")
+    if len(parts) != 2 or ".." in rel:
+        raise NotFoundError("Không tìm thấy ảnh")
+    path = DOC_ROOT / parts[0] / parts[1]
+    if not path.is_file():
+        raise NotFoundError("Không tìm thấy ảnh")
+    return path
+
+
+async def get_for_user(db: AsyncSession, user_id) -> DriverApplication | None:
+    return await db.scalar(select(DriverApplication).where(DriverApplication.user_id == user_id))
+
+
+async def submit(db: AsyncSession, user: User, data: dict) -> DriverApplication:
+    """Gửi (hoặc gửi lại khi được yêu cầu bổ sung) hồ sơ đăng ký."""
+    app = await get_for_user(db, user.id)
+    if app is not None and app.status not in ("needs_changes",):
+        raise ConflictError("Hồ sơ đã gửi, đang chờ GoAn xử lý")
+    docs = data["docs"]
+    for kind in DOC_KINDS:
+        ref = docs.get(kind) or ""
+        if not ref.startswith(f"private://driver-docs/{user.id}/"):
+            raise AppError(f"Thiếu ảnh: {DOC_LABEL[kind]}")
+        if not (DOC_ROOT / str(user.id) / ref.rsplit("/", 1)[-1]).is_file():
+            raise AppError(f"Ảnh {DOC_LABEL[kind]} không hợp lệ, chụp lại")
+    nid = data["national_id"]
+    fields = dict(
+        full_name=data["full_name"].strip(), email=data["email"].lower(), national_id_enc=encrypt_national_id(nid),
+        national_id_last4=nid[-4:], date_of_birth=data.get("date_of_birth"), address=data.get("address"),
+        license_class=data["license_class"], license_number=data["license_number"].upper(),
+        license_years=data["license_years"], area=data["area"], docs={k: docs[k] for k in DOC_KINDS},
+        status="submitted", staff_note=None,
+    )
+    if app is None:
+        app = DriverApplication(user_id=user.id, **fields)
+        db.add(app)
+    else:
+        for k, v in fields.items():
+            setattr(app, k, v)
+    await db.commit()
+    await db.refresh(app)
+    return app
+
+
+async def activate(db: AsyncSession, user: User, code: str) -> DriverApplication:
+    app = await get_for_user(db, user.id)
+    if app is None:
+        raise ConflictError("Chưa có hồ sơ đăng ký")
+    if app.status == "activated":
+        return app
+    if app.status not in ("video_verified", "appointment"):
+        raise ConflictError("Hồ sơ chưa tới bước kích hoạt. Mã chỉ được cấp tại văn phòng GoAn")
+    if app.activation_attempts >= settings.ACTIVATION_MAX_ATTEMPTS:
+        raise ConflictError("Nhập sai mã quá nhiều lần. Liên hệ văn phòng GoAn để được cấp mã mới")
+    now = datetime.now(timezone.utc)
+    row = await db.scalar(
+        select(DriverActivationCode).where(
+            DriverActivationCode.application_id == app.id,
+            DriverActivationCode.code_hash == _hash_code(code.strip()),
+            DriverActivationCode.used_at.is_(None),
+            DriverActivationCode.revoked_at.is_(None),
+        )
+    )
+    if row is None or row.expires_at.replace(tzinfo=row.expires_at.tzinfo or timezone.utc) < now:
+        app.activation_attempts += 1
+        await db.commit()
+        left = settings.ACTIVATION_MAX_ATTEMPTS - app.activation_attempts
+        raise AppError(f"Mã không đúng hoặc đã hết hạn. Còn {max(left, 0)} lần thử")
+    row.used_at = now
+    app.status = "activated"
+    app.activated_at = now
+    user.full_name = app.full_name
+    user.email = app.email
+    user.national_id_number = app.national_id_enc
+    user.national_id_verified = True
+    profile = await db.scalar(select(DriverProfile).where(DriverProfile.user_id == user.id))
+    if profile is None:
+        profile = DriverProfile(user_id=user.id, license_number=app.license_number)
+        db.add(profile)
+    profile.license_number = app.license_number
+    profile.license_years_experience = app.license_years
+    profile.ekyc_selfie_reference_url = app.docs.get("selfie")
+    profile.approval_status = DriverApprovalStatus.APPROVED
+    profile.approved_at = now
+    profile.approved_by = row.issued_by
+    profile.approval_note = "Kích hoạt bằng mã cấp tại văn phòng"
+    await db.commit()
+    await db.refresh(app)
+    return app
+
+
+async def issue_code(db: AsyncSession, app: DriverApplication, staff_id) -> str:
+    if app.status not in ("video_verified", "appointment"):
+        raise ConflictError("Cần xác minh video trước khi cấp mã")
+    missing = [CHECKLIST[k] for k in CHECKLIST_REQUIRED if not app.checklist.get(k)]
+    if missing:
+        raise ConflictError("Chưa hoàn tất kiểm tra tại văn phòng: " + "; ".join(missing))
+    now = datetime.now(timezone.utc)
+    for old in await db.scalars(select(DriverActivationCode).where(DriverActivationCode.application_id == app.id, DriverActivationCode.used_at.is_(None), DriverActivationCode.revoked_at.is_(None))):
+        old.revoked_at = now
+    code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(8))
+    db.add(DriverActivationCode(application_id=app.id, code_hash=_hash_code(code), issued_by=staff_id, expires_at=now + timedelta(hours=settings.ACTIVATION_CODE_TTL_HOURS)))
+    app.activation_attempts = 0
+    await db.commit()
+    return code
+
+
+def national_id_full(app: DriverApplication) -> str:
+    return decrypt_national_id(app.national_id_enc)

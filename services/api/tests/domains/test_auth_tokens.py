@@ -278,8 +278,9 @@ async def test_dang_ky_thieu_thong_tin_khong_lam_mat_otp(db, fake_redis):
 
 
 @pytest.mark.integration
-async def test_tai_xe_thieu_bang_lai_bi_tu_choi_truoc_khi_tieu_otp(db, fake_redis):
-    """QA-AUTH-15: tài xế quên số bằng lái cũng không bị mất mã."""
+async def test_tai_xe_thieu_ho_ten_bi_hoi_dang_ky_truoc_khi_tieu_otp(db, fake_redis):
+    """QA-AUTH-15: tài xế mới thiếu họ tên được hỏi đăng ký, mã OTP không bị mất.
+    (GPLX nộp sau trong hồ sơ đăng ký, không hỏi lúc tạo tài khoản.)"""
     from app.core.constants import UserRole
     from app.core.exceptions import AppError
 
@@ -292,7 +293,7 @@ async def test_tai_xe_thieu_bang_lai_bi_tu_choi_truoc_khi_tieu_otp(db, fake_redi
             fake_redis,
             phone="0966000002",
             otp=otp,
-            full_name="Tài Xế Mới",
+            full_name=None,
             role=UserRole.DRIVER,
             license_number=None,
         )

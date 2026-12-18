@@ -122,15 +122,26 @@ async def test_tai_xe_bao_da_toi(db):
 
 
 async def test_bao_da_toi_ghi_khoang_cach_de_doi_chieu(db):
-    """QA-LIFE-05: báo "đã tới" khi còn cách 5km là dấu hiệu bất thường, phải lưu lại được."""
+    """QA-LIFE-05: khoảng cách lúc báo "đã tới" được lưu để đối chiếu; còn cách 5 km thì bị từ chối.
+
+    Trước đây chỉ ghi lại. Nay chặn luôn: báo "đã tới" khi còn ở xa khiến khách tưởng tài
+    xế đang đợi, sốt ruột huỷ và chịu phí huỷ cho một quãng tài xế chưa chạy.
+    """
+    import pytest
+
+    from app.core.exceptions import ConflictError
+
     rider = await create_rider(db)
     driver, _ = await create_driver(db)
     trip = await create_trip(db, rider, driver, status=TripStatus.DRIVER_ARRIVING)
 
-    await trips_service.mark_driver_arrived(db, trip, driver, 10.8300, 106.7009)
+    with pytest.raises(ConflictError):
+        await trips_service.mark_driver_arrived(db, trip, driver, 10.8300, 106.7009)
+    assert trip.driver_arrived_at is None
 
+    await trips_service.mark_driver_arrived(db, trip, driver, 10.7790, 106.7009)  # ~330 m
     event = (await trip_events.list_for_trip(db, trip.id))[-1]
-    assert event.payload["distance_to_pickup_m"] > 5000
+    assert 200 < event.payload["distance_to_pickup_m"] < settings.ARRIVE_RADIUS_M
 
 
 async def test_bao_da_toi_hai_lan_khong_doi_gi(db):

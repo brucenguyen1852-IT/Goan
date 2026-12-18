@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.constants import TimeBand, TripActorType, TripEventType, TripStatus
 from app.domains.pricing.schemas import Coordinate, FareBreakdown
@@ -15,6 +15,30 @@ class TripCreate(BaseModel):
     dropoff_address: str | None = None
     restaurant_partner_qr_token: str | None = None  # đặt xe tại bàn (SPEC 10.1)
     idempotency_key: str | None = Field(default=None, max_length=64)
+    promo_code: str | None = Field(default=None, max_length=32)
+    # Đặt hộ người khác (để trống = chính người đặt đi).
+    passenger_name: str | None = Field(default=None, max_length=80)
+    passenger_phone: str | None = Field(default=None, max_length=20)
+    # Đặt trước: giờ tài xế có mặt ở điểm đón. Để trống = đi ngay.
+    scheduled_at: datetime | None = None
+
+    @field_validator("passenger_phone")
+    @classmethod
+    def _chuan_hoa_so(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
+        from app.core.phone import InvalidPhoneError, normalize_phone
+
+        try:
+            return normalize_phone(v)
+        except InvalidPhoneError as exc:
+            raise ValueError(str(exc)) from exc
+
+    @field_validator("passenger_name")
+    @classmethod
+    def _ten(cls, v: str | None) -> str | None:
+        v = (v or "").strip()
+        return v or None
 
 
 class TripOut(BaseModel):
@@ -35,6 +59,9 @@ class TripOut(BaseModel):
     final_fare: Decimal | None
     distance_km: Decimal | None
     optimal_distance_km: Decimal | None
+    route_polyline: str | None = None
+    promo_code: str | None = None
+    discount_amount: Decimal = Decimal("0")
     duration_minutes: int | None
     pickup_surcharge: Decimal
     platform_commission: Decimal | None
@@ -51,6 +78,11 @@ class TripOut(BaseModel):
     completed_at: datetime | None
     cancelled_at: datetime | None
     cancellation_reason: str | None
+    passenger_name: str | None = None
+    passenger_phone: str | None = None
+    waiting_minutes: int = 0
+    waiting_fee: Decimal = Decimal("0")
+    scheduled_at: datetime | None = None
 
 
 class TripCreateResponse(BaseModel):
@@ -59,7 +91,26 @@ class TripCreateResponse(BaseModel):
 
 
 class VerifyQrRequest(BaseModel):
-    qr_token: str
+    qr_token: str = Field(min_length=8, max_length=128)
+    # Vị trí điện thoại khách lúc quét (app mới gửi). Có thì đối chiếu với vị trí tài xế.
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
+
+
+class VerifyPinRequest(BaseModel):
+    """Tài xế nhập mã PIN người đi đọc cho (chuyến đặt hộ)."""
+
+    pin: str = Field(min_length=4, max_length=8)
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
+
+
+class PassengerOut(BaseModel):
+    """Thông tin người đi — chỉ người đặt chuyến xem được (có mã PIN)."""
+
+    passenger_name: str | None
+    passenger_phone: str | None
+    pin: str | None
 
 
 class CompleteTripRequest(BaseModel):

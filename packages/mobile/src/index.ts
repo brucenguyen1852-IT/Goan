@@ -8,3 +8,21 @@ export * from "./ui";
 export * from "./FareBreakdownView";
 export * from "./mapStyle";
 export * from "./ChatView";
+export * from "./store";
+export * from "./places";
+export * from "./demo";
+
+/** Logo GoAn (ảnh PNG nền trong suốt, cắt từ logo gốc). */
+export const LOGO = {
+  full: require("../assets/logo-full.png"),
+  mark: require("../assets/mark.png"),
+  wordmark: require("../assets/wordmark.png"),
+  wordmarkWhite: require("../assets/wordmark-white.png"),
+};
+export * from "./route";
+export * from "./SosView";
+export * from "./i18n";
+export * from "./prefs";
+export * from "./display";
+export * from "./Icon";
+export * from "./LogoIntro";

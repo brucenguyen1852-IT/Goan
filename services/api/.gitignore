@@ -20,3 +20,6 @@ dump.rdb
 celerybeat-schedule*
 # kết quả lần rà soát API gần nhất
 api_audit_result.json
+
+# Ảnh giấy tờ tài xế lưu cục bộ khi chạy thử — không bao giờ commit
+var/

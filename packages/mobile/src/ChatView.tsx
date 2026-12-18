@@ -1,3 +1,5 @@
+import { Icon } from "./Icon";
+import { tr } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -7,10 +9,11 @@ import { color, font, type } from "./theme";
 import { formatTime } from "./format";
 import { s } from "./ui";
 import { uuid } from "./api";
-import type { Message, User } from "./types";
+import type { Conversation, Message, User } from "./types";
 
 /** Chat chuyến (khách ↔ tài xế) và chat CSKH, dùng chung cho hai app. Gửi kèm client_msg_id để khử trùng. */
-export function ChatView({ api, id }: { api: Api; id: string }) {
+export function ChatView({ api, id, peer, onBack }: { api: Api; id: string; peer: string; onBack: () => void }) {
+  const [title, setTitle] = useState(tr("Tin nhắn"));
   const [msgs, setMsgs] = useState<Message[]>([]);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -27,6 +30,12 @@ export function ChatView({ api, id }: { api: Api; id: string }) {
   useEffect(() => {
     load().catch((e: Error) => setError(e.message));
     api.get<User>("/users/me").then((u) => setMe(u.id)).catch(() => undefined);
+    api.get<Conversation[]>("/chat/conversations")
+      .then((cs) => { const c = cs.find((x) => x.id === id); setTitle(c?.kind === "trip" ? tr("Nhắn {0}", peer) : "CSKH GoAn"); })
+      .catch(() => undefined);
+    // Dự phòng khi kết nối realtime không tới được: tải lại tin mỗi 4 giây.
+    const t = setInterval(() => load().catch(() => undefined), 4000);
+    return () => clearInterval(t);
   }, [load]);
 
   useRealtime((m) => {
@@ -48,6 +57,12 @@ export function ChatView({ api, id }: { api: Api; id: string }) {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.paper }} edges={["top", "bottom"]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, minHeight: 52, borderBottomWidth: 1, borderBottomColor: color.line }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("Quay lại")} onPress={onBack} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+          <Icon name="arrow-left" size={22} color={color.ink} />
+        </Pressable>
+        <Text accessibilityRole="header" style={type.title}>{title}</Text>
+      </View>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <FlatList
           ref={list}
@@ -69,9 +84,9 @@ export function ChatView({ api, id }: { api: Api; id: string }) {
         />
         {error ? <Text accessibilityRole="alert" style={[type.caption, { color: color.danger, paddingHorizontal: 16 }]}>{error}</Text> : null}
         <View style={{ flexDirection: "row", gap: 8, padding: 10, borderTopWidth: 1, borderTopColor: color.line }}>
-          <TextInput accessibilityLabel="Tin nhắn" placeholder="Nhập tin nhắn" value={text} onChangeText={setText} style={[s.input, { flex: 1, height: 48, borderRadius: 24 }]} onSubmitEditing={send} returnKeyType="send" />
+          <TextInput accessibilityLabel={tr("Tin nhắn")} placeholder={tr("Nhập tin nhắn")} value={text} onChangeText={setText} style={[s.input, { flex: 1, height: 48, borderRadius: 24 }]} onSubmitEditing={send} returnKeyType="send" />
           <Pressable accessibilityRole="button" onPress={send} style={{ minWidth: 72, height: 48, borderRadius: 24, backgroundColor: color.ink, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ color: color.paper, fontFamily: font.semibold, fontSize: 16 }}>Gửi</Text>
+            <Text style={{ color: color.onInk, fontFamily: font.semibold, fontSize: 16 }}>{tr("Gửi")}</Text>
           </Pressable>
         </View>
       </KeyboardAvoidingView>

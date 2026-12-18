@@ -43,3 +43,6 @@ htmlcov/
 
 # Thư mục app Claude ghi file gửi cho người dùng
 Claude outputs/
+
+# Expo (máy cục bộ)
+.expo/

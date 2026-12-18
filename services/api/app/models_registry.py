@@ -9,6 +9,7 @@ from app.domains.chat.models import (
     Message,
     MessageAttachment,
 )
+from app.domains.contracts.models import DriverContractSignature
 from app.domains.escrow.models import EscrowTransaction
 from app.domains.fraud.models import DriverOnlineSession, FraudIncident, FraudReviewQueue
 from app.domains.iam.models import (
@@ -19,6 +20,7 @@ from app.domains.iam.models import (
     StaffUser,
     TrustedDevice,
 )
+from app.domains.incentives.models import IncentiveAward
 from app.domains.notifications.models import PushToken
 from app.domains.partners.models import (
     MarketingSubsidy,
@@ -27,12 +29,17 @@ from app.domains.partners.models import (
     SatelliteZone,
 )
 from app.domains.payments.models import (
+    BankTransfer,
     DriverWallet,
     Payment,
     ReconciliationReport,
     WalletTransaction,
 )
 from app.domains.pricing.models import PeakPeriod, PricingRule
+from app.domains.promotions.models import Promotion, PromotionRedemption, ReferralReward
+from app.domains.safety.models import SafetyAlert, TripHandover
+from app.domains.places.models import SavedPlace
+from app.domains.onboarding.models import DriverActivationCode, DriverApplication
 from app.domains.support.models import (
     AgentPresence,
     CannedResponse,
@@ -81,4 +88,15 @@ __all__ = [
     "CannedResponse",
     "AgentPresence",
     "PushToken",
+    "DriverContractSignature",
+    "IncentiveAward",
+    "Promotion",
+    "PromotionRedemption",
+    "ReferralReward",
+    "SafetyAlert",
+    "SavedPlace",
+    "DriverApplication",
+    "DriverActivationCode",
+    "BankTransfer",
+    "TripHandover",
 ]

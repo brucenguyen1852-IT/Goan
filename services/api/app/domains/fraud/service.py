@@ -291,8 +291,13 @@ async def confirm_off_app_payment(
     user: User,
     trip: Trip | None,
     detected_by: FraudDetectedBy = FraudDetectedBy.REPORT,
+    fraud_type: FraudType = FraudType.OFF_APP_PAYMENT,
 ) -> FraudIncident:
-    """Xác nhận thủ công: cảnh cáo -> khoá khi đủ ngưỡng; chuyến liên quan mất quyền lợi bảo hiểm."""
+    """Xác nhận thủ công: cảnh cáo -> khoá khi đủ ngưỡng; chuyến liên quan mất quyền lợi bảo hiểm.
+
+    Dùng chung cho mọi tín hiệu nghi ngờ đã được người duyệt xác nhận (fake GPS, thông đồng,
+    huỷ hàng loạt…): một lần xác nhận = một gậy, đủ ngưỡng thì khoá.
+    """
     profile.fraud_strikes += 1
     locked = profile.fraud_strikes >= settings.FRAUD_STRIKE_LOCK_THRESHOLD
     if trip is not None:
@@ -301,7 +306,7 @@ async def confirm_off_app_payment(
     incident = FraudIncident(
         trip_id=trip.id if trip else None,
         driver_id=profile.user_id,
-        fraud_type=FraudType.OFF_APP_PAYMENT,
+        fraud_type=fraud_type,
         detected_by=detected_by,
         severity=FraudSeverity.ACCOUNT_LOCKED if locked else FraudSeverity.WARNING,
         penalty_amount=Decimal("0"),

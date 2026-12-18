@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "190592953944",
+    "project_id": "goan-9cede",
+    "storage_bucket": "goan-9cede.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:190592953944:android:b86e549b875accb614242d",
+        "android_client_info": {
+          "package_name": "vn.goan.driver"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDSfT1T_KRM6YzG2ZqtykFFLvn3AKN2vMk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

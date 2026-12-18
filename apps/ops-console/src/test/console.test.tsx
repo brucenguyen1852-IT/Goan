@@ -42,6 +42,7 @@ function mockApi(role: string) {
           permissions: PERMISSIONS[role],
         });
       }
+      if (url.includes("/ops/risk/queue")) return json([]);
       if (url.includes("/ops/fleet")) {
         return json({
           taken_at: new Date().toISOString(),
@@ -80,22 +81,22 @@ describe("Menu Console dựng theo quyền", () => {
     vi.restoreAllMocks();
   });
 
-  it("điều phối viên thấy Live Ops và chuyến, không thấy nhân sự", async () => {
+  it("điều phối viên thấy bản đồ đội xe và chuyến, không thấy nhân sự", async () => {
     mockApi("dispatcher");
     renderConsole();
 
-    expect(await screen.findByRole("link", { name: "Live Ops" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Bản đồ đội xe" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Chuyến đi" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Nhân sự" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Nhật ký" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Nhật ký thao tác" })).not.toBeInTheDocument();
   });
 
-  it("vận hành tài xế thấy mục Tài xế, không thấy Live Ops", async () => {
+  it("vận hành tài xế thấy mục Tài xế, không thấy bản đồ đội xe", async () => {
     mockApi("driver_ops");
     renderConsole();
 
     expect(await screen.findByRole("link", { name: "Tài xế" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Live Ops" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Bản đồ đội xe" })).not.toBeInTheDocument();
   });
 
   it("trưởng phòng tài chính chỉ thấy hàng đợi phê duyệt", async () => {
@@ -104,15 +105,15 @@ describe("Menu Console dựng theo quyền", () => {
 
     expect(await screen.findByRole("link", { name: "Chờ duyệt" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Tài xế" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Live Ops" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Bản đồ đội xe" })).not.toBeInTheDocument();
   });
 
   it("kiểm toán viên thấy nhật ký và vai trò, không thấy nút thao tác", async () => {
     mockApi("auditor");
     renderConsole();
 
-    expect(await screen.findByRole("link", { name: "Nhật ký" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Vai trò" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Nhật ký thao tác" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Vai trò & quyền" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Nhân sự" })).not.toBeInTheDocument();
   });
 
@@ -120,7 +121,7 @@ describe("Menu Console dựng theo quyền", () => {
     mockApi("super_admin");
     renderConsole();
 
-    for (const label of ["Live Ops", "Tài xế", "Chuyến đi", "Chờ duyệt", "Nhân sự", "Vai trò", "Nhật ký"]) {
+    for (const label of ["Tổng quan", "Bản đồ đội xe", "Tài xế", "Chuyến đi", "Gian lận", "Chờ duyệt", "Nhân sự", "Vai trò & quyền", "Nhật ký thao tác"]) {
       expect(await screen.findByRole("link", { name: label })).toBeInTheDocument();
     }
   });

@@ -63,6 +63,7 @@ class FakeRedis:
         self.expiries: dict[str, float] = {}
         self.geo: dict[str, dict[str, tuple[float, float]]] = {}
         self.sets: dict[str, set[str]] = {}
+        self.lists: dict[str, list[str]] = {}
         self.fail = False  # bật để mô phỏng Redis chết
 
     def _check(self) -> None:
@@ -77,6 +78,24 @@ class FakeRedis:
             self.expiries.pop(key, None)
             return True
         return False
+
+    async def lpush(self, key: str, *values: str) -> int:
+        self._check()
+        lst = self.lists.setdefault(key, [])
+        for v in values:
+            lst.insert(0, v)
+        return len(lst)
+
+    async def ltrim(self, key: str, start: int, end: int) -> bool:
+        self._check()
+        lst = self.lists.get(key, [])
+        self.lists[key] = lst[start : (None if end == -1 else end + 1)]
+        return True
+
+    async def lrange(self, key: str, start: int, end: int) -> list[str]:
+        self._check()
+        lst = self.lists.get(key, [])
+        return lst[start : (None if end == -1 else end + 1)]
 
     async def get(self, key: str) -> str | None:
         self._check()

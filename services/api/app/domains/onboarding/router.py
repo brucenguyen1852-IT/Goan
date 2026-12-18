@@ -1,0 +1,294 @@
+import re
+import secrets
+import uuid
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, EmailStr, Field, field_validator
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import settings
+from app.core.exceptions import ConflictError, NotFoundError
+from app.core.pii import mask_phone
+from app.database import get_db
+from app.deps import get_current_driver, require_permission
+from app.domains.iam import service as iam_service
+from app.domains.iam.models import StaffUser
+from app.domains.notifications import service as notifications
+from app.domains.onboarding import service
+from app.domains.onboarding.models import DriverApplication
+from app.domains.users.models import User
+from app.websocket.events import ServerEvent
+
+router = APIRouter(prefix="/drivers/me", tags=["onboarding"])
+ops_router = APIRouter(prefix="/ops/driver-applications", tags=["ops-onboarding"])
+public_router = APIRouter(prefix="/public", tags=["public"])
+
+
+# --- Tài xế -------------------------------------------------------------------------
+
+
+class ApplicationIn(BaseModel):
+    full_name: str = Field(min_length=4, max_length=120)
+    email: EmailStr
+    national_id: str = Field(description="12 số CCCD")
+    date_of_birth: str | None = Field(default=None, max_length=10)
+    address: str | None = Field(default=None, max_length=255)
+    license_class: str
+    license_number: str = Field(min_length=6, max_length=50)
+    license_years: int = Field(ge=0, le=60)
+    area: str = Field(min_length=2, max_length=80)
+    docs: dict[str, str]
+
+    @field_validator("national_id")
+    @classmethod
+    def _cccd(cls, v: str) -> str:
+        v = re.sub(r"\s", "", v)
+        if not re.fullmatch(r"\d{12}", v):
+            raise ValueError("CCCD gồm đúng 12 chữ số")
+        return v
+
+    @field_validator("license_class")
+    @classmethod
+    def _cls(cls, v: str) -> str:
+        v = v.upper().strip()
+        if v not in service.LICENSE_CLASSES:
+            raise ValueError("Hạng GPLX không hợp lệ")
+        return v
+
+
+class ApplicationOut(BaseModel):
+    status: str
+    status_label: str
+    full_name: str | None = None
+    email: str | None = None
+    license_class: str | None = None
+    area: str | None = None
+    staff_note: str | None = None
+    video_call_url: str | None = None
+    appointment_at: datetime | None = None
+    activated_at: datetime | None = None
+    office_address: str = "Văn phòng GoAn: 151 Phan Thanh, Thanh Khê, Đà Nẵng"
+
+
+def _mine(app: DriverApplication | None) -> ApplicationOut:
+    if app is None:
+        return ApplicationOut(status="none", status_label="Chưa đăng ký")
+    # Link gọi video chỉ hiện trong 30 phút từ lúc nhân viên mở cuộc gọi.
+    live = app.video_requested_at and (datetime.now(timezone.utc) - app.video_requested_at.replace(tzinfo=app.video_requested_at.tzinfo or timezone.utc)).total_seconds() < 1800
+    return ApplicationOut(
+        status=app.status, status_label=service.STATUS_LABEL.get(app.status, app.status), full_name=app.full_name,
+        email=app.email, license_class=app.license_class, area=app.area, staff_note=app.staff_note,
+        video_call_url=app.video_room_url if live and app.status == "submitted" else None,
+        appointment_at=app.appointment_at, activated_at=app.activated_at,
+    )
+
+
+@router.get("/application", response_model=ApplicationOut)
+async def my_application(user: User = Depends(get_current_driver), db: AsyncSession = Depends(get_db)) -> ApplicationOut:
+    return _mine(await service.get_for_user(db, user.id))
+
+
+@router.post("/application", response_model=ApplicationOut)
+async def submit_application(payload: ApplicationIn, user: User = Depends(get_current_driver), db: AsyncSession = Depends(get_db)) -> ApplicationOut:
+    """Gửi hồ sơ đăng ký: thông tin + ảnh CCCD 2 mặt, GPLX, chân dung (tải trước qua /drivers/me/documents)."""
+    return _mine(await service.submit(db, user, payload.model_dump()))
+
+
+class ActivateIn(BaseModel):
+    code: str = Field(min_length=6, max_length=12)
+
+
+@router.post("/activate", response_model=ApplicationOut)
+async def activate_account(payload: ActivateIn, user: User = Depends(get_current_driver), db: AsyncSession = Depends(get_db)) -> ApplicationOut:
+    """Nhập mã kích hoạt nhân viên GoAn đưa tận tay tại văn phòng."""
+    return _mine(await service.activate(db, user, payload.code))
+
+
+# --- Console ------------------------------------------------------------------------
+
+
+class OpsApplicationOut(BaseModel):
+    id: uuid.UUID
+    status: str
+    status_label: str
+    phone: str | None
+    full_name: str
+    email: str
+    national_id: str
+    date_of_birth: str | None
+    address: str | None
+    license_class: str
+    license_number: str
+    license_years: int
+    area: str
+    docs: dict[str, str]
+    staff_note: str | None
+    video_room_url: str | None
+    video_verified_at: datetime | None
+    appointment_at: datetime | None
+    checklist: dict[str, bool]
+    checklist_items: dict[str, str]
+    checklist_required: list[str]
+    activated_at: datetime | None
+    created_at: datetime
+
+
+async def _ops_out(db: AsyncSession, app: DriverApplication, staff: StaffUser) -> OpsApplicationOut:
+    user = await db.get(User, app.user_id)
+    full = iam_service.has_permission(staff, "pii:full:read")
+    return OpsApplicationOut(
+        id=app.id, status=app.status, status_label=service.STATUS_LABEL.get(app.status, app.status),
+        phone=(user.phone if full else mask_phone(user.phone)) if user else None,
+        full_name=app.full_name, email=app.email,
+        national_id=service.national_id_full(app) if full else f"********{app.national_id_last4}",
+        date_of_birth=app.date_of_birth, address=app.address, license_class=app.license_class,
+        license_number=app.license_number, license_years=app.license_years, area=app.area,
+        docs={k: service.doc_url(v) for k, v in (app.docs or {}).items()}, staff_note=app.staff_note,
+        video_room_url=app.video_room_url, video_verified_at=app.video_verified_at, appointment_at=app.appointment_at,
+        checklist={k: bool(app.checklist.get(k)) for k in service.CHECKLIST}, checklist_items=service.CHECKLIST,
+        checklist_required=list(service.CHECKLIST_REQUIRED), activated_at=app.activated_at, created_at=app.created_at,
+    )
+
+
+async def _get(db: AsyncSession, app_id: uuid.UUID) -> DriverApplication:
+    app = await db.get(DriverApplication, app_id)
+    if app is None:
+        raise NotFoundError("Không tìm thấy hồ sơ")
+    return app
+
+
+async def _notify(db: AsyncSession, app: DriverApplication, title: str, body: str, kind: str) -> None:
+    await notifications.notify_user(app.user_id, ServerEvent.SYSTEM_NOTICE, message=body, kind=kind)
+    await notifications.send_push(db, app.user_id, title=title, body=body, data={"type": kind})
+
+
+@ops_router.get("", response_model=list[OpsApplicationOut])
+async def list_applications(
+    status: str | None = Query(None, max_length=20),
+    staff: StaffUser = Depends(require_permission("driver:profile:read")),
+    db: AsyncSession = Depends(get_db),
+) -> list[OpsApplicationOut]:
+    q = select(DriverApplication).order_by(DriverApplication.created_at.desc()).limit(200)
+    if status:
+        q = q.where(DriverApplication.status == status)
+    return [await _ops_out(db, a, staff) for a in await db.scalars(q)]
+
+
+@ops_router.get("/{app_id}", response_model=OpsApplicationOut)
+async def get_application(app_id: uuid.UUID, staff: StaffUser = Depends(require_permission("driver:profile:read")), db: AsyncSession = Depends(get_db)) -> OpsApplicationOut:
+    return await _ops_out(db, await _get(db, app_id), staff)
+
+
+@ops_router.post("/{app_id}/video-call", response_model=OpsApplicationOut)
+async def start_video_call(app_id: uuid.UUID, staff: StaffUser = Depends(require_permission("driver:profile:approve")), db: AsyncSession = Depends(get_db)) -> OpsApplicationOut:
+    """Mở phòng gọi video xác minh và báo tài xế tham gia."""
+    app = await _get(db, app_id)
+    if app.status != "submitted":
+        raise ConflictError("Chỉ gọi xác minh hồ sơ đang chờ xem")
+    app.video_room_url = f"{settings.VIDEO_CALL_BASE_URL.rstrip('/')}/GoAn-XacMinh-{secrets.token_urlsafe(12).replace('-', '').replace('_', '')}"
+    app.video_requested_at = datetime.now(timezone.utc)
+    await db.commit()
+    await _notify(db, app, "GoAn đang gọi video xác minh", "Mở app GoAn tài xế và bấm Tham gia cuộc gọi.", "video_call")
+    return await _ops_out(db, app, staff)
+
+
+class NoteIn(BaseModel):
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class ReasonIn(BaseModel):
+    reason: str = Field(min_length=5, max_length=1000)
+
+
+class AppointmentIn(BaseModel):
+    at: datetime
+    note: str | None = Field(default=None, max_length=500)
+
+
+class ChecklistIn(BaseModel):
+    items: dict[str, bool]
+
+
+@ops_router.post("/{app_id}/video-verified", response_model=OpsApplicationOut)
+async def mark_video_verified(app_id: uuid.UUID, payload: NoteIn, staff: StaffUser = Depends(require_permission("driver:profile:approve")), db: AsyncSession = Depends(get_db)) -> OpsApplicationOut:
+    app = await _get(db, app_id)
+    if app.status != "submitted":
+        raise ConflictError("Hồ sơ không ở bước chờ xác minh")
+    app.status = "video_verified"
+    app.video_verified_at = datetime.now(timezone.utc)
+    app.video_verified_by = staff.id
+    app.staff_note = payload.note
+    await db.commit()
+    await _notify(db, app, "Hồ sơ đã qua xác minh video", "GoAn sẽ hẹn lịch để bạn lên văn phòng hoàn tất thủ tục.", "application")
+    return await _ops_out(db, app, staff)
+
+
+@ops_router.post("/{app_id}/appointment", response_model=OpsApplicationOut)
+async def set_appointment(app_id: uuid.UUID, payload: AppointmentIn, staff: StaffUser = Depends(require_permission("driver:profile:approve")), db: AsyncSession = Depends(get_db)) -> OpsApplicationOut:
+    app = await _get(db, app_id)
+    if app.status not in ("video_verified", "appointment"):
+        raise ConflictError("Cần xác minh video trước khi hẹn lịch")
+    app.status = "appointment"
+    app.appointment_at = payload.at
+    app.staff_note = payload.note
+    await db.commit()
+    await _notify(db, app, "Lịch hẹn lên văn phòng GoAn", "Mang CCCD và GPLX bản gốc. Xem giờ hẹn trong app.", "application")
+    return await _ops_out(db, app, staff)
+
+
+@ops_router.post("/{app_id}/checklist", response_model=OpsApplicationOut)
+async def save_checklist(app_id: uuid.UUID, payload: ChecklistIn, staff: StaffUser = Depends(require_permission("driver:profile:approve")), db: AsyncSession = Depends(get_db)) -> OpsApplicationOut:
+    app = await _get(db, app_id)
+    if app.status not in ("video_verified", "appointment"):
+        raise ConflictError("Hồ sơ chưa tới bước làm thủ tục")
+    app.checklist = {k: bool(payload.items.get(k)) for k in service.CHECKLIST}
+    app.checklist_by = staff.id
+    await db.commit()
+    return await _ops_out(db, app, staff)
+
+
+class CodeOut(BaseModel):
+    code: str
+    expires_in_hours: int
+
+
+@ops_router.post("/{app_id}/issue-code", response_model=CodeOut)
+async def issue_activation_code(app_id: uuid.UUID, staff: StaffUser = Depends(require_permission("driver:profile:approve")), db: AsyncSession = Depends(get_db)) -> CodeOut:
+    """Cấp mã kích hoạt. Mã chỉ hiện một lần: đọc hoặc đưa tận tay tài xế đang có mặt."""
+    code = await service.issue_code(db, await _get(db, app_id), staff.id)
+    return CodeOut(code=code, expires_in_hours=settings.ACTIVATION_CODE_TTL_HOURS)
+
+
+@ops_router.post("/{app_id}/request-changes", response_model=OpsApplicationOut)
+async def request_changes(app_id: uuid.UUID, payload: ReasonIn, staff: StaffUser = Depends(require_permission("driver:profile:approve")), db: AsyncSession = Depends(get_db)) -> OpsApplicationOut:
+    app = await _get(db, app_id)
+    if app.status in ("activated", "rejected"):
+        raise ConflictError("Hồ sơ đã kết thúc")
+    app.status = "needs_changes"
+    app.staff_note = payload.reason
+    await db.commit()
+    await _notify(db, app, "Hồ sơ cần bổ sung", payload.reason, "application")
+    return await _ops_out(db, app, staff)
+
+
+@ops_router.post("/{app_id}/reject", response_model=OpsApplicationOut)
+async def reject_application(app_id: uuid.UUID, payload: ReasonIn, staff: StaffUser = Depends(require_permission("driver:profile:approve")), db: AsyncSession = Depends(get_db)) -> OpsApplicationOut:
+    app = await _get(db, app_id)
+    if app.status == "activated":
+        raise ConflictError("Tài xế đã kích hoạt. Dùng chức năng khoá tài khoản")
+    app.status = "rejected"
+    app.staff_note = payload.reason
+    await db.commit()
+    await _notify(db, app, "Hồ sơ không được duyệt", payload.reason, "application")
+    return await _ops_out(db, app, staff)
+
+
+# --- Ảnh giấy tờ cho nhân viên xem (URL ký hạn) --------------------------------------
+
+
+@public_router.get("/driver-doc/{user_id}/{name}", include_in_schema=False)
+async def driver_doc(user_id: str, name: str, e: int = Query(...), s: str = Query(..., max_length=64)) -> FileResponse:
+    return FileResponse(service.resolve_doc(f"{user_id}/{name}", e, s), headers={"Cache-Control": "private, max-age=600"})

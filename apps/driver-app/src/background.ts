@@ -1,3 +1,4 @@
+import { tr } from "@goan/mobile";
 /**
  * Ghi GPS nền khi đang chở khách. Cước cuối và đối soát "chạy vòng >1,5 lần" dựa trên các điểm
  * này, nên KHÔNG được mất điểm khi tài xế khoá màn hình (tài liệu §2.2: GPS nền, tần suất thích
@@ -6,6 +7,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
+import { Platform } from "react-native";
 import { api } from "./api";
 
 export const GPS_TASK = "goan-trip-gps";
@@ -28,7 +30,8 @@ async function flush(extra: Ping[] = []): Promise<void> {
   await AsyncStorage.setItem(QUEUE, JSON.stringify(left.slice(-2000)));
 }
 
-TaskManager.defineTask(GPS_TASK, async ({ data, error }) => {
+// Trình duyệt không có GPS nền: bỏ qua đăng ký task (bản web chỉ dùng để demo).
+if (Platform.OS !== "web") TaskManager.defineTask(GPS_TASK, async ({ data, error }) => {
   if (error) return;
   const trip = await AsyncStorage.getItem(ACTIVE);
   const { locations } = data as { locations: Location.LocationObject[] };
@@ -37,20 +40,22 @@ TaskManager.defineTask(GPS_TASK, async ({ data, error }) => {
 });
 
 export async function startTripGps(tripId: string): Promise<void> {
+  if (Platform.OS === "web") return;
   await AsyncStorage.setItem(ACTIVE, tripId);
   const bg = await Location.requestBackgroundPermissionsAsync();
-  if (bg.status !== "granted") throw new Error("Cần cho phép vị trí “Luôn luôn” để ghi quãng đường khi khoá màn hình.");
+  if (bg.status !== "granted") throw new Error(tr("Cần cho phép vị trí “Luôn luôn” để ghi quãng đường khi khoá màn hình."));
   await Location.startLocationUpdatesAsync(GPS_TASK, {
     accuracy: Location.Accuracy.High,
     timeInterval: 3000,
     distanceInterval: 10,
-    foregroundService: { notificationTitle: "GoAn đang ghi hành trình", notificationBody: "Vị trí dùng để tính cước theo quãng đường thực tế." },
+    foregroundService: { notificationTitle: tr("GoAn đang ghi hành trình"), notificationBody: tr("Vị trí dùng để tính cước theo quãng đường thực tế.") },
     pausesUpdatesAutomatically: false,
     showsBackgroundLocationIndicator: true,
   });
 }
 
 export async function stopTripGps(): Promise<void> {
+  if (Platform.OS === "web") return flush();
   await AsyncStorage.removeItem(ACTIVE);
   if (await Location.hasStartedLocationUpdatesAsync(GPS_TASK)) await Location.stopLocationUpdatesAsync(GPS_TASK);
   await flush();

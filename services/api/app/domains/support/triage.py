@@ -113,6 +113,13 @@ class TriageResult:
 _PATTERNS: dict[tuple[str, ...], re.Pattern[str]] = {}
 
 
+def _aware(dt: datetime | None) -> datetime | None:
+    """SQLite trả datetime không múi giờ (Postgres thì có). Coi giá trị không múi giờ là UTC."""
+    if dt is None:
+        return None
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
 def _has(folded: str, words: tuple[str, ...]) -> bool:
     """Khớp nguyên từ: 'can' (cần) không được khớp nhầm vào 'canh' hay 'cang'."""
     pattern = _PATTERNS.get(words)
@@ -192,7 +199,10 @@ def follow_through_steps(tier: TriageTier, topic: str) -> list[str]:
 
 
 def triage(item: TriageInput, *, now: datetime | None = None) -> TriageResult:
-    now = now or datetime.now(timezone.utc)
+    now = _aware(now) or datetime.now(timezone.utc)
+    received_at = _aware(item.received_at) or now
+    sla_due_at = _aware(item.sla_due_at)
+    last_agent_reply_at = _aware(item.last_agent_reply_at)
     text = item.body or ""
     folded = _fold(text)
     reasons: list[str] = []
@@ -202,15 +212,15 @@ def triage(item: TriageInput, *, now: datetime | None = None) -> TriageResult:
 
     minutes_to_sla: int | None = None
     overdue = False
-    if item.sla_due_at is not None and item.first_response_at is None:
-        minutes_to_sla = int((item.sla_due_at - now).total_seconds() // 60)
+    if sla_due_at is not None and item.first_response_at is None:
+        minutes_to_sla = int((sla_due_at - now).total_seconds() // 60)
         overdue = minutes_to_sla < 0
 
-    agent_silent_since = item.last_agent_reply_at is None or item.last_agent_reply_at < item.received_at
+    agent_silent_since = last_agent_reply_at is None or last_agent_reply_at < received_at
     stale = (
         item.sender_type in ("rider", "driver")
         and agent_silent_since
-        and now - item.received_at > STALE_AFTER
+        and now - received_at > STALE_AFTER
     )
 
     def result(tier: TriageTier, topic: str) -> TriageResult:
@@ -280,6 +290,7 @@ def triage_inbox(items: list[TriageInput], *, now: datetime | None = None) -> li
 
     def key(r: TriageResult) -> tuple[int, int, int, float]:
         sla = r.minutes_to_sla if r.minutes_to_sla is not None else 10**6
-        return (TIER_ORDER[r.tier], 0 if r.overdue else 1, sla, by_ref[r.ref].received_at.timestamp())
+        received = _aware(by_ref[r.ref].received_at) or now
+        return (TIER_ORDER[r.tier], 0 if r.overdue else 1, sla, received.timestamp())
 
     return sorted(results, key=key)

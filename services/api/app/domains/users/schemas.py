@@ -15,6 +15,8 @@ class UserOut(BaseModel):
     national_id_verified: bool
     national_id_masked: str | None = None
     avatar_url: str | None = None
+    email: str | None = None
+    terms_accepted: bool = False
 
 
 class DriverProfileOut(BaseModel):
@@ -29,6 +31,7 @@ class DriverProfileOut(BaseModel):
     rating_avg: Decimal
     total_trips: int
     fraud_strikes: int
+    approval_status: str = "approved"
 
 
 class GoOnlineResponse(BaseModel):

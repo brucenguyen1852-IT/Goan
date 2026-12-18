@@ -51,7 +51,14 @@ class NearbyDriver:
 
 
 async def find_nearby_drivers(
-    db: AsyncSession, redis: Redis, *, lat: float, lng: float, limit: int | None = None
+    db: AsyncSession,
+    redis: Redis,
+    *,
+    lat: float,
+    lng: float,
+    limit: int | None = None,
+    dropoff_lat: float | None = None,
+    dropoff_lng: float | None = None,
 ) -> list[NearbyDriver]:
     """Nới dần bán kính 5km -> 8km -> 12km cho tới khi có ứng viên hợp lệ."""
     limit = limit or settings.MATCHING_OFFER_FANOUT
@@ -73,12 +80,21 @@ async def find_nearby_drivers(
         eligible = [
             NearbyDriver(driver_id=p.user_id, distance_km=candidates[p.user_id])
             for p in profiles
-            if _is_eligible(p)
+            if _is_eligible(p) and fits_home_mode(p, dropoff_lat, dropoff_lng)
         ]
         if eligible:
             eligible.sort(key=lambda d: d.distance_km)
             return eligible[:limit]
     return []
+
+
+def fits_home_mode(profile: DriverProfile, dropoff_lat: float | None, dropoff_lng: float | None) -> bool:
+    """Tài xế bật "về nhà" chỉ nhận cuốc có điểm đến trong bán kính quanh nhà."""
+    if not profile.home_mode_radius_km or profile.home_lat is None or profile.home_lng is None:
+        return True
+    if dropoff_lat is None or dropoff_lng is None:
+        return False
+    return haversine_km(dropoff_lat, dropoff_lng, profile.home_lat, profile.home_lng) <= Decimal(profile.home_mode_radius_km)
 
 
 def _is_eligible(profile: DriverProfile) -> bool:
@@ -104,7 +120,10 @@ async def start_matching(db: AsyncSession, redis: Redis, trip: Trip) -> list[Nea
         trip.status = TripStatus.MATCHING
         await db.commit()
 
-    drivers = await find_nearby_drivers(db, redis, lat=trip.pickup_lat, lng=trip.pickup_lng)
+    drivers = await find_nearby_drivers(
+        db, redis, lat=trip.pickup_lat, lng=trip.pickup_lng,
+        dropoff_lat=trip.dropoff_lat, dropoff_lng=trip.dropoff_lng,
+    )
     if not drivers:
         await mark_no_driver_found(db, trip)
         return []
@@ -123,6 +142,16 @@ async def start_matching(db: AsyncSession, redis: Redis, trip: Trip) -> list[Nea
         estimated_fare=str(trip.estimated_fare or 0),
         expires_in_sec=settings.MATCHING_OFFER_TTL_SECONDS,
     )
+    # Push: tài xế đang khoá màn hình/đóng app vẫn biết có chuyến (WebSocket chỉ tới app đang mở).
+    fare = f"{int(trip.estimated_fare or 0):,}".replace(",", ".")
+    for d in drivers:
+        await notifications.send_push(
+            db,
+            d.driver_id,
+            title="Có chuyến lái hộ mới",
+            body=f"Cách bạn {d.distance_km} km · cước khoảng {fare}đ. Mở app để nhận trong {settings.MATCHING_OFFER_TTL_SECONDS} giây.",
+            data={"type": "trip_offer", "trip_id": str(trip.id)},
+        )
     await trip_events.record(
         db,
         trip.id,
@@ -144,7 +173,10 @@ async def accept_offer(
 
     offer_key = TRIP_OFFER_KEY.format(trip_id=trip.id)
     is_invited = await cast(Awaitable[bool], redis.sismember(offer_key, str(driver_user_id)))
-    if await redis.exists(offer_key) and not is_invited:
+    # Fail closed: lời mời hết hạn hoặc không tồn tại = không ai được nhận. Trước đây thiếu
+    # danh sách mời thì BẤT KỲ tài xế nào cũng nhận được — kể cả tài xế cố tình lựa cuốc ngon
+    # mà hệ thống không mời mình.
+    if not is_invited:
         raise PermissionDeniedError("Tài xế không nằm trong danh sách được mời chuyến này")
 
     lock_key = TRIP_LOCK_KEY.format(trip_id=trip.id)
@@ -163,6 +195,9 @@ async def accept_offer(
         raise PermissionDeniedError("Tài xế không đủ điều kiện nhận chuyến")
 
     assert_transition(trip.status, TripStatus.MATCHED)
+    # Một lần bật "về nhà" dùng cho đúng một cuốc: nhận xong thì tắt.
+    if profile.home_mode_radius_km:
+        profile.home_mode_radius_km = None
     trip.driver_id = driver_user_id
     trip.status = TripStatus.MATCHED
     trip.matched_at = datetime.now(timezone.utc)
@@ -229,6 +264,14 @@ async def accept_offer(
     # "anh đang ở đâu", bắt họ đi tìm nút mở chat trước là hỏng đúng khoảnh khắc quan trọng nhất.
     await chat_service.get_or_create_trip_conversation(
         db, trip_id=trip.id, rider_id=trip.rider_id, driver_id=driver_user_id
+    )
+    name = profile.user.full_name if profile.user else "Tài xế"
+    await notifications.send_push(
+        db,
+        trip.rider_id,
+        title="Đã có tài xế nhận chuyến",
+        body=f"{name} đang tới điểm đón, khoảng {eta_minutes} phút nữa.",
+        data={"type": "trip_status", "trip_id": str(trip.id)},
     )
     log_event(logger, "trip_matched", trip_id=str(trip.id), driver_id=str(driver_user_id))
     return trip

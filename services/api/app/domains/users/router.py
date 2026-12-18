@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, File, Form, UploadFile, status
+from pydantic import BaseModel, EmailStr, Field
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,8 +22,7 @@ from app.domains.users.schemas import (
 router = APIRouter(tags=["users"])
 
 
-@router.get("/users/me", response_model=UserOut)
-async def me(user: User = Depends(get_current_user)) -> UserOut:
+def _me_out(user: User) -> UserOut:
     return UserOut(
         id=user.id,
         phone=user.phone,
@@ -32,7 +32,38 @@ async def me(user: User = Depends(get_current_user)) -> UserOut:
         national_id_verified=user.national_id_verified,
         national_id_masked=users_service.masked_national_id(user),
         avatar_url=user.avatar_url,
+        email=user.email,
+        terms_accepted=user.terms_accepted_at is not None,
     )
+
+
+@router.get("/users/me", response_model=UserOut)
+async def me(user: User = Depends(get_current_user)) -> UserOut:
+    return _me_out(user)
+
+
+class ProfileUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    email: EmailStr | None = None
+    accept_terms: bool = False
+
+
+@router.put("/users/me", response_model=UserOut)
+async def update_me(payload: ProfileUpdate, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> UserOut:
+    """Khách cập nhật họ tên, email; xác nhận điều khoản. Tài xế đã kích hoạt không tự đổi tên
+    (tên theo CCCD đã đối chiếu tại văn phòng)."""
+    from datetime import datetime, timezone
+
+    from app.core.constants import UserRole
+
+    if payload.full_name and not (user.role is UserRole.DRIVER and user.national_id_verified):
+        user.full_name = payload.full_name.strip()
+    if payload.email is not None:
+        user.email = payload.email.lower()
+    if payload.accept_terms and user.terms_accepted_at is None:
+        user.terms_accepted_at = datetime.now(timezone.utc)
+    await db.commit()
+    return _me_out(user)
 
 
 @router.get("/drivers/me", response_model=DriverProfileOut)
@@ -101,3 +132,41 @@ async def selfie_check(
     return SelfieCheckResult(
         passed=outcome.passed, match_score=outcome.match_score, account_status=user.status
     )
+
+
+DOC_KINDS = {"id_front", "id_back", "license", "selfie"}
+DOC_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic"}
+DOC_MAX_BYTES = 8 * 1024 * 1024
+
+
+@router.post("/drivers/me/documents", status_code=status.HTTP_201_CREATED)
+async def upload_driver_document(
+    kind: str = Form(...),
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_driver),
+) -> dict:
+    """Ảnh hồ sơ tài xế (CCCD hai mặt, GPLX, chân dung) cho eKYC.
+
+    Lưu vào thư mục riêng KHÔNG phục vụ công khai (giấy tờ tuỳ thân); trả về mã tham chiếu nội bộ
+    để gửi kèm /drivers/me/ekyc. Vận hành thật: thay bằng kho S3 có mã hoá và presigned URL.
+    """
+    import uuid
+    from pathlib import Path
+
+    from app.core.exceptions import AppError as ValidationAppError
+
+    if kind not in DOC_KINDS:
+        raise ValidationAppError("Loại giấy tờ không hợp lệ")
+    ext = DOC_TYPES.get((file.content_type or "").lower())
+    if ext is None:
+        raise ValidationAppError("Chỉ nhận ảnh JPG, PNG, WEBP hoặc HEIC")
+    data = await file.read(DOC_MAX_BYTES + 1)
+    if len(data) > DOC_MAX_BYTES:
+        raise ValidationAppError("Ảnh quá 8 MB, chụp lại với độ phân giải thấp hơn")
+    if len(data) < 1024:
+        raise ValidationAppError("Ảnh trống hoặc hỏng, chụp lại")
+    folder = Path("var/private/driver-docs") / str(user.id)
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"{kind}-{uuid.uuid4().hex}.{ext}"
+    (folder / name).write_bytes(data)
+    return {"reference": f"private://driver-docs/{user.id}/{name}", "kind": kind, "size_bytes": len(data)}

@@ -1,0 +1,106 @@
+/**
+ * Bản thay react-native-maps khi chạy trên trình duyệt, dùng Leaflet + nền bản đồ CARTO
+ * Positron (xám nhạt, hợp giao diện đen trắng). Hỗ trợ đúng phần app dùng: MapView (region /
+ * initialRegion), Marker (có thể vẽ con tuỳ chỉnh → chấm đen), Polyline, Circle.
+ * Leaflet nạp một lần từ unpkg khi bản đồ đầu tiên xuất hiện.
+ */
+import { createContext, createElement, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { View, type StyleProp, type ViewStyle } from "react-native";
+
+type LatLng = { latitude: number; longitude: number };
+interface Region extends LatLng { latitudeDelta: number; longitudeDelta: number }
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type L = any;
+
+let leaflet: Promise<L> | null = null;
+function loadLeaflet(): Promise<L> {
+  const w = window as unknown as { L?: L };
+  if (w.L) return Promise.resolve(w.L);
+  leaflet = leaflet ?? new Promise((resolve, reject) => {
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+    document.head.appendChild(css);
+    const js = document.createElement("script");
+    js.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+    js.onload = () => resolve((window as unknown as { L: L }).L);
+    js.onerror = reject;
+    document.head.appendChild(js);
+  });
+  return leaflet;
+}
+
+const Ctx = createContext<{ L: L; map: L } | null>(null);
+const ll = (c: LatLng) => [c.latitude, c.longitude] as [number, number];
+
+export default function MapView(props: { style?: StyleProp<ViewStyle>; region?: Region; initialRegion?: Region; children?: ReactNode; showsUserLocation?: boolean }) {
+  const el = useRef<HTMLDivElement | null>(null);
+  const [ctx, setCtx] = useState<{ L: L; map: L } | null>(null);
+  const r = props.region ?? props.initialRegion ?? { latitude: 16.0544, longitude: 108.2022, latitudeDelta: 0.04, longitudeDelta: 0.04 };
+  useEffect(() => {
+    let map: L;
+    let dead = false;
+    loadLeaflet().then((Lf) => {
+      if (dead || !el.current) return;
+      map = Lf.map(el.current, { zoomControl: false, attributionControl: true });
+      Lf.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { attribution: "© Esri, HERE, OpenStreetMap", maxZoom: 16 }).addTo(map);
+      map.fitBounds([[r.latitude - r.latitudeDelta / 2, r.longitude - r.longitudeDelta / 2], [r.latitude + r.latitudeDelta / 2, r.longitude + r.longitudeDelta / 2]]);
+      setCtx({ L: Lf, map });
+    });
+    return () => {
+      dead = true;
+      map?.remove();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (ctx && props.region) ctx.map.setView([props.region.latitude, props.region.longitude], ctx.map.getZoom());
+  }, [ctx, props.region?.latitude, props.region?.longitude]);
+  return (
+    <View style={[{ backgroundColor: "#F2F2F0", overflow: "hidden" }, props.style]}>
+      {createElement("div", { ref: el, style: { position: "absolute", inset: 0 } })}
+      {ctx ? <Ctx.Provider value={ctx}>{props.children}</Ctx.Provider> : null}
+    </View>
+  );
+}
+
+/** Marker mặc định: chấm đen viền trắng; có children (marker tuỳ chỉnh) → chấm to hơn, dùng cho xe. */
+export function Marker(props: { coordinate: LatLng; title?: string; children?: ReactNode; pinColor?: string }) {
+  const c = useContext(Ctx);
+  const ref = useRef<L>(null);
+  useEffect(() => {
+    if (!c) return;
+    const big = !!props.children;
+    ref.current = c.L.circleMarker(ll(props.coordinate), { radius: big ? 11 : 7, color: "#fff", weight: big ? 4 : 3, fillColor: props.pinColor ?? "#0B3663", fillOpacity: 1 }).addTo(c.map);
+    if (props.title) ref.current.bindTooltip(props.title);
+    return () => ref.current?.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [c]);
+  useEffect(() => {
+    ref.current?.setLatLng(ll(props.coordinate));
+  }, [props.coordinate.latitude, props.coordinate.longitude]);
+  return null;
+}
+
+export function Polyline(props: { coordinates: LatLng[]; strokeColor?: string; strokeWidth?: number }) {
+  const c = useContext(Ctx);
+  useEffect(() => {
+    if (!c || props.coordinates.length < 2) return;
+    const line = c.L.polyline(props.coordinates.map(ll), { color: props.strokeColor ?? "#27A243", weight: props.strokeWidth ?? 4 }).addTo(c.map);
+    c.map.fitBounds(line.getBounds(), { padding: [40, 40] });
+    return () => line.remove();
+  }, [c, JSON.stringify(props.coordinates)]);
+  return null;
+}
+
+export function Circle(props: { center: LatLng; radius: number; fillColor?: string; strokeColor?: string }) {
+  const c = useContext(Ctx);
+  useEffect(() => {
+    if (!c) return;
+    const circle = c.L.circle(ll(props.center), { radius: props.radius, color: "#1B8A3E", weight: 1, opacity: 0.5, fillColor: "#27A243", fillOpacity: 0.12 }).addTo(c.map);
+    return () => circle.remove();
+  }, [c, props.center.latitude, props.center.longitude, props.radius]);
+  return null;
+}
+
+export const PROVIDER_GOOGLE = "google";

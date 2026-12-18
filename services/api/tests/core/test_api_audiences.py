@@ -17,6 +17,7 @@ from app.domains.notifications.router import router as notifications_router
 from app.domains.partners.router import router as partners_router
 from app.domains.payments.router import router as payments_router
 from app.domains.pricing.router import router as pricing_router
+from app.domains.safety.router import router as safety_router
 from app.domains.support.router import router as support_router
 from app.domains.trips.router import router as trips_router
 from app.domains.users.router import router as users_router
@@ -34,6 +35,7 @@ DOMAIN_ROUTERS = [
     chat_router,
     support_router,
     notifications_router,
+    safety_router,
 ]
 
 

@@ -1,15 +1,22 @@
-import { InterTight_400Regular, InterTight_500Medium, InterTight_600SemiBold, InterTight_700Bold, useFonts } from "@expo-google-fonts/inter-tight";
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, useFonts } from "@expo-google-fonts/inter";
 import * as Haptics from "expo-haptics";
-import { Stack, useRouter, useSegments } from "expo-router";
+import { Stack, usePathname, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { useRealtime, useSession } from "@goan/mobile";
+import { useRealtime, useSession, color, statusBarStyle, useDisplayKey, LogoIntro } from "@goan/mobile";
 import "@/background"; // đăng ký task GPS nền trước khi hệ điều hành gọi lại
-import { useShift, type Offer } from "@/shift";
+import "@/alert";
+import { api } from "@/api";
+import { declinedOffers, useShift, type Offer } from "@/shift";
+import { usePushRegistration } from "@/push";
 
 SplashScreen.preventAutoHideAsync();
+
+/** Màn chính, nơi dựng lại giao diện (đổi sáng/tối, ngôn ngữ) không làm mất việc đang dở. */
+const SAFE_ROUTE = /^\/(|trips|support|account|earnings|welcome|phone|otp|onboarding)$/;
+
 
 /** Sự kiện realtime toàn app: lời mời chuyến và yêu cầu selfie ngẫu nhiên. */
 function RealtimeBridge() {
@@ -21,17 +28,40 @@ function RealtimeBridge() {
       router.navigate("/(tabs)");
     }
     if (m.type === "selfie_check_required") router.push("/selfie");
-    if (m.type === "system_notice") router.navigate("/(tabs)/account");
+    if (m.type === "system_notice") {
+      const kind = (m as { kind?: string }).kind;
+      router.navigate(kind === "video_call" || kind === "application" ? "/onboarding" : "/(tabs)/account");
+    }
   });
+  // Dự phòng khi WebSocket không tới được (mạng chặn, trình duyệt chặn cổng khác): hỏi lời mời qua HTTP mỗi 3 giây.
+  const signedIn = useSession((s) => !!s.accessToken);
+  useEffect(() => {
+    if (!signedIn) return;
+    const t = setInterval(async () => {
+      if (useShift.getState().offer) return;
+      try {
+        const list = await api.get<Omit<Offer, "received_at">[]>("/matching/offers");
+        const next = list.find((o) => !declinedOffers.has(o.trip_id));
+        if (next && !useShift.getState().offer) {
+          useShift.getState().setOffer({ ...next, received_at: Date.now() });
+          router.navigate("/(tabs)");
+        }
+      } catch {
+        /* chưa online hoặc mất mạng: lần sau hỏi lại */
+      }
+    }, 3000);
+    return () => clearInterval(t);
+  }, [signedIn, router]);
   return null;
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({ InterTight_400Regular, InterTight_500Medium, InterTight_600SemiBold, InterTight_700Bold });
+  const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   const ready = useSession((s) => s.ready);
   const signedIn = useSession((s) => !!s.accessToken);
   const segments = useSegments();
   const router = useRouter();
+  usePushRegistration(signedIn);
   useEffect(() => {
     useSession.getState().hydrate();
   }, []);
@@ -44,14 +74,16 @@ export default function RootLayout() {
     if (!signedIn && !inAuth) router.replace("/(auth)/welcome");
     else if (signedIn && inAuth) router.replace("/(tabs)");
   }, [fontsLoaded, ready, signedIn, segments, router]);
+  const displayKey = useDisplayKey(SAFE_ROUTE.test(usePathname()));
   if (!fontsLoaded || !ready) return null;
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBarStyle()} />
       {signedIn ? <RealtimeBridge /> : null}
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#fff" } }}>
+      <Stack key={displayKey} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.paper } }}>
         <Stack.Screen name="selfie" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
       </Stack>
+      <LogoIntro />
     </SafeAreaProvider>
   );
 }

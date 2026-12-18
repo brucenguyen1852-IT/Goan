@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 /**
  * Tầng gọi API cho app di động.
  *
@@ -12,7 +13,10 @@
 import { useSession } from "./session";
 import type { Audience } from "./types";
 
-export const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+// Trên trình duyệt gọi cùng origin (Metro chuyển tiếp /api sang backend, xem metro.config.js).
+const WEB_ORIGIN = typeof window !== "undefined" && window.location?.origin?.startsWith("http") ? window.location.origin : null;
+// Trên web LUÔN dùng cùng origin: gọi thẳng cổng 8000 sẽ bị trình duyệt chặn (backend chưa bật CORS).
+export const API_BASE = (WEB_ORIGIN ?? process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string, readonly code?: string, readonly details?: unknown) {
@@ -42,7 +46,7 @@ async function refresh(audience: Audience): Promise<string | null> {
 }
 
 async function toError(res: Response): Promise<ApiError> {
-  let message = res.status >= 500 ? "Máy chủ đang bận. Thử lại sau ít phút." : `Lỗi ${res.status}`;
+  let message = res.status >= 500 ? tr("Máy chủ đang bận. Thử lại sau ít phút.") : tr("Lỗi {0}", res.status);
   let code: string | undefined;
   let details: unknown;
   try {
@@ -77,12 +81,12 @@ export function createApi(audience: Audience) {
       const scope = path.startsWith("/auth/") || path.startsWith("/partners/") ? "public" : audience;
       res = await fetch(`${API_BASE}/api/v1/${scope}${path}`, { ...init, headers });
     } catch {
-      throw new ApiError(0, "Không có kết nối mạng. Kiểm tra sóng rồi thử lại.");
+      throw new ApiError(0, tr("Không có kết nối mạng. Kiểm tra sóng rồi thử lại."));
     }
     if (res.status === 401 && retry && accessToken && !path.startsWith("/auth/")) {
       refreshing = refreshing ?? refresh(audience).finally(() => (refreshing = null));
       if (await refreshing) return request<T>(path, init, false);
-      throw new ApiError(401, "Phiên đăng nhập đã hết hạn. Đăng nhập lại.");
+      throw new ApiError(401, tr("Phiên đăng nhập đã hết hạn. Đăng nhập lại."));
     }
     if (!res.ok) throw await toError(res);
     if (res.status === 204) return undefined as T;
@@ -93,6 +97,7 @@ export function createApi(audience: Audience) {
     post: <T>(path: string, body?: unknown, opts: { idempotent?: boolean } = {}) =>
       request<T>(path, { method: "POST", body: JSON.stringify(body ?? {}), idempotent: opts.idempotent }),
     del: <T>(path: string, body?: unknown) => request<T>(path, { method: "DELETE", body: JSON.stringify(body ?? {}) }),
+    put: <T>(path: string, body?: unknown) => request<T>(path, { method: "PUT", body: JSON.stringify(body ?? {}) }),
   };
 }
 
@@ -101,5 +106,8 @@ export type Api = ReturnType<typeof createApi>;
 /** URL WebSocket — gọi lại mỗi lần nối để luôn dùng access token mới nhất. */
 export function wsUrl(): string {
   const token = useSession.getState().accessToken ?? "";
-  return `${API_BASE.replace(/^http/, "ws")}/ws?token=${encodeURIComponent(token)}`;
+  // Trên web, Metro chỉ chuyển tiếp HTTP; WebSocket nối thẳng tới backend (không vướng CORS).
+  const base = process.env.EXPO_PUBLIC_WS_URL
+    ?? (WEB_ORIGIN ? `ws://${window.location.hostname}:8000` : API_BASE.replace(/^http/, "ws"));
+  return `${base}/ws?token=${encodeURIComponent(token)}`;
 }

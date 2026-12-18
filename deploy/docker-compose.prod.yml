@@ -13,9 +13,16 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
-    ports: ["80:80", "443:443"]
+    # Máy chủ đã có nginx giữ 80/443 (các website khác) thì server-setup.sh đặt GoAn ra cổng
+    # riêng (mặc định 8088) để không đụng tới các website đó.
+    ports:
+      - "${GOAN_HTTP_BIND:-80}:80"
+      - "${GOAN_HTTPS_BIND:-443}:443"
+    environment:
+      GOAN_SITE: ${GOAN_SITE:-:80}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./console:/srv/console:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on: [api]
@@ -65,9 +72,11 @@ services:
     build: ../services/api
     restart: unless-stopped
     env_file: ../services/api/.env
+    # Ảnh giấy tờ tài xế (var/private) phải sống qua mỗi lần build lại image.
+    volumes: [apivar:/app/var]
     command: >-
       sh -c "alembic upgrade head &&
-             uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4"
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${GOAN_API_WORKERS:-2}"
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -76,7 +85,7 @@ services:
     build: ../services/api
     restart: unless-stopped
     env_file: ../services/api/.env
-    command: celery -A app.workers.celery_app.celery_app worker --loglevel=info
+    command: celery -A app.workers.celery_app.celery_app worker --loglevel=info --concurrency=${GOAN_WORKER_CONCURRENCY:-1}
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -104,6 +113,7 @@ services:
       postgres: {condition: service_healthy}
 
 volumes:
+  apivar:
   pgdata:
   redisdata:
   wal_archive:

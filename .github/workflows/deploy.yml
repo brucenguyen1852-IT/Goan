@@ -1,0 +1,61 @@
+# Cập nhật máy chủ GoAn (API + Console) sau khi CI trên main xanh, hoặc bấm tay trong tab Actions.
+# Cần 2 secret trong Settings → Secrets and variables → Actions:
+#   VPS_HOST     địa chỉ máy chủ, vd 103.167.88.194
+#   VPS_SSH_KEY  khoá SSH riêng có quyền root trên máy chủ (nội dung file khoá)
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build Console
+        run: pnpm --filter @goan/ops-console build
+      - name: Đóng gói
+        run: |
+          rm -rf deploy/console && cp -r apps/ops-console/dist deploy/console
+          tar czf /tmp/goan.tgz --exclude=node_modules --exclude=.git --exclude='**/.venv' \
+            --exclude='apps/rider-app' --exclude='apps/driver-app' --exclude='apps/customer-web' .
+      - name: Khoá SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -T 15 "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+      - name: Gửi lên máy chủ và khởi động lại
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          scp -i ~/.ssh/id_deploy -q /tmp/goan.tgz "root@$VPS_HOST:/tmp/goan.tgz"
+          ssh -i ~/.ssh/id_deploy "root@$VPS_HOST" \
+            'mkdir -p /opt/goan && rm -rf /opt/goan/deploy/console && tar -xzf /tmp/goan.tgz -C /opt/goan && rm /tmp/goan.tgz && SITE="$(grep -s "^GOAN_SITE=" /opt/goan/deploy/.env | cut -d= -f2)" && GOAN_SITE="${SITE:-:80}" bash /opt/goan/deploy/server-setup.sh'
+      - name: Kiểm tra từ bên ngoài
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          PORT="$(ssh -i ~/.ssh/id_deploy "root@$VPS_HOST" "grep -s '^GOAN_HTTP_BIND=' /opt/goan/deploy/.env | cut -d= -f2 | sed 's/.*://'")"
+          for i in $(seq 1 20); do curl -fsS --max-time 10 "http://$VPS_HOST:${PORT:-80}/health" && exit 0; sleep 3; done
+          echo "::error::Máy chủ chưa trả lời /health"; exit 1

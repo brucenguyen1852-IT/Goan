@@ -19,6 +19,8 @@ python-multipart==0.0.20
 redis==5.2.1
 prometheus-client==0.26.0
 celery[redis]==5.4.0
+# GHIM CỨNG: kombu >= 5.6 đòi redis-py >= 6.1 (ta ghim 5.2.1) -> worker/beat chết ngay lúc khởi động.
+kombu==5.4.2
 httpx==0.28.1
 python-dotenv==1.0.1
 pytest==8.3.4

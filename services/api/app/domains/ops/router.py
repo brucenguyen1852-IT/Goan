@@ -163,6 +163,11 @@ async def approve_driver(
     db: AsyncSession = Depends(get_db),
     staff: StaffUser = Depends(require_permission("driver:profile:approve")),
 ) -> OpsDriverOut:
+    from app.config import settings as _settings
+
+    if _settings.DRIVER_ACTIVATION_REQUIRED:
+        # Quy trình chặt: chỉ kích hoạt bằng mã cấp tận tay tại văn phòng (Hồ sơ đăng ký).
+        raise ConflictError("Không duyệt thẳng được. Làm thủ tục ở mục Hồ sơ đăng ký và cấp mã kích hoạt")
     profile = await _get_profile(db, driver_id)
     if profile.approval_status is DriverApprovalStatus.APPROVED:
         raise ConflictError("Hồ sơ đã được duyệt trước đó")

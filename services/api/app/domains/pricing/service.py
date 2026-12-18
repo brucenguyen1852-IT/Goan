@@ -99,6 +99,7 @@ def calculate_fare(
     rule: FareRule | None = None,
     take_rate: Decimal | None = None,
     driver_share_rate: Decimal | None = None,
+    waiting_fee: Decimal | None = None,
 ) -> FareBreakdown:
     """cước = phí nền + đơn giá/km × km + đơn giá/phút × phút + phụ thu đón xa;
     cước cuối = MAX(cước, cước tối thiểu theo khung giờ)."""
@@ -114,12 +115,16 @@ def calculate_fare(
     time_fee = vnd(rule.per_minute * Decimal(duration_minutes))
     pickup_surcharge = calculate_pickup_surcharge(driver_to_pickup_distance_km)
 
-    subtotal = vnd(base_fee + distance_fee + time_fee + pickup_surcharge)
-    final_fare = vnd(max(subtotal, rule.min_fare))
+    waiting_fee = vnd(waiting_fee or Decimal("0"))
 
-    # Phụ thu đón xa không nằm trong phần chia take-rate: 100% về tài xế.
-    fare_ex_surcharge = final_fare - pickup_surcharge
-    driver_payout = vnd(fare_ex_surcharge * driver_share_rate + pickup_surcharge)
+    subtotal = vnd(base_fee + distance_fee + time_fee + pickup_surcharge)
+    # Phí chờ cộng SAU cước tối thiểu: chờ lâu thì khách trả thêm kể cả chuyến ngắn.
+    final_fare = vnd(max(subtotal, rule.min_fare) + waiting_fee)
+
+    # Phụ thu đón xa và phí chờ không nằm trong phần chia take-rate: 100% về tài xế,
+    # vì đó là thời gian/quãng đường tài xế bỏ ra mà không chở khách.
+    fare_ex_surcharge = final_fare - pickup_surcharge - waiting_fee
+    driver_payout = vnd(fare_ex_surcharge * driver_share_rate + pickup_surcharge + waiting_fee)
     platform_commission = vnd(fare_ex_surcharge * take_rate)
     insurance_fee = vnd(final_fare * settings.INSURANCE_FEE_RATE)
     payment_gateway_fee = vnd(final_fare * settings.PAYMENT_GATEWAY_FEE_RATE)
@@ -129,6 +134,7 @@ def calculate_fare(
         distance_fee=distance_fee,
         time_fee=time_fee,
         pickup_surcharge=pickup_surcharge,
+        waiting_fee=waiting_fee,
         subtotal=subtotal,
         final_fare=final_fare,
         driver_payout=driver_payout,

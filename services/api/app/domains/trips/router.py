@@ -33,6 +33,8 @@ from app.domains.trips.schemas import (
     TripEventOut,
     TripOut,
     TripRatingOut,
+    PassengerOut,
+    VerifyPinRequest,
     VerifyQrRequest,
 )
 from app.domains.users.models import User
@@ -48,7 +50,9 @@ async def create_trip(
     redis: Redis = Depends(get_redis),
 ) -> TripCreateResponse:
     trip, estimate = await trips_service.create_trip(db, rider, payload)
-    await matching_service.start_matching(db, redis, trip)
+    # Chuyến hẹn giờ: Celery beat bắt đầu tìm tài xế khi gần tới giờ (dispatch_due_scheduled).
+    if not trips_service.is_future_scheduled(trip):
+        await matching_service.start_matching(db, redis, trip)
     return TripCreateResponse(trip=TripOut.model_validate(trip), estimate=estimate)
 
 
@@ -76,6 +80,26 @@ async def get_trip(
     return TripOut.model_validate(trip)
 
 
+@router.get("/{trip_id}/driver-location")
+async def trip_driver_location(
+    trip_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Vị trí mới nhất của tài xế chuyến này (fallback HTTP cho event `driver_location`)."""
+    from app.domains.users import repository as users_repo
+
+    trip = await trips_service.get_trip_for_user(db, trip_id, user)
+    # Vị trí tài xế chỉ hiện trong lúc chuyến đang diễn ra. Hết chuyến mà khách vẫn xem được
+    # là lộ nơi tài xế ở/đi — rủi ro an toàn thật cho tài xế.
+    if trip.driver_id is None or trip.status not in trips_service.ACTIVE_TRIP_STATUSES:
+        return {"lat": None, "lng": None}
+    profile = await users_repo.get_driver_profile_by_user(db, trip.driver_id)
+    if profile is None:
+        return {"lat": None, "lng": None}
+    return {"lat": profile.current_lat, "lng": profile.current_lng}
+
+
 @router.post("/{trip_id}/cancel", response_model=TripOut)
 async def cancel_trip(
     trip_id: uuid.UUID,
@@ -97,8 +121,43 @@ async def verify_qr(
 ) -> TripOut:
     """Rider quét QR tài xế -> qr_verified -> in_progress (SPEC 7.1)."""
     trip = await trips_service.get_trip_for_user(db, trip_id, rider)
-    trip = await trips_service.verify_qr(db, trip, rider, payload.qr_token)
+    trip = await trips_service.verify_qr(
+        db, trip, rider, payload.qr_token, rider_lat=payload.lat, rider_lng=payload.lng
+    )
     return TripOut.model_validate(trip)
+
+
+@router.post("/{trip_id}/verify-pin", response_model=TripOut)
+async def verify_passenger_pin(
+    trip_id: uuid.UUID,
+    payload: VerifyPinRequest,
+    driver: User = Depends(get_current_driver),
+    db: AsyncSession = Depends(get_db),
+) -> TripOut:
+    """Chuyến đặt hộ: tài xế nhập mã PIN người đi đọc cho để bắt đầu chuyến."""
+    trip = await trips_service.get_trip_for_user(db, trip_id, driver)
+    trip = await trips_service.verify_passenger_pin(
+        db, trip, driver, payload.pin, lat=payload.lat, lng=payload.lng
+    )
+    return TripOut.model_validate(trip)
+
+
+@router.get("/{trip_id}/passenger", response_model=PassengerOut)
+async def trip_passenger(
+    trip_id: uuid.UUID,
+    rider: User = Depends(get_current_rider),
+    db: AsyncSession = Depends(get_db),
+) -> PassengerOut:
+    """Người đặt hộ xem lại người đi và mã PIN (để đọc qua điện thoại nếu người đi không nhận SMS)."""
+    trip = await trips_service.get_trip_for_user(db, trip_id, rider)
+    if trip.rider_id != rider.id:
+        raise NotFoundError("Không tìm thấy chuyến")
+    active = trip.status in trips_service.ACTIVE_TRIP_STATUSES
+    return PassengerOut(
+        passenger_name=trip.passenger_name,
+        passenger_phone=trip.passenger_phone,
+        pin=trip.passenger_pin if active else None,
+    )
 
 
 @router.post("/{trip_id}/complete", response_model=CompleteTripResponse)

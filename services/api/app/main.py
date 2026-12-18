@@ -21,15 +21,35 @@ from app.database import engine
 from app.domains.approvals.router import router as approvals_router
 from app.domains.auth.router import router as auth_router
 from app.domains.chat.router import router as chat_router
+from app.domains.contracts.router import router as contracts_router
 from app.domains.escrow.router import router as escrow_router
+from app.domains.fraud.driver_router import router as violations_router
 from app.domains.fraud.router import router as fraud_router
 from app.domains.iam.router import router as iam_router
+from app.domains.incentives.router import router as incentives_router
 from app.domains.matching.router import router as matching_router
 from app.domains.notifications.router import router as notifications_router
+from app.domains.ops.finance_router import router as ops_finance_router
+from app.domains.ops.risk_router import router as ops_risk_router
+from app.domains.ops.system_router import router as ops_system_router
 from app.domains.ops.router import router as ops_router
 from app.domains.partners.router import router as partners_router
 from app.domains.payments.router import router as payments_router
 from app.domains.pricing.router import router as pricing_router
+from app.domains.promotions.router import ops_router as ops_promotions_router
+from app.domains.promotions.router import router as promotions_router
+from app.domains.payments.bank import public_router as bank_public_router
+from app.domains.payments.bank import router as bank_router
+from app.domains.onboarding.legal import router as legal_router
+from app.domains.onboarding.router import ops_router as ops_onboarding_router
+from app.domains.onboarding.router import public_router as onboarding_public_router
+from app.domains.onboarding.router import router as onboarding_router
+from app.domains.places.router import router as places_router
+from app.domains.users.home_mode import router as home_mode_router
+from app.domains.safety.ops_router import router as ops_safety_router
+from app.domains.safety.public_router import page_router as track_page_router
+from app.domains.safety.public_router import router as public_safety_router
+from app.domains.safety.router import router as safety_router
 from app.domains.support.ops_router import chat_router as ops_chat_router
 from app.domains.support.ops_router import router as ops_support_router
 from app.domains.support.router import router as support_router
@@ -47,6 +67,9 @@ logger = logging.getLogger("goan")
 
 @asynccontextmanager
 async def lifespan(app_: FastAPI):
+    from app.config import assert_production_safe
+
+    assert_production_safe(settings)
     setup_logging()
     sentry_on = setup_sentry()
     tracing_on = setup_tracing(app_)
@@ -102,6 +125,25 @@ for r in (
     ops_users_router,
     approvals_router,
     ops_router,
+    ops_risk_router,
+    ops_system_router,
+    ops_finance_router,
+    contracts_router,
+    incentives_router,
+    violations_router,
+    promotions_router,
+    ops_promotions_router,
+    safety_router,
+    ops_safety_router,
+    public_safety_router,
+    places_router,
+    home_mode_router,
+    bank_router,
+    bank_public_router,
+    onboarding_router,
+    ops_onboarding_router,
+    onboarding_public_router,
+    legal_router,
 ):
     api.include_router(r)
 
@@ -126,6 +168,15 @@ for audience_router in build_audience_routers(
         chat_router,
         support_router,
         notifications_router,
+        contracts_router,
+        incentives_router,
+        violations_router,
+        promotions_router,
+        safety_router,
+        places_router,
+        home_mode_router,
+        bank_router,
+        onboarding_router,
     ]
 ).values():
     api_v2.include_router(audience_router)
@@ -133,6 +184,7 @@ for audience_router in build_audience_routers(
 app.include_router(api)
 app.include_router(api_v2)
 app.include_router(ws_router)
+app.include_router(track_page_router)
 
 
 @app.get("/health", tags=["ops"])

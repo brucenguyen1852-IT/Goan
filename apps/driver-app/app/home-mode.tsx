@@ -1,0 +1,98 @@
+import * as Location from "expo-location";
+import { useCallback, useEffect, useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { CITY_CENTER, Field, Note, Screen, Section, color, font, searchPlaces, tap, type, tr, Icon } from "@goan/mobile";
+import { api } from "@/api";
+
+interface HomeMode { home_lat: number | null; home_lng: number | null; home_address: string | null; radius_km: number | null; uses_today: number; uses_left: number; radii_km: number[] }
+type Hit = { lat: number; lng: number; name: string; address: string };
+
+/** Chế độ về nhà: chỉ nhận cuốc có điểm đến gần nhà, tối đa 2 lần mỗi ngày, nhận được một cuốc là tự tắt. */
+export default function HomeModeScreen() {
+  const [m, setM] = useState<HomeMode | null>(null);
+  const [pick, setPick] = useState(3);
+  const [editing, setEditing] = useState(false);
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<Hit[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(() => api.get<HomeMode>("/drivers/me/home-mode").then((r) => { setM(r); if (r.radius_km) setPick(r.radius_km); setEditing(r.home_lat == null); }).catch((e: Error) => setError(e.message)), []);
+  useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    if (q.trim().length < 3) return setHits([]);
+    const t = setTimeout(() => searchPlaces(q.trim(), CITY_CENTER).then(setHits).catch(() => setHits([])), 450);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  async function saveHome(h: Hit) {
+    setError(null);
+    try {
+      setM(await api.put<HomeMode>("/drivers/me/home", { lat: h.lat, lng: h.lng, address: h.address || h.name }));
+      setEditing(false); setQ(""); tap("success");
+    } catch (e) { setError((e as Error).message); }
+  }
+  async function useHere() {
+    const perm = await Location.requestForegroundPermissionsAsync();
+    if (!perm.granted) return setError(tr("Cần quyền vị trí."));
+    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    const [a] = await Location.reverseGeocodeAsync(pos.coords).catch(() => []);
+    await saveHome({ lat: pos.coords.latitude, lng: pos.coords.longitude, name: tr("Nhà"), address: a ? [a.streetNumber, a.street, a.district].filter(Boolean).join(" ") : tr("Nhà của tôi") });
+  }
+  async function toggle(on: boolean, radius = pick) {
+    setBusy(true); setError(null);
+    try { setM(await api.post<HomeMode>("/drivers/me/home-mode", { radius_km: on ? radius : null })); tap(on ? "success" : "light"); }
+    catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  const on = !!m?.radius_km;
+  return (
+    <Screen back canvas>
+      <Text accessibilityRole="header" style={type.display}>{tr("Về nhà")}</Text>
+      <Text style={type.body}>{tr("Chỉ nhận cuốc có điểm đến gần nhà bạn. Chở khách xong là tới nhà, không phải tự bắt xe về.")}</Text>
+      <Section title={tr("Địa chỉ nhà")}>
+        {m?.home_address && !editing ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 }}>
+            <Icon name="home" size={18} color={color.greenDeep} />
+            <Text style={[type.bodyStrong, { flex: 1 }]}>{m.home_address}</Text>
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setEditing(true)}><Text style={{ fontFamily: font.semibold, color: color.greenDeep }}>{tr("Sửa")}</Text></Pressable>
+          </View>
+        ) : (
+          <View style={{ paddingVertical: 12, gap: 10 }}>
+            <Field label={tr("Tìm địa chỉ nhà")} value={q} onChangeText={setQ} placeholder={tr("Số nhà, tên đường")} />
+            {hits.slice(0, 4).map((h) => (
+              <Pressable key={`${h.lat},${h.lng}`} accessibilityRole="button" onPress={() => saveHome(h)} style={{ paddingVertical: 8 }}>
+                <Text style={type.bodyStrong}>{h.name}</Text><Text style={type.caption}>{h.address}</Text>
+              </Pressable>
+            ))}
+            <Pressable accessibilityRole="button" onPress={useHere} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 }}>
+              <Icon name="crosshair" size={16} color={color.greenDeep} /><Text style={{ fontFamily: font.semibold, color: color.greenDeep }}>{tr("Dùng vị trí hiện tại làm nhà")}</Text>
+            </Pressable>
+          </View>
+        )}
+      </Section>
+      <Section title={tr("Điểm đến cách nhà không quá")} style={{ backgroundColor: "transparent", paddingHorizontal: 0, flexDirection: "row", gap: 8 }}>
+        {(m?.radii_km ?? [2, 3, 5]).map((r) => (
+          <Pressable key={r} accessibilityRole="button" accessibilityState={{ selected: pick === r }} onPress={() => { tap(); setPick(r); if (on) toggle(true, r); }}
+            style={{ flex: 1, height: 48, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: pick === r ? color.ink : color.paper, borderWidth: pick === r ? 0 : 1, borderColor: color.border }}>
+            <Text style={{ fontFamily: font.bold, fontSize: 16, color: pick === r ? color.paper : color.text }}>{r} km</Text>
+          </Pressable>
+        ))}
+      </Section>
+      <Text style={type.caption}>{tr("Dùng tối đa 2 lần mỗi ngày. Nhận được một cuốc về hướng nhà thì chế độ tự tắt.")}</Text>
+      {error ? <Note tone="danger">{error}</Note> : null}
+      <Pressable accessibilityRole="switch" accessibilityState={{ checked: on, disabled: busy || !m?.home_lat }} disabled={busy || !m?.home_lat} onPress={() => toggle(!on)}
+        style={{ backgroundColor: color.paper, borderRadius: 14, padding: 16, flexDirection: "row", alignItems: "center", gap: 14, opacity: m?.home_lat ? 1 : 0.5 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={type.title}>{on ? tr("Đang bật chế độ về nhà") : tr("Bật chế độ về nhà")}</Text>
+          <Text style={type.caption}>{tr("Còn")} {m?.uses_left ?? 0} {tr("lần dùng hôm nay")}</Text>
+        </View>
+        <View style={{ width: 52, height: 30, borderRadius: 15, backgroundColor: on ? color.green : color.border, padding: 3, alignItems: on ? "flex-end" : "flex-start" }}>
+          <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: color.paper }} />
+        </View>
+      </Pressable>
+    </Screen>
+  );
+}

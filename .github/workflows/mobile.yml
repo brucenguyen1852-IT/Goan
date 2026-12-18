@@ -1,0 +1,54 @@
+# App điện thoại, bấm tay trong tab Actions → Mobile → Run workflow.
+#   preview: đẩy bản mới cho iPhone/Android mở bằng Expo Go (không cần cài app, không cần máy Mac)
+#   apk:     build file APK Android cài thật (chạy trên máy chủ Expo, ~15 phút)
+# Cần secret EXPO_TOKEN (expo.dev → Account settings → Access tokens).
+name: Mobile
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "preview (Expo Go) hoặc apk"
+        type: choice
+        options: [preview, apk, both]
+        default: preview
+      message:
+        description: "Ghi chú bản cập nhật"
+        default: "Bản thử"
+
+env:
+  EXPO_PUBLIC_API_URL: http://103.167.88.194:8090
+
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [rider-app, driver-app]
+    defaults:
+      run:
+        working-directory: apps/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - name: Kiểm tra kiểu
+        run: npx tsc --noEmit
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Bản xem trên Expo Go (iPhone, Android)
+        if: inputs.target != 'apk'
+        run: |
+          npx expo install expo-updates
+          eas update --branch preview --message "${{ inputs.message }}" --non-interactive
+      - name: Build APK
+        if: inputs.target != 'preview'
+        run: eas build --platform android --profile preview --non-interactive --no-wait

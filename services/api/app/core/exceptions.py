@@ -14,6 +14,16 @@ class AppError(Exception):
         super().__init__(message)
 
 
+class SignupRequiredError(AppError):
+    """Số điện thoại chưa có tài khoản: app chuyển sang bước đăng ký (họ tên, email, điều khoản).
+
+    OTP chưa bị tiêu, nên app gửi lại đúng mã đó kèm thông tin đăng ký.
+    """
+
+    status_code = status.HTTP_400_BAD_REQUEST
+    code = "signup_required"
+
+
 class NotFoundError(AppError):
     status_code = status.HTTP_404_NOT_FOUND
     code = "not_found"

@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, Note, color, font, type SelfieCheckResult } from "@goan/mobile";
+import { Button, Note, color, font, type SelfieCheckResult, tr } from "@goan/mobile";
 import { api } from "@/api";
 import { uploadImage } from "@/upload";
 
@@ -19,7 +19,7 @@ export default function Selfie() {
 
   async function shoot() {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) return setError("Cần quyền camera để chụp selfie.");
+    if (!perm.granted) return setError(tr("Cần quyền camera để chụp selfie."));
     const r = await ImagePicker.launchCameraAsync({ quality: 0.6, cameraType: ImagePicker.CameraType.front });
     if (r.canceled || !r.assets[0]) return;
     setBusy(true);
@@ -35,16 +35,16 @@ export default function Selfie() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: color.ink, padding: 24, justifyContent: "space-between" }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: color.brand, padding: 24, justifyContent: "space-between" }}>
       <View style={{ gap: 14, marginTop: 40 }}>
-        <Text style={{ color: color.paper, fontFamily: font.bold, fontSize: 28, letterSpacing: -0.6 }}>Selfie xác minh</Text>
+        <Text style={{ color: color.onColor, fontFamily: font.bold, fontSize: 28, letterSpacing: -0.6 }}>{tr("Selfie xác minh")}</Text>
         <Text style={{ color: "#C8C8C8", fontFamily: font.regular, fontSize: 16, lineHeight: 23 }}>
-          Ảnh được đối chiếu với hồ sơ eKYC của bạn. Nhìn thẳng, đủ sáng, không đeo khẩu trang hay kính râm.
+          {tr("Ảnh được đối chiếu với hồ sơ eKYC của bạn. Nhìn thẳng, đủ sáng, không đeo khẩu trang hay kính râm.")}
         </Text>
-        {result ? <Note tone={result.passed ? "neutral" : "danger"}>{result.passed ? `Khớp ${result.match_score.toFixed(2)}. Cảm ơn bạn, tiếp tục nhận chuyến.` : `Không khớp (${result.match_score.toFixed(2)}). Tài khoản tạm khoá; mở khiếu nại trong mục Tài khoản để đội rủi ro xem lại.`}</Note> : null}
+        {result ? <Note tone={result.passed ? "neutral" : "danger"}>{result.passed ? tr("Khớp {0}. Cảm ơn bạn, tiếp tục nhận chuyến.", result.match_score.toFixed(2)) : tr("Không khớp ({0}). Tài khoản tạm khoá; mở khiếu nại trong mục Tài khoản để đội rủi ro xem lại.", result.match_score.toFixed(2))}</Note> : null}
         {error ? <Note tone="danger">{error}</Note> : null}
       </View>
-      {result ? <Button variant="secondary" title="Xong" onPress={() => router.back()} /> : <Button variant="secondary" title="Chụp selfie" loading={busy} onPress={shoot} />}
+      {result ? <Button variant="secondary" title="Xong" onPress={() => router.back()} /> : <Button variant="secondary" title={tr("Chụp selfie")} loading={busy} onPress={shoot} />}
     </SafeAreaView>
   );
 }

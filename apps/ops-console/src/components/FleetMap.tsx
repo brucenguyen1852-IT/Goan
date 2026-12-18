@@ -9,8 +9,8 @@ import { useEffect, useRef } from "react";
 import L from "leaflet";
 import type { FleetDriver } from "@/pages/FleetPage";
 
-// TP.HCM — nơi chạy thị trường đầu tiên.
-const CENTER: [number, number] = [10.7769, 106.7009];
+// Đà Nẵng — thị trường đầu tiên.
+const CENTER: [number, number] = [16.0544, 108.2022];
 
 const ICONS: Record<string, L.DivIcon> = {
   online: L.divIcon({ className: "pin pin-online", iconSize: [14, 14] }),

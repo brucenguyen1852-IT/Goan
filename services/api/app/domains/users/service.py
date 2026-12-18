@@ -50,8 +50,30 @@ async def go_online(
 ) -> str:
     if profile.online_status is OnlineStatus.ON_TRIP:
         raise ConflictError("Tài xế đang trong chuyến")
+    if settings.DRIVER_ACTIVATION_REQUIRED:
+        from app.core.constants import DriverApprovalStatus
+
+        if profile.approval_status is not DriverApprovalStatus.APPROVED:
+            raise ConflictError("Tài khoản chưa kích hoạt. Hoàn tất đăng ký, xác minh và nhập mã kích hoạt từ văn phòng GoAn")
     if not profile.ekyc_selfie_reference_url:
         raise ConflictError("Cần hoàn tất eKYC trước khi nhận chuyến")
+    if settings.DRIVER_APPROVAL_REQUIRED:
+        from app.core.constants import DriverApprovalStatus
+
+        if profile.approval_status is not DriverApprovalStatus.APPROVED:
+            raise ConflictError("Hồ sơ của bạn đang chờ GoAn duyệt. Bạn sẽ nhận chuyến được ngay khi hồ sơ được duyệt")
+    if settings.PAYMENT_MODE == "cash_to_driver":
+        from app.domains.payments.service import driver_balance
+
+        bal = await driver_balance(db, profile.user_id)
+        if bal < -settings.DRIVER_CASH_DEBT_LIMIT:
+            owed = f"{int(-bal):,}".replace(",", ".")
+            raise ConflictError(f"Bạn đang nợ GoAn {owed}đ tiền hoa hồng. Vui lòng nộp tiền để tiếp tục nhận chuyến")
+    if settings.DRIVER_CONTRACT_REQUIRED:
+        from app.domains.contracts.service import has_signed_current
+
+        if not await has_signed_current(db, profile.user_id):
+            raise ConflictError("Cần ký hợp đồng hợp tác trước khi nhận chuyến")
 
     now = datetime.now(timezone.utc)
     profile.active_qr_token = generate_qr_token()  # QR đổi mỗi phiên online (SPEC 7.1)
@@ -88,9 +110,58 @@ async def go_offline(db: AsyncSession, redis: Redis, profile: DriverProfile) -> 
     log_event(logger, "driver_offline", driver_id=str(profile.user_id))
 
 
+LAST_FIX_KEY = "driver:lastfix:{driver_id}"
+
+
 async def update_location(
     db: AsyncSession, redis: Redis, profile: DriverProfile, lat: float, lng: float
 ) -> None:
+    """Cập nhật vị trí tài xế (dùng để ghép chuyến và tính phụ thu đón xa).
+
+    Chặn "dịch chuyển tức thời": app giả lập GPS cho tài xế nhảy tới gần chỗ đông khách để
+    được ghép trước, hoặc khai đang ở xa để ăn phụ thu đón xa. Điểm nhảy vượt tốc độ tối đa
+    bị bỏ qua (giữ vị trí cũ) và ghi tín hiệu nghi ngờ.
+    """
+    import json
+    import time
+    from datetime import datetime as _dt
+    from datetime import timezone as _tz
+
+    from app.core.constants import FraudType
+    from app.domains.fraud import guards as fraud_guards
+
+    key = LAST_FIX_KEY.format(driver_id=profile.user_id)
+    now = time.time()
+    try:
+        raw = await redis.get(key)
+        last = json.loads(raw) if raw else None
+    except Exception:
+        last = None
+    if last:
+        meters, speed = fraud_guards.implied_speed_kmh(
+            last["lat"], last["lng"], _dt.fromtimestamp(last["t"], _tz.utc),
+            lat, lng, _dt.fromtimestamp(now, _tz.utc),
+        )
+        if fraud_guards.is_teleport(meters, speed):
+            item = await fraud_guards.open_review(
+                db,
+                driver_id=profile.user_id,
+                kind=FraudType.GPS_SPOOFING,
+                reason="Vị trí tài xế nhảy bất thường khi đang nhận chuyến",
+                score=0.5,
+                hold_payout=False,
+                jump_m=int(meters),
+                speed_kmh=int(speed),
+            )
+            if item is not None and int(item.details.get("occurrences", 1)) >= settings.GPS_SPOOF_FLAGS_FOR_INCIDENT:
+                item.details = {**item.details, "hold_payout": True}
+            await db.commit()
+            log_event(logger, "driver_location_teleport", driver_id=str(profile.user_id), jump_m=str(int(meters)))
+            return
+    try:
+        await redis.set(key, json.dumps({"lat": lat, "lng": lng, "t": now}), ex=1800)
+    except Exception:
+        pass
     profile.current_lat, profile.current_lng = lat, lng
     await db.commit()
     if profile.online_status is not OnlineStatus.OFFLINE:

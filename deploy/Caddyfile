@@ -1,23 +1,34 @@
-# TLS tự động bằng Let's Encrypt. Đổi tên miền rồi khởi động là xong, không phải xin chứng chỉ
-# bằng tay và không phải nhớ gia hạn.
-{$GOAN_DOMAIN:staging.goan.vn} {
+# Một địa chỉ phục vụ cả hai:
+#   /api/*, /ws*, /health, /ready, /t/* (link theo dõi chuyến) -> backend
+#   mọi đường dẫn khác             -> Console quản trị (trang tĩnh, build sẵn)
+# GOAN_SITE là tên miền (Caddy tự xin chứng chỉ HTTPS Let's Encrypt) hoặc ":80" khi chưa có
+# tên miền (chạy HTTP theo IP — chỉ để thử, không dùng cho khách thật).
+{$GOAN_SITE::80} {
 	encode gzip
 
-	# /metrics để lộ danh sách đường dẫn và tần suất gọi — chỉ mở cho mạng nội bộ.
-	@metrics path /metrics
-	handle @metrics {
-		@denied not remote_ip private_ranges
-		respond @denied 403
+	# Tài liệu API và số liệu nội bộ không mở ra Internet.
+	@private path /docs* /redoc* /openapi.json /metrics
+	handle @private {
+		respond 404
+	}
+
+	@backend path /api/* /ws /ws/* /health /ready /t/*
+	handle @backend {
 		reverse_proxy api:8000
 	}
 
-	reverse_proxy api:8000
+	handle {
+		root * /srv/console
+		try_files {path} /index.html
+		file_server
+	}
 
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-Server
 	}
 }

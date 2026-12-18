@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
@@ -134,14 +135,9 @@ export function DriversPage() {
                 {can("pii:full:read") && (
                   <Button onClick={() => void revealPii(d.driver_id)}>Xem PII</Button>
                 )}
-                {can("driver:profile:approve") && d.approval_status !== "approved" && (
-                  <Button
-                    kind="primary"
-                    disabled={busyId === d.driver_id}
-                    onClick={() => void act(d.driver_id, "approve")}
-                  >
-                    Duyệt
-                  </Button>
+                {/* Không duyệt thẳng: kích hoạt bằng mã ở mục Hồ sơ đăng ký. */}
+                {can("driver:profile:read") && d.approval_status !== "approved" && (
+                  <Link className="small" to="/registrations">Xem hồ sơ đăng ký</Link>
                 )}
                 {can("driver:profile:approve") && d.approval_status !== "rejected" && (
                   <Button disabled={busyId === d.driver_id} onClick={() => void act(d.driver_id, "reject")}>

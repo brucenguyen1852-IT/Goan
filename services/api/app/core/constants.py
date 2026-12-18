@@ -97,6 +97,11 @@ class TripEventType(str, Enum):
     NO_DRIVER_FOUND = "no_driver_found"
     MATCHING_RETRIED = "matching_retried"
     FRAUD_FLAGGED = "fraud_flagged"
+    PASSENGER_PIN_VERIFIED = "passenger_pin_verified"
+    HANDOVER_SUBMITTED = "handover_submitted"
+    HANDOVER_CONFIRMED = "handover_confirmed"
+    HANDOVER_DISPUTED = "handover_disputed"
+    SOS_RAISED = "sos_raised"
 
 
 class TripActorType(str, Enum):
@@ -117,6 +122,10 @@ class FraudType(str, Enum):
     ROUTE_DEVIATION = "route_deviation"
     OFF_APP_PAYMENT = "off_app_payment"
     DRIVER_SWAP = "driver_swap"
+    GPS_SPOOFING = "gps_spoofing"  # vị trí nhảy bất thường (app giả lập GPS)
+    COLLUSION = "collusion"  # khách–tài xế thông đồng tạo chuyến để ăn thưởng/khuyến mãi
+    CANCEL_ABUSE = "cancel_abuse"  # nhận rồi huỷ hàng loạt
+    PROMO_ABUSE = "promo_abuse"  # lạm dụng mã giới thiệu/khuyến mãi
 
 
 class FraudDetectedBy(str, Enum):
@@ -139,6 +148,7 @@ class PaymentMethod(str, Enum):
     IN_APP_CARD = "in_app_card"
     IN_APP_WALLET = "in_app_wallet"
     CASH_DISABLED = "cash_disabled"  # chỉ để log, không cho chọn (SPEC 9)
+    CASH_TO_DRIVER = "cash_to_driver"  # khách trả thẳng tài xế (tiền mặt/chuyển khoản)
 
 
 class PaymentStatus(str, Enum):
@@ -152,6 +162,9 @@ class WalletTransactionType(str, Enum):
     TRIP_PAYOUT = "trip_payout"
     ESCROW_HOLD = "escrow_hold"
     PAYOUT_WITHDRAWAL = "payout_withdrawal"
+    INCENTIVE = "incentive"  # thưởng chương trình (ngân sách nền tảng, không lấy từ cước)
+    CASH_COLLECTED = "cash_collected"  # tài xế đã cầm tiền khách trả -> trừ ví (thành công nợ)
+    DEBT_SETTLEMENT = "debt_settlement"  # tài xế nộp tiền công nợ cho GoAn
 
 
 class FraudReviewStatus(str, Enum):

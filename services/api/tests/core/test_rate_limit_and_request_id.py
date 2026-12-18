@@ -27,9 +27,33 @@ def test_endpoint_nhay_cam_co_han_muc_rieng(path, limit, window):
     vào vài IP công cộng, chặn chặt theo IP là chặn nhầm người dùng thật. Hạn mức chặt gắn
     với chi phí SMS nằm ở tầng nghiệp vụ, tính theo số điện thoại — xem QA-AUTH-13.
     """
-    bucket, got_limit, got_window = rate_mw._resolve_rule(path)
+    bucket, got_limit, got_window = rate_mw._resolve_rule(path, "POST")
     assert (got_limit, got_window) == (limit, window)
     assert bucket != "default"
+    # Đường dẫn theo đối tượng (public/rider) phải chịu CÙNG hạn mức — trước đây thì không.
+    audience = "public" if "/auth/" in path else "rider"
+    alias = path.replace("/api/v1/", f"/api/v1/{audience}/", 1)
+    assert rate_mw._resolve_rule(alias, "POST")[1:] == (limit, window)
+
+
+@pytest.mark.unit
+def test_theo_doi_chuyen_khong_bi_han_muc_tao_chuyen():
+    """GPS ping và xem chuyến gọi vài giây một lần — không được chung xô với lệnh đặt chuyến."""
+    assert rate_mw._resolve_rule("/api/v1/driver/trips/abc/gps-ping", "POST")[0] == "default"
+    assert rate_mw._resolve_rule("/api/v1/rider/trips", "GET")[0] == "default"
+
+
+@pytest.mark.api
+async def test_doi_header_authorization_ngau_nhien_khong_thoat_han_muc(api_client, monkeypatch):
+    """Header Authorization giả (không ký hợp lệ) phải tính theo IP, không mở xô hạn mức mới."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "RATE_LIMIT_PER_MINUTE", 3)
+    codes = []
+    for i in range(5):
+        resp = await api_client.get("/api/v1/users/me", headers={"Authorization": f"Bearer rac{i:04d}xxxxxxxxxxxxxx"})
+        codes.append(resp.status_code)
+    assert 429 in codes, codes
 
 
 @pytest.mark.unit

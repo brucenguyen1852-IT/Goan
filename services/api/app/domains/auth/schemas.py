@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from pydantic import BaseModel, BeforeValidator, Field
+from pydantic import BaseModel, EmailStr, BeforeValidator, Field
 
 from app.core.constants import UserRole
 from app.core.phone import InvalidPhoneError, normalize_phone
@@ -37,7 +37,10 @@ class OtpVerify(BaseModel):
     otp: str = Field(min_length=4, max_length=8, examples=["123456"])
     full_name: str | None = None
     role: UserRole = UserRole.RIDER
-    license_number: str | None = None  # bắt buộc khi đăng ký mới với role=driver
+    license_number: str | None = None
+    # Đăng ký mới: email (không bắt buộc) và xác nhận đã đồng ý điều khoản.
+    email: EmailStr | None = None
+    accept_terms: bool = False
 
 
 class TokenPair(BaseModel):

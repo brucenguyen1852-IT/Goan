@@ -1,0 +1,83 @@
+"""Tạo 1 tài khoản khách + 1 tài khoản tài xế để chạy thử trọn vòng đặt – nhận. Chạy lại vẫn an toàn.
+
+Tài xế được đánh dấu đã kích hoạt (hồ sơ, xác minh, mã kích hoạt), đã ký hợp đồng (dữ liệu giả, không phải CCCD thật).
+Đăng nhập bằng số điện thoại; mã OTP xem trên Console > Mã đăng nhập (khi chưa có SMS thật).
+
+Chạy: python -m scripts.seed_test_accounts
+"""
+
+import asyncio
+from datetime import datetime, timezone
+
+from sqlalchemy import select
+
+from app.core.constants import DriverApprovalStatus, UserRole, UserStatus
+from app.core.security import encrypt_national_id
+from app.database import SessionFactory
+from app.domains.contracts import content as contract_content
+from app.domains.contracts.models import DriverContractSignature
+from app.domains.onboarding.models import DriverApplication
+from app.domains.onboarding.service import CHECKLIST
+from app.domains.users.models import DriverProfile, User
+from app.models_registry import Base  # noqa: F401
+
+RIDER = ("0901000111", "Khách Thử Nghiệm")
+DRIVER = ("0902000111", "Tài Xế Thử Nghiệm")
+
+
+async def _user(db, phone: str, name: str, role: UserRole) -> User:
+    user = await db.scalar(select(User).where(User.phone == phone))
+    if user is None:
+        user = User(phone=phone, full_name=name, role=role)
+        db.add(user)
+        await db.flush()
+    user.status = UserStatus.ACTIVE
+    return user
+
+
+async def main() -> None:
+    async with SessionFactory() as db:
+        await _user(db, *RIDER, UserRole.RIDER)
+        driver = await _user(db, *DRIVER, UserRole.DRIVER)
+        if not driver.national_id_verified:
+            driver.national_id_number = encrypt_national_id("048090000111")
+            driver.national_id_verified = True
+        profile = await db.scalar(select(DriverProfile).where(DriverProfile.user_id == driver.id))
+        if profile is None:
+            profile = DriverProfile(user_id=driver.id, license_number="B2-TEST-0111", license_years_experience=5)
+            db.add(profile)
+        profile.approval_status = DriverApprovalStatus.APPROVED
+        profile.ekyc_selfie_reference_url = profile.ekyc_selfie_reference_url or "private://driver-docs/test/0902000111-selfie.jpg"
+        profile.fraud_strikes = 0
+        signed = await db.scalar(
+            select(DriverContractSignature).where(
+                DriverContractSignature.driver_id == driver.id,
+                DriverContractSignature.version == contract_content.current_version(),
+            )
+        )
+        if signed is None:
+            db.add(DriverContractSignature(
+                driver_id=driver.id, version=contract_content.current_version(),
+                content_sha256=contract_content.content_sha256(), signer_name=driver.full_name,
+                ip_address="seed", user_agent="seed_test_accounts", signed_at=datetime.now(timezone.utc),
+            ))
+        # Hồ sơ đăng ký ở trạng thái đã kích hoạt, để app tài xế vào thẳng màn ca làm.
+        application = await db.scalar(select(DriverApplication).where(DriverApplication.user_id == driver.id))
+        now = datetime.now(timezone.utc)
+        if application is None:
+            db.add(DriverApplication(
+                user_id=driver.id, full_name=driver.full_name, email="taixe.test@goan.vn",
+                national_id_enc=encrypt_national_id("048090000111"), national_id_last4="0111",
+                license_class="B2", license_number="B2-TEST-0111", license_years=5, area="Hải Châu",
+                docs={}, status="activated", checklist={k: True for k in CHECKLIST},
+                video_verified_at=now, activated_at=now,
+            ))
+        else:
+            application.status = "activated"
+            application.activated_at = application.activated_at or now
+        await db.commit()
+        print(f"OK khach={RIDER[0]} taixe={DRIVER[0]}")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

@@ -42,6 +42,7 @@ PROTECTED_SUFFIXES: tuple[str, ...] = (
     "/withdraw",
     "/request-refund",
     "/accept",
+    "/appeal",  # mở ticket khiếu nại — gửi lại do mất sóng không được thành hai ticket
 )
 PROTECTED_EXACT: tuple[str, ...] = ("/api/v1/trips",)
 MAX_CACHED_BODY = 64_000
