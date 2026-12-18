@@ -5,7 +5,7 @@ import { AccessibilityInfo, Animated, Modal, Pressable, Text, View } from "react
 import MapView, { Circle, Marker } from "react-native-maps";
 import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, Note, P, color, font, formatKm, formatVnd, haversineKm, sendRealtime, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type Trip, tr, Icon } from "@goan/mobile";
+import { Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, Note, P, color, font, formatKm, formatVnd, haversineKm, sendRealtime, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type Trip, tr, Icon, TAB_SPACE, elevation } from "@goan/mobile";
 import { api } from "@/api";
 import { primeOfferAlerts, startOfferAlert, stopOfferAlert } from "@/alert";
 import { declinedOffers, OFFER_TTL_MS, useShift } from "@/shift";
@@ -70,7 +70,7 @@ export default function Shift() {
     (async () => {
       const perm = await Location.requestForegroundPermissionsAsync();
       if (perm.status !== "granted") return setError(tr("Cần quyền vị trí để nhận chuyến gần bạn."));
-      sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, timeInterval: 10_000, distanceInterval: 30 }, (pos) => {
+      sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 8_000, distanceInterval: 20 }, (pos) => {
         const p = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         setHere(p);
         if (online) {
@@ -163,7 +163,7 @@ export default function Shift() {
   const towardsHome = !!(offer && home?.radius_km && home.home_lat != null && offer.dropoff.lat != null && haversineKm({ lat: home.home_lat, lng: home.home_lng! }, { lat: offer.dropoff.lat, lng: offer.dropoff.lng! }) <= home.radius_km);
   const region = here ? { latitude: here.lat, longitude: here.lng, latitudeDelta: 0.045, longitudeDelta: 0.045 } : undefined;
   const onTrip = profile?.online_status === "on_trip";
-  const pill = { minHeight: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: color.paper, flexDirection: "row" as const, alignItems: "center" as const, gap: 8, elevation: 4, shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } };
+  const pill = { minHeight: 42, paddingHorizontal: 15, borderRadius: 21, backgroundColor: color.paper, flexDirection: "row" as const, alignItems: "center" as const, gap: 8, ...elevation() };
 
   return (
     <View style={{ flex: 1, backgroundColor: color.canvas }}>
@@ -188,7 +188,7 @@ export default function Shift() {
         </Pressable>
       </SafeAreaView>
 
-      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: color.paper, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, paddingBottom: 20, gap: 14, elevation: 8, shadowColor: "#000", shadowOpacity: 0.1, shadowRadius: 16, shadowOffset: { width: 0, height: -4 } }}>
+      <View style={{ position: "absolute", left: 12, right: 12, bottom: TAB_SPACE - 18, backgroundColor: color.paper, borderRadius: 26, padding: 16, gap: 14, ...elevation() }}>
         {online && qrToken ? (
           <Pressable accessibilityRole="button" accessibilityLabel={tr("Phóng to mã QR")} onPress={() => setQrOpen(true)} style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
             <QRCode value={qrToken} size={72} />
@@ -206,7 +206,7 @@ export default function Shift() {
         {profile ? (
           <View style={{ flexDirection: "row", gap: 8 }}>
             {[[tr("Đánh giá"), Number(profile.rating_avg).toFixed(1).replace(".", ",")], [tr("Tổng chuyến"), String(profile.total_trips)], [tr("Ký quỹ"), formatVnd(profile.escrow_balance)]].map(([k, v]) => (
-              <View key={k} style={{ flex: 1, backgroundColor: color.fog, borderRadius: 12, padding: 10 }}>
+              <View key={k} style={{ flex: 1, backgroundColor: color.canvas, borderRadius: 16, padding: 12 }}>
                 <Text style={type.caption}>{k}</Text>
                 <Text style={{ fontFamily: font.bold, fontSize: 17, color: color.text }}>{v}</Text>
               </View>
@@ -218,9 +218,11 @@ export default function Shift() {
         {onTrip ? null : online ? <Button variant="secondary" title={tr("Tắt nhận chuyến")} loading={busy} onPress={goOffline} /> : <Button variant="go" title={tr("Bật nhận chuyến")} loading={busy} onPress={goOnline} />}
       </View>
 
+      {/* Lời mời nằm trong Modal để phủ lên cả thanh menu nổi. */}
+      <Modal transparent visible={!!offer} animationType="none" onRequestClose={decline}>
       {offer ? (
-        <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,.25)", justifyContent: "flex-end" }}>
-          <Animated.View accessibilityViewIsModal style={{ transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [420, 0] }) }], backgroundColor: color.paper, borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: "hidden" }}>
+        <View style={{ flex: 1, backgroundColor: color.scrim, justifyContent: "flex-end" }}>
+          <Animated.View accessibilityViewIsModal style={{ transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [420, 0] }) }], backgroundColor: color.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: "hidden" }}>
             <View style={{ height: 4, backgroundColor: color.greenSoft }}><View style={{ height: 4, width: `${(left / 20) * 100}%`, backgroundColor: left <= 5 ? color.danger : color.green }} /></View>
             <View style={{ padding: 16, paddingBottom: 30, gap: 14 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -233,7 +235,7 @@ export default function Shift() {
                 <View><Text style={type.caption}>{tr("Cước khoảng")}</Text><Text style={type.big}>{formatVnd(offer.estimated_fare)}</Text></View>
                 <Text style={[type.caption, { textAlign: "right" }]}>{tr("Đón cách bạn")}{"\n"}<Text style={{ fontFamily: font.bold, fontSize: 15, color: color.text }}>{toPickup != null ? formatKm(toPickup) : "—"}</Text></Text>
               </View>
-              <View style={{ flexDirection: "row", gap: 12, padding: 12, borderRadius: 12, backgroundColor: color.fog }}>
+              <View style={{ flexDirection: "row", gap: 12, padding: 14, borderRadius: 18, backgroundColor: color.canvas }}>
                 <View style={{ alignItems: "center", paddingTop: 5 }}>
                   <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color.ink }} />
                   <View style={{ width: 2, flex: 1, backgroundColor: color.border, marginVertical: 3 }} />
@@ -260,6 +262,7 @@ export default function Shift() {
           </Animated.View>
         </View>
       ) : null}
+      </Modal>
 
       <Modal visible={qrOpen} animationType="fade" onRequestClose={() => setQrOpen(false)}>
         <SafeAreaView style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 20, padding: 24 }}>

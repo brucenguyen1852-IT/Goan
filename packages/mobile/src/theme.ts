@@ -21,7 +21,12 @@ const LIGHT = {
   roseSoft: "#FBECEC",
   text: "#111418",
   paper: "#FFFFFF", // bề mặt khối/thẻ
-  canvas: "#F3F5F4", // nền sau các khối trắng (xám ngả xanh rất nhẹ, theo màu đường của logo)
+  canvas: "#F1F4F2", // nền sau các khối trắng (xám ngả xanh rất nhẹ, theo màu đường của logo)
+  wash: "#D7EBDF", // vệt màu đầu màn hình, nhạt dần xuống nền — xanh lá logo pha rất loãng
+  wash2: "#E3EAF3", // vệt navy rất nhạt ở góc phải đầu màn hình
+  glass: "rgba(255,255,255,0.78)", // thanh menu nổi
+  glassLine: "rgba(255,255,255,0.9)",
+  activeSoft: "#E2F0E7", // nền tròn sau mục đang chọn
   field: "#F1F3F2",
   fog: "#F7F8F7",
   line: "#E6E9E8",
@@ -52,6 +57,11 @@ const DARK: typeof LIGHT = {
   text: "#EEF1F4",
   paper: "#15181C",
   canvas: "#0C0E11",
+  wash: "#12261A",
+  wash2: "#141D2B",
+  glass: "rgba(28,32,37,0.82)",
+  glassLine: "rgba(255,255,255,0.08)",
+  activeSoft: "#1B3324",
   field: "#1F2328",
   fog: "#191C20",
   line: "#272B31",
@@ -84,7 +94,7 @@ export const color: { -readonly [K in keyof typeof LIGHT]: string } = { ...LIGHT
 let current: Scheme = "light";
 export const scheme = (): Scheme => current;
 
-export const radius = { control: 14, card: 16, sheet: 22, pill: 999 } as const;
+export const radius = { control: 16, card: 22, sheet: 26, pill: 999 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 } as const;
 
@@ -119,6 +129,11 @@ export function applyScheme(next: Scheme): void {
 }
 applyScheme(resolveScheme());
 export { resolveScheme };
+
+/** Bóng đổ mềm của thẻ nổi trên nền — rộng và nhạt, không viền. */
+export const elevation = () => (current === "dark"
+  ? { shadowColor: "#000000", shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 3 }
+  : { shadowColor: "#16382A", shadowOpacity: 0.07, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 2 });
 
 /** Vùng chạm tối thiểu 44pt theo HIG/Material. */
 export const HIT = 44;

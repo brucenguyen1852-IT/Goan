@@ -5,9 +5,9 @@
  * giá trị mới. Khi điện thoại tự đổi sáng/tối (vd. lúc hoàng hôn) mà người dùng đang ở giữa chuyến,
  * app chờ tới lúc họ về màn chính mới đổi, để không bị đá khỏi màn chuyến đi.
  */
-import { useEffect } from "react";
-import { Pressable, Text, View, useColorScheme } from "react-native";
-import { bumpEpoch, getLang, resolveLang, setLang, tr, type Lang } from "./i18n";
+import { useEffect, useState } from "react";
+import { AppState, Appearance, Pressable, Text, View } from "react-native";
+import { bumpEpoch, getLang, setLang, systemLang, tr, type Lang } from "./i18n";
 import { readLangPref, readThemePref, saveLangPref, saveThemePref, type LangPref, type ThemePref } from "./prefs";
 import { create } from "./store";
 import { applyScheme, color, font, scheme, type Scheme } from "./theme";
@@ -32,11 +32,27 @@ export const useDisplay = create<DisplayState>((set) => ({
  * Dùng ở layout gốc: trả về khoá cho Stack gốc. `safe` = đang ở màn chính/đăng nhập, dựng lại
  * cây lúc này không làm mất việc đang dở.
  */
+/**
+ * Sáng/tối và ngôn ngữ của hệ thống, đọc lại mỗi khi app quay lại từ nền (người dùng vừa đổi
+ * trong Cài đặt) và khi hệ thống báo đổi. `useColorScheme` có lúc trả `null` lần đầu trong Expo Go.
+ */
+function useSystem(): { sys: Scheme; sysLang: Lang } {
+  const read = () => ({ sys: (Appearance.getColorScheme() === "dark" ? "dark" : "light") as Scheme, sysLang: systemLang() });
+  const [v, setV] = useState(read);
+  useEffect(() => {
+    const update = () => setV((old) => { const n = read(); return n.sys === old.sys && n.sysLang === old.sysLang ? old : n; });
+    const a = Appearance.addChangeListener(update);
+    const b = AppState.addEventListener("change", (st) => { if (st === "active") update(); });
+    return () => { a.remove(); b.remove(); };
+  }, []);
+  return v;
+}
+
 export function useDisplayKey(safe: boolean): string {
-  const sys = useColorScheme();
+  const { sys, sysLang } = useSystem();
   const { theme, lang, explicit } = useDisplay();
-  const wantScheme: Scheme = theme === "system" ? (sys === "dark" ? "dark" : "light") : theme;
-  const wantLang: Lang = lang === "system" ? resolveLangSystem() : lang;
+  const wantScheme: Scheme = theme === "system" ? sys : theme;
+  const wantLang: Lang = lang === "system" ? sysLang : lang;
   if ((wantScheme !== scheme() || wantLang !== getLang()) && (safe || explicit)) {
     applyScheme(wantScheme);
     setLang(wantLang);
@@ -48,15 +64,6 @@ export function useDisplayKey(safe: boolean): string {
   return `${scheme()}-${getLang()}`;
 }
 
-function resolveLangSystem(): Lang {
-  // resolveLang đọc tuỳ chọn đã lưu; ở đây cần riêng ngôn ngữ hệ thống.
-  try {
-    const loc = Intl.DateTimeFormat().resolvedOptions().locale || "vi";
-    return loc.toLowerCase().startsWith("vi") ? "vi" : "en";
-  } catch {
-    return resolveLang();
-  }
-}
 
 /** Kiểu thanh trạng thái hợp với nền hiện tại. */
 export const statusBarStyle = (): "light" | "dark" => (scheme() === "dark" ? "light" : "dark");

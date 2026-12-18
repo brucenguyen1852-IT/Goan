@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { View } from "react-native";
-import { Button, Empty, H1, Note, P, Row, Screen, closeRealtime, color, formatDate, formatPhone, useSession, type Contract, type DriverProfile, type Ticket, type User, tr, lz, DisplaySettings, Icon } from "@goan/mobile";
+import { Text, View } from "react-native";
+import { ActionTile, Button, Empty, Note, Row, Screen, Section, closeRealtime, color, elevation, font, type, formatDate, formatPhone, useSession, type Contract, type DriverProfile, type Ticket, type User, tr, lz, DisplaySettings, Icon } from "@goan/mobile";
 import { api } from "@/api";
 import { useShift } from "@/shift";
 
@@ -30,27 +30,49 @@ export default function Account() {
     await clear();
   }
 
+  const initials = (me?.full_name ?? "").trim().split(/\s+/).slice(-2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "G";
   return (
-    <Screen>
-      <H1>{me?.full_name || tr("Tài khoản")}</H1>
-      <P muted>{me ? formatPhone(me.phone) : ""}{profile ? `. GPLX ${profile.license_number}` : ""}</P>
+    <Screen tabs>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+        <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: color.brand, alignItems: "center", justifyContent: "center", borderWidth: 3, borderColor: color.paper, ...elevation() }}>
+          <Text style={{ fontFamily: font.bold, fontSize: 26, color: "#FFFFFF" }}>{initials}</Text>
+        </View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 24, letterSpacing: -0.5, color: color.text }}>{me?.full_name || tr("Tài khoản")}</Text>
+          <Text style={[type.caption, { fontSize: 15 }]}>{me ? formatPhone(me.phone) : " "}{profile ? ` · GPLX ${profile.license_number}` : ""}</Text>
+        </View>
+      </View>
+      {profile ? (
+        <View style={{ flexDirection: "row", backgroundColor: color.paper, borderRadius: 24, paddingVertical: 16, ...elevation() }}>
+          {[[tr("Đánh giá"), `${Number(profile.rating_avg).toFixed(1).replace(".", ",")} ★`], [tr("Tổng chuyến"), String(profile.total_trips)], [tr("Vi phạm"), `${profile.fraud_strikes}/3`]].map(([k, v], i) => (
+            <View key={k} style={{ flex: 1, alignItems: "center", gap: 2, borderLeftWidth: i ? 1 : 0, borderLeftColor: color.line }}>
+              <Text style={{ fontFamily: font.bold, fontSize: 22, letterSpacing: -0.4, color: color.ink }}>{v}</Text>
+              <Text style={type.caption}>{k}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
       {me && !me.national_id_verified ? <Note tone="warning">{tr("Bạn chưa hoàn tất xác minh danh tính. Hoàn tất để bắt đầu nhận chuyến.")}</Note> : null}
       {me?.status === "suspended" || me?.status === "banned" ? <Note tone="danger">{tr("Tài khoản đang bị khoá. Gửi khiếu nại để đội rủi ro xem lại quyết định.")}</Note> : null}
-      <View>
-        {me && !me.national_id_verified ? <Row title={tr("Hồ sơ đăng ký")} subtitle={tr("Xem bước xác minh và kích hoạt")} icon={<Icon name="user-check" size={20} />} onPress={() => router.push("/onboarding")} /> : null}
-        <Row title={tr("Hợp đồng hợp tác")} subtitle={contract ? (contract.signed ? tr("Đã ký ngày {0}, phiên bản {1}", formatDate(contract.signed_at), contract.version) : tr("Chưa ký. Cần ký để nhận chuyến")) : tr("Đang tải…")} icon={<Icon name="file-text" size={20} color={contract && !contract.signed ? color.danger : color.ink} />} onPress={() => router.push("/contract")} />
-        <Row title={tr("Thưởng")} subtitle={tr("Mốc chuyến trong ngày, trong tuần và tài xế 5 sao")} icon={<Icon name="gift" size={20} />} onPress={() => router.push("/incentives")} />
-        <Row title={tr("Vi phạm và khiếu nại")} subtitle={tr("{0} / 3 lần đã xác nhận. Đủ 3 lần sẽ khoá tài khoản", profile?.fraud_strikes ?? 0)} icon={<Icon name="shield" size={20} />} onPress={() => router.push("/violations")} />
-        <Row title={tr("Gửi khiếu nại hoặc hỏi CSKH")} subtitle={tr("Quyết định phạt, khách huỷ, ví, ký quỹ")} icon={<Icon name="message-circle" size={20} />} onPress={() => router.push("/ticket-new")} last />
+      {contract && !contract.signed ? <Note tone="warning">{tr("Chưa ký hợp đồng hợp tác. Cần ký để nhận chuyến")}</Note> : null}
+      <Text accessibilityRole="header" style={[type.title, { fontSize: 20 }]}>{tr("Tác vụ")}</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+        <ActionTile title={tr("Hợp đồng hợp tác")} illo="doc" badge={contract && !contract.signed ? "!" : undefined} onPress={() => router.push("/contract")} />
+        <ActionTile title={tr("Thưởng")} illo="medal" onPress={() => router.push("/incentives")} />
+        <ActionTile title={tr("Chuyến đã chạy")} illo="clock" onPress={() => router.push("/history")} />
+        <ActionTile title={tr("Chế độ về nhà")} illo="home" onPress={() => router.push("/home-mode")} />
+        <ActionTile title={tr("Vi phạm")} illo="shield" onPress={() => router.push("/violations")} />
+        <ActionTile title={tr("Hỏi CSKH")} illo="headset" onPress={() => router.push("/ticket-new")} />
+        {me && !me.national_id_verified ? <ActionTile title={tr("Hồ sơ đăng ký")} illo="people" onPress={() => router.push("/onboarding")} /> : null}
       </View>
       {error ? <Note tone="danger">{error}</Note> : null}
-      <View>
+      <Section title={tr("Yêu cầu hỗ trợ")}>
         {tickets.map((t, i) => (
           <Row key={t.id} title={t.subject} subtitle={`${t.code}, ${formatDate(t.created_at)}. ${STATUS[t.status] ?? t.status}`} icon={<Icon name="file-text" size={20} />} onPress={t.conversation_id ? () => router.push(`/chat/${t.conversation_id}`) : undefined} last={i === tickets.length - 1} />
         ))}
         {!tickets.length ? <Empty title={tr("Bạn chưa gửi yêu cầu hỗ trợ nào.")} /> : null}
-      </View>
-      <DisplaySettings />
+      </Section>
+      <Section title={tr("Cài đặt")}><DisplaySettings /></Section>
       <Button variant="danger" title={tr("Đăng xuất")} onPress={logout} />
     </Screen>
   );

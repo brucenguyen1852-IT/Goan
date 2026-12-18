@@ -45,6 +45,15 @@ async function refresh(audience: Audience): Promise<string | null> {
   }
 }
 
+/**
+ * Lấy access token mới khi một lời gọi ngoài `createApi` (tải ảnh qua XHR) bị 401. Dùng chung biến
+ * `refreshing` để không bao giờ có hai lần refresh song song (token xoay vòng).
+ */
+export async function freshToken(): Promise<string | null> {
+  refreshing ??= refresh("driver").finally(() => { refreshing = null; });
+  return refreshing;
+}
+
 async function toError(res: Response): Promise<ApiError> {
   let message = res.status >= 500 ? tr("Máy chủ đang bận. Thử lại sau ít phút.") : tr("Lỗi {0}", res.status);
   let code: string | undefined;

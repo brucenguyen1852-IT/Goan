@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
-import { Button, Empty, Field, H1, Note, P, Row, Screen, color, font, formatDate, formatTime, formatVnd, parseServerDate, type, type DriverProfile, type EscrowSummary, type Wallet, type WalletTransaction, tr, lz, Icon } from "@goan/mobile";
+import { Button, Card, Empty, Field, H1, Note, P, Row, Screen, Section, Illo, color, font, formatDate, formatTime, formatVnd, parseServerDate, type, type DriverProfile, type EscrowSummary, type Wallet, type WalletTransaction, tr, lz, Icon } from "@goan/mobile";
 import { api } from "@/api";
 
 const TX: Record<WalletTransaction["type"], string> = lz(() => ({ trip_payout: tr("Thu nhập chuyến"), escrow_hold: tr("Trích ký quỹ"), payout_withdrawal: tr("Rút tiền"), incentive: tr("Thưởng chương trình"), cash_collected: tr("Tiền khách trả bạn"), debt_settlement: tr("Nộp tiền cho GoAn") }));
@@ -29,12 +29,12 @@ function Week({ txs }: { txs: WalletTransaction[] }) {
   return (
     <View style={{ gap: 14 }}>
       <View style={{ flexDirection: "row", gap: 8 }}>
-        <View style={{ flex: 1, backgroundColor: color.fog, borderRadius: 12, padding: 12 }}>
+        <View style={{ flex: 1, backgroundColor: color.canvas, borderRadius: 16, padding: 12 }}>
           <Text style={type.caption}>{tr("Hôm nay")}</Text>
           <Text style={{ fontFamily: font.bold, fontSize: 19, color: color.ink }}>{formatVnd(last.sum)}</Text>
           <Text style={type.caption}>{last.trips} {tr("chuyến")}</Text>
         </View>
-        <View style={{ flex: 1, backgroundColor: color.fog, borderRadius: 12, padding: 12 }}>
+        <View style={{ flex: 1, backgroundColor: color.canvas, borderRadius: 16, padding: 12 }}>
           <Text style={type.caption}>{tr("7 ngày")}</Text>
           <Text style={{ fontFamily: font.bold, fontSize: 19, color: color.ink }}>{formatVnd(week)}</Text>
           <Text style={type.caption}>{trips} {tr("chuyến")}</Text>
@@ -47,7 +47,7 @@ function Week({ txs }: { txs: WalletTransaction[] }) {
           return (
             <View key={d.day} style={{ flex: 1, alignItems: "center", gap: 6 }}>
               <View style={{ width: "100%", height: 90, justifyContent: "flex-end" }}>
-                <View style={{ height: Math.max(3, (d.sum / max) * 90), borderRadius: 4, backgroundColor: isToday ? color.green : d.sum ? color.ink : color.line }} />
+                <View style={{ height: Math.max(3, (d.sum / max) * 90), borderRadius: 6, backgroundColor: isToday ? color.green : d.sum ? color.ink : color.line }} />
               </View>
               <Text style={[type.caption, { fontSize: 12.5, color: isToday ? color.greenDeep : color.muted }]}>{isToday ? "Nay" : wd}</Text>
             </View>
@@ -105,15 +105,16 @@ export default function Earnings() {
   const debt = balance < 0 ? -balance : 0;
   const pct = escrow ? Math.min(1, Number(escrow.escrow_balance) / Number(escrow.escrow_target)) : 0;
   return (
-    <Screen>
+    <Screen tabs>
       <H1>{tr("Thu nhập")}</H1>
-      <View style={{ backgroundColor: color.brand, borderRadius: 14, padding: 18, gap: 6 }}>
+      <View style={{ backgroundColor: color.brand, borderRadius: 26, padding: 20, gap: 6, overflow: "hidden" }}>
+        <View style={{ position: "absolute", right: -6, top: 10, opacity: 0.95 }}><Illo name="coins" size={86} /></View>
         {debt > 0 ? (
           <>
             <Text style={{ color: "#BDBDBD", fontFamily: font.regular, fontSize: 14.5 }}>{tr("Bạn đang nợ GoAn (phần hoa hồng của các chuyến khách trả bạn)")}</Text>
             <Text style={{ color: "#FFB4A8", fontFamily: font.bold, fontSize: 40, letterSpacing: -1 }}>{formatVnd(debt)}</Text>
             <Text style={{ color: "#BDBDBD", fontFamily: font.regular, fontSize: 14.5 }}>{tr("Nợ quá 500.000đ sẽ tạm ngưng nhận chuyến.")}</Text>
-            <Pressable accessibilityRole="button" onPress={() => router.push("/debt")} style={{ marginTop: 8, minHeight: 52, borderRadius: 12, backgroundColor: color.green, alignItems: "center", justifyContent: "center" }}>
+            <Pressable accessibilityRole="button" onPress={() => router.push("/debt")} style={{ marginTop: 8, minHeight: 52, borderRadius: 16, backgroundColor: color.green, alignItems: "center", justifyContent: "center" }}>
               <Text style={{ fontFamily: font.bold, fontSize: 16.5, color: color.onColor }}>{tr("Nộp bằng mã QR ngân hàng")}</Text>
             </Pressable>
           </>
@@ -122,35 +123,34 @@ export default function Earnings() {
             <Text style={{ color: "#BDBDBD", fontFamily: font.regular, fontSize: 14.5 }}>{tr("Số dư khả dụng")}</Text>
             <Text style={{ color: color.onColor, fontFamily: font.bold, fontSize: 40, letterSpacing: -1 }}>{formatVnd(wallet?.available_balance)}</Text>
             <Text style={{ color: "#BDBDBD", fontFamily: font.regular, fontSize: 14.5 }}>{tr("Đang chờ 24 giờ:")} {formatVnd(wallet?.pending_balance)}</Text>
-            <Pressable accessibilityRole="button" disabled={Number(wallet?.available_balance ?? 0) <= 0} onPress={() => { setAmount(String(Math.floor(Number(wallet?.available_balance ?? 0)))); setOpen(true); }} style={{ marginTop: 8, minHeight: 52, borderRadius: 8, backgroundColor: color.paper, alignItems: "center", justifyContent: "center", opacity: Number(wallet?.available_balance ?? 0) > 0 ? 1 : 0.5 }}>
+            <Pressable accessibilityRole="button" disabled={Number(wallet?.available_balance ?? 0) <= 0} onPress={() => { setAmount(String(Math.floor(Number(wallet?.available_balance ?? 0)))); setOpen(true); }} style={{ marginTop: 8, minHeight: 52, borderRadius: 16, backgroundColor: color.paper, alignItems: "center", justifyContent: "center", opacity: Number(wallet?.available_balance ?? 0) > 0 ? 1 : 0.5 }}>
               <Text style={{ fontFamily: font.semibold, fontSize: 17, color: color.text }}>{tr("Rút tiền")}</Text>
             </Pressable>
           </>
         )}
       </View>
-      <Week txs={txs} />
+      <Card><Week txs={txs} /></Card>
       {escrow ? (
-        <View style={{ gap: 8 }}>
+        <Card>
           <View style={{ flexDirection: "row", justifyContent: "space-between" }}><Text style={type.bodyStrong}>{tr("Ký quỹ")}</Text><Text style={type.bodyStrong}>{formatVnd(escrow.escrow_balance)} / {formatVnd(escrow.escrow_target)}</Text></View>
           <View style={{ height: 6, borderRadius: 3, backgroundColor: color.field }}><View style={{ height: 6, borderRadius: 3, width: `${pct * 100}%`, backgroundColor: color.ink }} /></View>
           <P muted>{tr("Không phải nộp trước. Mỗi chuyến tự trích 15% phần bạn nhận cho tới khi đủ định mức; ký quỹ không rút được khi đang hoạt động và được hoàn sau 45 ngày kể từ khi ngưng hợp tác.")}</P>
           {escrow.refund_scheduled_at ? <P muted>{tr("Dự kiến hoàn ngày")} {formatDate(escrow.refund_scheduled_at)}.</P> : <Button variant="secondary" title={tr("Yêu cầu hoàn ký quỹ")} onPress={refund} />}
-        </View>
+        </Card>
       ) : null}
       {notice ? <Note>{notice}</Note> : null}
       {error ? <Note tone="danger">{error}</Note> : null}
-      <Row title={tr("Chuyến đã chạy")} subtitle={tr("Đối soát cước và thu nhập từng chuyến")} icon={<Icon name="list" size={20} />} onPress={() => router.push("/history")} />
-      <Text style={type.title}>{tr("Giao dịch")}</Text>
-      <View>
+      <Section><Row title={tr("Chuyến đã chạy")} subtitle={tr("Đối soát cước và thu nhập từng chuyến")} icon={<Icon name="list" size={20} />} onPress={() => router.push("/history")} last /></Section>
+      <Section title={tr("Giao dịch")}>
         {txs.map((t, i) => (
           <Row key={t.id} title={TX[t.type]} subtitle={`${formatDate(t.created_at)}, ${formatTime(t.created_at)}${t.released ? "" : t.type === "trip_payout" || t.type === "incentive" ? tr(". Đang chờ 24 giờ") : ""}`}
             right={<Text style={[type.bodyStrong, { color: OUT.includes(t.type) ? color.ink : color.positive }]}>{OUT.includes(t.type) ? "−" : "+"}{formatVnd(Math.abs(Number(t.amount)))}</Text>} last={i === txs.length - 1} />
         ))}
         {!txs.length ? <Empty title={tr("Chưa có giao dịch. Thu nhập chuyến đầu tiên sẽ hiện ở đây.")} /> : null}
-      </View>
+      </Section>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: color.scrim }} onPress={() => setOpen(false)} accessibilityLabel={tr("Đóng")} />
-        <View style={{ backgroundColor: color.paper, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, gap: 12 }}>
+        <View style={{ backgroundColor: color.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 34, gap: 12 }}>
           <H1>{tr("Rút tiền")}</H1>
           <P muted>{tr("Về tài khoản ngân hàng đã đăng ký. Tối thiểu 50.000đ.")}</P>
           <Field label={tr("Số tiền")} keyboardType="number-pad" value={amount} onChangeText={setAmount} />

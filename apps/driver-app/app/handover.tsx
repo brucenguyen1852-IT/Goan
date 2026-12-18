@@ -1,13 +1,14 @@
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, Text, View, useWindowDimensions } from "react-native";
 import { Button, FUEL_LABEL, Field, H1, Note, P, Screen, color, font, type, type HandoverPhase, tr, lz, Icon } from "@goan/mobile";
 import { api } from "@/api";
 import { uploadHandoverPhoto } from "@/upload";
 
 const SHOTS = lz(() => ([tr("Đầu xe"), tr("Đuôi xe"), tr("Bên trái"), tr("Bên phải"), tr("Đồng hồ km & xăng"), tr("Nội thất")]));
 const REQUIRED = 4;
+const GAP = 12;
 
 type Shot = { uri: string; key: string | null; error?: string };
 
@@ -15,6 +16,8 @@ export default function HandoverScreen() {
   const { trip, phase } = useLocalSearchParams<{ trip: string; phase: HandoverPhase }>();
   const router = useRouter();
   const pickup = phase !== "dropoff";
+  const { width } = useWindowDimensions();
+  const tileW = Math.floor((width - 40 - GAP) / 2);
   const [shots, setShots] = useState<(Shot | null)[]>(SHOTS.map(() => null));
   const [odo, setOdo] = useState("");
   const [fuel, setFuel] = useState<string | null>(null);
@@ -70,22 +73,35 @@ export default function HandoverScreen() {
           ? tr("Chụp xe của khách trước khi lái: bốn góc, đồng hồ km và mức xăng. Có vết trầy sẵn thì chụp cận và ghi chú. Đây là bằng chứng bảo vệ bạn nếu khách khiếu nại.")
           : tr("Chụp lại xe tại điểm trả, cùng các góc như lúc nhận. Khách xem ảnh và xác nhận trong app.")}
       </P>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP }}>
         {SHOTS.map((label, i) => {
           const sh = shots[i];
+          const state = !sh ? "empty" : sh.key ? "ok" : sh.error ? "error" : "loading";
           return (
             <Pressable key={label} accessibilityRole="button" accessibilityLabel={tr("Chụp {0}", label)} onPress={() => shoot(i)}
-              style={{ width: "48%", aspectRatio: 4 / 3, borderRadius: 10, overflow: "hidden", backgroundColor: color.field, alignItems: "center", justifyContent: "center", borderWidth: sh?.error ? 1.5 : 0, borderColor: color.danger }}>
-              {sh ? <Image source={{ uri: sh.uri }} style={{ position: "absolute", width: "100%", height: "100%" }} /> : <Icon name="camera" size={22} color={color.ink} />}
-              <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: 6, backgroundColor: sh ? "rgba(11,54,99,.72)" : "transparent" }}>
-                <Text style={{ fontFamily: font.bold, fontSize: 13, color: sh ? color.onColor : color.ink, textAlign: "center" }}>
-                  {label}{i < REQUIRED ? "" : tr(" (nên có)")}{sh ? (sh.key ? " ✓" : sh.error ? tr(" · lỗi, chụp lại") : tr(" · đang tải")) : ""}
-                </Text>
-              </View>
+              style={{ width: tileW, height: tileW * 0.78, borderRadius: 18, overflow: "hidden", backgroundColor: color.paper, borderWidth: state === "error" ? 2 : state === "empty" ? 1.5 : 0, borderColor: state === "error" ? color.danger : color.border, borderStyle: state === "empty" ? "dashed" : "solid" }}>
+              {sh ? <Image source={{ uri: sh.uri }} style={{ position: "absolute", width: "100%", height: "100%" }} /> : null}
+              {state === "empty" ? (
+                <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 8, padding: 8 }}>
+                  <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: color.greenSoft, alignItems: "center", justifyContent: "center" }}><Icon name="camera" size={21} color={color.greenDeep} mono /></View>
+                  <Text numberOfLines={2} style={{ fontFamily: font.semibold, fontSize: 14, color: color.text, textAlign: "center" }}>{label}</Text>
+                  {i >= REQUIRED ? <Text style={[type.caption, { fontSize: 12 }]}>{tr("Nên có")}</Text> : null}
+                </View>
+              ) : (
+                <>
+                  <View style={{ position: "absolute", top: 8, right: 8, width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: state === "ok" ? color.green : state === "error" ? color.danger : "rgba(0,0,0,0.5)" }}>
+                    {state === "loading" ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Icon name={state === "ok" ? "check" : "rotate-ccw"} size={15} color="#FFFFFF" mono />}
+                  </View>
+                  <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: "rgba(10,20,30,0.62)" }}>
+                    <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 13, color: "#FFFFFF" }}>{state === "error" ? tr("{0} · chạm để chụp lại", label) : label}</Text>
+                  </View>
+                </>
+              )}
             </Pressable>
           );
         })}
       </View>
+      {shots.find((x) => x?.error) ? <Note tone="danger">{shots.find((x) => x?.error)!.error}</Note> : null}
       <Text style={type.caption}>{tr("Đã tải")} {done}/{SHOTS.length} {tr("ảnh · bắt buộc")} {REQUIRED} {tr("góc xe")}</Text>
       <Field label={tr("Số km trên đồng hồ")} keyboardType="number-pad" value={odo} onChangeText={setOdo} placeholder={tr("Ví dụ 52340")} />
       <View style={{ gap: 8 }}>
@@ -93,8 +109,8 @@ export default function HandoverScreen() {
         <View style={{ flexDirection: "row", gap: 8 }}>
           {Object.entries(FUEL_LABEL).map(([k, v]) => (
             <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: fuel === k }} onPress={() => setFuel(k)}
-              style={{ flex: 1, minHeight: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: fuel === k ? color.ink : color.field }}>
-              <Text style={{ fontFamily: font.bold, color: fuel === k ? color.paper : color.ink }}>{v}</Text>
+              style={{ flex: 1, minHeight: 46, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: fuel === k ? color.ink : color.paper, borderWidth: fuel === k ? 0 : 1, borderColor: color.line }}>
+              <Text style={{ fontFamily: font.semibold, fontSize: 14.5, color: fuel === k ? color.onInk : color.text }}>{v}</Text>
             </Pressable>
           ))}
         </View>

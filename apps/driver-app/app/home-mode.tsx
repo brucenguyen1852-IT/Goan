@@ -36,7 +36,7 @@ export default function HomeModeScreen() {
   async function useHere() {
     const perm = await Location.requestForegroundPermissionsAsync();
     if (!perm.granted) return setError(tr("Cần quyền vị trí."));
-    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
     const [a] = await Location.reverseGeocodeAsync(pos.coords).catch(() => []);
     await saveHome({ lat: pos.coords.latitude, lng: pos.coords.longitude, name: tr("Nhà"), address: a ? [a.streetNumber, a.street, a.district].filter(Boolean).join(" ") : tr("Nhà của tôi") });
   }

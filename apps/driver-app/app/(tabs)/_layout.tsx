@@ -1,9 +1,7 @@
 import { Redirect, Tabs, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { color, font, type DriverProfile, tr, Icon, type IconName } from "@goan/mobile";
+import { FloatingTabBar, color, type DriverProfile, tr } from "@goan/mobile";
 import { api } from "@/api";
-
-const icon = (name: IconName) => ({ color: c, focused }: { color: unknown; focused: boolean }) => <Icon name={name} size={23} brand={focused} color={c as string} />;
 
 export default function TabsLayout() {
   // Chưa kích hoạt (chưa làm thủ tục tại văn phòng, chưa nhập mã) thì chỉ thấy màn đăng ký.
@@ -13,10 +11,11 @@ export default function TabsLayout() {
   }, []));
   if (gate === "onboarding") return <Redirect href="/onboarding" />;
   return (
-    <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: color.text, tabBarInactiveTintColor: color.muted, tabBarLabelStyle: { fontFamily: font.medium, fontSize: 11.5, letterSpacing: 0.1 }, sceneStyle: { backgroundColor: color.canvas }, tabBarStyle: { backgroundColor: color.paper, borderTopColor: color.line, height: 84, paddingTop: 6 } }}>
-      <Tabs.Screen name="index" options={{ title: tr("Ca làm"), tabBarIcon: icon("steering") }} />
-      <Tabs.Screen name="earnings" options={{ title: tr("Thu nhập"), tabBarIcon: icon("credit-card") }} />
-      <Tabs.Screen name="account" options={{ title: tr("Tài khoản"), tabBarIcon: icon("user") }} />
+    <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.canvas } }}
+      tabBar={(props) => <FloatingTabBar {...(props as unknown as Parameters<typeof FloatingTabBar>[0])} icons={{ index: "steering", earnings: "credit-card", account: "user" }} />}>
+      <Tabs.Screen name="index" options={{ title: tr("Ca làm") }} />
+      <Tabs.Screen name="earnings" options={{ title: tr("Thu nhập") }} />
+      <Tabs.Screen name="account" options={{ title: tr("Tài khoản") }} />
     </Tabs>
   );
 }

@@ -6,7 +6,7 @@ import { api } from "@/api";
 async function locate() {
   const perm = await Location.getForegroundPermissionsAsync();
   if (!perm.granted) return null;
-  const p = await Location.getLastKnownPositionAsync() ?? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+  const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => Location.getLastKnownPositionAsync());
   return p ? { lat: p.coords.latitude, lng: p.coords.longitude } : null;
 }
 

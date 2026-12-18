@@ -8,6 +8,9 @@
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
+    "expo-blur": "*",
+    "expo-localization": "*",
+    "expo-location": "*",
     "expo-secure-store": "*",
     "react": "*",
     "react-native": "*",

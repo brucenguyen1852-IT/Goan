@@ -27,3 +27,6 @@ export * from "./display";
 export * from "./Icon";
 export * from "./LogoIntro";
 export * from "./BrandBanner";
+export * from "./location";
+export * from "./Illo";
+export * from "./TabBar";

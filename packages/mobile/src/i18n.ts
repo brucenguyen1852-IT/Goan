@@ -7,12 +7,24 @@
  * Hằng số khai báo ở đầu file (danh sách lý do huỷ, nhãn trạng thái…) bọc trong `lz(() => …)`
  * để tự dịch lại khi đổi ngôn ngữ mà không phải khởi động lại app.
  */
+import { getLocales } from "expo-localization";
 import { readLangPref } from "./prefs";
 import { EN } from "./i18n.en";
 
 export type Lang = "vi" | "en";
 
-function systemLang(): Lang {
+/**
+ * Ngôn ngữ ưu tiên đầu tiên trong cài đặt điện thoại. Không dùng `Intl`: Hermes trên iOS trả về
+ * locale vùng (vd. "en-VN") chứ không phải ngôn ngữ máy, nên máy tiếng Việt vẫn ra tiếng Anh.
+ * Tiếng Việt và tiếng Anh dùng đúng ngôn ngữ đó; ngôn ngữ khác thì dùng tiếng Anh.
+ */
+export function systemLang(): Lang {
+  try {
+    const code = getLocales()[0]?.languageCode?.toLowerCase();
+    if (code) return code === "vi" ? "vi" : "en";
+  } catch {
+    /* web cũ / môi trường test không có module */
+  }
   try {
     const loc = Intl.DateTimeFormat().resolvedOptions().locale || "vi";
     return loc.toLowerCase().startsWith("vi") ? "vi" : "en";

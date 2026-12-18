@@ -14,16 +14,44 @@ import {
   type PressableProps, type StyleProp, type TextInputProps, type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { HIT, color, font, onSchemeChange, radius, space, type } from "./theme";
+import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
+import { Illo, type IlloName } from "./Illo";
+import { HIT, color, elevation, font, onSchemeChange, radius, space, type } from "./theme";
+
+/**
+ * Vệt màu nhạt ở đầu màn hình: xanh lá logo loãng dần xuống nền, thêm quầng navy rất nhạt góc phải.
+ * Đặt tuyệt đối phía sau nội dung; không nhận chạm.
+ */
+export function Backdrop({ height = 360 }: { height?: number }) {
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height }}>
+      <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
+        <Defs>
+          <LinearGradient id="bdv" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={color.wash} stopOpacity={1} />
+            <Stop offset="1" stopColor={color.canvas} stopOpacity={1} />
+          </LinearGradient>
+          <RadialGradient id="bdr" cx="0.5" cy="0.5" r="0.5">
+            <Stop offset="0" stopColor={color.wash2} stopOpacity={1} />
+            <Stop offset="1" stopColor={color.wash2} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect x={0} y={0} width={100} height={100} fill="url(#bdv)" />
+        <Ellipse cx={92} cy={8} rx={46} ry={34} fill="url(#bdr)" />
+      </Svg>
+    </View>
+  );
+}
 
 /**
  * Màn phụ (mở từ màn khác) phải có nút quay lại: khi app được thêm ra màn hình chính,
  * điện thoại không còn thanh trình duyệt nên thiếu nút là người dùng bị kẹt.
  */
-export function Screen({ children, scroll = true, footer, edges, back, canvas }: { children: ReactNode; scroll?: boolean; footer?: ReactNode; edges?: ("top" | "bottom")[]; back?: boolean; canvas?: boolean }) {
+export function Screen({ children, scroll = true, footer, edges, back, canvas, tabs }: { children: ReactNode; scroll?: boolean; footer?: ReactNode; edges?: ("top" | "bottom")[]; back?: boolean; canvas?: boolean; tabs?: boolean }) {
   const router = useRouter();
   return (
-    <SafeAreaView style={[s.screen, canvas && { backgroundColor: color.canvas }]} edges={edges ?? ["top"]}>
+    <SafeAreaView style={[s.screen, canvas !== false && { backgroundColor: color.canvas }]} edges={edges ?? ["top"]}>
+      {canvas !== false ? <Backdrop /> : null}
       {back ? (
         <View style={{ height: 48, justifyContent: "center", paddingHorizontal: 8 }}>
           <Pressable accessibilityRole="button" accessibilityLabel={tr("Quay lại")} hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22 }}>
@@ -31,7 +59,7 @@ export function Screen({ children, scroll = true, footer, edges, back, canvas }:
           </Pressable>
         </View>
       ) : null}
-      {scroll ? <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">{children}</ScrollView> : <View style={[s.body, { flex: 1 }]}>{children}</View>}
+      {scroll ? <ScrollView contentContainerStyle={[s.body, tabs && { paddingBottom: TAB_SPACE }]} keyboardShouldPersistTaps="handled">{children}</ScrollView> : <View style={[s.body, { flex: 1 }]}>{children}</View>}
       {footer ? <View style={s.footer}>{footer}</View> : null}
     </SafeAreaView>
   );
@@ -110,6 +138,44 @@ export function Section({ children, title, action, style }: { children: ReactNod
       {title ? <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 2 }}><Text accessibilityRole="header" style={type.title}>{title}</Text>{action}</View> : null}
       <View style={[s.section, style]}>{children}</View>
     </View>
+  );
+}
+
+/** Khoảng trống cuối trang để nội dung không nằm dưới thanh menu nổi. */
+export const TAB_SPACE = 116;
+
+/**
+ * Thẻ lớn có minh hoạ: nhãn góc trên trái, hình khối góc dưới phải (Lái hộ, Hẹn giờ…).
+ * `wide` = chiếm cả hàng, có thêm dòng mô tả.
+ */
+export function IlloCard({ title, subtitle, illo, onPress, wide, style }: { title: string; subtitle?: string; illo: IlloName; onPress: () => void; wide?: boolean; style?: StyleProp<ViewStyle> }) {
+  const press = usePressScale();
+  return (
+    <Animated.View style={[wide ? null : { flex: 1 }, press.style, style]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={() => { tap(); onPress(); }} onPressIn={press.onPressIn} onPressOut={press.onPressOut}
+        style={[s.raised, { minHeight: wide ? 104 : 136, padding: 16, overflow: "hidden", flexDirection: wide ? "row" : "column", alignItems: wide ? "center" : "stretch", gap: 10 }]}>
+        <View style={{ flex: wide ? 1 : 0, gap: 3 }}>
+          <Text style={{ fontFamily: font.semibold, fontSize: wide ? 17 : 16, letterSpacing: -0.2, color: color.text }}>{title}</Text>
+          {subtitle ? <Text style={[type.caption, { fontSize: 13 }]}>{subtitle}</Text> : null}
+        </View>
+        <View style={wide ? null : { position: "absolute", right: 10, bottom: 8 }}><Illo name={illo} size={wide ? 64 : 74} /></View>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+/** Ô tác vụ nửa hàng: minh hoạ nhỏ bên trái, nhãn bên phải (Thanh toán, Mã khuyến mãi…). */
+export function ActionTile({ title, illo, onPress, badge }: { title: string; illo: IlloName; onPress: () => void; badge?: string }) {
+  const press = usePressScale();
+  return (
+    <Animated.View style={[{ flexBasis: "47%", flexGrow: 1 }, press.style]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={() => { tap(); onPress(); }} onPressIn={press.onPressIn} onPressOut={press.onPressOut}
+        style={[s.raised, { minHeight: 72, paddingHorizontal: 14, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12 }]}>
+        <Illo name={illo} size={40} />
+        <Text numberOfLines={2} style={{ flex: 1, fontFamily: font.medium, fontSize: 15, lineHeight: 19, color: color.text }}>{title}</Text>
+        {badge ? <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: color.danger, alignItems: "center", justifyContent: "center" }}><Text style={{ fontFamily: font.bold, fontSize: 11.5, color: "#FFFFFF" }}>{badge}</Text></View> : null}
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -199,10 +265,11 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 
 const makeStyles = () => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.paper },
+  raised: { backgroundColor: color.paper, borderRadius: radius.card, ...elevation() },
   body: { padding: space.xl, gap: space.lg, paddingBottom: space.xxl },
-  footer: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.lg, gap: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, backgroundColor: color.paper },
-  section: { backgroundColor: color.paper, borderRadius: radius.card, paddingHorizontal: space.lg, paddingVertical: 4 },
-  btn: { minHeight: 52, borderRadius: radius.control, paddingHorizontal: space.lg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm },
+  footer: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.lg, gap: space.sm, backgroundColor: color.canvas },
+  section: { backgroundColor: color.paper, borderRadius: radius.card, paddingHorizontal: space.lg, paddingVertical: 4, ...elevation() },
+  btn: { minHeight: 54, borderRadius: radius.control, paddingHorizontal: space.lg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm },
   primary: { backgroundColor: color.green },
   go: { backgroundColor: color.green },
   secondary: { backgroundColor: color.paper, borderWidth: 1, borderColor: color.border },
@@ -210,7 +277,7 @@ const makeStyles = () => StyleSheet.create({
   btnOff: { backgroundColor: color.field, borderWidth: 0 },
   btnText: { fontFamily: font.semibold, fontSize: 16, letterSpacing: -0.1, color: color.text },
   label: { fontFamily: font.medium, fontSize: 14, color: color.muted },
-  input: { height: 52, borderRadius: radius.control, backgroundColor: color.paper, borderWidth: 1, borderColor: color.border, paddingHorizontal: space.lg, fontSize: 16, fontFamily: font.regular, color: color.text },
+  input: { minHeight: 54, borderRadius: radius.control, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, paddingHorizontal: space.lg, fontSize: 16, fontFamily: font.regular, color: color.text },
   error: { color: color.danger, fontFamily: font.semibold, fontSize: 14.5 },
   row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 64, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
   icoWrap: { width: 40, height: 40, borderRadius: 12, backgroundColor: color.field, alignItems: "center", justifyContent: "center" },
@@ -218,8 +285,8 @@ const makeStyles = () => StyleSheet.create({
   plateText: { fontFamily: font.bold, fontSize: 17, letterSpacing: 0.8, color: color.text, fontVariant: ["tabular-nums"] },
   kv: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 3 },
   kvTotal: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, paddingTop: 12, marginTop: 4 },
-  note: { borderRadius: 10, padding: 14 },
-  card: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: color.line, padding: space.lg, gap: space.sm },
+  note: { borderRadius: 16, padding: 14 },
+  card: { borderRadius: radius.card, backgroundColor: color.paper, padding: space.lg, gap: space.sm, ...elevation() },
 });
 /** Bảng style dùng chung; dựng lại tại chỗ khi đổi sáng/tối. */
 export const s = makeStyles();

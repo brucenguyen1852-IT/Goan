@@ -71,14 +71,14 @@ export default function DriverTrip() {
       return;
     }
     let sub: Location.LocationSubscription | null = null;
-    Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 3000, distanceInterval: 5 }, (p) => { if (!simming.current) setHere({ lat: p.coords.latitude, lng: p.coords.longitude }); }).then((x) => (sub = x));
+    Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 2000, distanceInterval: 3 }, (p) => { if (!simming.current) setHere({ lat: p.coords.latitude, lng: p.coords.longitude }); }).then((x) => (sub = x));
     return () => sub?.remove();
   }, []);
 
   // GPS nền chạy từ lúc đi đón tới hết chuyến; dừng ngay khi chuyến kết thúc hoặc bị huỷ.
   useEffect(() => {
     // Bật từ lúc đi đón: dấu vết đi đón dùng để xác nhận phụ thu đón xa và vị trí lúc khách quét mã.
-    if ((trip?.status === "in_progress" || trip?.status === "driver_arriving") && !simming.current) startTripGps(trip.id).catch((e: Error) => setError(e.message));
+    if ((trip?.status === "in_progress" || trip?.status === "driver_arriving") && !simming.current) startTripGps(trip.id).catch(() => undefined);
     if (trip && ["completed", "rated", "cancelled_by_rider", "cancelled_by_driver"].includes(trip.status)) stopTripGps().catch(() => undefined);
   }, [trip?.status, trip]);
 

@@ -8,7 +8,38 @@
  * Cho tới khi có, đặt EXPO_PUBLIC_UPLOAD_PRESIGN_URL trỏ tới dịch vụ presign tương đương.
  */
 import { Platform } from "react-native";
-import { API_BASE, useSession, tr } from "@goan/mobile";
+import { API_BASE, freshToken, useSession, tr } from "@goan/mobile";
+
+/**
+ * Gửi multipart bằng XMLHttpRequest. Bản Expo mới thay `fetch` toàn cục bằng bản không nhận phần
+ * file dạng {uri, name, type}: lời gọi hỏng ngay trên máy, không request nào tới máy chủ. XHR của
+ * React Native vẫn tự đọc file từ uri nên dùng được trên cả iOS lẫn Android.
+ */
+async function postForm(url: string, form: FormData, token: string | null): Promise<{ ok: boolean; status: number; body: unknown }> {
+  const r = await xhrPost(url, form, token);
+  if (r.status !== 401) return r;
+  const t = await freshToken();
+  return t ? xhrPost(url, form, t) : r;
+}
+
+function xhrPost(url: string, form: FormData, token: string | null): Promise<{ ok: boolean; status: number; body: unknown }> {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", url);
+    if (token) x.setRequestHeader("Authorization", `Bearer ${token}`);
+    x.timeout = 60000;
+    x.onload = () => {
+      let body: unknown = {};
+      try { body = JSON.parse(x.responseText || "{}"); } catch { /* máy chủ trả không phải JSON */ }
+      resolve({ ok: x.status >= 200 && x.status < 300, status: x.status, body });
+    };
+    x.onerror = () => reject(new Error(tr("Tải ảnh thất bại. Kiểm tra mạng rồi thử lại.")));
+    x.ontimeout = () => reject(new Error(tr("Tải ảnh thất bại. Kiểm tra mạng rồi thử lại.")));
+    x.send(form);
+  });
+}
+
+const errMsg = (body: unknown) => (body as { error?: { message?: string } }).error?.message ?? tr("Tải ảnh thất bại. Thử lại.");
 
 const PRESIGN = process.env.EXPO_PUBLIC_UPLOAD_PRESIGN_URL;
 
@@ -30,10 +61,9 @@ async function uploadToApi(uri: string, kind: DocKind): Promise<string> {
     // React Native: FormData nhận {uri, name, type} và tự đọc file.
     form.append("file", { uri, name: `${kind}.jpg`, type: "image/jpeg" } as unknown as Blob);
   }
-  const r = await fetch(`${API_BASE}/api/v1/driver/drivers/me/documents`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form });
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((body as { error?: { message?: string } }).error?.message ?? tr("Tải ảnh thất bại. Thử lại."));
-  return (body as { reference: string }).reference;
+  const r = await postForm(`${API_BASE}/api/v1/driver/drivers/me/documents`, form, token);
+  if (!r.ok) throw new Error(errMsg(r.body));
+  return (r.body as { reference: string }).reference;
 }
 
 export async function uploadImage(uri: string, purpose: "ekyc" | "selfie" | "document", kind: DocKind = purpose === "document" ? "id_front" : "selfie"): Promise<string> {
@@ -64,8 +94,7 @@ export async function uploadHandoverPhoto(tripId: string, uri: string): Promise<
   } else {
     form.append("file", { uri, name: "xe.jpg", type: "image/jpeg" } as unknown as Blob);
   }
-  const r = await fetch(`${API_BASE}/api/v1/driver/trips/${tripId}/handover/photos`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form });
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((body as { error?: { message?: string } }).error?.message ?? tr("Tải ảnh thất bại. Thử lại."));
-  return body as { key: string; url: string };
+  const r = await postForm(`${API_BASE}/api/v1/driver/trips/${tripId}/handover/photos`, form, token);
+  if (!r.ok) throw new Error(errMsg(r.body));
+  return r.body as { key: string; url: string };
 }

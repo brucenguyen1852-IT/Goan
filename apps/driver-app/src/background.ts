@@ -5,6 +5,7 @@ import { tr } from "@goan/mobile";
  * ứng 3 giây khi in_progress). Điểm gửi lỗi được xếp hàng và gửi bù khi có mạng.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
 import { Platform } from "react-native";
@@ -39,24 +40,50 @@ if (Platform.OS !== "web") TaskManager.defineTask(GPS_TASK, async ({ data, error
   await flush(locations.map((l) => ({ trip, lat: l.coords.latitude, lng: l.coords.longitude, recorded_at: new Date(l.timestamp).toISOString() })));
 });
 
+/**
+ * Expo Go không cấp quyền vị trí "Luôn luôn" (thiếu khai báo trong Info.plist của chính Expo Go) —
+ * gọi xin quyền nền ở đó là ném lỗi tiếng Anh ra màn hình. Khi chạy trong Expo Go, hoặc tài xế
+ * không cho phép "Luôn luôn", vẫn ghi GPS khi app đang mở để chuyến không thiếu điểm.
+ */
+const IN_EXPO_GO = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+let fg: Location.LocationSubscription | null = null;
+
+async function startForeground(tripId: string): Promise<void> {
+  if (fg) return;
+  const p = await Location.requestForegroundPermissionsAsync();
+  if (p.status !== "granted") return;
+  fg = await Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 3000, distanceInterval: 10 }, (l) => {
+    flush([{ trip: tripId, lat: l.coords.latitude, lng: l.coords.longitude, recorded_at: new Date(l.timestamp).toISOString() }]).catch(() => undefined);
+  });
+}
+
 export async function startTripGps(tripId: string): Promise<void> {
   if (Platform.OS === "web") return;
   await AsyncStorage.setItem(ACTIVE, tripId);
-  const bg = await Location.requestBackgroundPermissionsAsync();
-  if (bg.status !== "granted") throw new Error(tr("Cần cho phép vị trí “Luôn luôn” để ghi quãng đường khi khoá màn hình."));
-  await Location.startLocationUpdatesAsync(GPS_TASK, {
-    accuracy: Location.Accuracy.High,
-    timeInterval: 3000,
-    distanceInterval: 10,
-    foregroundService: { notificationTitle: tr("GoAn đang ghi hành trình"), notificationBody: tr("Vị trí dùng để tính cước theo quãng đường thực tế.") },
-    pausesUpdatesAutomatically: false,
-    showsBackgroundLocationIndicator: true,
-  });
+  if (IN_EXPO_GO) return startForeground(tripId);
+  try {
+    const bg = await Location.requestBackgroundPermissionsAsync();
+    if (bg.status !== "granted") return startForeground(tripId);
+    if (await Location.hasStartedLocationUpdatesAsync(GPS_TASK)) return;
+    await Location.startLocationUpdatesAsync(GPS_TASK, {
+      accuracy: Location.Accuracy.BestForNavigation,
+      timeInterval: 3000,
+      distanceInterval: 10,
+      foregroundService: { notificationTitle: tr("GoAn đang ghi hành trình"), notificationBody: tr("Vị trí dùng để tính cước theo quãng đường thực tế.") },
+      pausesUpdatesAutomatically: false,
+      showsBackgroundLocationIndicator: true,
+      activityType: Location.ActivityType.AutomotiveNavigation,
+    });
+  } catch {
+    await startForeground(tripId);
+  }
 }
 
 export async function stopTripGps(): Promise<void> {
   if (Platform.OS === "web") return flush();
   await AsyncStorage.removeItem(ACTIVE);
-  if (await Location.hasStartedLocationUpdatesAsync(GPS_TASK)) await Location.stopLocationUpdatesAsync(GPS_TASK);
+  fg?.remove();
+  fg = null;
+  if (!IN_EXPO_GO && await Location.hasStartedLocationUpdatesAsync(GPS_TASK).catch(() => false)) await Location.stopLocationUpdatesAsync(GPS_TASK);
   await flush();
 }
