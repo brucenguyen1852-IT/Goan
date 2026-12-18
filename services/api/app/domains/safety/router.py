@@ -22,7 +22,9 @@ from app.domains.users.models import User
 router = APIRouter(prefix="/trips", tags=["safety"])
 
 
-@router.post("/{trip_id}/handover/photos", response_model=PhotoUploadOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{trip_id}/handover/photos", response_model=PhotoUploadOut, status_code=status.HTTP_201_CREATED
+)
 async def upload_handover_photo(
     trip_id: uuid.UUID,
     file: UploadFile = File(...),
@@ -90,7 +92,9 @@ async def raise_sos(
         note=payload.note,
         emergency_phone=payload.emergency_phone,
     )
-    return SosOut(alert_id=alert.id, status=alert.status, share_url=link, emergency_notified=notified)
+    return SosOut(
+        alert_id=alert.id, status=alert.status, share_url=link, emergency_notified=notified
+    )
 
 
 @router.post("/{trip_id}/share-link", response_model=ShareLinkOut)

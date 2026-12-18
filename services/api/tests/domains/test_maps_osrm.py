@@ -37,7 +37,17 @@ class _Client:
 
 @pytest.mark.asyncio
 async def test_osrm_reads_distance_duration_and_polyline(monkeypatch):
-    data = {"routes": [{"distance": 4210.4, "duration": 600, "geometry": {"coordinates": [[108.2242, 16.068], [108.23, 16.07], [108.24, 16.075]]}}]}
+    data = {
+        "routes": [
+            {
+                "distance": 4210.4,
+                "duration": 600,
+                "geometry": {
+                    "coordinates": [[108.2242, 16.068], [108.23, 16.07], [108.24, 16.075]]
+                },
+            }
+        ]
+    }
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: _Client(data=data))
     r = await OsrmMapsProvider("http://osrm").get_route(16.068, 108.2242, 16.075, 108.24)
     assert r.distance_km == Decimal("4.21")
@@ -48,7 +58,9 @@ async def test_osrm_reads_distance_duration_and_polyline(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_osrm_falls_back_to_haversine_on_network_error(monkeypatch):
-    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: _Client(error=httpx.ConnectError("down")))
+    monkeypatch.setattr(
+        httpx, "AsyncClient", lambda **kw: _Client(error=httpx.ConnectError("down"))
+    )
     r = await OsrmMapsProvider("http://osrm").get_route(16.068, 108.2242, 16.075, 108.24)
     assert r.distance_km > 0
     assert r.polyline.count(";") == 1  # chỉ điểm đầu–cuối

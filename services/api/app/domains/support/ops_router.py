@@ -93,15 +93,21 @@ async def support_triage(
         last_agent_at = None
         if t.conversation_id is not None:
             rows = (
-                await db.execute(
-                    select(Message)
-                    .where(Message.conversation_id == t.conversation_id)
-                    .order_by(Message.created_at.desc())
-                    .limit(20)
+                (
+                    await db.execute(
+                        select(Message)
+                        .where(Message.conversation_id == t.conversation_id)
+                        .order_by(Message.created_at.desc())
+                        .limit(20)
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             last_customer = next((m for m in rows if m.sender_user_id is not None), None)
-            last_agent_at = next((m.created_at for m in rows if m.sender_staff_id is not None), None)
+            last_agent_at = next(
+                (m.created_at for m in rows if m.sender_staff_id is not None), None
+            )
         inputs.append(
             TriageInput(
                 ref=t.code,

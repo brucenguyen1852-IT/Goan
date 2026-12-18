@@ -38,7 +38,8 @@ async def pending_offers(
     redis: Redis = Depends(get_redis),
 ) -> list[PendingOffer]:
     """Lời mời đang chờ tài xế này (fallback HTTP khi WebSocket không tới được)."""
-    from typing import Awaitable, cast
+    from collections.abc import Awaitable
+    from typing import cast
 
     from sqlalchemy import select
 
@@ -47,15 +48,21 @@ async def pending_offers(
     from app.domains.trips.models import Trip
     from app.redis_client import TRIP_OFFER_KEY
 
-    trips = (await db.execute(select(Trip).where(Trip.status == TripStatus.MATCHING))).scalars().all()
+    trips = (
+        (await db.execute(select(Trip).where(Trip.status == TripStatus.MATCHING))).scalars().all()
+    )
     out: list[PendingOffer] = []
     for t in trips:
-        if await cast(Awaitable[bool], redis.sismember(TRIP_OFFER_KEY.format(trip_id=t.id), str(driver.id))):
+        if await cast(
+            Awaitable[bool], redis.sismember(TRIP_OFFER_KEY.format(trip_id=t.id), str(driver.id))
+        ):
             out.append(
                 PendingOffer(
                     trip_id=t.id,
                     pickup=OfferPoint(lat=t.pickup_lat, lng=t.pickup_lng, address=t.pickup_address),
-                    dropoff=OfferPoint(lat=t.dropoff_lat, lng=t.dropoff_lng, address=t.dropoff_address),
+                    dropoff=OfferPoint(
+                        lat=t.dropoff_lat, lng=t.dropoff_lng, address=t.dropoff_address
+                    ),
                     estimated_fare=str(t.estimated_fare or 0),
                     expires_in_sec=settings.MATCHING_OFFER_TTL_SECONDS,
                 )

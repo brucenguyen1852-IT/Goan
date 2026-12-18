@@ -46,9 +46,13 @@ def _uses_today(p: DriverProfile) -> int:
 def _out(p: DriverProfile) -> HomeModeOut:
     used = _uses_today(p)
     return HomeModeOut(
-        home_lat=p.home_lat, home_lng=p.home_lng, home_address=p.home_address,
-        radius_km=p.home_mode_radius_km, uses_today=used,
-        uses_left=max(0, settings.HOME_MODE_USES_PER_DAY - used), radii_km=list(settings.HOME_MODE_RADII_KM),
+        home_lat=p.home_lat,
+        home_lng=p.home_lng,
+        home_address=p.home_address,
+        radius_km=p.home_mode_radius_km,
+        uses_today=used,
+        uses_left=max(0, settings.HOME_MODE_USES_PER_DAY - used),
+        radii_km=list(settings.HOME_MODE_RADII_KM),
     )
 
 
@@ -58,14 +62,26 @@ async def get_home_mode(profile: DriverProfile = Depends(get_driver_profile)) ->
 
 
 @router.put("/home", response_model=HomeModeOut)
-async def set_home(payload: HomeIn, profile: DriverProfile = Depends(get_driver_profile), db: AsyncSession = Depends(get_db)) -> HomeModeOut:
-    profile.home_lat, profile.home_lng, profile.home_address = payload.lat, payload.lng, payload.address.strip()
+async def set_home(
+    payload: HomeIn,
+    profile: DriverProfile = Depends(get_driver_profile),
+    db: AsyncSession = Depends(get_db),
+) -> HomeModeOut:
+    profile.home_lat, profile.home_lng, profile.home_address = (
+        payload.lat,
+        payload.lng,
+        payload.address.strip(),
+    )
     await db.commit()
     return _out(profile)
 
 
 @router.post("/home-mode", response_model=HomeModeOut)
-async def set_home_mode(payload: HomeModeIn, profile: DriverProfile = Depends(get_driver_profile), db: AsyncSession = Depends(get_db)) -> HomeModeOut:
+async def set_home_mode(
+    payload: HomeModeIn,
+    profile: DriverProfile = Depends(get_driver_profile),
+    db: AsyncSession = Depends(get_db),
+) -> HomeModeOut:
     """Bật (có bán kính) hoặc tắt. Mỗi lần bật tính một lượt; nhận được một cuốc là tự tắt."""
     if payload.radius_km is None:
         profile.home_mode_radius_km = None
@@ -81,7 +97,9 @@ async def set_home_mode(payload: HomeModeIn, profile: DriverProfile = Depends(ge
         return _out(profile)
     used = _uses_today(profile)
     if used >= settings.HOME_MODE_USES_PER_DAY:
-        raise ConflictError(f"Hôm nay đã dùng đủ {settings.HOME_MODE_USES_PER_DAY} lần chế độ về nhà")
+        raise ConflictError(
+            f"Hôm nay đã dùng đủ {settings.HOME_MODE_USES_PER_DAY} lần chế độ về nhà"
+        )
     profile.home_mode_day = _today()
     profile.home_mode_uses = used + 1
     profile.home_mode_radius_km = payload.radius_km

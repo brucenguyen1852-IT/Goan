@@ -122,7 +122,12 @@ def test_naive_datetimes_from_sqlite_are_treated_as_utc() -> None:
     """SQLite trả datetime không múi giờ; endpoint từng lỗi 500 vì trừ naive với aware."""
     naive_now = NOW.replace(tzinfo=None)
     items = [
-        item("Sao bị trừ tiền?", ref="x", received_at=naive_now - timedelta(minutes=30), sla_due_at=naive_now - timedelta(minutes=5)),
+        item(
+            "Sao bị trừ tiền?",
+            ref="x",
+            received_at=naive_now - timedelta(minutes=30),
+            sla_due_at=naive_now - timedelta(minutes=5),
+        ),
         item("Cảm ơn", ref="y", received_at=naive_now - timedelta(minutes=2)),
     ]
     results = triage_inbox(items, now=NOW)

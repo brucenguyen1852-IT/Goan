@@ -48,15 +48,33 @@ async def test_do_otp_sai_qua_so_lan_thi_ma_bi_huy(db, fake_redis):
     for _ in range(settings.OTP_MAX_ATTEMPTS - 1):
         with pytest.raises(UnauthorizedError, match="không đúng"):
             await auth_service.verify_otp_and_login(
-                db, fake_redis, phone=phone, otp=wrong, full_name="A", role=UserRole.RIDER, license_number=None
+                db,
+                fake_redis,
+                phone=phone,
+                otp=wrong,
+                full_name="A",
+                role=UserRole.RIDER,
+                license_number=None,
             )
     with pytest.raises(UnauthorizedError, match="quá nhiều lần"):
         await auth_service.verify_otp_and_login(
-            db, fake_redis, phone=phone, otp=wrong, full_name="A", role=UserRole.RIDER, license_number=None
+            db,
+            fake_redis,
+            phone=phone,
+            otp=wrong,
+            full_name="A",
+            role=UserRole.RIDER,
+            license_number=None,
         )
     with pytest.raises(UnauthorizedError, match="hết hạn"):
         await auth_service.verify_otp_and_login(
-            db, fake_redis, phone=phone, otp=otp, full_name="A", role=UserRole.RIDER, license_number=None
+            db,
+            fake_redis,
+            phone=phone,
+            otp=otp,
+            full_name="A",
+            role=UserRole.RIDER,
+            license_number=None,
         )
 
 
@@ -109,12 +127,20 @@ async def test_khong_doc_duoc_chuyen_nguoi_khac_qua_ma_idempotency(db):
 async def test_diem_gps_dich_chuyen_tuc_thoi_bi_bo_va_ghi_nghi_ngo(db):
     rider = await create_rider(db)
     driver, _ = await create_driver(db, qr_token="qr-token-test")
-    trip = await create_trip(db, rider, driver, status=TripStatus.IN_PROGRESS, qr_verified=True,
-                             started_at=datetime.now(timezone.utc))
+    trip = await create_trip(
+        db,
+        rider,
+        driver,
+        status=TripStatus.IN_PROGRESS,
+        qr_verified=True,
+        started_at=datetime.now(timezone.utc),
+    )
     now = datetime.now(timezone.utc)
     await trips_service.record_gps_ping(db, trip, driver, 10.776, 106.700, now)
     # 17 km sau 5 giây = hơn 12.000 km/h.
-    await trips_service.record_gps_ping(db, trip, driver, FAR[0], FAR[1], now + timedelta(seconds=5))
+    await trips_service.record_gps_ping(
+        db, trip, driver, FAR[0], FAR[1], now + timedelta(seconds=5)
+    )
     points = await trips_repo.list_gps_logs(db, trip.id)
     assert len(points) == 1
     assert len(await _reviews(db, "gps_spoofing")) == 1
@@ -137,8 +163,14 @@ async def test_quang_duong_di_don_khong_tinh_vao_cuoc_khach(db):
     rider = await create_rider(db)
     driver, _ = await create_driver(db)
     t0 = datetime.now(timezone.utc) - timedelta(minutes=30)
-    trip = await create_trip(db, rider, driver, status=TripStatus.IN_PROGRESS,
-                             started_at=t0 + timedelta(minutes=10), qr_verified=True)
+    trip = await create_trip(
+        db,
+        rider,
+        driver,
+        status=TripStatus.IN_PROGRESS,
+        started_at=t0 + timedelta(minutes=10),
+        qr_verified=True,
+    )
     trip.qr_verified_at = t0 + timedelta(minutes=10)
     # Đi đón: 17 km. Chở khách: điểm đón -> điểm đến (~5 km).
     await trips_repo.add_gps_log(db, trip.id, FAR[0], FAR[1], t0)
@@ -154,8 +186,14 @@ async def test_ket_thuc_chuyen_bat_buoc_co_vi_tri(db, monkeypatch):
     monkeypatch.setattr(settings, "TRIP_COMPLETE_REQUIRE_POSITION", True)
     rider = await create_rider(db)
     driver, _ = await create_driver(db)
-    trip = await create_trip(db, rider, driver, status=TripStatus.IN_PROGRESS, qr_verified=True,
-                             started_at=datetime.now(timezone.utc))
+    trip = await create_trip(
+        db,
+        rider,
+        driver,
+        status=TripStatus.IN_PROGRESS,
+        qr_verified=True,
+        started_at=datetime.now(timezone.utc),
+    )
     with pytest.raises(ConflictError, match="định vị"):
         await trips_service.complete_trip(db, trip, driver)
     # App nói đã tới nơi nhưng GPS cuối cùng máy chủ ghi vẫn ở xa: vẫn từ chối.
@@ -169,8 +207,14 @@ async def test_phu_thu_don_xa_khai_khong_khop_gps_thi_khong_tra(db):
     rider = await create_rider(db)
     driver, _ = await create_driver(db)
     t0 = datetime.now(timezone.utc) - timedelta(minutes=30)
-    trip = await create_trip(db, rider, driver, status=TripStatus.IN_PROGRESS,
-                             started_at=t0 + timedelta(minutes=5), qr_verified=True)
+    trip = await create_trip(
+        db,
+        rider,
+        driver,
+        status=TripStatus.IN_PROGRESS,
+        started_at=t0 + timedelta(minutes=5),
+        qr_verified=True,
+    )
     trip.qr_verified_at = t0 + timedelta(minutes=5)
     trip.driver_to_pickup_distance_km = Decimal("12")  # khai đang ở xa 12 km lúc nhận
     trip.pickup_surcharge = settings.PICKUP_SURCHARGE_AMOUNT
@@ -201,10 +245,14 @@ async def test_khach_quet_qr_khi_o_xa_tai_xe_bi_tu_choi_va_ghi_nghi_ngo(db):
     driver, _ = await create_driver(db, qr_token="qr-token-test")  # tài xế ở đúng điểm đón
     trip = await create_trip(db, rider, driver)
     with pytest.raises(ConflictError, match="xa nhau"):
-        await trips_service.verify_qr(db, trip, rider, "qr-token-test", rider_lat=FAR[0], rider_lng=FAR[1])
+        await trips_service.verify_qr(
+            db, trip, rider, "qr-token-test", rider_lat=FAR[0], rider_lng=FAR[1]
+        )
     assert len(await _reviews(db, "collusion")) == 1
     # Đứng cạnh nhau thì quét được.
-    await trips_service.verify_qr(db, trip, rider, "qr-token-test", rider_lat=10.7761, rider_lng=106.7001)
+    await trips_service.verify_qr(
+        db, trip, rider, "qr-token-test", rider_lat=10.7761, rider_lng=106.7001
+    )
     assert trip.status is TripStatus.IN_PROGRESS
 
 
@@ -245,8 +293,14 @@ async def test_bao_da_toi_khi_con_o_xa_bi_tu_choi(db):
 async def test_tai_xe_huy_giua_chuyen_vao_hang_cho_nghi_thanh_toan_ngoai_app(db):
     rider = await create_rider(db)
     driver, _ = await create_driver(db)
-    trip = await create_trip(db, rider, driver, status=TripStatus.IN_PROGRESS, qr_verified=True,
-                             started_at=datetime.now(timezone.utc))
+    trip = await create_trip(
+        db,
+        rider,
+        driver,
+        status=TripStatus.IN_PROGRESS,
+        qr_verified=True,
+        started_at=datetime.now(timezone.utc),
+    )
     await trips_service.cancel_trip(db, trip, driver, "khách xuống giữa đường")
     items = await _reviews(db, "off_app_payment")
     assert len(items) == 1 and items[0].details["hold_payout"] is True
@@ -257,7 +311,11 @@ async def test_tai_xe_huy_giua_chuyen_vao_hang_cho_nghi_thanh_toan_ngoai_app(db)
 
 async def test_rut_tien_khong_vuot_so_du_va_bi_giu_khi_dang_bi_kiem_tra(db):
     driver, _ = await create_driver(db)
-    db.add(DriverWallet(driver_id=driver.id, available_balance=Decimal("50000"), pending_balance=Decimal("0")))
+    db.add(
+        DriverWallet(
+            driver_id=driver.id, available_balance=Decimal("50000"), pending_balance=Decimal("0")
+        )
+    )
     await db.commit()
     await payments_service.withdraw(db, driver.id, Decimal("50000"))
     with pytest.raises(ConflictError, match="không đủ"):
@@ -265,7 +323,11 @@ async def test_rut_tien_khong_vuot_so_du_va_bi_giu_khi_dang_bi_kiem_tra(db):
 
     wallet = await db.get(DriverWallet, driver.id)
     wallet.available_balance = Decimal("80000")
-    db.add(FraudReviewQueue(driver_id=driver.id, reason="test", details={"kind": "collusion", "hold_payout": True}))
+    db.add(
+        FraudReviewQueue(
+            driver_id=driver.id, reason="test", details={"kind": "collusion", "hold_payout": True}
+        )
+    )
     await db.commit()
     with pytest.raises(ConflictError, match="kiểm tra"):
         await payments_service.withdraw(db, driver.id, Decimal("10000"))
@@ -295,9 +357,14 @@ async def test_thuong_khong_dem_chuyen_qua_ngan_va_gioi_han_moi_khach(db):
     for _ in range(6):  # một khách quen đi 6 chuyến: chỉ góp 2
         await _settled(db, quen, driver)
     for i in range(3):  # 3 chuyến 300m của khách khác: không tính
-        await _settled(db, await create_rider(db, phone=f"09110002{i:02d}"), driver, km="0.3", minutes=2)
+        await _settled(
+            db, await create_rider(db, phone=f"09110002{i:02d}"), driver, km="0.3", minutes=2
+        )
     period = incentives_service.day_period(datetime.now(timezone.utc))
-    assert await incentives_service.count_trips(db, driver.id, period) == settings.INCENTIVE_MAX_TRIPS_PER_RIDER
+    assert (
+        await incentives_service.count_trips(db, driver.id, period)
+        == settings.INCENTIVE_MAX_TRIPS_PER_RIDER
+    )
     assert await incentives_service.evaluate(db, driver.id) == []
 
 
@@ -306,8 +373,14 @@ async def test_cung_mot_cap_khach_tai_xe_chay_lien_tuc_bi_dua_vao_hang_cho(db):
     driver, _ = await create_driver(db)
     for _ in range(settings.COLLUSION_PAIR_TRIPS_PER_DAY - 1):
         await _settled(db, rider, driver)
-    trip = await create_trip(db, rider, driver, status=TripStatus.IN_PROGRESS, qr_verified=True,
-                             started_at=datetime.now(timezone.utc) - timedelta(minutes=15))
+    trip = await create_trip(
+        db,
+        rider,
+        driver,
+        status=TripStatus.IN_PROGRESS,
+        qr_verified=True,
+        started_at=datetime.now(timezone.utc) - timedelta(minutes=15),
+    )
     await trips_service.complete_trip(db, trip, driver, lat=10.800, lng=106.660)
     assert len(await _reviews(db, "collusion")) == 1
 
@@ -321,8 +394,14 @@ async def test_ma_chuyen_dau_khong_ap_cho_chuyen_ao_va_khong_thuong_gioi_thieu(d
     driver, _ = await create_driver(db)
     ref = await promo_service.ensure_referral_promotion(db, ban_cu)
     await db.commit()
-    trip = await create_trip(db, ban_moi, driver, status=TripStatus.IN_PROGRESS, qr_verified=True,
-                             started_at=datetime.now(timezone.utc) - timedelta(minutes=1))
+    trip = await create_trip(
+        db,
+        ban_moi,
+        driver,
+        status=TripStatus.IN_PROGRESS,
+        qr_verified=True,
+        started_at=datetime.now(timezone.utc) - timedelta(minutes=1),
+    )
     trip.estimated_fare = Decimal("60000")
     await promo_service.reserve(db, ban_moi, trip, ref.code)
     await db.commit()
@@ -357,8 +436,14 @@ async def test_tai_xe_cho_nhieu_khach_moi_dung_ma_chuyen_dau_bi_dua_vao_hang_cho
     await db.commit()
     for i in range(settings.FIRST_TRIP_PROMO_RIDERS_PER_DRIVER_DAY):
         rider = await create_rider(db, phone=f"09110004{i:02d}")
-        trip = await create_trip(db, rider, driver, status=TripStatus.IN_PROGRESS, qr_verified=True,
-                                 started_at=datetime.now(timezone.utc) - timedelta(minutes=15))
+        trip = await create_trip(
+            db,
+            rider,
+            driver,
+            status=TripStatus.IN_PROGRESS,
+            qr_verified=True,
+            started_at=datetime.now(timezone.utc) - timedelta(minutes=15),
+        )
         trip.estimated_fare = Decimal("150000")
         await promo_service.reserve(db, rider, trip, "MOI")
         await db.commit()
@@ -377,7 +462,8 @@ async def test_het_chuyen_khach_khong_xem_duoc_vi_tri_tai_xe(api_client, db):
     trip = await create_trip(db, rider, driver, status=TripStatus.COMPLETED)
     token = create_access_token(str(rider.id), rider.role.value)
     resp = await api_client.get(
-        f"/api/v1/rider/trips/{trip.id}/driver-location", headers={"Authorization": f"Bearer {token}"}
+        f"/api/v1/rider/trips/{trip.id}/driver-location",
+        headers={"Authorization": f"Bearer {token}"},
     )
     assert resp.status_code == 200, resp.text
     assert resp.json() == {"lat": None, "lng": None}

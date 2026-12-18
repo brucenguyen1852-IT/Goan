@@ -49,7 +49,11 @@ class ProfileUpdate(BaseModel):
 
 
 @router.put("/users/me", response_model=UserOut)
-async def update_me(payload: ProfileUpdate, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> UserOut:
+async def update_me(
+    payload: ProfileUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> UserOut:
     """Khách cập nhật họ tên, email; xác nhận điều khoản. Tài xế đã kích hoạt không tự đổi tên
     (tên theo CCCD đã đối chiếu tại văn phòng)."""
     from datetime import datetime, timezone
@@ -169,4 +173,8 @@ async def upload_driver_document(
     folder.mkdir(parents=True, exist_ok=True)
     name = f"{kind}-{uuid.uuid4().hex}.{ext}"
     (folder / name).write_bytes(data)
-    return {"reference": f"private://driver-docs/{user.id}/{name}", "kind": kind, "size_bytes": len(data)}
+    return {
+        "reference": f"private://driver-docs/{user.id}/{name}",
+        "kind": kind,
+        "size_bytes": len(data),
+    }

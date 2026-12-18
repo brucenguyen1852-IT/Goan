@@ -19,7 +19,9 @@ async def test_tinh_trang_he_thong(db, api_client, monkeypatch):
 
 
 @pytest.mark.security
-async def test_ma_otp_chay_thu_chi_hien_cho_nguoi_co_quyen_va_chi_ma_con_hieu_luc(db, api_client, fake_redis, monkeypatch):
+async def test_ma_otp_chay_thu_chi_hien_cho_nguoi_co_quyen_va_chi_ma_con_hieu_luc(
+    db, api_client, fake_redis, monkeypatch
+):
     monkeypatch.setattr(settings, "DEBUG", False)
     monkeypatch.setattr(settings, "SMS_PROVIDER", "log")
     code = await auth_service.request_otp(fake_redis, "0912345678")
@@ -39,16 +41,31 @@ async def test_ma_otp_chay_thu_chi_hien_cho_nguoi_co_quyen_va_chi_ma_con_hieu_lu
 
     # Có SMS thật thì trang này tắt.
     monkeypatch.setattr(settings, "SMS_PROVIDER", "esms")
-    assert (await api_client.get("/api/v1/ops/pilot/otps", headers=lead)).json() == {"enabled": False, "items": []}
+    assert (await api_client.get("/api/v1/ops/pilot/otps", headers=lead)).json() == {
+        "enabled": False,
+        "items": [],
+    }
 
 
 async def test_cap_nhat_link_tai_app_tren_console(db, api_client, monkeypatch):
     monkeypatch.setattr(system_router, "_ping_workers", lambda: 1)
     admin = await staff_headers(db, api_client, roles=["super_admin"], email="sa@goan.vn")
-    r = await api_client.put("/api/v1/ops/system/app-links", headers=admin,
-                             json={"rider_android_url": "https://x.test/r.apk", "driver_android_url": "https://x.test/d.apk"})
+    r = await api_client.put(
+        "/api/v1/ops/system/app-links",
+        headers=admin,
+        json={
+            "rider_android_url": "https://x.test/r.apk",
+            "driver_android_url": "https://x.test/d.apk",
+        },
+    )
     assert r.status_code == 200, r.text
     assert r.json()["driver_android_url"] == "https://x.test/d.apk"
-    bad = await api_client.put("/api/v1/ops/system/app-links", headers=admin,
-                               json={"rider_android_url": "http://x.test/r.apk", "driver_android_url": "https://x.test/d.apk"})
+    bad = await api_client.put(
+        "/api/v1/ops/system/app-links",
+        headers=admin,
+        json={
+            "rider_android_url": "http://x.test/r.apk",
+            "driver_android_url": "https://x.test/d.apk",
+        },
+    )
     assert bad.status_code == 400

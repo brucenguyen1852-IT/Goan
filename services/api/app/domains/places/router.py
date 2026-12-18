@@ -32,18 +32,24 @@ class PlaceOut(PlaceIn):
 
 
 async def _mine(db: AsyncSession, user_id: uuid.UUID) -> list[SavedPlace]:
-    rows = await db.scalars(select(SavedPlace).where(SavedPlace.user_id == user_id).order_by(SavedPlace.created_at))
+    rows = await db.scalars(
+        select(SavedPlace).where(SavedPlace.user_id == user_id).order_by(SavedPlace.created_at)
+    )
     order = {"home": 0, "work": 1, "other": 2}
     return sorted(rows, key=lambda p: order.get(p.kind, 3))
 
 
 @router.get("", response_model=list[PlaceOut])
-async def list_places(rider: User = Depends(get_current_rider), db: AsyncSession = Depends(get_db)) -> list[PlaceOut]:
+async def list_places(
+    rider: User = Depends(get_current_rider), db: AsyncSession = Depends(get_db)
+) -> list[PlaceOut]:
     return [PlaceOut.model_validate(p) for p in await _mine(db, rider.id)]
 
 
 @router.post("", response_model=PlaceOut, status_code=status.HTTP_201_CREATED)
-async def save_place(payload: PlaceIn, rider: User = Depends(get_current_rider), db: AsyncSession = Depends(get_db)) -> PlaceOut:
+async def save_place(
+    payload: PlaceIn, rider: User = Depends(get_current_rider), db: AsyncSession = Depends(get_db)
+) -> PlaceOut:
     """Lưu địa chỉ quen. Nhà và Công ty mỗi loại một chỗ: lưu lại thì thay chỗ cũ."""
     places = await _mine(db, rider.id)
     if payload.kind in ("home", "work"):
@@ -63,7 +69,11 @@ async def save_place(payload: PlaceIn, rider: User = Depends(get_current_rider),
 
 
 @router.delete("/{place_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_place(place_id: uuid.UUID, rider: User = Depends(get_current_rider), db: AsyncSession = Depends(get_db)) -> None:
+async def delete_place(
+    place_id: uuid.UUID,
+    rider: User = Depends(get_current_rider),
+    db: AsyncSession = Depends(get_db),
+) -> None:
     place = await db.get(SavedPlace, place_id)
     if place is None or place.user_id != rider.id:
         raise NotFoundError("Không tìm thấy địa chỉ")

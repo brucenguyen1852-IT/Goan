@@ -34,7 +34,10 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "list_my_trips": ("rider", "driver"),  # tài xế xem lại chuyến đã chạy (đối soát)
     "get_trip": ("rider", "driver"),
     "trip_driver_location": ("rider", "driver"),
-    "cancel_trip": ("rider", "driver"),  # service đã phân biệt khách huỷ / tài xế huỷ (bắt buộc lý do)
+    "cancel_trip": (
+        "rider",
+        "driver",
+    ),  # service đã phân biệt khách huỷ / tài xế huỷ (bắt buộc lý do)
     "verify_qr": ("rider",),
     "gps_history": ("rider",),
     "rate_trip": ("rider",),

@@ -169,8 +169,12 @@ class Settings(BaseSettings):
     SMS_OTP_TEMPLATE: str = ""
 
     # --- Link tải app hiển thị trong Console (trang Hệ thống) ---
-    APP_RIDER_ANDROID_URL: str = "https://expo.dev/artifacts/eas/YZKMgynYsPaWwbmgestIW5JOl22Rc2JXge-1xoj5vns.apk"
-    APP_DRIVER_ANDROID_URL: str = "https://expo.dev/artifacts/eas/qUe-SjUouGwPKBtNTwLwGD7cJmpJKyYOzPskPE-rSrk.apk"
+    APP_RIDER_ANDROID_URL: str = (
+        "https://expo.dev/artifacts/eas/YZKMgynYsPaWwbmgestIW5JOl22Rc2JXge-1xoj5vns.apk"
+    )
+    APP_DRIVER_ANDROID_URL: str = (
+        "https://expo.dev/artifacts/eas/qUe-SjUouGwPKBtNTwLwGD7cJmpJKyYOzPskPE-rSrk.apk"
+    )
 
     # --- Địa chỉ công khai (link theo dõi chuyến gửi cho người nhà) ---
     PUBLIC_BASE_URL: str = "http://103.167.88.194:8090"
@@ -232,7 +236,9 @@ class Settings(BaseSettings):
     # Quét QR: tài xế phải đang ở gần điểm đón (chặn gửi mã QR cho người ở xa để tạo chuyến ma).
     QR_REQUIRE_DRIVER_NEAR_PICKUP: bool = True
     QR_PICKUP_RADIUS_M: int = 500
-    QR_RIDER_DRIVER_RADIUS_M: int = 300  # khi app khách gửi vị trí: khách và tài xế phải ở cạnh nhau
+    QR_RIDER_DRIVER_RADIUS_M: int = (
+        300  # khi app khách gửi vị trí: khách và tài xế phải ở cạnh nhau
+    )
     DRIVER_POSITION_MAX_AGE_SECONDS: int = 180
     # Báo "đã tới": xa hơn ngưỡng này thì từ chối (để không ăn phí huỷ khi chưa tới).
     ARRIVE_RADIUS_M: int = 500
@@ -314,4 +320,6 @@ def assert_production_safe(s: Settings) -> None:
     if s.NATIONAL_ID_ENCRYPTION_KEY in _WEAK_SECRETS:
         problems.append("NATIONAL_ID_ENCRYPTION_KEY phải được đặt riêng")
     if problems:
-        raise RuntimeError("Cấu hình không an toàn cho ENV=%s: %s" % (s.ENV, "; ".join(problems)))
+        raise RuntimeError(
+            "Cấu hình không an toàn cho ENV={}: {}".format(s.ENV, "; ".join(problems))
+        )

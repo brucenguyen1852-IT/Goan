@@ -22,6 +22,7 @@ from app.domains.iam.models import (
 )
 from app.domains.incentives.models import IncentiveAward
 from app.domains.notifications.models import PushToken
+from app.domains.onboarding.models import DriverActivationCode, DriverApplication
 from app.domains.partners.models import (
     MarketingSubsidy,
     Partner,
@@ -35,11 +36,10 @@ from app.domains.payments.models import (
     ReconciliationReport,
     WalletTransaction,
 )
+from app.domains.places.models import SavedPlace
 from app.domains.pricing.models import PeakPeriod, PricingRule
 from app.domains.promotions.models import Promotion, PromotionRedemption, ReferralReward
 from app.domains.safety.models import SafetyAlert, TripHandover
-from app.domains.places.models import SavedPlace
-from app.domains.onboarding.models import DriverActivationCode, DriverApplication
 from app.domains.support.models import (
     AgentPresence,
     CannedResponse,

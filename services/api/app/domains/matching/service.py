@@ -88,13 +88,17 @@ async def find_nearby_drivers(
     return []
 
 
-def fits_home_mode(profile: DriverProfile, dropoff_lat: float | None, dropoff_lng: float | None) -> bool:
+def fits_home_mode(
+    profile: DriverProfile, dropoff_lat: float | None, dropoff_lng: float | None
+) -> bool:
     """Tài xế bật "về nhà" chỉ nhận cuốc có điểm đến trong bán kính quanh nhà."""
     if not profile.home_mode_radius_km or profile.home_lat is None or profile.home_lng is None:
         return True
     if dropoff_lat is None or dropoff_lng is None:
         return False
-    return haversine_km(dropoff_lat, dropoff_lng, profile.home_lat, profile.home_lng) <= Decimal(profile.home_mode_radius_km)
+    return haversine_km(dropoff_lat, dropoff_lng, profile.home_lat, profile.home_lng) <= Decimal(
+        profile.home_mode_radius_km
+    )
 
 
 def _is_eligible(profile: DriverProfile) -> bool:
@@ -121,8 +125,12 @@ async def start_matching(db: AsyncSession, redis: Redis, trip: Trip) -> list[Nea
         await db.commit()
 
     drivers = await find_nearby_drivers(
-        db, redis, lat=trip.pickup_lat, lng=trip.pickup_lng,
-        dropoff_lat=trip.dropoff_lat, dropoff_lng=trip.dropoff_lng,
+        db,
+        redis,
+        lat=trip.pickup_lat,
+        lng=trip.pickup_lng,
+        dropoff_lat=trip.dropoff_lat,
+        dropoff_lng=trip.dropoff_lng,
     )
     if not drivers:
         await mark_no_driver_found(db, trip)

@@ -1,5 +1,6 @@
 """Users/driver service: eKYC, trạng thái online, vị trí, QR động."""
 
+import contextlib
 import logging
 import random
 from datetime import datetime, timedelta, timezone
@@ -54,21 +55,27 @@ async def go_online(
         from app.core.constants import DriverApprovalStatus
 
         if profile.approval_status is not DriverApprovalStatus.APPROVED:
-            raise ConflictError("Tài khoản chưa kích hoạt. Hoàn tất đăng ký, xác minh và nhập mã kích hoạt từ văn phòng GoAn")
+            raise ConflictError(
+                "Tài khoản chưa kích hoạt. Hoàn tất đăng ký, xác minh và nhập mã kích hoạt từ văn phòng GoAn"
+            )
     if not profile.ekyc_selfie_reference_url:
         raise ConflictError("Cần hoàn tất eKYC trước khi nhận chuyến")
     if settings.DRIVER_APPROVAL_REQUIRED:
         from app.core.constants import DriverApprovalStatus
 
         if profile.approval_status is not DriverApprovalStatus.APPROVED:
-            raise ConflictError("Hồ sơ của bạn đang chờ GoAn duyệt. Bạn sẽ nhận chuyến được ngay khi hồ sơ được duyệt")
+            raise ConflictError(
+                "Hồ sơ của bạn đang chờ GoAn duyệt. Bạn sẽ nhận chuyến được ngay khi hồ sơ được duyệt"
+            )
     if settings.PAYMENT_MODE == "cash_to_driver":
         from app.domains.payments.service import driver_balance
 
         bal = await driver_balance(db, profile.user_id)
         if bal < -settings.DRIVER_CASH_DEBT_LIMIT:
             owed = f"{int(-bal):,}".replace(",", ".")
-            raise ConflictError(f"Bạn đang nợ GoAn {owed}đ tiền hoa hồng. Vui lòng nộp tiền để tiếp tục nhận chuyến")
+            raise ConflictError(
+                f"Bạn đang nợ GoAn {owed}đ tiền hoa hồng. Vui lòng nộp tiền để tiếp tục nhận chuyến"
+            )
     if settings.DRIVER_CONTRACT_REQUIRED:
         from app.domains.contracts.service import has_signed_current
 
@@ -139,8 +146,12 @@ async def update_location(
         last = None
     if last:
         meters, speed = fraud_guards.implied_speed_kmh(
-            last["lat"], last["lng"], _dt.fromtimestamp(last["t"], _tz.utc),
-            lat, lng, _dt.fromtimestamp(now, _tz.utc),
+            last["lat"],
+            last["lng"],
+            _dt.fromtimestamp(last["t"], _tz.utc),
+            lat,
+            lng,
+            _dt.fromtimestamp(now, _tz.utc),
         )
         if fraud_guards.is_teleport(meters, speed):
             item = await fraud_guards.open_review(
@@ -153,15 +164,21 @@ async def update_location(
                 jump_m=int(meters),
                 speed_kmh=int(speed),
             )
-            if item is not None and int(item.details.get("occurrences", 1)) >= settings.GPS_SPOOF_FLAGS_FOR_INCIDENT:
+            if (
+                item is not None
+                and int(item.details.get("occurrences", 1)) >= settings.GPS_SPOOF_FLAGS_FOR_INCIDENT
+            ):
                 item.details = {**item.details, "hold_payout": True}
             await db.commit()
-            log_event(logger, "driver_location_teleport", driver_id=str(profile.user_id), jump_m=str(int(meters)))
+            log_event(
+                logger,
+                "driver_location_teleport",
+                driver_id=str(profile.user_id),
+                jump_m=str(int(meters)),
+            )
             return
-    try:
+    with contextlib.suppress(Exception):
         await redis.set(key, json.dumps({"lat": lat, "lng": lng, "t": now}), ex=1800)
-    except Exception:
-        pass
     profile.current_lat, profile.current_lng = lat, lng
     await db.commit()
     if profile.online_status is not OnlineStatus.OFFLINE:

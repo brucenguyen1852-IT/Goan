@@ -24,7 +24,9 @@ class DriverApplication(Base):
     __table_args__ = (Index("ix_driver_applications_status", "status", "created_at"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     email: Mapped[str] = mapped_column(String(255), nullable=False)
     national_id_enc: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -40,16 +42,24 @@ class DriverApplication(Base):
     status: Mapped[str] = mapped_column(String(20), default="submitted", nullable=False)
     staff_note: Mapped[str | None] = mapped_column(Text, nullable=True)  # lý do gửi cho tài xế
     video_room_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    video_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    video_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    video_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    video_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     video_verified_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     appointment_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     checklist: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     checklist_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     activation_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     activated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, onupdate=_now, nullable=False
+    )
 
 
 class DriverActivationCode(Base):
@@ -58,10 +68,14 @@ class DriverActivationCode(Base):
     __tablename__ = "driver_activation_codes"
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    application_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("driver_applications.id", ondelete="CASCADE"), nullable=False, index=True)
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("driver_applications.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     issued_by: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False
+    )

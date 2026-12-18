@@ -72,7 +72,11 @@ class ExpoPushProvider(PushProvider):
 
         from app.config import settings
 
-        valid = [t for t in tokens if t.startswith("ExponentPushToken[") or t.startswith("ExpoPushToken[")]
+        valid = [
+            t
+            for t in tokens
+            if t.startswith("ExponentPushToken[") or t.startswith("ExpoPushToken[")
+        ]
         bad = [t for t in tokens if t not in valid]
         if not valid:
             return PushResult(delivered=0, invalid_tokens=bad)
@@ -101,7 +105,7 @@ class ExpoPushProvider(PushProvider):
                     if ticket.get("status") == "ok":
                         delivered += 1
                     elif (ticket.get("details") or {}).get("error") == "DeviceNotRegistered":
-                        bad.append(msg["to"])
+                        bad.append(str(msg["to"]))
         log_event(logger, "push_sent", count=delivered, title=title, provider="expo")
         return PushResult(delivered=delivered, invalid_tokens=bad)
 
@@ -132,13 +136,22 @@ class FcmPushProvider(PushProvider):
             return self._token
         now = int(time.time())
         assertion = jwt.encode(
-            {"iss": self.sa["client_email"], "scope": self.SCOPE, "aud": self.sa["token_uri"], "iat": now, "exp": now + 3600},
+            {
+                "iss": self.sa["client_email"],
+                "scope": self.SCOPE,
+                "aud": self.sa["token_uri"],
+                "iat": now,
+                "exp": now + 3600,
+            },
             self.sa["private_key"],
             algorithm="RS256",
         )
         resp = await client.post(
             self.sa["token_uri"],
-            data={"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": assertion},
+            data={
+                "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                "assertion": assertion,
+            },
         )
         resp.raise_for_status()
         body = resp.json()
@@ -168,16 +181,25 @@ class FcmPushProvider(PushProvider):
                             "token": t,
                             "notification": {"title": title, "body": body},
                             "data": {k: str(v) for k, v in (data or {}).items()},
-                            "android": {"priority": "high", "notification": {"channel_id": "trip", "sound": "default"}},
+                            "android": {
+                                "priority": "high",
+                                "notification": {"channel_id": "trip", "sound": "default"},
+                            },
                         }
                     }
-                    resp = await client.post(url, json=msg, headers={"Authorization": f"Bearer {access}"})
+                    resp = await client.post(
+                        url, json=msg, headers={"Authorization": f"Bearer {access}"}
+                    )
                     if resp.status_code == 200:
                         delivered += 1
-                    elif resp.status_code in (400, 404) and ("UNREGISTERED" in resp.text or "INVALID_ARGUMENT" in resp.text):
+                    elif resp.status_code in (400, 404) and (
+                        "UNREGISTERED" in resp.text or "INVALID_ARGUMENT" in resp.text
+                    ):
                         bad.append(t)
                     else:
-                        logger.warning("fcm_failed status=%s body=%s", resp.status_code, resp.text[:200])
+                        logger.warning(
+                            "fcm_failed status=%s body=%s", resp.status_code, resp.text[:200]
+                        )
         log_event(logger, "push_sent", count=delivered, title=title, provider="fcm")
         return PushResult(delivered=delivered, invalid_tokens=bad)
 

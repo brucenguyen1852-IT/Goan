@@ -98,7 +98,12 @@ async def overview(
     active = await scalar(
         select(func.count(Trip.id)).where(
             Trip.status.in_(
-                (TripStatus.MATCHING, TripStatus.MATCHED, TripStatus.DRIVER_ARRIVING, TripStatus.IN_PROGRESS)
+                (
+                    TripStatus.MATCHING,
+                    TripStatus.MATCHED,
+                    TripStatus.DRIVER_ARRIVING,
+                    TripStatus.IN_PROGRESS,
+                )
             )
         )
     )
@@ -111,10 +116,14 @@ async def overview(
         )
     ).one()
     online = await scalar(
-        select(func.count(DriverProfile.user_id)).where(DriverProfile.online_status == OnlineStatus.ONLINE)
+        select(func.count(DriverProfile.user_id)).where(
+            DriverProfile.online_status == OnlineStatus.ONLINE
+        )
     )
     on_trip = await scalar(
-        select(func.count(DriverProfile.user_id)).where(DriverProfile.online_status == OnlineStatus.ON_TRIP)
+        select(func.count(DriverProfile.user_id)).where(
+            DriverProfile.online_status == OnlineStatus.ON_TRIP
+        )
     )
     pending_drivers = await scalar(
         select(func.count(DriverProfile.user_id)).where(
@@ -122,10 +131,16 @@ async def overview(
         )
     )
     pending_rows = (
-        await db.execute(
-            select(FraudReviewQueue.details).where(FraudReviewQueue.status == FraudReviewStatus.PENDING)
+        (
+            await db.execute(
+                select(FraudReviewQueue.details).where(
+                    FraudReviewQueue.status == FraudReviewStatus.PENDING
+                )
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     try:
         from app.domains.support.constants import TicketStatus
         from app.domains.support.models import SupportTicket
@@ -154,8 +169,10 @@ async def overview(
 
     hourly = [0] * 24
     times = (
-        await db.execute(select(Trip.requested_at).where(Trip.requested_at >= start))
-    ).scalars().all()
+        (await db.execute(select(Trip.requested_at).where(Trip.requested_at >= start)))
+        .scalars()
+        .all()
+    )
     for t in times:
         if t is None:
             continue
@@ -286,7 +303,9 @@ async def risk_decide(
 
     if body.confirmed and user is not None and profile is not None:
         kind = details.get("kind")
-        fraud_type = FraudType(kind) if kind in {t.value for t in FraudType} else FraudType.OFF_APP_PAYMENT
+        fraud_type = (
+            FraudType(kind) if kind in {t.value for t in FraudType} else FraudType.OFF_APP_PAYMENT
+        )
         trip = None
         if details.get("trip_id"):
             trip = await trips_repo.get_trip(db, uuid.UUID(details["trip_id"]))

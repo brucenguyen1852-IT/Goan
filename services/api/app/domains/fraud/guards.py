@@ -54,14 +54,18 @@ async def open_review(
     """Đưa tín hiệu vào hàng chờ duyệt. Cùng loại, cùng tài xế, còn chờ trong N giờ thì gộp."""
     since = datetime.now(timezone.utc) - timedelta(hours=dedupe_hours)
     rows = (
-        await db.execute(
-            select(FraudReviewQueue).where(
-                FraudReviewQueue.driver_id == driver_id,
-                FraudReviewQueue.status == FraudReviewStatus.PENDING,
-                FraudReviewQueue.created_at >= since,
+        (
+            await db.execute(
+                select(FraudReviewQueue).where(
+                    FraudReviewQueue.driver_id == driver_id,
+                    FraudReviewQueue.status == FraudReviewStatus.PENDING,
+                    FraudReviewQueue.created_at >= since,
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     for row in rows:
         if (row.details or {}).get("kind") == kind.value:
             merged = dict(row.details or {})
@@ -85,7 +89,10 @@ async def open_review(
             "trip_ids": [str(trip_id)] if trip_id else [],
             "hold_payout": hold_payout,
             "occurrences": 1,
-            **{k: (str(v) if not isinstance(v, (int, float, str, bool, type(None))) else v) for k, v in details.items()},
+            **{
+                k: (str(v) if not isinstance(v, (int, float, str, bool, type(None))) else v)
+                for k, v in details.items()
+            },
         },
     )
     db.add(item)
@@ -97,13 +104,17 @@ async def open_review(
 async def has_payout_hold(db: AsyncSession, driver_id: uuid.UUID) -> bool:
     """Tài xế có tín hiệu nghi ngờ đang chờ duyệt và đánh dấu giữ tiền."""
     rows = (
-        await db.execute(
-            select(FraudReviewQueue.details).where(
-                FraudReviewQueue.driver_id == driver_id,
-                FraudReviewQueue.status == FraudReviewStatus.PENDING,
+        (
+            await db.execute(
+                select(FraudReviewQueue.details).where(
+                    FraudReviewQueue.driver_id == driver_id,
+                    FraudReviewQueue.status == FraudReviewStatus.PENDING,
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     return any((d or {}).get("hold_payout") for d in rows)
 
 

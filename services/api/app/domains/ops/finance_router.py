@@ -7,7 +7,6 @@ xế. Nhân viên tài chính xem danh sách nợ và ghi nhận khi tài xế n
 from __future__ import annotations
 
 import logging
-
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -57,7 +56,9 @@ async def driver_balances(
     db: AsyncSession = Depends(get_db),
     _: StaffUser = Depends(require_permission("finance:wallet:read")),
 ) -> list[DriverBalanceOut]:
-    rows = (await db.execute(select(DriverWallet, User).join(User, User.id == DriverWallet.driver_id))).all()
+    rows = (
+        await db.execute(select(DriverWallet, User).join(User, User.id == DriverWallet.driver_id))
+    ).all()
     out = []
     for w, u in rows:
         bal = vnd(w.available_balance + w.pending_balance)
@@ -66,7 +67,10 @@ async def driver_balances(
         last = (
             await db.execute(
                 select(WalletTransaction.created_at)
-                .where(WalletTransaction.driver_id == u.id, WalletTransaction.type == WalletTransactionType.DEBT_SETTLEMENT)
+                .where(
+                    WalletTransaction.driver_id == u.id,
+                    WalletTransaction.type == WalletTransactionType.DEBT_SETTLEMENT,
+                )
                 .order_by(WalletTransaction.created_at.desc())
                 .limit(1)
             )
@@ -100,8 +104,17 @@ async def settle(
         raise NotFoundError("Không tìm thấy tài xế")
     await payments_service.settle_driver_debt(db, driver_id, body.amount)
     await db.commit()
-    log_event(logger, "driver_debt_settled", driver_id=str(driver_id), amount=str(body.amount), by=str(staff.id), note=body.note)
+    log_event(
+        logger,
+        "driver_debt_settled",
+        driver_id=str(driver_id),
+        amount=str(body.amount),
+        by=str(staff.id),
+        note=body.note,
+    )
     w = await db.get(DriverWallet, driver_id)
+    if w is None:
+        raise NotFoundError("Tài xế chưa có ví")
     bal = vnd(w.available_balance + w.pending_balance)
     return DriverBalanceOut(
         driver_id=user.id,

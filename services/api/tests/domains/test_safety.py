@@ -59,7 +59,10 @@ async def _arrived_trip(db, rider, driver, *, waited_min: int = 0):
 async def _handover(db, trip, driver, phase: str, n: int = 4):
     keys = [await safety_service.save_photo(trip, driver, "image/jpeg", JPEG) for _ in range(n)]
     return await safety_service.submit_handover(
-        db, trip, driver, HandoverSubmit(phase=phase, photo_keys=keys, odometer_km=52000, fuel_level="1/2")
+        db,
+        trip,
+        driver,
+        HandoverSubmit(phase=phase, photo_keys=keys, odometer_km=52000, fuel_level="1/2"),
     )
 
 
@@ -108,7 +111,9 @@ async def test_bien_ban_can_du_anh_va_anh_phai_cua_chinh_chuyen(db):
     other = await _arrived_trip(db, await create_rider(db, phone="0900000077"), driver)
     foreign = [await safety_service.save_photo(other, driver, "image/jpeg", JPEG) for _ in range(4)]
     with pytest.raises(AppError, match="không thuộc chuyến"):
-        await safety_service.submit_handover(db, trip, driver, HandoverSubmit(phase="pickup", photo_keys=foreign))
+        await safety_service.submit_handover(
+            db, trip, driver, HandoverSubmit(phase="pickup", photo_keys=foreign)
+        )
 
 
 async def test_chua_bao_da_toi_thi_chua_lap_bien_ban_nhan_xe(db):
@@ -117,7 +122,9 @@ async def test_chua_bao_da_toi_thi_chua_lap_bien_ban_nhan_xe(db):
     trip = await create_trip(db, rider, driver)
     keys = [await safety_service.save_photo(trip, driver, "image/jpeg", JPEG) for _ in range(4)]
     with pytest.raises(ConflictError, match="Đã tới điểm đón"):
-        await safety_service.submit_handover(db, trip, driver, HandoverSubmit(phase="pickup", photo_keys=keys))
+        await safety_service.submit_handover(
+            db, trip, driver, HandoverSubmit(phase="pickup", photo_keys=keys)
+        )
 
 
 async def test_khach_khieu_nai_bien_ban_tra_xe_mo_phieu_ho_tro(db):
@@ -130,7 +137,9 @@ async def test_khach_khieu_nai_bien_ban_tra_xe_mo_phieu_ho_tro(db):
 
     with pytest.raises(AppError, match="Ghi rõ"):
         await safety_service.respond_handover(db, trip, rider, "dropoff", False, None)
-    out = await safety_service.respond_handover(db, trip, rider, "dropoff", False, "Vết trầy mới cửa sau phải")
+    out = await safety_service.respond_handover(
+        db, trip, rider, "dropoff", False, "Vết trầy mới cửa sau phải"
+    )
     assert out.rider_status == "disputed"
     ticket = (await db.execute(select(SupportTicket))).scalar_one()
     assert ticket.trip_id == trip.id
@@ -175,7 +184,12 @@ async def test_phi_cho_tinh_sau_phan_mien_phi_va_ve_tai_xe(db):
     result = await trips_service.complete_trip(db, trip, driver, lat=10.800, lng=106.660)
     assert result.fare.waiting_fee == trip.waiting_fee
     no_wait = result.fare.final_fare - result.fare.waiting_fee - result.fare.pickup_surcharge
-    assert result.fare.driver_payout == (no_wait * settings.DRIVER_SHARE_RATE).quantize(Decimal("1")) + result.fare.pickup_surcharge + result.fare.waiting_fee
+    assert (
+        result.fare.driver_payout
+        == (no_wait * settings.DRIVER_SHARE_RATE).quantize(Decimal("1"))
+        + result.fare.pickup_surcharge
+        + result.fare.waiting_fee
+    )
 
 
 async def test_phi_cho_co_tran(db):
@@ -217,7 +231,12 @@ async def test_dat_ho_nguoi_di_nhan_pin_tai_xe_nhap_pin_de_bat_dau(db, api_clien
     assert "passenger_pin" not in body  # tài xế không đọc được mã qua API chuyến
 
     trip = await trips_repo.get_trip(db, __import__("uuid").UUID(body["id"]))
-    assert sent and sent[0][0] == "0912345678" and trip.passenger_pin in sent[0][1] and "/t/" in sent[0][1]
+    assert (
+        sent
+        and sent[0][0] == "0912345678"
+        and trip.passenger_pin in sent[0][1]
+        and "/t/" in sent[0][1]
+    )
 
     trip.driver_id, trip.status = driver.id, TripStatus.DRIVER_ARRIVING
     trip.driver_arrived_at = datetime.now(timezone.utc)
@@ -225,10 +244,14 @@ async def test_dat_ho_nguoi_di_nhan_pin_tai_xe_nhap_pin_de_bat_dau(db, api_clien
     p = await api_client.get(f"/api/v1/rider/trips/{trip.id}/passenger", headers=_auth(rider))
     assert p.json()["pin"] == trip.passenger_pin
     wrong = "0000" if trip.passenger_pin != "0000" else "1111"
-    bad = await api_client.post(f"/api/v1/driver/trips/{trip.id}/verify-pin", json={"pin": wrong}, headers=_auth(driver))
+    bad = await api_client.post(
+        f"/api/v1/driver/trips/{trip.id}/verify-pin", json={"pin": wrong}, headers=_auth(driver)
+    )
     assert bad.status_code == 409 and "Còn" in bad.text
     ok = await api_client.post(
-        f"/api/v1/driver/trips/{trip.id}/verify-pin", json={"pin": trip.passenger_pin}, headers=_auth(driver)
+        f"/api/v1/driver/trips/{trip.id}/verify-pin",
+        json={"pin": trip.passenger_pin},
+        headers=_auth(driver),
     )
     assert ok.status_code == 200, ok.text
     assert ok.json()["status"] == "in_progress"
@@ -274,7 +297,9 @@ async def test_sos_bao_ve_console_nhan_nguoi_than_va_console_xu_ly(db, api_clien
     assert sent[0][0] == "0987654321" and "SOS" in sent[0][1]
 
     # Bấm lại không tạo thêm cảnh báo.
-    again = await api_client.post(f"/api/v1/rider/trips/{trip.id}/sos", json={}, headers=_auth(rider))
+    again = await api_client.post(
+        f"/api/v1/rider/trips/{trip.id}/sos", json={}, headers=_auth(rider)
+    )
     assert again.json()["alert_id"] == r.json()["alert_id"]
     assert len((await db.execute(select(SafetyAlert))).scalars().all()) == 1
 
@@ -289,12 +314,18 @@ async def test_sos_bao_ve_console_nhan_nguoi_than_va_console_xu_ly(db, api_clien
     alert_id = r.json()["alert_id"]
     assert any(a["id"] == alert_id and a["raised_by_role"] == "rider" for a in alerts)
 
-    ack = await api_client.post(f"/api/v1/ops/safety/alerts/{alert_id}/acknowledge", json={}, headers=headers)
+    ack = await api_client.post(
+        f"/api/v1/ops/safety/alerts/{alert_id}/acknowledge", json={}, headers=headers
+    )
     assert ack.json()["status"] == "acknowledged"
-    no_note = await api_client.post(f"/api/v1/ops/safety/alerts/{alert_id}/resolve", json={}, headers=headers)
+    no_note = await api_client.post(
+        f"/api/v1/ops/safety/alerts/{alert_id}/resolve", json={}, headers=headers
+    )
     assert no_note.status_code == 409
     done = await api_client.post(
-        f"/api/v1/ops/safety/alerts/{alert_id}/resolve", json={"note": "Đã gọi khách, an toàn"}, headers=headers
+        f"/api/v1/ops/safety/alerts/{alert_id}/resolve",
+        json={"note": "Đã gọi khách, an toàn"},
+        headers=headers,
     )
     assert done.json()["status"] == "resolved"
 
@@ -304,7 +335,9 @@ async def test_link_theo_doi_khong_lo_so_dien_thoai_va_het_han(db, api_client):
     rider = await create_rider(db)
     driver, _ = await create_driver(db)
     trip = await create_trip(db, rider, driver, status=TripStatus.IN_PROGRESS, qr_verified=True)
-    link = (await api_client.post(f"/api/v1/rider/trips/{trip.id}/share-link", headers=_auth(rider))).json()["url"]
+    link = (
+        await api_client.post(f"/api/v1/rider/trips/{trip.id}/share-link", headers=_auth(rider))
+    ).json()["url"]
     token = link.rsplit("/t/", 1)[1]
 
     page = await api_client.get(f"/t/{token}")
@@ -314,7 +347,9 @@ async def test_link_theo_doi_khong_lo_so_dien_thoai_va_het_han(db, api_client):
     assert driver.phone not in str(data) and rider.phone not in str(data)
 
     trip.status = TripStatus.COMPLETED
-    trip.completed_at = datetime.now(timezone.utc) - timedelta(minutes=settings.SHARE_LINK_GRACE_MINUTES + 1)
+    trip.completed_at = datetime.now(timezone.utc) - timedelta(
+        minutes=settings.SHARE_LINK_GRACE_MINUTES + 1
+    )
     await db.commit()
     assert (await api_client.get(f"/api/v1/public/track/{token}")).status_code == 404
     assert (await api_client.get("/api/v1/public/track/doan-bua")).status_code == 404
@@ -327,4 +362,6 @@ async def test_sos_sau_chuyen_qua_lau_thi_tu_choi(db):
     trip.completed_at = datetime.now(timezone.utc) - timedelta(hours=3)
     await db.commit()
     with pytest.raises(ConflictError, match="113"):
-        await safety_service.raise_sos(db, trip, rider, lat=None, lng=None, note=None, emergency_phone=None)
+        await safety_service.raise_sos(
+            db, trip, rider, lat=None, lng=None, note=None, emergency_phone=None
+        )

@@ -8,7 +8,18 @@ mỗi chuyến có hai biên bản: lúc nhận xe (trước khi bắt đầu) v
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import (
+    JSON,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.model_base import uuid_pk
@@ -34,11 +45,15 @@ class TripHandover(Base):
     belongings: Mapped[str | None] = mapped_column(Text, nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     submitted_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
-    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
+    submitted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False
+    )
     # Phản hồi của khách: pending | confirmed | disputed
     rider_status: Mapped[str] = mapped_column(String(12), default="pending", nullable=False)
     rider_note: Mapped[str | None] = mapped_column(Text, nullable=True)
-    rider_responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    rider_responded_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     ticket_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
 
 
@@ -65,4 +80,6 @@ class SafetyAlert(Base):
     handled_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False
+    )

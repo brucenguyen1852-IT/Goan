@@ -13,11 +13,12 @@ from decimal import Decimal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.core.constants import FraudType, PaymentMethod
 from app.core.constants import (
     SETTLED_TRIP_STATUSES,
+    FraudType,
     OnlineStatus,
     PartnerType,
+    PaymentMethod,
     TripActorType,
     TripEventType,
     TripStatus,
@@ -103,9 +104,21 @@ async def _set_status(
 
 PUSH_TEXT = {
     TripStatus.DRIVER_ARRIVING: ("rider", "Đã có tài xế", "Tài xế đang tới điểm đón của bạn."),
-    TripStatus.NO_DRIVER_FOUND: ("rider", "Chưa tìm được tài xế", "Bạn có thể thử đặt lại sau ít phút."),
-    TripStatus.CANCELLED_BY_DRIVER: ("rider", "Tài xế đã huỷ chuyến", "Mở app để đặt lại chuyến khác."),
-    TripStatus.CANCELLED_BY_RIDER: ("driver", "Khách đã huỷ chuyến", "Bạn có thể tiếp tục nhận chuyến khác."),
+    TripStatus.NO_DRIVER_FOUND: (
+        "rider",
+        "Chưa tìm được tài xế",
+        "Bạn có thể thử đặt lại sau ít phút.",
+    ),
+    TripStatus.CANCELLED_BY_DRIVER: (
+        "rider",
+        "Tài xế đã huỷ chuyến",
+        "Mở app để đặt lại chuyến khác.",
+    ),
+    TripStatus.CANCELLED_BY_RIDER: (
+        "driver",
+        "Khách đã huỷ chuyến",
+        "Bạn có thể tiếp tục nhận chuyến khác.",
+    ),
 }
 
 
@@ -119,7 +132,13 @@ async def _notify_status(trip: Trip, db: AsyncSession | None = None) -> None:
         who, title, body = text
         target = trip.rider_id if who == "rider" else trip.driver_id
         if target:
-            await notifications.send_push(db, target, title=title, body=body, data={"type": "trip_status", "trip_id": str(trip.id)})
+            await notifications.send_push(
+                db,
+                target,
+                title=title,
+                body=body,
+                data={"type": "trip_status", "trip_id": str(trip.id)},
+            )
 
 
 # --- Tạo chuyến -----------------------------------------------------------
@@ -186,18 +205,27 @@ async def create_trip(
     scheduled_at = ensure_utc(payload.scheduled_at) if payload.scheduled_at else None
     if scheduled_at is not None:
         if scheduled_at < now + timedelta(minutes=settings.SCHEDULE_MIN_LEAD_MINUTES):
-            raise AppError(f"Hẹn giờ cần sau ít nhất {settings.SCHEDULE_MIN_LEAD_MINUTES} phút. Gần hơn thì chọn Đi ngay")
+            raise AppError(
+                f"Hẹn giờ cần sau ít nhất {settings.SCHEDULE_MIN_LEAD_MINUTES} phút. Gần hơn thì chọn Đi ngay"
+            )
         if scheduled_at > now + timedelta(days=settings.SCHEDULE_MAX_DAYS):
             raise AppError(f"Chỉ hẹn trước tối đa {settings.SCHEDULE_MAX_DAYS} ngày")
-        if await trips_repo.count_upcoming_scheduled(db, rider.id, now) >= settings.SCHEDULE_MAX_PER_RIDER:
-            raise ConflictError(f"Bạn đã có {settings.SCHEDULE_MAX_PER_RIDER} chuyến hẹn. Huỷ bớt rồi hẹn thêm")
+        if (
+            await trips_repo.count_upcoming_scheduled(db, rider.id, now)
+            >= settings.SCHEDULE_MAX_PER_RIDER
+        ):
+            raise ConflictError(
+                f"Bạn đã có {settings.SCHEDULE_MAX_PER_RIDER} chuyến hẹn. Huỷ bớt rồi hẹn thêm"
+            )
     else:
         # Chuyến hẹn còn xa không tính là "đang mở": vẫn đặt được chuyến đi ngay.
         active = await trips_repo.count_active_trips_for_rider(
             db, rider.id, ACTIVE_TRIP_STATUSES, scheduled_after=now + lead
         )
         if active >= settings.RIDER_MAX_ACTIVE_TRIPS:
-            raise ConflictError("Bạn đang có một chuyến chưa xong. Hoàn tất hoặc huỷ chuyến đó trước")
+            raise ConflictError(
+                "Bạn đang có một chuyến chưa xong. Hoàn tất hoặc huỷ chuyến đó trước"
+            )
 
     pickup_lat, pickup_lng = payload.pickup.lat, payload.pickup.lng
     pickup_address = payload.pickup_address
@@ -324,9 +352,7 @@ async def _assert_driver_at_pickup(
     gap = haversine_m(pos[0], pos[1], trip.pickup_lat, trip.pickup_lng)
     if gap > settings.QR_PICKUP_RADIUS_M:
         log_event(logger, "qr_driver_far_from_pickup", trip_id=str(trip.id), gap_m=str(int(gap)))
-        raise ConflictError(
-            f"Tài xế đang cách điểm đón {int(gap)}m. Chỉ bắt đầu khi đã gặp tài xế"
-        )
+        raise ConflictError(f"Tài xế đang cách điểm đón {int(gap)}m. Chỉ bắt đầu khi đã gặp tài xế")
     return pos
 
 
@@ -507,7 +533,10 @@ async def record_gps_ping(
                 jump_m=int(meters),
                 speed_kmh=int(speed),
             )
-            if item is not None and int(item.details.get("occurrences", 1)) >= settings.GPS_SPOOF_FLAGS_FOR_INCIDENT:
+            if (
+                item is not None
+                and int(item.details.get("occurrences", 1)) >= settings.GPS_SPOOF_FLAGS_FOR_INCIDENT
+            ):
                 item.details = {**item.details, "hold_payout": True}
             await db.commit()
             log_event(logger, "gps_teleport_dropped", trip_id=str(trip.id), jump_m=str(int(meters)))
@@ -668,11 +697,17 @@ async def complete_trip(
         # Khách trả thẳng tài xế: ghi nhận đã thu, rồi trừ đúng số tiền tài xế cầm vào ví
         # của tài xế. Phần của tài xế vẫn cộng như thường bên dưới.
         await payments_service.charge_trip(
-            db, trip, amount=rider_pays, method=PaymentMethod.CASH_TO_DRIVER, idempotency_key=idempotency_key
+            db,
+            trip,
+            amount=rider_pays,
+            method=PaymentMethod.CASH_TO_DRIVER,
+            idempotency_key=idempotency_key,
         )
         await payments_service.record_cash_collected(db, driver.id, rider_pays, trip_id=trip.id)
     else:
-        await payments_service.charge_trip(db, trip, amount=rider_pays, idempotency_key=idempotency_key)
+        await payments_service.charge_trip(
+            db, trip, amount=rider_pays, idempotency_key=idempotency_key
+        )
     await payments_service.credit_driver_wallet(db, driver.id, actual_payout, trip_id=trip.id)
 
     await partners_service.record_trip_commission(db, trip)
@@ -867,6 +902,8 @@ async def cancel_trip(
 
 
 async def _driver_made_real_progress(db: AsyncSession, trip: Trip) -> bool:
+    if trip.driver_id is None:
+        return False
     profile = await _get_driver_profile(db, trip.driver_id)
     pos = await _latest_driver_position(db, trip, profile)
     if pos is None:
@@ -882,6 +919,8 @@ async def _driver_made_real_progress(db: AsyncSession, trip: Trip) -> bool:
 
 async def _watch_driver_cancellation(db: AsyncSession, trip: Trip, previous: TripStatus) -> None:
     """Tài xế huỷ: huỷ GIỮA chuyến là dấu hiệu nhận tiền mặt ngoài app; huỷ hàng loạt là lựa cuốc."""
+    if trip.driver_id is None:
+        return
     if previous is TripStatus.IN_PROGRESS:
         await fraud_guards.open_review(
             db,
@@ -1012,7 +1051,9 @@ async def rate_trip(
     try:
         from app.domains.incentives import service as incentives_service
 
-        if trip.driver_id and await incentives_service.evaluate(db, trip.driver_id, trip_id=trip.id):
+        if trip.driver_id and await incentives_service.evaluate(
+            db, trip.driver_id, trip_id=trip.id
+        ):
             await db.commit()
     except Exception:  # pragma: no cover - phòng thủ
         await db.rollback()
@@ -1049,7 +1090,9 @@ def is_future_scheduled(trip: Trip, now: datetime | None = None) -> bool:
     if trip.scheduled_at is None or trip.status is not TripStatus.REQUESTED:
         return False
     now = now or datetime.now(timezone.utc)
-    return ensure_utc(trip.scheduled_at) > now + timedelta(minutes=settings.SCHEDULE_DISPATCH_LEAD_MINUTES)
+    return ensure_utc(trip.scheduled_at) > now + timedelta(
+        minutes=settings.SCHEDULE_DISPATCH_LEAD_MINUTES
+    )
 
 
 async def dispatch_due_scheduled(db: AsyncSession, redis) -> int:
@@ -1074,16 +1117,22 @@ async def dispatch_due_scheduled(db: AsyncSession, redis) -> int:
     started = 0
     for trip in list(rows):
         drivers = await matching_service.find_nearby_drivers(
-            db, redis, lat=trip.pickup_lat, lng=trip.pickup_lng,
-            dropoff_lat=trip.dropoff_lat, dropoff_lng=trip.dropoff_lng,
+            db,
+            redis,
+            lat=trip.pickup_lat,
+            lng=trip.pickup_lng,
+            dropoff_lat=trip.dropoff_lat,
+            dropoff_lng=trip.dropoff_lng,
         )
-        if not drivers and now < ensure_utc(trip.scheduled_at):
+        if not drivers and trip.scheduled_at is not None and now < ensure_utc(trip.scheduled_at):
             continue
         trip.requested_at = now
         await db.commit()
         await matching_service.start_matching(db, redis, trip)
         await notifications.send_push(
-            db, trip.rider_id, title="Đang tìm tài xế cho chuyến hẹn",
+            db,
+            trip.rider_id,
+            title="Đang tìm tài xế cho chuyến hẹn",
             body="GoAn đang tìm tài xế đón bạn đúng giờ đã hẹn.",
             data={"type": "trip_status", "trip_id": str(trip.id)},
         )

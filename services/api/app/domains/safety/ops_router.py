@@ -85,7 +85,9 @@ async def _out(db: AsyncSession, a: SafetyAlert, full_pii: bool) -> AlertOut:
         note=a.note,
         emergency_phone=show(a.emergency_phone) if a.emergency_phone else None,
         handled_note=a.handled_note,
-        share_url=service.share_url(trip.share_token) if trip is not None and trip.share_token else None,
+        share_url=service.share_url(trip.share_token)
+        if trip is not None and trip.share_token
+        else None,
     )
 
 

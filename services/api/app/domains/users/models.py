@@ -30,7 +30,9 @@ class User(Base, TimestampMixin):
     national_id_number: Mapped[str | None] = mapped_column(String(255), nullable=True)
     national_id_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     status: Mapped[UserStatus] = mapped_column(
         pg_enum(UserStatus, "user_status"), default=UserStatus.ACTIVE, nullable=False
@@ -108,7 +110,9 @@ class DriverProfile(Base, TimestampMixin):
     home_lng: Mapped[float | None] = mapped_column(nullable=True)
     home_address: Mapped[str | None] = mapped_column(String(255), nullable=True)
     home_mode_radius_km: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    home_mode_day: Mapped[str | None] = mapped_column(String(10), nullable=True)  # ngày (giờ VN) của lượt đếm
+    home_mode_day: Mapped[str | None] = mapped_column(
+        String(10), nullable=True
+    )  # ngày (giờ VN) của lượt đếm
     home_mode_uses: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
     # Mã nộp công nợ ghi trong nội dung chuyển khoản ("GOAN <mã>"), để tự khớp tiền về.

@@ -15,11 +15,15 @@ from app.database import Base
 class IncentiveAward(Base):
     __tablename__ = "incentive_awards"
     __table_args__ = (
-        UniqueConstraint("driver_id", "program_code", "period_key", name="uq_incentive_award_period"),
+        UniqueConstraint(
+            "driver_id", "program_code", "period_key", name="uq_incentive_award_period"
+        ),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    driver_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False, index=True)
+    driver_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id"), nullable=False, index=True
+    )
     program_code: Mapped[str] = mapped_column(String(32), nullable=False)
     period_key: Mapped[str] = mapped_column(String(16), nullable=False)  # 2026-12-13 / 2026-W50
     amount: Mapped[Decimal] = mapped_column(Money, nullable=False)

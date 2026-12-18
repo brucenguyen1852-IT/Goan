@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from pydantic import BaseModel, EmailStr, BeforeValidator, Field
+from pydantic import BaseModel, BeforeValidator, EmailStr, Field
 
 from app.core.constants import UserRole
 from app.core.phone import InvalidPhoneError, normalize_phone

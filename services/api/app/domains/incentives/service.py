@@ -101,13 +101,17 @@ def _met(program: Program, trips: int, rating: float | None) -> bool:
     return True
 
 
-async def progress(db: AsyncSession, driver_id: uuid.UUID, *, now: datetime | None = None) -> list[ProgramProgress]:
+async def progress(
+    db: AsyncSession, driver_id: uuid.UUID, *, now: datetime | None = None
+) -> list[ProgramProgress]:
     now = now or datetime.now(timezone.utc)
     out: list[ProgramProgress] = []
     for program in PROGRAMS:
         period = period_for(program, now)
         trips = await count_trips(db, driver_id, period)
-        rating = await average_rating(db, driver_id, period) if program.min_rating is not None else None
+        rating = (
+            await average_rating(db, driver_id, period) if program.min_rating is not None else None
+        )
         awarded = (
             await db.execute(
                 select(IncentiveAward.id).where(
@@ -117,12 +121,18 @@ async def progress(db: AsyncSession, driver_id: uuid.UUID, *, now: datetime | No
                 )
             )
         ).first() is not None
-        out.append(ProgramProgress(program, period, trips, rating, _met(program, trips, rating), awarded))
+        out.append(
+            ProgramProgress(program, period, trips, rating, _met(program, trips, rating), awarded)
+        )
     return out
 
 
 async def evaluate(
-    db: AsyncSession, driver_id: uuid.UUID, *, trip_id: uuid.UUID | None = None, now: datetime | None = None
+    db: AsyncSession,
+    driver_id: uuid.UUID,
+    *,
+    trip_id: uuid.UUID | None = None,
+    now: datetime | None = None,
 ) -> list[IncentiveAward]:
     """Gọi sau khi chuyến chốt tiền (và sau khi khách đánh giá). Đạt mốc chưa thưởng thì chi ngay."""
     from app.domains.payments.service import credit_driver_incentive

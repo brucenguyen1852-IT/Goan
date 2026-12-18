@@ -170,7 +170,9 @@ async def record_cash_collected(
     return tx
 
 
-async def settle_driver_debt(db: AsyncSession, driver_id: uuid.UUID, amount: Decimal) -> WalletTransaction:
+async def settle_driver_debt(
+    db: AsyncSession, driver_id: uuid.UUID, amount: Decimal
+) -> WalletTransaction:
     """Ghi nhận tài xế đã nộp tiền công nợ (nhân viên xác nhận trên Console)."""
     amount = vnd(amount)
     if amount <= 0:
@@ -224,7 +226,9 @@ async def withdraw(db: AsyncSession, driver_id: uuid.UUID, amount: Decimal) -> W
         raise AppError("Số tiền rút phải lớn hơn 0")
     from app.domains.fraud import guards as fraud_guards
 
-    if settings.WITHDRAW_BLOCK_ON_OPEN_INCIDENT and await fraud_guards.has_payout_hold(db, driver_id):
+    if settings.WITHDRAW_BLOCK_ON_OPEN_INCIDENT and await fraud_guards.has_payout_hold(
+        db, driver_id
+    ):
         raise ConflictError(
             "Tài khoản đang được kiểm tra một giao dịch bất thường. Rút tiền mở lại sau khi "
             "bộ phận vận hành xác minh xong (thường trong 24 giờ)."

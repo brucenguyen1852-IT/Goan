@@ -52,7 +52,9 @@ async def ensure_referral_promotion(db: AsyncSession, user: User) -> Promotion:
         code=code,
         kind="referral",
         title="Mã giới thiệu bạn bè",
-        description=f"Bạn mới giảm {int(settings.REFERRAL_FRIEND_DISCOUNT):,}đ chuyến đầu tiên.".replace(",", "."),
+        description=f"Bạn mới giảm {int(settings.REFERRAL_FRIEND_DISCOUNT):,}đ chuyến đầu tiên.".replace(
+            ",", "."
+        ),
         amount_off=settings.REFERRAL_FRIEND_DISCOUNT,
         first_trip_only=True,
         per_user_limit=1,
@@ -68,7 +70,9 @@ async def ensure_referral_promotion(db: AsyncSession, user: User) -> Promotion:
 
 
 async def _settled_trip_count(db: AsyncSession, rider_id: uuid.UUID) -> int:
-    stmt = select(func.count(Trip.id)).where(Trip.rider_id == rider_id, Trip.status.in_(SETTLED_TRIP_STATUSES))
+    stmt = select(func.count(Trip.id)).where(
+        Trip.rider_id == rider_id, Trip.status.in_(SETTLED_TRIP_STATUSES)
+    )
     return int((await db.execute(stmt)).scalar_one())
 
 
@@ -88,10 +92,14 @@ async def _first_trip_promo_in_use(db: AsyncSession, rider_id: uuid.UUID) -> boo
 
 
 def _is_real_trip(trip: Trip, min_km: Decimal, min_minutes: int) -> bool:
-    return (trip.distance_km or Decimal("0")) >= min_km and (trip.duration_minutes or 0) >= min_minutes
+    return (trip.distance_km or Decimal("0")) >= min_km and (
+        trip.duration_minutes or 0
+    ) >= min_minutes
 
 
-async def used_count(db: AsyncSession, promo_id: uuid.UUID, rider_id: uuid.UUID | None = None) -> int:
+async def used_count(
+    db: AsyncSession, promo_id: uuid.UUID, rider_id: uuid.UUID | None = None
+) -> int:
     stmt = select(func.count(PromotionRedemption.id)).where(
         PromotionRedemption.promotion_id == promo_id,
         PromotionRedemption.status.in_(ACTIVE_REDEMPTION),
@@ -102,7 +110,12 @@ async def used_count(db: AsyncSession, promo_id: uuid.UUID, rider_id: uuid.UUID 
 
 
 async def eligibility_error(
-    db: AsyncSession, promo: Promotion, rider: User, fare: Decimal | None, *, now: datetime | None = None
+    db: AsyncSession,
+    promo: Promotion,
+    rider: User,
+    fare: Decimal | None,
+    *,
+    now: datetime | None = None,
 ) -> str | None:
     """None = dùng được. Ngược lại là câu giải thích cho khách, viết sẵn để hiện thẳng."""
     now = now or datetime.now(timezone.utc)
@@ -130,7 +143,9 @@ async def eligibility_error(
 
 
 async def find(db: AsyncSession, code: str) -> Promotion | None:
-    return (await db.execute(select(Promotion).where(Promotion.code == normalize(code)))).scalar_one_or_none()
+    return (
+        await db.execute(select(Promotion).where(Promotion.code == normalize(code)))
+    ).scalar_one_or_none()
 
 
 @dataclass
@@ -154,7 +169,11 @@ async def reserve(db: AsyncSession, rider: User, trip: Trip, code: str) -> Quote
     q = await quote(db, rider, code, trip.estimated_fare or Decimal("0"))
     db.add(
         PromotionRedemption(
-            promotion_id=q.promotion.id, rider_id=rider.id, trip_id=trip.id, status="reserved", discount_amount=q.discount
+            promotion_id=q.promotion.id,
+            rider_id=rider.id,
+            trip_id=trip.id,
+            status="reserved",
+            discount_amount=q.discount,
         )
     )
     trip.promo_code = q.promotion.code
@@ -175,7 +194,11 @@ async def apply_on_complete(db: AsyncSession, trip: Trip) -> Decimal:
         return trip.discount_amount or Decimal("0")
     promo = await db.get(Promotion, red.promotion_id)
     fare = trip.final_fare or Decimal("0")
-    discount = compute_discount(promo, fare) if promo is not None and fare >= promo.min_fare else Decimal("0")
+    discount = (
+        compute_discount(promo, fare)
+        if promo is not None and fare >= promo.min_fare
+        else Decimal("0")
+    )
     # Mã chuyến-đầu/giới thiệu chỉ áp cho chuyến thật. Không có điều kiện này thì tài xế + một
     # loạt sim mới đặt chuyến 200m: khách không trả đồng nào, nền tảng vẫn trả công tài xế.
     real = _is_real_trip(trip, settings.REFERRAL_MIN_TRIP_KM, settings.REFERRAL_MIN_TRIP_MINUTES)
@@ -210,7 +233,7 @@ async def _watch_first_trip_promos(db: AsyncSession, trip: Trip) -> None:
         )
     )
     riders = int((await db.execute(stmt)).scalar_one())  # đã gồm chuyến này (vừa đánh dấu applied)
-    if riders >= settings.FIRST_TRIP_PROMO_RIDERS_PER_DRIVER_DAY:
+    if riders >= settings.FIRST_TRIP_PROMO_RIDERS_PER_DRIVER_DAY and trip.driver_id is not None:
         await fraud_guards.open_review(
             db,
             driver_id=trip.driver_id,
@@ -224,7 +247,9 @@ async def _watch_first_trip_promos(db: AsyncSession, trip: Trip) -> None:
 
 async def _reward_referrer(db: AsyncSession, referrer_id: uuid.UUID, trip: Trip) -> None:
     exists = (
-        await db.execute(select(ReferralReward.id).where(ReferralReward.referred_user_id == trip.rider_id))
+        await db.execute(
+            select(ReferralReward.id).where(ReferralReward.referred_user_id == trip.rider_id)
+        )
     ).first()
     if exists:
         return
@@ -233,8 +258,17 @@ async def _reward_referrer(db: AsyncSession, referrer_id: uuid.UUID, trip: Trip)
     referrer = await db.get(User, referrer_id)
     # Chỉ khách hàng thật mới nhận quà giới thiệu: tài khoản bị khoá/tạm ngưng, hoặc tài khoản
     # tài xế, không được — tài xế giới thiệu "khách" rồi tự chở là vòng tiền khép kín.
-    if referrer is None or referrer.role is not UserRole.RIDER or referrer.status is not UserStatus.ACTIVE:
-        log_event(logger, "referral_reward_skipped", referrer_id=str(referrer_id), reason="referrer_not_eligible")
+    if (
+        referrer is None
+        or referrer.role is not UserRole.RIDER
+        or referrer.status is not UserStatus.ACTIVE
+    ):
+        log_event(
+            logger,
+            "referral_reward_skipped",
+            referrer_id=str(referrer_id),
+            reason="referrer_not_eligible",
+        )
         return
     month_ago = datetime.now(timezone.utc) - timedelta(days=30)
     given = int(
@@ -248,7 +282,9 @@ async def _reward_referrer(db: AsyncSession, referrer_id: uuid.UUID, trip: Trip)
         ).scalar_one()
     )
     if given >= settings.REFERRAL_MAX_REWARDS_PER_MONTH:
-        log_event(logger, "referral_reward_skipped", referrer_id=str(referrer_id), reason="monthly_cap")
+        log_event(
+            logger, "referral_reward_skipped", referrer_id=str(referrer_id), reason="monthly_cap"
+        )
         return
     voucher = Promotion(
         code="TH" + uuid.uuid4().hex[:8].upper(),
@@ -262,7 +298,14 @@ async def _reward_referrer(db: AsyncSession, referrer_id: uuid.UUID, trip: Trip)
     )
     db.add(voucher)
     await db.flush()
-    db.add(ReferralReward(referrer_user_id=referrer_id, referred_user_id=trip.rider_id, trip_id=trip.id, reward_promotion_id=voucher.id))
+    db.add(
+        ReferralReward(
+            referrer_user_id=referrer_id,
+            referred_user_id=trip.rider_id,
+            trip_id=trip.id,
+            reward_promotion_id=voucher.id,
+        )
+    )
     log_event(logger, "referral_rewarded", referrer_id=str(referrer_id), trip_id=str(trip.id))
 
 
@@ -277,10 +320,17 @@ async def release(db: AsyncSession, trip: Trip) -> None:
 async def wallet_for(db: AsyncSession, rider: User) -> list[tuple[Promotion, str | None]]:
     """Ưu đãi hiển thị trong app khách: mã công khai đang chạy + voucher riêng còn hạn."""
     now = datetime.now(timezone.utc)
-    stmt = select(Promotion).where(
-        Promotion.is_active.is_(True),
-        ((Promotion.kind == "public") | ((Promotion.kind == "reward") & (Promotion.owner_user_id == rider.id))),
-    ).order_by(Promotion.created_at.desc())
+    stmt = (
+        select(Promotion)
+        .where(
+            Promotion.is_active.is_(True),
+            (
+                (Promotion.kind == "public")
+                | ((Promotion.kind == "reward") & (Promotion.owner_user_id == rider.id))
+            ),
+        )
+        .order_by(Promotion.created_at.desc())
+    )
     out = []
     for p in (await db.execute(stmt)).scalars().all():
         if p.ends_at and ensure_utc(p.ends_at) < now:
@@ -293,18 +343,30 @@ async def referral_summary(db: AsyncSession, user: User) -> tuple[str, int]:
     promo = await ensure_referral_promotion(db, user)
     await db.commit()
     count = int(
-        (await db.execute(select(func.count(ReferralReward.id)).where(ReferralReward.referrer_user_id == user.id))).scalar_one()
+        (
+            await db.execute(
+                select(func.count(ReferralReward.id)).where(
+                    ReferralReward.referrer_user_id == user.id
+                )
+            )
+        ).scalar_one()
     )
     return promo.code, count
 
 
-async def today_for(db: AsyncSession, rider: User) -> list[tuple[Promotion, str | None, int | None]]:
+async def today_for(
+    db: AsyncSession, rider: User
+) -> list[tuple[Promotion, str | None, int | None]]:
     """Voucher hôm nay: mã công khai được gắn "hiện trang chủ", đang trong giờ áp dụng, chưa hết lượt.
     Trả kèm lý do khách chưa dùng được (nếu có) và số lượt còn lại (khi mã có giới hạn tổng)."""
     now = datetime.now(timezone.utc)
-    stmt = select(Promotion).where(
-        Promotion.is_active.is_(True), Promotion.kind == "public", Promotion.featured.is_(True)
-    ).order_by(Promotion.ends_at.asc().nulls_last(), Promotion.created_at.desc())
+    stmt = (
+        select(Promotion)
+        .where(
+            Promotion.is_active.is_(True), Promotion.kind == "public", Promotion.featured.is_(True)
+        )
+        .order_by(Promotion.ends_at.asc().nulls_last(), Promotion.created_at.desc())
+    )
     out = []
     for p in (await db.execute(stmt)).scalars().all():
         if p.starts_at and ensure_utc(p.starts_at) > now:

@@ -51,7 +51,9 @@ async def test_doi_header_authorization_ngau_nhien_khong_thoat_han_muc(api_clien
     monkeypatch.setattr(settings, "RATE_LIMIT_PER_MINUTE", 3)
     codes = []
     for i in range(5):
-        resp = await api_client.get("/api/v1/users/me", headers={"Authorization": f"Bearer rac{i:04d}xxxxxxxxxxxxxx"})
+        resp = await api_client.get(
+            "/api/v1/users/me", headers={"Authorization": f"Bearer rac{i:04d}xxxxxxxxxxxxxx"}
+        )
         codes.append(resp.status_code)
     assert 429 in codes, codes
 

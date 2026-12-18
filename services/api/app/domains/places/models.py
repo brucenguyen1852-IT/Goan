@@ -15,7 +15,9 @@ class SavedPlace(Base):
     __table_args__ = (Index("ix_saved_places_user", "user_id"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
     kind: Mapped[str] = mapped_column(String(10), nullable=False)  # home | work | other
     label: Mapped[str] = mapped_column(String(60), nullable=False)
     address: Mapped[str] = mapped_column(String(255), nullable=False)

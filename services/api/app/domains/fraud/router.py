@@ -64,7 +64,9 @@ async def decide_review_item(
             raise NotFoundError("Không tìm thấy tài xế")
         trip = await trips_repo.get_trip(db, payload.trip_id) if payload.trip_id else None
         kind = (item.details or {}).get("kind")
-        fraud_type = FraudType(kind) if kind in {t.value for t in FraudType} else FraudType.OFF_APP_PAYMENT
+        fraud_type = (
+            FraudType(kind) if kind in {t.value for t in FraudType} else FraudType.OFF_APP_PAYMENT
+        )
         if trip is None and (item.details or {}).get("trip_id"):
             trip = await trips_repo.get_trip(db, uuid.UUID(item.details["trip_id"]))
         await fraud_service.confirm_off_app_payment(

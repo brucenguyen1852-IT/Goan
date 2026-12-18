@@ -7,7 +7,12 @@ import pytest
 from sqlalchemy import select
 
 from app.config import settings
-from app.core.constants import DriverApprovalStatus, PaymentMethod, TripStatus, WalletTransactionType
+from app.core.constants import (
+    DriverApprovalStatus,
+    PaymentMethod,
+    TripStatus,
+    WalletTransactionType,
+)
 from app.core.exceptions import ConflictError
 from app.domains.payments import service as payments_service
 from app.domains.payments.models import DriverWallet, Payment, WalletTransaction
@@ -24,8 +29,14 @@ def cash(monkeypatch):
 
 
 async def _done_trip(db, rider, driver):
-    trip = await create_trip(db, rider, driver, status=TripStatus.IN_PROGRESS, qr_verified=True,
-                             started_at=datetime.now(timezone.utc) - timedelta(minutes=20))
+    trip = await create_trip(
+        db,
+        rider,
+        driver,
+        status=TripStatus.IN_PROGRESS,
+        qr_verified=True,
+        started_at=datetime.now(timezone.utc) - timedelta(minutes=20),
+    )
     now = datetime.now(timezone.utc)
     await trips_repo.add_gps_log(db, trip.id, 10.776, 106.700, now)
     await trips_repo.add_gps_log(db, trip.id, 10.800, 106.660, now + timedelta(seconds=1))
@@ -39,7 +50,9 @@ async def test_tai_xe_cam_tien_khach_va_vi_the_hien_dung_cong_no(db, cash):
     result = await _done_trip(db, rider, driver)
 
     payment = (await db.execute(select(Payment))).scalar_one()
-    assert payment.method is PaymentMethod.CASH_TO_DRIVER and payment.amount == result.fare.final_fare
+    assert (
+        payment.method is PaymentMethod.CASH_TO_DRIVER and payment.amount == result.fare.final_fare
+    )
     types = {t.type for t in (await db.execute(select(WalletTransaction))).scalars()}
     assert WalletTransactionType.CASH_COLLECTED in types
 
@@ -49,9 +62,17 @@ async def test_tai_xe_cam_tien_khach_va_vi_the_hien_dung_cong_no(db, cash):
     assert balance < 0
 
 
-async def test_no_qua_han_muc_thi_khong_bat_nhan_chuyen_duoc_nop_tien_xong_thi_duoc(db, cash, fake_redis):
+async def test_no_qua_han_muc_thi_khong_bat_nhan_chuyen_duoc_nop_tien_xong_thi_duoc(
+    db, cash, fake_redis
+):
     driver, profile = await create_driver(db, online=False)
-    db.add(DriverWallet(driver_id=driver.id, available_balance=-(settings.DRIVER_CASH_DEBT_LIMIT + 1), pending_balance=Decimal("0")))
+    db.add(
+        DriverWallet(
+            driver_id=driver.id,
+            available_balance=-(settings.DRIVER_CASH_DEBT_LIMIT + 1),
+            pending_balance=Decimal("0"),
+        )
+    )
     await db.commit()
     with pytest.raises(ConflictError, match="nợ GoAn"):
         await users_service.go_online(db, fake_redis, profile, 10.776, 106.700)
@@ -85,12 +106,19 @@ async def test_tai_xe_chua_duoc_duyet_khong_bat_nhan_chuyen(db, fake_redis, monk
 @pytest.mark.api
 async def test_console_xem_cong_no_va_ghi_nhan_nop_tien(db, api_client, cash):
     driver, _ = await create_driver(db, phone="0922000111")
-    db.add(DriverWallet(driver_id=driver.id, available_balance=Decimal("-80000"), pending_balance=Decimal("0")))
+    db.add(
+        DriverWallet(
+            driver_id=driver.id, available_balance=Decimal("-80000"), pending_balance=Decimal("0")
+        )
+    )
     await db.commit()
     headers = await staff_headers(db, api_client, roles=["finance_accountant"])
     rows = (await api_client.get("/api/v1/ops/finance/driver-balances", headers=headers)).json()
     assert rows[0]["owes"] == "80000" and "0922000111" not in str(rows)
-    r = await api_client.post(f"/api/v1/ops/finance/drivers/{driver.id}/settle", headers=headers,
-                              json={"amount": "80000", "note": "nộp tiền mặt tại văn phòng"})
+    r = await api_client.post(
+        f"/api/v1/ops/finance/drivers/{driver.id}/settle",
+        headers=headers,
+        json={"amount": "80000", "note": "nộp tiền mặt tại văn phòng"},
+    )
     assert r.status_code == 200, r.text
     assert r.json()["owes"] == "0"

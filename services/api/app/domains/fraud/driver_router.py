@@ -77,9 +77,18 @@ async def my_violations(
     db: AsyncSession = Depends(get_db),
 ) -> ViolationsOut:
     """Vi phạm đã ghi nhận của tài xế: loại, mức xử lý, tiền phạt, trạng thái khiếu nại."""
-    stmt = select(FraudIncident).where(FraudIncident.driver_id == driver.id).order_by(FraudIncident.created_at.desc()).limit(100)
+    stmt = (
+        select(FraudIncident)
+        .where(FraudIncident.driver_id == driver.id)
+        .order_by(FraudIncident.created_at.desc())
+        .limit(100)
+    )
     rows = (await db.execute(stmt)).scalars().all()
-    return ViolationsOut(strikes=profile.fraud_strikes, lock_threshold=settings.FRAUD_STRIKE_LOCK_THRESHOLD, items=[_out(r) for r in rows])
+    return ViolationsOut(
+        strikes=profile.fraud_strikes,
+        lock_threshold=settings.FRAUD_STRIKE_LOCK_THRESHOLD,
+        items=[_out(r) for r in rows],
+    )
 
 
 @router.post("/{incident_id}/appeal", response_model=ViolationOut)

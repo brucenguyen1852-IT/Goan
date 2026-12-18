@@ -26,6 +26,7 @@ from app.domains.trips.schemas import (
     CompleteTripResponse,
     GpsPing,
     GpsPointOut,
+    PassengerOut,
     RateTripRequest,
     RateTripResponse,
     TripCreate,
@@ -33,7 +34,6 @@ from app.domains.trips.schemas import (
     TripEventOut,
     TripOut,
     TripRatingOut,
-    PassengerOut,
     VerifyPinRequest,
     VerifyQrRequest,
 )

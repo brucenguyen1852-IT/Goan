@@ -25,7 +25,10 @@ class SmsError(Exception):
 
 
 def otp_text(code: str) -> str:
-    template = settings.SMS_OTP_TEMPLATE or "{code} la ma xac thuc GoAn cua ban. Ma co hieu luc 5 phut. Khong chia se ma nay cho bat ky ai."
+    template = (
+        settings.SMS_OTP_TEMPLATE
+        or "{code} la ma xac thuc GoAn cua ban. Ma co hieu luc 5 phut. Khong chia se ma nay cho bat ky ai."
+    )
     return template.replace("{code}", code)
 
 
@@ -60,7 +63,11 @@ async def _send(phone: str, content: str) -> None:
         }
         async with httpx.AsyncClient(timeout=10) as client:
             resp = await client.post(ESMS_URL, json=payload)
-        data = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+        data = (
+            resp.json()
+            if resp.headers.get("content-type", "").startswith("application/json")
+            else {}
+        )
         if resp.status_code != 200 or str(data.get("CodeResult")) != "100":
             logger.error("esms_failed status=%s body=%s", resp.status_code, str(data)[:300])
             raise SmsError("Không gửi được tin nhắn, vui lòng thử lại sau ít phút")

@@ -1,6 +1,5 @@
 """Hẹn giờ, địa chỉ quen, chế độ về nhà của tài xế, nộp công nợ qua chuyển khoản."""
 
-import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -26,8 +25,10 @@ def _auth(user) -> dict:
 
 def _payload(at: datetime | None = None, key: str | None = None) -> TripCreate:
     return TripCreate(
-        pickup={"lat": 10.776, "lng": 106.700}, dropoff={"lat": 10.800, "lng": 106.660},
-        scheduled_at=at, idempotency_key=key,
+        pickup={"lat": 10.776, "lng": 106.700},
+        dropoff={"lat": 10.800, "lng": 106.660},
+        scheduled_at=at,
+        idempotency_key=key,
     )
 
 
@@ -67,7 +68,11 @@ async def test_dat_hen_qua_api_chua_tim_tai_xe(db, api_client):
     at = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
     r = await api_client.post(
         "/api/v1/rider/trips",
-        json={"pickup": {"lat": 10.776, "lng": 106.700}, "dropoff": {"lat": 10.800, "lng": 106.660}, "scheduled_at": at},
+        json={
+            "pickup": {"lat": 10.776, "lng": 106.700},
+            "dropoff": {"lat": 10.800, "lng": 106.660},
+            "scheduled_at": at,
+        },
         headers=_auth(rider),
     )
     assert r.status_code == 201, r.text
@@ -78,7 +83,9 @@ async def test_toi_gio_hen_thi_bat_dau_tim_tai_xe(db, fake_redis):
     rider = await create_rider(db)
     driver, _ = await create_driver(db)
     await fake_redis.geoadd(DRIVER_GEO_KEY, [106.700, 10.776, str(driver.id)])
-    trip, _ = await trips_service.create_trip(db, rider, _payload(datetime.now(timezone.utc) + timedelta(hours=2)))
+    trip, _ = await trips_service.create_trip(
+        db, rider, _payload(datetime.now(timezone.utc) + timedelta(hours=2))
+    )
     assert await trips_service.dispatch_due_scheduled(db, fake_redis) == 0  # còn xa
     trip.scheduled_at = datetime.now(timezone.utc) + timedelta(minutes=15)
     await db.commit()
@@ -88,7 +95,9 @@ async def test_toi_gio_hen_thi_bat_dau_tim_tai_xe(db, fake_redis):
 
 async def test_chua_co_tai_xe_va_con_truoc_gio_hen_thi_cho_phut_sau(db, fake_redis):
     rider = await create_rider(db)
-    trip, _ = await trips_service.create_trip(db, rider, _payload(datetime.now(timezone.utc) + timedelta(hours=2)))
+    trip, _ = await trips_service.create_trip(
+        db, rider, _payload(datetime.now(timezone.utc) + timedelta(hours=2))
+    )
     trip.scheduled_at = datetime.now(timezone.utc) + timedelta(minutes=15)
     await db.commit()
     assert await trips_service.dispatch_due_scheduled(db, fake_redis) == 0
@@ -102,16 +111,30 @@ async def test_chua_co_tai_xe_va_con_truoc_gio_hen_thi_cho_phut_sau(db, fake_red
 async def test_dia_chi_quen_nha_chi_mot_cho_va_xoa_duoc(db, api_client):
     rider = await create_rider(db)
     h = _auth(rider)
-    body = {"kind": "home", "label": "Nhà", "address": "Kiệt 42 Nguyễn Văn Linh", "lat": 16.06, "lng": 108.21}
+    body = {
+        "kind": "home",
+        "label": "Nhà",
+        "address": "Kiệt 42 Nguyễn Văn Linh",
+        "lat": 16.06,
+        "lng": 108.21,
+    }
     a = await api_client.post("/api/v1/rider/places", json=body, headers=h)
-    b = await api_client.post("/api/v1/rider/places", json={**body, "address": "Nhà mới"}, headers=h)
+    b = await api_client.post(
+        "/api/v1/rider/places", json={**body, "address": "Nhà mới"}, headers=h
+    )
     assert a.json()["id"] == b.json()["id"]
-    await api_client.post("/api/v1/rider/places", json={**body, "kind": "other", "label": "Quán quen"}, headers=h)
+    await api_client.post(
+        "/api/v1/rider/places", json={**body, "kind": "other", "label": "Quán quen"}, headers=h
+    )
     rows = (await api_client.get("/api/v1/rider/places", headers=h)).json()
     assert [r["kind"] for r in rows] == ["home", "other"] and rows[0]["address"] == "Nhà mới"
     other = await create_rider(db, phone="0900000088")
-    assert (await api_client.delete(f"/api/v1/rider/places/{rows[1]['id']}", headers=_auth(other))).status_code == 404
-    assert (await api_client.delete(f"/api/v1/rider/places/{rows[1]['id']}", headers=h)).status_code == 204
+    assert (
+        await api_client.delete(f"/api/v1/rider/places/{rows[1]['id']}", headers=_auth(other))
+    ).status_code == 404
+    assert (
+        await api_client.delete(f"/api/v1/rider/places/{rows[1]['id']}", headers=h)
+    ).status_code == 204
 
 
 # --- Chế độ về nhà --------------------------------------------------------------
@@ -121,22 +144,47 @@ async def test_dia_chi_quen_nha_chi_mot_cho_va_xoa_duoc(db, api_client):
 async def test_che_do_ve_nha_loc_cuoc_va_gioi_han_luot(db, api_client, fake_redis):
     driver, profile = await create_driver(db)
     h = _auth(driver)
-    assert (await api_client.post("/api/v1/driver/drivers/me/home-mode", json={"radius_km": 3}, headers=h)).status_code == 409
-    await api_client.put("/api/v1/driver/drivers/me/home", json={"lat": 10.800, "lng": 106.660, "address": "Nhà"}, headers=h)
-    on = await api_client.post("/api/v1/driver/drivers/me/home-mode", json={"radius_km": 3}, headers=h)
-    assert on.json()["radius_km"] == 3 and on.json()["uses_left"] == settings.HOME_MODE_USES_PER_DAY - 1
+    assert (
+        await api_client.post(
+            "/api/v1/driver/drivers/me/home-mode", json={"radius_km": 3}, headers=h
+        )
+    ).status_code == 409
+    await api_client.put(
+        "/api/v1/driver/drivers/me/home",
+        json={"lat": 10.800, "lng": 106.660, "address": "Nhà"},
+        headers=h,
+    )
+    on = await api_client.post(
+        "/api/v1/driver/drivers/me/home-mode", json={"radius_km": 3}, headers=h
+    )
+    assert (
+        on.json()["radius_km"] == 3
+        and on.json()["uses_left"] == settings.HOME_MODE_USES_PER_DAY - 1
+    )
     await db.refresh(profile)
 
     await fake_redis.geoadd(DRIVER_GEO_KEY, [106.700, 10.776, str(driver.id)])
-    near_home = await matching_service.find_nearby_drivers(db, fake_redis, lat=10.776, lng=106.700, dropoff_lat=10.801, dropoff_lng=106.661)
-    far = await matching_service.find_nearby_drivers(db, fake_redis, lat=10.776, lng=106.700, dropoff_lat=10.900, dropoff_lng=106.900)
+    near_home = await matching_service.find_nearby_drivers(
+        db, fake_redis, lat=10.776, lng=106.700, dropoff_lat=10.801, dropoff_lng=106.661
+    )
+    far = await matching_service.find_nearby_drivers(
+        db, fake_redis, lat=10.776, lng=106.700, dropoff_lat=10.900, dropoff_lng=106.900
+    )
     assert [d.driver_id for d in near_home] == [driver.id] and far == []
 
-    await api_client.post("/api/v1/driver/drivers/me/home-mode", json={"radius_km": None}, headers=h)
+    await api_client.post(
+        "/api/v1/driver/drivers/me/home-mode", json={"radius_km": None}, headers=h
+    )
     for _ in range(settings.HOME_MODE_USES_PER_DAY - 1):
-        await api_client.post("/api/v1/driver/drivers/me/home-mode", json={"radius_km": 2}, headers=h)
-        await api_client.post("/api/v1/driver/drivers/me/home-mode", json={"radius_km": None}, headers=h)
-    over = await api_client.post("/api/v1/driver/drivers/me/home-mode", json={"radius_km": 2}, headers=h)
+        await api_client.post(
+            "/api/v1/driver/drivers/me/home-mode", json={"radius_km": 2}, headers=h
+        )
+        await api_client.post(
+            "/api/v1/driver/drivers/me/home-mode", json={"radius_km": None}, headers=h
+        )
+    over = await api_client.post(
+        "/api/v1/driver/drivers/me/home-mode", json={"radius_km": 2}, headers=h
+    )
     assert over.status_code == 409 and "đủ" in over.text
 
 
@@ -150,19 +198,38 @@ async def test_nop_cong_no_vietqr_tu_khop_va_khong_cong_trung(db, api_client, mo
     monkeypatch.setattr(settings, "BANK_ACCOUNT_NAME", "CONG TY GOAN")
     monkeypatch.setattr(settings, "BANK_WEBHOOK_KEY", "khoa-bi-mat")
     driver, _ = await create_driver(db)
-    db.add(DriverWallet(driver_id=driver.id, available_balance=Decimal("-384000"), pending_balance=Decimal("0")))
+    db.add(
+        DriverWallet(
+            driver_id=driver.id, available_balance=Decimal("-384000"), pending_balance=Decimal("0")
+        )
+    )
     await db.commit()
 
-    info = (await api_client.get("/api/v1/driver/drivers/me/debt-payment", headers=_auth(driver))).json()
-    assert info["debt"] == "384000" and info["configured"] and "img.vietqr.io" in info["qr_image_url"]
+    info = (
+        await api_client.get("/api/v1/driver/drivers/me/debt-payment", headers=_auth(driver))
+    ).json()
+    assert (
+        info["debt"] == "384000" and info["configured"] and "img.vietqr.io" in info["qr_image_url"]
+    )
     note = info["transfer_note"]
 
-    hook = {"id": 991, "transferType": "in", "transferAmount": 384000, "content": f"NGUYEN VAN A {note} CK"}
-    bad = await api_client.post("/api/v1/public/bank-webhook", json=hook, headers={"Authorization": "Apikey sai"})
+    hook = {
+        "id": 991,
+        "transferType": "in",
+        "transferAmount": 384000,
+        "content": f"NGUYEN VAN A {note} CK",
+    }
+    bad = await api_client.post(
+        "/api/v1/public/bank-webhook", json=hook, headers={"Authorization": "Apikey sai"}
+    )
     assert bad.status_code == 403
-    ok = await api_client.post("/api/v1/public/bank-webhook", json=hook, headers={"Authorization": "Apikey khoa-bi-mat"})
+    ok = await api_client.post(
+        "/api/v1/public/bank-webhook", json=hook, headers={"Authorization": "Apikey khoa-bi-mat"}
+    )
     assert ok.json()["matched"] is True
-    again = await api_client.post("/api/v1/public/bank-webhook", json=hook, headers={"Authorization": "Apikey khoa-bi-mat"})
+    again = await api_client.post(
+        "/api/v1/public/bank-webhook", json=hook, headers={"Authorization": "Apikey khoa-bi-mat"}
+    )
     assert again.json().get("duplicate") is True
     assert await payments_service.driver_balance(db, driver.id) == 0
     assert len((await db.execute(select(WalletTransaction))).scalars().all()) == 1

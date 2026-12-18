@@ -12,7 +12,9 @@ page_router = APIRouter(tags=["public"])
 
 
 @router.get("/handover-photo/{trip_id}/{name}", include_in_schema=False)
-async def handover_photo(trip_id: str, name: str, e: int = Query(...), s: str = Query(..., max_length=64)) -> FileResponse:
+async def handover_photo(
+    trip_id: str, name: str, e: int = Query(...), s: str = Query(..., max_length=64)
+) -> FileResponse:
     path = service.resolve_photo(f"handover/{trip_id}/{name}", e, s)
     return FileResponse(path, headers={"Cache-Control": "private, max-age=600"})
 
@@ -28,7 +30,10 @@ async def track_page(token: str) -> HTMLResponse:
     import json
 
     safe = json.dumps(token[:40]).replace("<", "\\u003c")
-    return HTMLResponse(TRACK_HTML.replace("__TOKEN__", safe), headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
+    return HTMLResponse(
+        TRACK_HTML.replace("__TOKEN__", safe),
+        headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"},
+    )
 
 
 TRACK_HTML = """<!doctype html>

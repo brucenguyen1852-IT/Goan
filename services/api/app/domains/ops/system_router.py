@@ -60,7 +60,13 @@ async def system_status(
     try:
         t0 = time.perf_counter()
         await db.execute(text("select 1"))
-        checks.append(Check(name="Cơ sở dữ liệu", ok=True, detail=f"phản hồi {int((time.perf_counter() - t0) * 1000)} ms"))
+        checks.append(
+            Check(
+                name="Cơ sở dữ liệu",
+                ok=True,
+                detail=f"phản hồi {int((time.perf_counter() - t0) * 1000)} ms",
+            )
+        )
     except Exception as exc:  # pragma: no cover - chỉ khi DB chết
         checks.append(Check(name="Cơ sở dữ liệu", ok=False, detail=str(exc)[:120]))
     try:
@@ -73,14 +79,18 @@ async def system_status(
         Check(
             name="Tiến trình chạy nền",
             ok=workers > 0,
-            detail=f"{workers} tiến trình đang trả lời" if workers > 0 else "không thấy tiến trình nào (đối soát, nhả tiền ví bị dừng)",
+            detail=f"{workers} tiến trình đang trả lời"
+            if workers > 0
+            else "không thấy tiến trình nào (đối soát, nhả tiền ví bị dừng)",
         )
     )
     links = await _app_links(redis)
     return SystemStatus(
         checked_at=datetime.now(timezone.utc),
         env=settings.ENV,
-        sms_mode="Chạy thử — chưa gửi SMS, mã xem trong Console" if settings.SMS_PROVIDER == "log" else f"Gửi SMS qua {settings.SMS_PROVIDER}",
+        sms_mode="Chạy thử — chưa gửi SMS, mã xem trong Console"
+        if settings.SMS_PROVIDER == "log"
+        else f"Gửi SMS qua {settings.SMS_PROVIDER}",
         checks=checks,
         rider_android_url=links["rider"],
         driver_android_url=links["driver"],
@@ -119,7 +129,10 @@ async def update_app_links(
     for url in (body.rider_android_url, body.driver_android_url):
         if not url.startswith("https://"):
             raise AppError("Link tải app phải bắt đầu bằng https://")
-    await redis.set(APP_LINKS_KEY, json.dumps({"rider": body.rider_android_url, "driver": body.driver_android_url}))
+    await redis.set(
+        APP_LINKS_KEY,
+        json.dumps({"rider": body.rider_android_url, "driver": body.driver_android_url}),
+    )
     return await system_status(db=db, redis=redis, _=staff)
 
 
@@ -146,7 +159,7 @@ async def pilot_otps(
     now = int(time.time())
     items: list[PilotOtp] = []
     seen: set[str] = set()
-    for raw in await redis.lrange(PILOT_OTP_LIST, 0, 49):
+    for raw in await redis.lrange(PILOT_OTP_LIST, 0, 49):  # type: ignore[misc]
         d = json.loads(raw)
         if d["phone"] in seen:
             continue
@@ -157,6 +170,11 @@ async def pilot_otps(
         if left <= 0 or current != d["code"]:
             continue  # đã dùng, đã hết hạn, hoặc đã có mã mới hơn
         items.append(
-            PilotOtp(phone=d["phone"], code=d["code"], issued_at=datetime.fromtimestamp(int(d["at"]), timezone.utc), seconds_left=left)
+            PilotOtp(
+                phone=d["phone"],
+                code=d["code"],
+                issued_at=datetime.fromtimestamp(int(d["at"]), timezone.utc),
+                seconds_left=left,
+            )
         )
     return PilotOtpList(enabled=True, items=items)

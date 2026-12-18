@@ -41,14 +41,25 @@ async def test_dieu_kien_dung_ma(db):
     assert q.discount == Decimal("20000")
     with pytest.raises(AppError, match="không đúng"):
         await promo_service.quote(db, rider, "KHONGCO", Decimal("120000"))
-    await _promo(db, code="HETHAN", amount_off=Decimal("1"), ends_at=datetime.now(timezone.utc) - timedelta(days=1))
+    await _promo(
+        db,
+        code="HETHAN",
+        amount_off=Decimal("1"),
+        ends_at=datetime.now(timezone.utc) - timedelta(days=1),
+    )
     with pytest.raises(AppError, match="hết hạn"):
         await promo_service.quote(db, rider, "HETHAN", Decimal("120000"))
 
 
 async def _in_progress(db, rider, driver):
-    trip = await create_trip(db, rider, driver, status=TripStatus.IN_PROGRESS,
-                             started_at=datetime.now(timezone.utc) - timedelta(minutes=20), qr_verified=True)
+    trip = await create_trip(
+        db,
+        rider,
+        driver,
+        status=TripStatus.IN_PROGRESS,
+        started_at=datetime.now(timezone.utc) - timedelta(minutes=20),
+        qr_verified=True,
+    )
     trip.estimated_fare = Decimal("150000")
     now = datetime.now(timezone.utc)
     await trips_repo.add_gps_log(db, trip.id, 10.776, 106.700, now)
@@ -76,7 +87,9 @@ async def test_chot_chuyen_khach_tra_sau_giam_tai_xe_nhan_du(db):
 
     trip.completed_at = datetime.now(timezone.utc)
     await db.commit()
-    report = await payments_service.run_daily_reconciliation(db, report_date=trip.completed_at.date())
+    report = await payments_service.run_daily_reconciliation(
+        db, report_date=trip.completed_at.date()
+    )
     assert report.fare_payment_diff == Decimal("0"), report.details
 
 
@@ -126,10 +139,27 @@ async def test_gioi_thieu_ban_ban_moi_giam_nguoi_gioi_thieu_nhan_voucher(db):
 async def test_voucher_hom_nay_chi_hien_ma_duoc_chon_dang_trong_gio(db):
     rider = await create_rider(db)
     now = datetime.now(timezone.utc)
-    await _promo(db, code="HOMNAY", percent_off=20, featured=True, starts_at=now - timedelta(hours=1), ends_at=now + timedelta(hours=5), total_limit=100)
-    await _promo(db, code="MAINAY", percent_off=20, featured=True, starts_at=now + timedelta(days=1), ends_at=now + timedelta(days=2))
+    await _promo(
+        db,
+        code="HOMNAY",
+        percent_off=20,
+        featured=True,
+        starts_at=now - timedelta(hours=1),
+        ends_at=now + timedelta(hours=5),
+        total_limit=100,
+    )
+    await _promo(
+        db,
+        code="MAINAY",
+        percent_off=20,
+        featured=True,
+        starts_at=now + timedelta(days=1),
+        ends_at=now + timedelta(days=2),
+    )
     await _promo(db, code="THUONG", percent_off=10)  # không gắn trang chủ
-    await _promo(db, code="HETHAN", percent_off=10, featured=True, ends_at=now - timedelta(minutes=1))
+    await _promo(
+        db, code="HETHAN", percent_off=10, featured=True, ends_at=now - timedelta(minutes=1)
+    )
     rows = await promo_service.today_for(db, rider)
     assert [(p.code, reason, remaining) for p, reason, remaining in rows] == [("HOMNAY", None, 100)]
 
@@ -138,10 +168,32 @@ async def test_nhan_ban_voucher_sang_ngay_mai(db, api_client):
     from tests.domains.test_iam import staff_headers
 
     now = datetime.now(timezone.utc)
-    await _promo(db, code="DEM1912", percent_off=30, max_discount=Decimal("40000"), featured=True, starts_at=now, ends_at=now + timedelta(hours=8))
+    await _promo(
+        db,
+        code="DEM1912",
+        percent_off=30,
+        max_discount=Decimal("40000"),
+        featured=True,
+        starts_at=now,
+        ends_at=now + timedelta(hours=8),
+    )
     h = await staff_headers(db, api_client, roles=["super_admin"])
-    r = await api_client.post("/api/v1/ops/promotions/DEM1912/copy", json={"code": "dem2012", "starts_at": (now + timedelta(days=1)).isoformat(), "ends_at": (now + timedelta(days=1, hours=8)).isoformat()}, headers=h)
+    r = await api_client.post(
+        "/api/v1/ops/promotions/DEM1912/copy",
+        json={
+            "code": "dem2012",
+            "starts_at": (now + timedelta(days=1)).isoformat(),
+            "ends_at": (now + timedelta(days=1, hours=8)).isoformat(),
+        },
+        headers=h,
+    )
     assert r.status_code == 201, r.text
-    assert r.json()["code"] == "DEM2012" and r.json()["featured"] is True and r.json()["percent_off"] == 30
-    off = await api_client.post("/api/v1/ops/promotions/DEM2012/featured", json={"featured": False}, headers=h)
+    assert (
+        r.json()["code"] == "DEM2012"
+        and r.json()["featured"] is True
+        and r.json()["percent_off"] == 30
+    )
+    off = await api_client.post(
+        "/api/v1/ops/promotions/DEM2012/featured", json={"featured": False}, headers=h
+    )
     assert off.json()["featured"] is False

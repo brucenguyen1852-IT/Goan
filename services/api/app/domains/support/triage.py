@@ -63,16 +63,69 @@ def _fold(text: str) -> str:
 
 
 # Từ khoá viết không dấu, so trên văn bản đã `_fold`.
-SAFETY = ("sos", "tai nan", "va cham", "say", "lai au", "lai nhanh", "so qua", "nguy hiem",
-          "bi danh", "de doa", "quay roi", "cap cuu", "cong an", "khong an toan")
-MONEY = ("tru tien", "tinh sai", "tinh tien", "hoan tien", "thu them", "mat tien", "cuoc sai",
-         "cuoc cao", "bi tru", "chuyen khoan", "phi huy", "rut tien", "so du vi", "vi goan", "ky quy")
+SAFETY = (
+    "sos",
+    "tai nan",
+    "va cham",
+    "say",
+    "lai au",
+    "lai nhanh",
+    "so qua",
+    "nguy hiem",
+    "bi danh",
+    "de doa",
+    "quay roi",
+    "cap cuu",
+    "cong an",
+    "khong an toan",
+)
+MONEY = (
+    "tru tien",
+    "tinh sai",
+    "tinh tien",
+    "hoan tien",
+    "thu them",
+    "mat tien",
+    "cuoc sai",
+    "cuoc cao",
+    "bi tru",
+    "chuyen khoan",
+    "phi huy",
+    "rut tien",
+    "so du vi",
+    "vi goan",
+    "ky quy",
+)
 DAMAGE = ("tray", "xuoc", "mop", "hu xe", "hong xe", "be guong", "va xe")
 LOST_ITEM = ("quen do", "de quen", "roi do", "mat do", "bo quen", "quen dien thoai", "quen vi")
-QUESTION = ("khong a", "sao", "tai sao", "lam sao", "bao gio", "khi nao", "the nao",
-            "duoc khong", "co the", "giup", "ho tro", "can", "nho", "o dau")
-COMPLAINT = ("khieu nai", "phan nan", "te qua", "qua te", "buc minh", "khong hai long", "lua dao",
-             "thai do", "cham qua", "doi lau")
+QUESTION = (
+    "khong a",
+    "sao",
+    "tai sao",
+    "lam sao",
+    "bao gio",
+    "khi nao",
+    "the nao",
+    "duoc khong",
+    "co the",
+    "giup",
+    "ho tro",
+    "can",
+    "nho",
+    "o dau",
+)
+COMPLAINT = (
+    "khieu nai",
+    "phan nan",
+    "te qua",
+    "qua te",
+    "buc minh",
+    "khong hai long",
+    "lua dao",
+    "thai do",
+    "cham qua",
+    "doi lau",
+)
 THANKS = ("cam on", "thanks", "thank", "ok", "da nhan", "duoc roi", "on roi", "tot qua", "hay qua")
 AUTOMATED_PREFIX = ("[he thong]", "[tu dong]", "ma xac thuc", "ma otp", "goan: ma")
 

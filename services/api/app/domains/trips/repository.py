@@ -89,7 +89,9 @@ async def count_active_trips_for_rider(
     """Số chuyến đang mở. `scheduled_after`: bỏ qua chuyến hẹn giờ còn xa hơn mốc này."""
     from sqlalchemy import func, or_
 
-    stmt = select(func.count(Trip.id)).where(Trip.rider_id == rider_id, Trip.status.in_(tuple(statuses)))
+    stmt = select(func.count(Trip.id)).where(
+        Trip.rider_id == rider_id, Trip.status.in_(tuple(statuses))
+    )
     if scheduled_after is not None:
         stmt = stmt.where(or_(Trip.scheduled_at.is_(None), Trip.scheduled_at <= scheduled_after))
     return int((await db.execute(stmt)).scalar_one())

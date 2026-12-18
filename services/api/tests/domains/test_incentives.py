@@ -71,4 +71,6 @@ async def test_chuyen_ngay_hom_qua_khong_tinh_vao_hom_nay(db):
     await _completed_trips(db, rider, driver, 5, now - timedelta(days=1, hours=1))
     awards = await incentives_service.evaluate(db, driver.id, now=now)
     assert "DAY_5" not in [a.program_code for a in awards]
-    assert (await db.execute(select(IncentiveAward).where(IncentiveAward.program_code == "DAY_5"))).first() is None
+    assert (
+        await db.execute(select(IncentiveAward).where(IncentiveAward.program_code == "DAY_5"))
+    ).first() is None

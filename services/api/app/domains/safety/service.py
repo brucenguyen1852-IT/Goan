@@ -30,7 +30,13 @@ from app.integrations import sms
 logger = logging.getLogger("goan.safety")
 
 PHOTO_ROOT = Path("var/private/handover")
-PHOTO_TYPES = {"image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic"}
+PHOTO_TYPES = {
+    "image/jpeg": "jpg",
+    "image/jpg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/heic": "heic",
+}
 PHOTO_URL_TTL = 900  # 15 phút
 ACTIVE = {
     TripStatus.MATCHED,
@@ -52,7 +58,9 @@ def _strip_accents(text: str) -> str:
 
 
 def _sign(key: str, exp: int) -> str:
-    return hmac.new(settings.JWT_SECRET.encode(), f"handover:{key}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+    return hmac.new(
+        settings.JWT_SECRET.encode(), f"handover:{key}:{exp}".encode(), hashlib.sha256
+    ).hexdigest()[:32]
 
 
 def photo_url(key: str) -> str:
@@ -98,7 +106,7 @@ async def save_photo(trip: Trip, driver: User, content_type: str, data: bytes) -
 
 def _to_out(h: TripHandover) -> HandoverOut:
     return HandoverOut(
-        phase=h.phase,  # type: ignore[arg-type]
+        phase=h.phase,
         photo_urls=[photo_url(k) for k in h.photo_keys or []],
         odometer_km=h.odometer_km,
         fuel_level=h.fuel_level,
@@ -115,12 +123,14 @@ async def list_handovers(db: AsyncSession, trip: Trip) -> list[HandoverOut]:
     return [_to_out(h) for h in await repo.list_handovers(db, trip.id)]
 
 
-async def submit_handover(db: AsyncSession, trip: Trip, driver: User, payload: HandoverSubmit) -> HandoverOut:
+async def submit_handover(
+    db: AsyncSession, trip: Trip, driver: User, payload: HandoverSubmit
+) -> HandoverOut:
     """Tài xế lập (hoặc lập lại) biên bản. Chỉ sửa được trong đúng bước của nó."""
     _assert_driver(trip, driver)
     if payload.phase == "pickup":
         if trip.status is not TripStatus.DRIVER_ARRIVING or trip.driver_arrived_at is None:
-            raise ConflictError("Bấm \"Đã tới điểm đón\" trước, rồi mới lập biên bản nhận xe")
+            raise ConflictError('Bấm "Đã tới điểm đón" trước, rồi mới lập biên bản nhận xe')
     elif trip.status is not TripStatus.IN_PROGRESS:
         raise ConflictError("Chỉ lập biên bản trả xe khi chuyến đang chạy")
 
@@ -132,7 +142,11 @@ async def submit_handover(db: AsyncSession, trip: Trip, driver: User, payload: H
     prefix = f"handover/{trip.id}/"
     for k in keys:
         # Ảnh phải là ảnh đã tải lên cho CHÍNH chuyến này — không dùng lại ảnh chuyến khác.
-        if not k.startswith(prefix) or "/" in k[len(prefix):] or not (PHOTO_ROOT / str(trip.id) / k[len(prefix):]).is_file():
+        if (
+            not k.startswith(prefix)
+            or "/" in k[len(prefix) :]
+            or not (PHOTO_ROOT / str(trip.id) / k[len(prefix) :]).is_file()
+        ):
             raise AppError("Có ảnh không thuộc chuyến này, chụp lại")
 
     h = await repo.get_handover(db, trip.id, payload.phase)
@@ -164,16 +178,27 @@ async def submit_handover(db: AsyncSession, trip: Trip, driver: User, payload: H
     title, body = (
         ("Biên bản nhận xe", "Tài xế đã chụp ảnh xe lúc nhận. Kiểm tra trước khi bắt đầu chuyến.")
         if payload.phase == "pickup"
-        else ("Biên bản trả xe", "Tài xế đã chụp ảnh xe lúc trả. Kiểm tra xe và xác nhận trong app.")
+        else (
+            "Biên bản trả xe",
+            "Tài xế đã chụp ảnh xe lúc trả. Kiểm tra xe và xác nhận trong app.",
+        )
     )
     try:
-        await notifications.send_push(db, trip.rider_id, title=title, body=body, data={"type": "handover", "trip_id": str(trip.id)})
+        await notifications.send_push(
+            db,
+            trip.rider_id,
+            title=title,
+            body=body,
+            data={"type": "handover", "trip_id": str(trip.id)},
+        )
     except Exception:  # pragma: no cover
         logger.exception("handover_push_failed")
     return _to_out(h)
 
 
-async def respond_handover(db: AsyncSession, trip: Trip, rider: User, phase: str, agree: bool, note: str | None) -> HandoverOut:
+async def respond_handover(
+    db: AsyncSession, trip: Trip, rider: User, phase: str, agree: bool, note: str | None
+) -> HandoverOut:
     """Khách xác nhận biên bản, hoặc khiếu nại (bắt buộc ghi lý do, mở phiếu hỗ trợ)."""
     if trip.rider_id != rider.id:
         raise PermissionDeniedError("Chỉ khách của chuyến mới xác nhận biên bản")
@@ -183,7 +208,9 @@ async def respond_handover(db: AsyncSession, trip: Trip, rider: User, phase: str
     if h.rider_status != "pending":
         raise ConflictError("Biên bản đã được phản hồi")
     if phase == "dropoff" and trip.completed_at is not None:
-        deadline = ensure_utc(trip.completed_at) + timedelta(hours=settings.HANDOVER_DISPUTE_WINDOW_HOURS)
+        deadline = ensure_utc(trip.completed_at) + timedelta(
+            hours=settings.HANDOVER_DISPUTE_WINDOW_HOURS
+        )
         if datetime.now(timezone.utc) > deadline:
             raise ConflictError("Đã quá hạn phản hồi biên bản trả xe")
     note = (note or "").strip() or None
@@ -342,7 +369,11 @@ async def raise_sos(
     notified = False
     if phone:
         who = user.full_name or user.phone
-        where = f" Vi tri: https://maps.google.com/?q={lat},{lng}" if lat is not None and lng is not None else ""
+        where = (
+            f" Vi tri: https://maps.google.com/?q={lat},{lng}"
+            if lat is not None and lng is not None
+            else ""
+        )
         text = _strip_accents(f"GoAn KHAN CAP: {who} vua bam SOS trong chuyen lai ho.{where}")
         if link:
             text += f" Theo doi: {link}"
@@ -398,12 +429,18 @@ async def public_track(db: AsyncSession, token: str) -> dict:
         given = duser.full_name.split()[-1] if duser and duser.full_name else None
         driver = {
             "name": f"Tài xế {given}" if given else "Tài xế GoAn",
-            "rating": str(profile.rating_avg) if profile and profile.rating_avg is not None else None,
+            "rating": str(profile.rating_avg)
+            if profile and profile.rating_avg is not None
+            else None,
         }
         if live:
             points = await trips_repo.list_gps_logs(db, trip.id)
             if points:
-                position = {"lat": points[-1].lat, "lng": points[-1].lng, "at": ensure_utc(points[-1].recorded_at).isoformat()}
+                position = {
+                    "lat": points[-1].lat,
+                    "lng": points[-1].lng,
+                    "at": ensure_utc(points[-1].recorded_at).isoformat(),
+                }
             elif profile and profile.current_lat is not None:
                 position = {"lat": profile.current_lat, "lng": profile.current_lng, "at": None}
     return {
@@ -411,7 +448,11 @@ async def public_track(db: AsyncSession, token: str) -> dict:
         "status_label": STATUS_LABEL.get(trip.status, trip.status.value),
         "live": live,
         "pickup": {"lat": trip.pickup_lat, "lng": trip.pickup_lng, "address": trip.pickup_address},
-        "dropoff": {"lat": trip.dropoff_lat, "lng": trip.dropoff_lng, "address": trip.dropoff_address},
+        "dropoff": {
+            "lat": trip.dropoff_lat,
+            "lng": trip.dropoff_lng,
+            "address": trip.dropoff_address,
+        },
         "driver": driver,
         "position": position,
         "started_at": trip.started_at.isoformat() if trip.started_at else None,

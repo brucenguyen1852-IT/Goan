@@ -15,7 +15,9 @@ class DriverContractSignature(Base):
     __table_args__ = (UniqueConstraint("driver_id", "version", name="uq_contract_driver_version"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    driver_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False, index=True)
+    driver_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id"), nullable=False, index=True
+    )
     version: Mapped[str] = mapped_column(String(20), nullable=False)
     content_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     signer_name: Mapped[str] = mapped_column(String(120), nullable=False)

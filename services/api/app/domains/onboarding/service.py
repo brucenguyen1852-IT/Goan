@@ -20,7 +20,12 @@ from app.domains.onboarding.models import DriverActivationCode, DriverApplicatio
 from app.domains.users.models import DriverProfile, User
 
 DOC_KINDS = ("id_front", "id_back", "license", "selfie")
-DOC_LABEL = {"id_front": "CCCD mặt trước", "id_back": "CCCD mặt sau", "license": "Giấy phép lái xe", "selfie": "Ảnh chân dung"}
+DOC_LABEL = {
+    "id_front": "CCCD mặt trước",
+    "id_back": "CCCD mặt sau",
+    "license": "Giấy phép lái xe",
+    "selfie": "Ảnh chân dung",
+}
 LICENSE_CLASSES = ("B1", "B2", "B", "C1", "C", "D", "E", "FB2", "FC")
 # Việc nhân viên kiểm tại văn phòng. Thiếu một mục bắt buộc thì không cấp được mã.
 CHECKLIST = {
@@ -31,7 +36,13 @@ CHECKLIST = {
     "driving_test": "Đã lái thử đạt",
     "uniform_given": "Đã nhận đồng phục (không bắt buộc)",
 }
-CHECKLIST_REQUIRED = ("id_original", "license_original", "portrait_taken", "contract_signed", "driving_test")
+CHECKLIST_REQUIRED = (
+    "id_original",
+    "license_original",
+    "portrait_taken",
+    "contract_signed",
+    "driving_test",
+)
 STATUS_LABEL = {
     "submitted": "Chờ GoAn xem hồ sơ",
     "needs_changes": "Cần bổ sung",
@@ -45,11 +56,15 @@ CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
 def _hash_code(code: str) -> str:
-    return hmac.new(settings.JWT_SECRET.encode(), f"activation:{code.upper()}".encode(), hashlib.sha256).hexdigest()
+    return hmac.new(
+        settings.JWT_SECRET.encode(), f"activation:{code.upper()}".encode(), hashlib.sha256
+    ).hexdigest()
 
 
 def _sign_doc(ref: str, exp: int) -> str:
-    return hmac.new(settings.JWT_SECRET.encode(), f"doc:{ref}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+    return hmac.new(
+        settings.JWT_SECRET.encode(), f"doc:{ref}:{exp}".encode(), hashlib.sha256
+    ).hexdigest()[:32]
 
 
 def doc_url(ref: str) -> str:
@@ -88,13 +103,21 @@ async def submit(db: AsyncSession, user: User, data: dict) -> DriverApplication:
         if not (DOC_ROOT / str(user.id) / ref.rsplit("/", 1)[-1]).is_file():
             raise AppError(f"Ảnh {DOC_LABEL[kind]} không hợp lệ, chụp lại")
     nid = data["national_id"]
-    fields = dict(
-        full_name=data["full_name"].strip(), email=data["email"].lower(), national_id_enc=encrypt_national_id(nid),
-        national_id_last4=nid[-4:], date_of_birth=data.get("date_of_birth"), address=data.get("address"),
-        license_class=data["license_class"], license_number=data["license_number"].upper(),
-        license_years=data["license_years"], area=data["area"], docs={k: docs[k] for k in DOC_KINDS},
-        status="submitted", staff_note=None,
-    )
+    fields = {
+        "full_name": data["full_name"].strip(),
+        "email": data["email"].lower(),
+        "national_id_enc": encrypt_national_id(nid),
+        "national_id_last4": nid[-4:],
+        "date_of_birth": data.get("date_of_birth"),
+        "address": data.get("address"),
+        "license_class": data["license_class"],
+        "license_number": data["license_number"].upper(),
+        "license_years": data["license_years"],
+        "area": data["area"],
+        "docs": {k: docs[k] for k in DOC_KINDS},
+        "status": "submitted",
+        "staff_note": None,
+    }
     if app is None:
         app = DriverApplication(user_id=user.id, **fields)
         db.add(app)
@@ -160,10 +183,23 @@ async def issue_code(db: AsyncSession, app: DriverApplication, staff_id) -> str:
     if missing:
         raise ConflictError("Chưa hoàn tất kiểm tra tại văn phòng: " + "; ".join(missing))
     now = datetime.now(timezone.utc)
-    for old in await db.scalars(select(DriverActivationCode).where(DriverActivationCode.application_id == app.id, DriverActivationCode.used_at.is_(None), DriverActivationCode.revoked_at.is_(None))):
+    for old in await db.scalars(
+        select(DriverActivationCode).where(
+            DriverActivationCode.application_id == app.id,
+            DriverActivationCode.used_at.is_(None),
+            DriverActivationCode.revoked_at.is_(None),
+        )
+    ):
         old.revoked_at = now
     code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(8))
-    db.add(DriverActivationCode(application_id=app.id, code_hash=_hash_code(code), issued_by=staff_id, expires_at=now + timedelta(hours=settings.ACTIVATION_CODE_TTL_HOURS)))
+    db.add(
+        DriverActivationCode(
+            application_id=app.id,
+            code_hash=_hash_code(code),
+            issued_by=staff_id,
+            expires_at=now + timedelta(hours=settings.ACTIVATION_CODE_TTL_HOURS),
+        )
+    )
     app.activation_attempts = 0
     await db.commit()
     return code

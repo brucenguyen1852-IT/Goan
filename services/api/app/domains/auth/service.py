@@ -1,8 +1,8 @@
 """Auth service: đăng nhập bằng SĐT + OTP. MVP gửi OTP qua log thay vì SMS thật (SPEC 12 Phase 0)."""
 
-from datetime import datetime, timezone
 import hmac
 import logging
+from datetime import datetime, timezone
 
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,10 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.core.constants import UserRole, UserStatus
 from app.core.exceptions import (
-    SignupRequiredError,
     AppError,
     PermissionDeniedError,
     RateLimitedError,
+    SignupRequiredError,
     UnauthorizedError,
 )
 from app.core.logging import log_event
@@ -77,8 +77,8 @@ async def _remember_pilot_otp(redis: Redis, phone: str, otp: str) -> None:
 
     try:
         item = json.dumps({"phone": phone, "code": otp, "at": int(time.time())})
-        await redis.lpush(PILOT_OTP_LIST, item)
-        await redis.ltrim(PILOT_OTP_LIST, 0, 49)
+        await redis.lpush(PILOT_OTP_LIST, item)  # type: ignore[misc]
+        await redis.ltrim(PILOT_OTP_LIST, 0, 49)  # type: ignore[misc]
         await redis.expire(PILOT_OTP_LIST, settings.OTP_TTL_SECONDS * 4)
     except Exception:
         logger.warning("Không lưu được OTP chạy thử", exc_info=True)

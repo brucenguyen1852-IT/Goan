@@ -77,9 +77,14 @@ async def debt_payment(
             f"?amount={int(pay)}&addInfo={quote(note)}&accountName={quote(settings.BANK_ACCOUNT_NAME)}"
         )
     return DebtPaymentOut(
-        configured=configured, debt=debt, amount=pay, transfer_note=note,
-        bank_bin=settings.BANK_BIN or None, account_no=settings.BANK_ACCOUNT_NO or None,
-        account_name=settings.BANK_ACCOUNT_NAME or None, qr_image_url=qr,
+        configured=configured,
+        debt=debt,
+        amount=pay,
+        transfer_note=note,
+        bank_bin=settings.BANK_BIN or None,
+        account_no=settings.BANK_ACCOUNT_NO or None,
+        account_name=settings.BANK_ACCOUNT_NAME or None,
+        qr_image_url=qr,
     )
 
 
@@ -111,8 +116,16 @@ async def bank_webhook(
     m = CODE_RE.search(content.replace(" ", "").upper().replace("GOAN", "GOAN "))
     profile = None
     if m:
-        profile = await db.scalar(select(DriverProfile).where(DriverProfile.debt_code == m.group(1).upper()))
-    row = BankTransfer(provider_ref=ref, amount=amount, content=content, driver_id=profile.user_id if profile else None, matched=profile is not None)
+        profile = await db.scalar(
+            select(DriverProfile).where(DriverProfile.debt_code == m.group(1).upper())
+        )
+    row = BankTransfer(
+        provider_ref=ref,
+        amount=amount,
+        content=content,
+        driver_id=profile.user_id if profile else None,
+        matched=profile is not None,
+    )
     db.add(row)
     try:
         if profile is not None:
@@ -124,5 +137,11 @@ async def bank_webhook(
     log_event(logger, "bank_transfer", ref=ref, amount=str(amount), matched=profile is not None)
     if profile is not None:
         fmt = f"{int(amount):,}".replace(",", ".")
-        await notifications.send_push(db, profile.user_id, title="GoAn đã nhận tiền nộp", body=f"Đã ghi nhận {fmt}đ vào công nợ của bạn.", data={"type": "debt_settled"})
+        await notifications.send_push(
+            db,
+            profile.user_id,
+            title="GoAn đã nhận tiền nộp",
+            body=f"Đã ghi nhận {fmt}đ vào công nợ của bạn.",
+            data={"type": "debt_settled"},
+        )
     return {"success": True, "matched": profile is not None}
