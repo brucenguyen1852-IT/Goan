@@ -49,7 +49,8 @@ jobs:
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
-          scp -i ~/.ssh/id_deploy -q /tmp/goan.tgz "root@$VPS_HOST:/tmp/goan.tgz"
+          # Gửi qua đường ssh (không dùng scp: máy chủ không bật SFTP nên scp đời mới bị cắt kết nối).
+          ssh -i ~/.ssh/id_deploy -o BatchMode=yes -o ConnectTimeout=20 "root@$VPS_HOST" 'cat > /tmp/goan.tgz' < /tmp/goan.tgz
           ssh -i ~/.ssh/id_deploy "root@$VPS_HOST" \
             'mkdir -p /opt/goan && rm -rf /opt/goan/deploy/console && tar -xzf /tmp/goan.tgz -C /opt/goan && rm /tmp/goan.tgz && SITE="$(grep -s "^GOAN_SITE=" /opt/goan/deploy/.env | cut -d= -f2)" && GOAN_SITE="${SITE:-:80}" bash /opt/goan/deploy/server-setup.sh'
       - name: Kiểm tra từ bên ngoài
