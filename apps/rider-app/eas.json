@@ -14,13 +14,15 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "http://103.167.88.194:8090"
-      }
+      },
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_API_URL": "http://103.167.88.194:8090"
-      }
+      },
+      "channel": "production"
     }
   },
   "submit": {
