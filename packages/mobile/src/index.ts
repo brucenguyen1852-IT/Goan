@@ -30,3 +30,4 @@ export * from "./BrandBanner";
 export * from "./location";
 export * from "./Illo";
 export * from "./TabBar";
+export * from "./Account";

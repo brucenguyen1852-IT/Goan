@@ -14,12 +14,12 @@ import {
   type PressableProps, type StyleProp, type TextInputProps, type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { Illo, type IlloName } from "./Illo";
 import { HIT, color, elevation, font, onSchemeChange, radius, space, type } from "./theme";
 
 /**
- * Vệt màu nhạt ở đầu màn hình: xanh lá logo loãng dần xuống nền, thêm quầng navy rất nhạt góc phải.
+ * Vệt màu nhạt ở đầu màn hình: xanh lá logo loãng dần xuống nền.
  * Đặt tuyệt đối phía sau nội dung; không nhận chạm.
  */
 export function Backdrop({ height = 360 }: { height?: number }) {
@@ -31,13 +31,8 @@ export function Backdrop({ height = 360 }: { height?: number }) {
             <Stop offset="0" stopColor={color.wash} stopOpacity={1} />
             <Stop offset="1" stopColor={color.canvas} stopOpacity={1} />
           </LinearGradient>
-          <RadialGradient id="bdr" cx="0.5" cy="0.5" r="0.5">
-            <Stop offset="0" stopColor={color.wash2} stopOpacity={1} />
-            <Stop offset="1" stopColor={color.wash2} stopOpacity={0} />
-          </RadialGradient>
         </Defs>
         <Rect x={0} y={0} width={100} height={100} fill="url(#bdv)" />
-        <Ellipse cx={92} cy={8} rx={46} ry={34} fill="url(#bdr)" />
       </Svg>
     </View>
   );
