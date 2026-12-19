@@ -13,10 +13,18 @@ import { color, elevation, font, scheme } from "./theme";
 import { tap } from "./ui";
 
 type Route = { key: string; name: string };
+type Emitter = { emit: (e: { type: "tabPress"; target: string; canPreventDefault: true }) => { defaultPrevented: boolean } };
+/**
+ * expo-router 58 đưa cho thanh tab `emitter` + `navigateToTab(key)` thay cho `navigation` cũ.
+ * Nhận cả hai kiểu để không gãy khi đổi phiên bản — từng có lỗi thật: chỉ đọc `navigation`
+ * (không còn được truyền vào) nên bấm tab không chuyển trang.
+ */
 type Props = {
   state: { index: number; routes: Route[] };
   descriptors: Record<string, { options: { title?: string; tabBarAccessibilityLabel?: string } }>;
-  navigation: { emit: (e: { type: "tabPress"; target: string; canPreventDefault: true }) => { defaultPrevented: boolean }; navigate: (name: string) => void };
+  emitter?: Emitter;
+  navigateToTab?: (routeKey: string) => void;
+  navigation?: Emitter & { navigate: (name: string) => void };
 };
 
 function Item({ focused, icon, label, onPress }: { focused: boolean; icon: IconName; label: string; onPress: () => void }) {
@@ -35,7 +43,10 @@ function Item({ focused, icon, label, onPress }: { focused: boolean; icon: IconN
   );
 }
 
-export function FloatingTabBar({ state, descriptors, navigation, icons, action }: Props & { icons: Record<string, IconName>; action?: { label: string; render: ReactNode; onPress: () => void } }) {
+export function FloatingTabBar(all: Props & { icons: Record<string, IconName>; action?: { label: string; render: ReactNode; onPress: () => void } }) {
+  const { state, descriptors, icons, action } = all;
+  const emitter = all.emitter ?? all.navigation;
+  const go = (r: Route) => (all.navigateToTab ? all.navigateToTab(r.key) : all.navigation?.navigate(r.name));
   const insets = useSafeAreaInsets();
   const bottom = Math.max(insets.bottom - 6, 12);
   const dark = scheme() === "dark";
@@ -59,8 +70,8 @@ export function FloatingTabBar({ state, descriptors, navigation, icons, action }
             const label = descriptors[r.key]?.options.title ?? r.name;
             return (
               <Item key={r.key} focused={focused} icon={icons[r.name] ?? "home"} label={label} onPress={() => {
-                const e = navigation.emit({ type: "tabPress", target: r.key, canPreventDefault: true });
-                if (!focused && !e.defaultPrevented) { tap(); navigation.navigate(r.name); }
+                const e = emitter?.emit({ type: "tabPress", target: r.key, canPreventDefault: true });
+                if (!focused && !e?.defaultPrevented) { tap(); go(r); }
               }} />
             );
           })}
