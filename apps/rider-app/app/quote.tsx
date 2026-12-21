@@ -53,7 +53,7 @@ export default function Quote() {
     setPromo(null);
     setPromoError(null);
     if (!promoCode || !est) return;
-    api.post<PromotionCheck>("/promotions/check", { code: promoCode, fare: est.breakdown.final_fare })
+    api.post<PromotionCheck>("/promotions/check", { code: promoCode, fare: est.breakdown.final_fare, distance_km: est.distance_km, time_band: est.time_band })
       .then(setPromo)
       .catch((e: Error) => setPromoError(e.message));
   }, [promoCode, est?.breakdown.final_fare]);
@@ -154,7 +154,10 @@ export default function Quote() {
           <View style={{ backgroundColor: color.paper, borderRadius: 14, borderWidth: 2, borderColor: color.ink, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 }}>
             <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: color.ink, alignItems: "center", justifyContent: "center" }}><Icon name="navigation" size={19} color={color.onInk} mono /></View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: font.bold, fontSize: 16.5, color: color.text }}>{tr("GoAn Lái hộ")}</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Text style={{ fontFamily: font.bold, fontSize: 16.5, color: color.text }}>{tr("GoAn Lái hộ")}</Text>
+                {est?.fare_kind === "promo" ? <View style={{ backgroundColor: color.greenSoft, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ fontFamily: font.semibold, fontSize: 12, color: color.greenDeep }}>{tr("Giá ưu đãi")}</Text></View> : null}
+              </View>
               <Text style={type.caption}>{est ? (when ? tr("Đón lúc {0} · {1}", formatTime(when.toISOString()), formatKm(est.distance_km)) : tr("{0} · về tới khoảng {1}", formatKm(est.distance_km), eta)) : tr("Đang tính giá…")}</Text>
             </View>
             <View style={{ alignItems: "flex-end" }}>

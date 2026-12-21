@@ -22,6 +22,8 @@ export interface FareEstimate {
   time_band: "normal" | "night" | "peak"; distance_km: string; duration_minutes: number;
   breakdown: FareBreakdown;
   route_polyline?: string | null;
+  /** "promo" = đang chạy Giá 1 (được áp voucher), "standard" = Giá 2, null = biểu giá cũ. */
+  fare_kind?: "promo" | "standard" | null;
 }
 
 export interface Trip {
@@ -127,6 +129,13 @@ export interface Promotion {
   percent_off: number | null; amount_off: string | null; max_discount: string | null; min_fare: string;
   ends_at: string | null; first_trip_only: boolean; usable: boolean; reason: string | null;
   starts_at?: string | null; featured?: boolean; remaining?: number | null;
+  level?: number; purpose?: string | null; conditions_note?: string | null;
+  a_price?: string | null; b_price_per_km?: string | null; min_distance_km?: string | null;
+}
+/** Kết quả tra một mã voucher. `owned` = null khi người tra chưa đăng nhập. */
+export interface VoucherLookup {
+  promotion: Promotion; status: "active" | "pending" | "expired" | "upcoming" | "inactive";
+  personal: boolean; owned: boolean | null; usable: boolean; reason: string | null; transferable: boolean;
 }
 export interface PromotionCheck { promotion: Promotion; discount: string; fare_after: string }
 export interface Referral { code: string; friend_discount: string; reward: string; reward_valid_days: number; friends_rewarded: number }

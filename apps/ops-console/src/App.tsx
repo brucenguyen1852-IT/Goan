@@ -12,6 +12,7 @@ import { FleetPage } from "@/pages/FleetPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { OverviewPage } from "@/pages/OverviewPage";
 import { PilotOtpPage } from "@/pages/PilotOtpPage";
+import { PricingPage } from "@/pages/PricingPage";
 import { PromotionsPage } from "@/pages/PromotionsPage";
 import { RiskPage } from "@/pages/RiskPage";
 import { RolesPage } from "@/pages/RolesPage";
@@ -29,7 +30,8 @@ interface Item {
   label: string;
   title?: string;
   icon: string;
-  permission: string | null;
+  /** Một quyền, hoặc danh sách (có một trong số đó là đủ), hoặc null = ai cũng thấy. */
+  permission: string | string[] | null;
   element: ReactElement;
 }
 
@@ -72,7 +74,8 @@ const GROUPS: { name: string; items: Item[] }[] = [
   {
     name: "Kinh doanh",
     items: [
-      { to: "/promotions", label: "Khuyến mãi", title: "Mã khuyến mãi", icon: "promo", permission: "pricing:promo:write", element: <PromotionsPage /> },
+      { to: "/pricing", label: "Bảng giá", title: "Bảng giá (Giá 1 / Giá 2)", icon: "tag", permission: "pricing:rule:write", element: <PricingPage /> },
+      { to: "/promotions", label: "Voucher", title: "Voucher và khuyến mãi", icon: "promo", permission: ["pricing:promo:write", "pricing:rule:write"], element: <PromotionsPage /> },
     ],
   },
   {
@@ -176,7 +179,7 @@ export function App() {
   if (loading) return <div className="loading">Đang tải…</div>;
   if (!me) return <LoginPage />;
 
-  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.permission === null || can(i.permission)) })).filter((g) => g.items.length);
+  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.permission === null || (Array.isArray(i.permission) ? i.permission.some(can) : can(i.permission))) })).filter((g) => g.items.length);
   const visible = groups.flatMap((g) => g.items);
   const home = visible[0]?.to ?? "/approvals";
   const current = visible.find((i) => location.pathname.startsWith(i.to));

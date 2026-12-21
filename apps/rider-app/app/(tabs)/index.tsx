@@ -3,7 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Appear, DEMO, DEMO_START, LOGO, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, tr, scheme, Icon, type IconName, parseTs, BrandBanner, preciseFix, Backdrop, IlloCard, TAB_SPACE, elevation } from "@goan/mobile";
+import { Appear, DEMO, DEMO_START, LOGO, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, tr, scheme, Icon, type IconName, parseTs, BrandBanner, preciseFix, Backdrop, IlloCard, TAB_SPACE, elevation, promoHeadline } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider, type Place } from "@/store";
 
@@ -42,14 +42,15 @@ function timeLeft(iso: string | null | undefined): string | null {
 
 /** Voucher dạng cuống vé: bên trái mức giảm, đường răng cưa, bên phải mã và nút Dùng. */
 function TodayVoucher({ p, onUse }: { p: Promotion; onUse: () => void }) {
-  const value = p.percent_off ? `${p.percent_off}%` : formatVnd(p.amount_off ?? 0).replace(/\.000đ$/, "K");
+  const priced = p.a_price != null || p.b_price_per_km != null;
+  const value = priced ? formatVnd(p.b_price_per_km ?? p.a_price ?? 0).replace(/\.000đ$/, "K") : p.percent_off ? `${p.percent_off}%` : formatVnd(p.amount_off ?? 0).replace(/\.000đ$/, "K");
   const left = timeLeft(p.ends_at);
   const notch = { position: "absolute" as const, left: 92, width: 16, height: 16, borderRadius: 8, backgroundColor: color.canvas };
   return (
     <Pressy accessibilityLabel={tr("Voucher {0}: {1}", p.code, p.title)} onPress={p.usable ? onUse : () => undefined}
       style={{ width: 272, height: 108, flexDirection: "row", borderRadius: 20, backgroundColor: color.paper, overflow: "hidden" }}>
       <View style={{ width: 99, alignItems: "center", justifyContent: "center", gap: 2, paddingHorizontal: 6 }}>
-        <Text style={{ fontFamily: font.regular, fontSize: 12, color: color.muted }}>{tr("Giảm")}</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: 12, color: color.muted }}>{priced ? (p.b_price_per_km != null ? tr("Km sau") : tr("Km đầu")) : tr("Giảm")}</Text>
         <Text adjustsFontSizeToFit numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 28, letterSpacing: -0.8, color: p.usable ? color.greenDeep : color.muted }}>{value}</Text>
         {p.max_discount && p.percent_off ? <Text style={{ fontFamily: font.regular, fontSize: 11.5, color: color.muted }}>{tr("tối đa {0}", formatVnd(p.max_discount))}</Text> : null}
       </View>
@@ -253,7 +254,7 @@ export default function Home() {
           <Section title={tr("Mã ưu đãi của bạn")} action={<Pressable hitSlop={8} accessibilityRole="button" onPress={() => router.push("/promotions")}><Text style={{ fontFamily: font.semibold, fontSize: 13.5, color: color.greenDeep }}>{tr("Xem tất cả")}</Text></Pressable>} style={{ backgroundColor: "transparent", paddingHorizontal: 0, flexDirection: "row", gap: 10 }}>
             {promos.map((p) => (
               <Pressable key={p.code} accessibilityRole="button" onPress={() => { setDraft({ promoCode: p.code }); startSearch(); }} style={{ flex: 1, backgroundColor: color.paper, borderRadius: 18, padding: 14, gap: 2, ...elevation() }}>
-                <Text style={{ fontFamily: font.bold, fontSize: 15, color: color.greenDeep }}>{p.percent_off ? tr("Giảm {0}%", p.percent_off) : tr("Giảm {0}", formatVnd(p.amount_off ?? 0))}</Text>
+                <Text style={{ fontFamily: font.bold, fontSize: 15, color: color.greenDeep }}>{promoHeadline(p)}</Text>
                 <Text numberOfLines={2} style={type.caption}>{p.title}</Text>
               </Pressable>
             ))}

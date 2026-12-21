@@ -1,14 +1,11 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { Button, Empty, Field, H1, Note, P, Screen, color, font, formatDate, formatVnd, type, type Promotion, tr, Icon } from "@goan/mobile";
+import { Button, Empty, Field, H1, Note, P, Screen, VoucherCenter, color, font, formatDate, formatVnd, promoHeadline, type, type Promotion, tr, Icon } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider } from "@/store";
 
-function headline(p: Promotion): string {
-  if (p.percent_off) return tr("Giảm {0}%{1}", p.percent_off, p.max_discount ? tr(", tối đa {0}", formatVnd(p.max_discount)) : "");
-  return tr("Giảm {0}", formatVnd(p.amount_off));
-}
+const headline = promoHeadline;
 
 /** Ưu đãi: mã đang chạy và voucher riêng. `?pick=1` khi mở từ màn đặt xe — chọn xong quay lại. */
 export default function Promotions() {
@@ -52,14 +49,17 @@ export default function Promotions() {
               <Text style={type.caption}>
                 {tr("Mã")} <Text style={{ fontFamily: font.semibold, color: color.ink }}>{p.code}</Text>
                 {Number(p.min_fare) > 0 ? tr(". Chuyến từ {0}", formatVnd(p.min_fare)) : ""}
+                {p.min_distance_km ? tr(". Từ {0} km", Number(p.min_distance_km).toLocaleString("vi-VN")) : ""}
                 {p.ends_at ? tr(". Hạn {0}", formatDate(p.ends_at)) : ""}
               </Text>
+              {p.conditions_note ? <Text style={type.caption}>{p.conditions_note}</Text> : null}
               {!p.usable && p.reason ? <Text style={[type.caption, { color: color.danger }]}>{p.reason}</Text> : null}
             </View>
             {selected ? <Icon name="check-circle" size={22} color={color.green} /> : null}
           </Pressable>
         );
       })}
+      {!picking ? <VoucherCenter api={api} onUse={(c) => { choose(c); router.push("/search"); }} /> : null}
       <Pressable accessibilityRole="button" onPress={() => router.push("/referral")} style={{ backgroundColor: color.greenSoft, borderRadius: 14, padding: 16, flexDirection: "row", gap: 12, alignItems: "center" }}>
         <Icon name="users" size={22} color={color.greenDeep} />
         <View style={{ flex: 1 }}>

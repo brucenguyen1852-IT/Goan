@@ -31,3 +31,4 @@ export * from "./location";
 export * from "./Illo";
 export * from "./TabBar";
 export * from "./Account";
+export * from "./Vouchers";

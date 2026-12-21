@@ -48,6 +48,7 @@ export default function Account() {
         <MenuRow illo="doc" title={tr("Hợp đồng hợp tác")} subtitle={contract && !contract.signed ? tr("Chưa ký — cần ký để nhận chuyến") : tr("Đã ký")} onPress={() => router.push("/contract")} />
         <MenuRow illo="clock" title={tr("Chuyến đã chạy")} subtitle={tr("Cước và thu nhập từng chuyến")} onPress={() => router.push("/history")} />
         <MenuRow illo="medal" title={tr("Thưởng")} onPress={() => router.push("/incentives")} />
+        <MenuRow illo="ticket" title={tr("Voucher")} subtitle={tr("Tra mã, chuyển voucher cho khách")} onPress={() => router.push("/vouchers")} />
         <MenuRow illo="home" title={tr("Chế độ về nhà")} subtitle={tr("Chỉ nhận chuyến cùng hướng về nhà")} onPress={() => router.push("/home-mode")} />
         <MenuRow illo="shield" title={tr("Vi phạm")} onPress={() => router.push("/violations")} last={!pending} />
         {pending ? <MenuRow illo="people" title={tr("Hồ sơ đăng ký")} onPress={() => router.push("/onboarding")} last /> : null}

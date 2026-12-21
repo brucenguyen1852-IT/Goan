@@ -543,7 +543,12 @@ async def lookup(db: AsyncSession, code: str, user: User | None) -> Lookup:
         return Lookup(p, status, personal, None, reason is None, reason, False)
     owned = p.owner_user_id == user.id if personal or p.kind == "referral" else False
     if user.role is UserRole.DRIVER:
-        reason = "Voucher áp cho chuyến của khách — bạn có thể chuyển cho khách dùng"
+        # Tài xế không tự dùng mã; voucher của mình thì chuyển cho khách.
+        reason = (
+            "Voucher áp cho chuyến của khách — bạn có thể chuyển cho khách dùng"
+            if owned
+            else "Mã áp cho chuyến của khách"
+        )
         usable = False
     else:
         reason = await eligibility_error(db, p, user, None, now=now)
