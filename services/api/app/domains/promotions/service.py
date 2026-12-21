@@ -1,7 +1,7 @@
 import hashlib
 import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -10,12 +10,20 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.core.constants import SETTLED_TRIP_STATUSES
-from app.core.exceptions import AppError
+from app.core.constants import SETTLED_TRIP_STATUSES, TimeBand, UserRole, UserStatus
+from app.core.exceptions import AppError, NotFoundError
 from app.core.logging import log_event
 from app.core.money import vnd
+from app.core.phone import normalize_phone
 from app.core.timeutil import ensure_utc
-from app.domains.promotions.models import Promotion, PromotionRedemption, ReferralReward
+from app.domains.pricing import service as pricing_service
+from app.domains.pricing.constants import FareRule
+from app.domains.promotions.models import (
+    Promotion,
+    PromotionRedemption,
+    ReferralReward,
+    VoucherTransfer,
+)
 from app.domains.trips.models import Trip
 from app.domains.users.models import User
 
@@ -33,14 +41,63 @@ def referral_code_for(user_id: uuid.UUID) -> str:
     return "GA" + hashlib.sha256(f"goan-ref:{user_id}".encode()).hexdigest()[:6].upper()
 
 
-def compute_discount(promo: Promotion, fare: Decimal) -> Decimal:
-    if promo.percent_off:
+def is_price_voucher(promo: Promotion) -> bool:
+    """Voucher giá: thay giá phần A / đơn giá phần B của Giá 1 thay vì giảm % hay số tiền."""
+    return promo.a_price is not None or promo.b_price_per_km is not None
+
+
+def compute_discount(
+    promo: Promotion,
+    fare: Decimal,
+    *,
+    rule: FareRule | None = None,
+    distance_km: Decimal | None = None,
+    time_band: TimeBand = TimeBand.NORMAL,
+) -> Decimal:
+    if is_price_voucher(promo):
+        # Số giảm = cước Giá 1 − cước tính lại với giá của voucher, trên cùng quãng đường.
+        if rule is None or rule.tariff is None or distance_km is None:
+            return Decimal("0")
+        mine = replace(
+            rule.tariff,
+            a_price=promo.a_price if promo.a_price is not None else rule.tariff.a_price,
+            b_price_per_km=(
+                promo.b_price_per_km
+                if promo.b_price_per_km is not None
+                else rule.tariff.b_price_per_km
+            ),
+        )
+        d = pricing_service.tariff_fare(
+            rule.tariff, distance_km, time_band
+        ) - pricing_service.tariff_fare(mine, distance_km, time_band)
+    elif promo.percent_off:
         d = fare * Decimal(promo.percent_off) / Decimal(100)
         if promo.max_discount is not None:
             d = min(d, promo.max_discount)
     else:
         d = promo.amount_off or Decimal("0")
     return vnd(max(Decimal("0"), min(d, fare)))
+
+
+async def window_error(
+    db: AsyncSession, promo: Promotion, rule: FareRule | None, now: datetime
+) -> str | None:
+    """Voucher của Marketing chỉ chạy trên Giá 1. Hết thời gian Giá 1 → về Giá 2, không áp mã.
+
+    Chưa xuất bản bảng giá hai phần nào thì vẫn theo cách cũ (mã dùng được). Mã giới thiệu và
+    voucher thưởng là chương trình của hệ thống, không theo khung Giá 1.
+    """
+    if promo.kind != "public":
+        return None
+    kind = rule.table_kind if rule is not None and rule.tariff is not None else None
+    if kind is None:
+        table = await pricing_service.current_table(db, now)
+        kind = table.kind if table is not None else None
+    if kind == "standard":
+        return "Voucher chỉ áp dụng trong thời gian chương trình giá ưu đãi"
+    if kind is None and is_price_voucher(promo):
+        return "Voucher giá chưa áp dụng được lúc này"
+    return None
 
 
 async def ensure_referral_promotion(db: AsyncSession, user: User) -> Promotion:
@@ -116,9 +173,13 @@ async def eligibility_error(
     fare: Decimal | None,
     *,
     now: datetime | None = None,
+    rule: FareRule | None = None,
+    distance_km: Decimal | None = None,
 ) -> str | None:
     """None = dùng được. Ngược lại là câu giải thích cho khách, viết sẵn để hiện thẳng."""
     now = now or datetime.now(timezone.utc)
+    if promo.approval_status != "approved":
+        return "Mã chưa được duyệt" if promo.approval_status == "pending" else "Mã không hợp lệ"
     if not promo.is_active:
         return "Mã đã ngừng áp dụng"
     if promo.starts_at and ensure_utc(promo.starts_at) > now:
@@ -139,7 +200,13 @@ async def eligibility_error(
         return "Mã đã hết lượt"
     if fare is not None and fare < promo.min_fare:
         return f"Áp dụng cho chuyến từ {int(promo.min_fare):,}đ".replace(",", ".")
-    return None
+    if (
+        distance_km is not None
+        and promo.min_distance_km is not None
+        and distance_km < promo.min_distance_km
+    ):
+        return f"Áp dụng cho chuyến từ {promo.min_distance_km.normalize():f} km".replace(".", ",")
+    return await window_error(db, promo, rule, now)
 
 
 async def find(db: AsyncSession, code: str) -> Promotion | None:
@@ -154,19 +221,43 @@ class Quote:
     discount: Decimal
 
 
-async def quote(db: AsyncSession, rider: User, code: str, fare: Decimal) -> Quote:
+async def quote(
+    db: AsyncSession,
+    rider: User,
+    code: str,
+    fare: Decimal,
+    *,
+    distance_km: Decimal | None = None,
+    time_band: TimeBand | None = None,
+    rule: FareRule | None = None,
+) -> Quote:
     promo = await find(db, code)
     if promo is None:
         raise AppError("Mã khuyến mãi không đúng")
-    err = await eligibility_error(db, promo, rider, fare)
+    now = datetime.now(timezone.utc)
+    band = time_band or await pricing_service.resolve_time_band_db(db, now)
+    if rule is None and is_price_voucher(promo):
+        rule = await pricing_service.get_fare_rule(db, band, at=now)
+    err = await eligibility_error(db, promo, rider, fare, rule=rule, distance_km=distance_km)
     if err:
         raise AppError(err)
-    return Quote(promo, compute_discount(promo, fare))
+    return Quote(
+        promo, compute_discount(promo, fare, rule=rule, distance_km=distance_km, time_band=band)
+    )
 
 
 async def reserve(db: AsyncSession, rider: User, trip: Trip, code: str) -> Quote:
     """Gọi trong transaction tạo chuyến: giữ lượt dùng mã cho chuyến này."""
-    q = await quote(db, rider, code, trip.estimated_fare or Decimal("0"))
+    rule = await pricing_service.get_fare_rule(db, trip.time_band, table_id=trip.fare_table_id)
+    q = await quote(
+        db,
+        rider,
+        code,
+        trip.estimated_fare or Decimal("0"),
+        distance_km=trip.distance_km,
+        time_band=trip.time_band,
+        rule=rule if rule.tariff is not None else None,
+    )
     db.add(
         PromotionRedemption(
             promotion_id=q.promotion.id,
@@ -194,8 +285,15 @@ async def apply_on_complete(db: AsyncSession, trip: Trip) -> Decimal:
         return trip.discount_amount or Decimal("0")
     promo = await db.get(Promotion, red.promotion_id)
     fare = trip.final_fare or Decimal("0")
+    rule = (
+        await pricing_service.get_fare_rule(db, trip.time_band, table_id=trip.fare_table_id)
+        if trip.fare_table_id is not None
+        else None
+    )
     discount = (
-        compute_discount(promo, fare)
+        compute_discount(
+            promo, fare, rule=rule, distance_km=trip.distance_km, time_band=trip.time_band
+        )
         if promo is not None and fare >= promo.min_fare
         else Decimal("0")
     )
@@ -329,7 +427,8 @@ async def wallet_for(db: AsyncSession, rider: User) -> list[tuple[Promotion, str
                 | ((Promotion.kind == "reward") & (Promotion.owner_user_id == rider.id))
             ),
         )
-        .order_by(Promotion.created_at.desc())
+        .where(Promotion.approval_status == "approved")
+        .order_by(Promotion.level.desc(), Promotion.created_at.desc())
     )
     out = []
     for p in (await db.execute(stmt)).scalars().all():
@@ -363,7 +462,10 @@ async def today_for(
     stmt = (
         select(Promotion)
         .where(
-            Promotion.is_active.is_(True), Promotion.kind == "public", Promotion.featured.is_(True)
+            Promotion.is_active.is_(True),
+            Promotion.kind == "public",
+            Promotion.featured.is_(True),
+            Promotion.approval_status == "approved",
         )
         .order_by(Promotion.ends_at.asc().nulls_last(), Promotion.created_at.desc())
     )
@@ -380,3 +482,105 @@ async def today_for(
                 continue
         out.append((p, await eligibility_error(db, p, rider, None, now=now), remaining))
     return out[:10]
+
+
+# --- Tra cứu và chuyển nhượng voucher -------------------------------------------------
+
+
+@dataclass
+class Lookup:
+    promotion: Promotion
+    status: str  # active | pending | expired | upcoming | inactive
+    personal: bool
+    owned: bool | None  # None = người tra chưa đăng nhập
+    usable: bool
+    reason: str | None
+    transferable: bool
+
+
+def _status(p: Promotion, now: datetime) -> str:
+    if p.approval_status != "approved":
+        return "pending" if p.approval_status == "pending" else "inactive"
+    if not p.is_active:
+        return "inactive"
+    if p.starts_at and ensure_utc(p.starts_at) > now:
+        return "upcoming"
+    if p.ends_at and ensure_utc(p.ends_at) < now:
+        return "expired"
+    return "active"
+
+
+async def transfer_error(db: AsyncSession, p: Promotion, user: User, now: datetime) -> str | None:
+    if p.kind != "reward":
+        return "Chỉ chuyển được voucher cá nhân"
+    if p.owner_user_id != user.id:
+        return "Voucher này không thuộc tài khoản của bạn"
+    if _status(p, now) not in ("active", "upcoming"):
+        return "Voucher đã hết hạn hoặc ngừng áp dụng"
+    if await used_count(db, p.id) > 0:
+        return "Voucher đã được dùng, không chuyển được"
+    if p.transfer_count >= settings.VOUCHER_MAX_TRANSFERS:
+        return f"Voucher đã chuyển đủ {settings.VOUCHER_MAX_TRANSFERS} lần"
+    return None
+
+
+async def lookup(db: AsyncSession, code: str, user: User | None) -> Lookup:
+    """Tra một mã: còn hiệu lực không, có phải của mình không, mình dùng được không.
+
+    Người chưa đăng nhập chỉ biết trạng thái chung của mã — không bao giờ biết chủ voucher là ai.
+    Mã chưa duyệt trả như không tồn tại để không lộ chương trình sắp chạy.
+    """
+    p = await find(db, code)
+    if p is None or p.approval_status != "approved" or p.kind == "referral" and user is None:
+        raise NotFoundError("Không tìm thấy mã")
+    now = datetime.now(timezone.utc)
+    status = _status(p, now)
+    personal = p.kind == "reward"
+    if user is None:
+        reason = None if status == "active" else "Mã chưa hoặc không còn áp dụng"
+        if personal and status == "active":
+            reason = "Voucher cá nhân — chỉ chủ voucher dùng được"
+        return Lookup(p, status, personal, None, reason is None, reason, False)
+    owned = p.owner_user_id == user.id if personal or p.kind == "referral" else False
+    if user.role is UserRole.DRIVER:
+        reason = "Voucher áp cho chuyến của khách — bạn có thể chuyển cho khách dùng"
+        usable = False
+    else:
+        reason = await eligibility_error(db, p, user, None, now=now)
+        usable = reason is None
+    return Lookup(
+        p, status, personal, owned, usable, reason, await transfer_error(db, p, user, now) is None
+    )
+
+
+async def my_vouchers(db: AsyncSession, user: User) -> list[Promotion]:
+    rows = await db.execute(
+        select(Promotion)
+        .where(Promotion.kind == "reward", Promotion.owner_user_id == user.id)
+        .order_by(Promotion.level.desc(), Promotion.created_at.desc())
+    )
+    return list(rows.scalars().all())
+
+
+async def transfer(db: AsyncSession, user: User, code: str, phone: str) -> Promotion:
+    """Chuyển voucher cá nhân chưa dùng cho người khác (khách hoặc tài xế) qua số điện thoại."""
+    p = await find(db, code)
+    if p is None:
+        raise NotFoundError("Không tìm thấy mã")
+    now = datetime.now(timezone.utc)
+    err = await transfer_error(db, p, user, now)
+    if err:
+        raise AppError(err)
+    target = (
+        await db.execute(select(User).where(User.phone == normalize_phone(phone)))
+    ).scalar_one_or_none()
+    if target is None or target.status != UserStatus.ACTIVE:
+        raise NotFoundError("Không tìm thấy tài khoản GoAn với số điện thoại này")
+    if target.id == user.id:
+        raise AppError("Không thể chuyển cho chính mình")
+    p.owner_user_id = target.id
+    p.transfer_count += 1
+    db.add(VoucherTransfer(promotion_id=p.id, from_user_id=user.id, to_user_id=target.id))
+    await db.flush()
+    log_event(logger, "voucher_transferred", promotion_id=str(p.id), to_user_id=str(target.id))
+    return p

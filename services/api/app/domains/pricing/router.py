@@ -17,7 +17,7 @@ async def estimate_fare(
     """Trả giá ước tính TRƯỚC khi rider xác nhận đặt (SPEC 4.5)."""
     requested_at = payload.requested_at or datetime.now(timezone.utc)
     time_band = await pricing_service.resolve_time_band_db(db, requested_at)
-    rule = await pricing_service.get_fare_rule(db, time_band)
+    rule = await pricing_service.get_fare_rule(db, time_band, at=requested_at)
     # Cùng một nguồn đường đi với lúc tạo chuyến, để giá ước tính khớp giá lúc đặt.
     from app.integrations.maps import get_maps_provider
 
@@ -38,4 +38,5 @@ async def estimate_fare(
         duration_minutes=duration_minutes,
         breakdown=breakdown,
         route_polyline=route.polyline,
+        fare_kind=rule.table_kind,
     )

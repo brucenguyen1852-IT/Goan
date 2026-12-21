@@ -1,4 +1,4 @@
-"""Danh mục quyền và 12 vai trò nội bộ (tài liệu phân định §2.3).
+"""Danh mục quyền và 13 vai trò nội bộ (tài liệu phân định §2.3, thêm "Quản lý giá").
 
 Quyền có dạng `domain:action:scope`. Vai trò chỉ là một **tập hợp quyền** lưu trong DB, sửa
 được từ Console mà không cần deploy — nên đừng bao giờ viết `if role == "finance_manager"`
@@ -47,8 +47,9 @@ PERMISSIONS: dict[str, str] = {
     "finance:payout:approve": "Duyệt lệnh chi (checker)",
     "finance:escrow_refund:approve": "Duyệt hoàn ký quỹ",
     # Giá & khuyến mãi
-    "pricing:rule:write": "Sửa bảng giá, khung giờ, khung cao điểm",
-    "pricing:promo:write": "Quản lý khuyến mãi và vùng trợ cấp",
+    "pricing:rule:write": "Sửa bảng giá và duyệt voucher (cần thêm tên trong danh sách người sửa giá)",
+    "pricing:promo:write": "Tạo, sửa voucher và khuyến mãi (chạy sau khi người sửa giá duyệt)",
+    "pricing:editor:manage": "Chỉ định ai được sửa giá",
     # Đối tác
     "partner:partner:read": "Xem hồ sơ đối tác",
     "partner:partner:write": "Tạo, sửa hồ sơ đối tác và hoa hồng",
@@ -69,7 +70,7 @@ READ_ONLY_PERMISSIONS = tuple(
     if code.endswith((":read", ":read_all")) and code != "pii:full:read"
 )
 
-# --- 12 vai trò -----------------------------------------------------------------------
+# --- 13 vai trò -----------------------------------------------------------------------
 # Cột "Không được" trong tài liệu phân định quan trọng ngang cột "Quyền tiêu biểu": ví dụ
 # `finance_accountant` TẠO lệnh chi nhưng không được duyệt, `finance_manager` thì ngược lại.
 # Đó chính là maker-checker, và nó chỉ có tác dụng khi không ai giữ cả hai quyền.
@@ -170,6 +171,12 @@ ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "Quản lý đối tác",
         ("partner:partner:read", "partner:partner:write", "partner:commission:read"),
     ),
-    "marketing": ("Marketing", ("pricing:rule:write", "pricing:promo:write")),
+    # Marketing tạo voucher; người sửa giá (vai trò pricing_manager + có tên trong danh sách)
+    # duyệt rồi voucher mới chạy. Hai việc này tách hẳn: Marketing không sửa được giá.
+    "marketing": ("Marketing", ("pricing:promo:write",)),
+    "pricing_manager": (
+        "Quản lý giá",
+        ("pricing:rule:write", "analytics:report:read", "audit:log:read"),
+    ),
     "auditor": ("Kiểm toán nội bộ", READ_ONLY_PERMISSIONS),
 }

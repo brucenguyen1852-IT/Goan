@@ -37,8 +37,13 @@ from app.domains.payments.models import (
     WalletTransaction,
 )
 from app.domains.places.models import SavedPlace
-from app.domains.pricing.models import PeakPeriod, PricingRule
-from app.domains.promotions.models import Promotion, PromotionRedemption, ReferralReward
+from app.domains.pricing.models import FareTable, PeakPeriod, PricingEditor, PricingRule
+from app.domains.promotions.models import (
+    Promotion,
+    PromotionRedemption,
+    ReferralReward,
+    VoucherTransfer,
+)
 from app.domains.safety.models import SafetyAlert, TripHandover
 from app.domains.support.models import (
     AgentPresence,
@@ -70,6 +75,8 @@ __all__ = [
     "TripEvent",
     "TripRating",
     "PricingRule",
+    "FareTable",
+    "PricingEditor",
     "PeakPeriod",
     "EscrowTransaction",
     "FraudIncident",
@@ -92,6 +99,7 @@ __all__ = [
     "IncentiveAward",
     "Promotion",
     "PromotionRedemption",
+    "VoucherTransfer",
     "ReferralReward",
     "SafetyAlert",
     "SavedPlace",

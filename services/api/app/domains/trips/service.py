@@ -243,7 +243,8 @@ async def create_trip(
     requested_at = datetime.now(timezone.utc)
     # Giá theo khung giờ của lúc đi thật, không phải lúc bấm đặt.
     time_band = await pricing_service.resolve_time_band_db(db, scheduled_at or requested_at)
-    rule = await pricing_service.get_fare_rule(db, time_band)
+    # Giá 1 nếu đang trong thời gian chạy, không thì Giá 2 — chốt luôn bảng vào chuyến.
+    rule = await pricing_service.get_fare_rule(db, time_band, at=scheduled_at or requested_at)
 
     route = await get_maps_provider().get_route(
         pickup_lat, pickup_lng, payload.dropoff.lat, payload.dropoff.lng
@@ -265,6 +266,7 @@ async def create_trip(
         dropoff_lng=payload.dropoff.lng,
         dropoff_address=payload.dropoff_address,
         time_band=time_band,
+        fare_table_id=rule.table_id,
         estimated_fare=breakdown.final_fare,
         distance_km=route.distance_km,
         duration_minutes=route.duration_minutes,
@@ -331,7 +333,7 @@ async def create_trip(
 
 
 async def _rebuild_estimate(db: AsyncSession, trip: Trip) -> FareBreakdown:
-    rule = await pricing_service.get_fare_rule(db, trip.time_band)
+    rule = await pricing_service.get_fare_rule(db, trip.time_band, table_id=trip.fare_table_id)
     return pricing_service.calculate_fare(
         distance_km=trip.distance_km or Decimal("0"),
         duration_minutes=trip.duration_minutes or 0,
@@ -661,7 +663,7 @@ async def complete_trip(
             )
             pickup_km = evidence_km
 
-    rule = await pricing_service.get_fare_rule(db, trip.time_band)
+    rule = await pricing_service.get_fare_rule(db, trip.time_band, table_id=trip.fare_table_id)
 
     # (2) Chống gian lận chạy vòng TRƯỚC khi chốt tiền.
     deviation = await fraud_service.check_route_deviation(
@@ -803,7 +805,7 @@ async def complete_trip(
 
 
 async def _rebuild_final_fare(db: AsyncSession, trip: Trip) -> FareBreakdown:
-    rule = await pricing_service.get_fare_rule(db, trip.time_band)
+    rule = await pricing_service.get_fare_rule(db, trip.time_band, table_id=trip.fare_table_id)
     return pricing_service.calculate_fare(
         distance_km=trip.distance_km or Decimal("0"),
         duration_minutes=trip.duration_minutes or 0,

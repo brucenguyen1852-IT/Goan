@@ -42,9 +42,11 @@ from app.domains.payments.bank import public_router as bank_public_router
 from app.domains.payments.bank import router as bank_router
 from app.domains.payments.router import router as payments_router
 from app.domains.places.router import router as places_router
+from app.domains.pricing.ops_router import router as ops_pricing_router
 from app.domains.pricing.router import router as pricing_router
 from app.domains.promotions.router import ops_router as ops_promotions_router
 from app.domains.promotions.router import router as promotions_router
+from app.domains.promotions.router import vouchers_router
 from app.domains.safety.ops_router import router as ops_safety_router
 from app.domains.safety.public_router import page_router as track_page_router
 from app.domains.safety.public_router import router as public_safety_router
@@ -133,6 +135,8 @@ for r in (
     violations_router,
     promotions_router,
     ops_promotions_router,
+    ops_pricing_router,
+    vouchers_router,
     safety_router,
     ops_safety_router,
     public_safety_router,
@@ -172,6 +176,7 @@ for audience_router in build_audience_routers(
         incentives_router,
         violations_router,
         promotions_router,
+        vouchers_router,
         safety_router,
         places_router,
         home_mode_router,

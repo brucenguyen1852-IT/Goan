@@ -9,6 +9,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -49,6 +50,45 @@ class Promotion(Base):
     featured: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="false", nullable=False
     )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    # --- Voucher do Marketing tạo: phải được người sửa giá duyệt mới chạy ---------------
+    # Mã hệ thống tự sinh (giới thiệu, thưởng) không qua duyệt nên mặc định "approved".
+    approval_status: Mapped[str] = mapped_column(
+        String(16), default="approved", server_default="approved", nullable=False
+    )
+    created_by_staff_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("staff_users.id"), nullable=True
+    )
+    approved_by_staff_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("staff_users.id"), nullable=True
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    level: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
+    purpose: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    conditions_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Voucher giá: thay giá phần A / đơn giá phần B của Giá 1 cho chuyến dùng mã.
+    a_price: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    b_price_per_km: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    min_distance_km: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
+    transfer_count: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
+    )
+
+
+class VoucherTransfer(Base):
+    """Lịch sử chuyển nhượng voucher riêng — để trả lời "mã này từ đâu ra" khi có khiếu nại."""
+
+    __tablename__ = "voucher_transfers"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    promotion_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("promotions.id"), nullable=False, index=True
+    )
+    from_user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
+    to_user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

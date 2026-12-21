@@ -8,10 +8,23 @@
 | Cước tối thiểu/đơn  | 100.000           | 110.000        | 120.000  |
 """
 
+import uuid
 from dataclasses import dataclass
 from decimal import Decimal
 
 from app.core.constants import TimeBand
+
+
+@dataclass(frozen=True)
+class Tariff:
+    """Bảng giá hai phần (xem `FareTable`): A = trọn gói `a_km` km đầu; B = đơn giá mỗi km sau,
+    từ `b_until_km` trở đi nhân thêm `b_factor`."""
+
+    a_km: Decimal
+    a_price: Decimal
+    b_price_per_km: Decimal
+    b_until_km: Decimal | None = None
+    b_factor: Decimal = Decimal("1")
 
 
 @dataclass(frozen=True)
@@ -20,6 +33,10 @@ class FareRule:
     per_km: Decimal
     per_minute: Decimal
     min_fare: Decimal
+    # Có `tariff` = tính theo bảng giá hai phần; không có = biểu giá cũ (phí nền + km + phút).
+    tariff: Tariff | None = None
+    table_id: uuid.UUID | None = None
+    table_kind: str | None = None  # standard (Giá 2) | promo (Giá 1)
 
 
 DEFAULT_FARE_RULES: dict[TimeBand, FareRule] = {

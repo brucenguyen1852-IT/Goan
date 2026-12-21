@@ -92,6 +92,10 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "today_promotions": ("rider",),
     "check_promotion": ("rider",),
     "my_referral": ("rider",),
+    "lookup_voucher": ("public",),
+    "my_vouchers": ("rider", "driver"),
+    "check_voucher": ("rider", "driver"),
+    "transfer_voucher": ("rider", "driver"),
     # --- Chat & hỗ trợ: cùng một bề mặt cho cả hai bên của chuyến ---
     "list_conversations": ("rider", "driver"),
     "list_messages": ("rider", "driver"),

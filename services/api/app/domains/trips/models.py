@@ -58,6 +58,11 @@ class Trip(Base, TimestampMixin):
         pg_enum(TimeBand, "time_band"), default=TimeBand.NORMAL, nullable=False
     )
 
+    # Bảng giá hai phần đã chốt cho chuyến lúc đặt (null = biểu giá cũ). Tính lại cước lúc kết
+    # thúc luôn dùng đúng bảng này, kể cả khi bảng đã hết hạn hoặc đã có bảng mới.
+    fare_table_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("fare_tables.id"), nullable=True
+    )
     estimated_fare: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     final_fare: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     distance_km: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)

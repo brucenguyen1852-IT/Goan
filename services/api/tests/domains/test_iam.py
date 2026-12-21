@@ -61,11 +61,11 @@ async def staff_headers(db, api_client, *, roles: list[str], email: str = "a@goa
 
 
 @pytest.mark.integration
-async def test_seed_dung_12_vai_tro_theo_tai_lieu_phan_dinh(db):
+async def test_seed_dung_13_vai_tro_theo_tai_lieu_phan_dinh(db):
     await service.sync_catalog(db)
 
     roles = (await db.execute(select(Role))).scalars().all()
-    assert len(roles) == 12
+    assert len(roles) == 13
     assert {r.code for r in roles} == set(ROLES)
 
 
@@ -75,7 +75,7 @@ async def test_chay_seed_lan_hai_khong_nhan_doi_du_lieu(db):
     first = await service.sync_catalog(db)
     second = await service.sync_catalog(db)
 
-    assert first["roles"] == 12
+    assert first["roles"] == 13
     assert second == {"permissions": 0, "roles": 0, "role_permissions": 0}
     assert len((await db.execute(select(Permission))).scalars().all()) == len(
         {p.code for p in (await db.execute(select(Permission))).scalars().all()}

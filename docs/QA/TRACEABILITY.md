@@ -35,6 +35,14 @@
 | PRD-PAY-12 | Nhánh tiền mặt + ghi nợ hoa hồng tài xế | Thanh toán §2.2 | — | ⛔ **Chờ quyết định** |
 | PRD-PAY-13 | Phí huỷ trả cho tài xế bằng bút toán ví | Thanh toán §6 | `test_trip_lifecycle.py` QA-LIFE-14/24 | ✅ |
 | PRD-PAY-14 | Webhook cổng thanh toán verify chữ ký, xử lý idempotent | Thanh toán §7 | — | ❌ **P5** |
+| PRD-PAY-15 | Bảng giá hai phần: A trọn gói km đầu; B đơn giá km sau, quá mốc km nhân hệ số; nhân hệ số khung giờ | Yêu cầu set up giá 21/12/2026 | `test_fare_tables.py::test_phan_a_tron_goi…` | ✅ |
+| PRD-PAY-16 | Giá 1 có thời hạn, được áp voucher; hết hạn tự về Giá 2; Giá 2 không áp voucher | Yêu cầu set up giá 21/12/2026 | `test_fare_tables.py::test_trong_gio_gia_1…`, `::test_gia_2_khong_ap_voucher…` | ✅ |
+| PRD-PAY-17 | Chuyến đã đặt giữ đúng bảng giá lúc đặt, đổi bảng giá không làm đổi cước chuyến cũ | Yêu cầu set up giá 21/12/2026 | `test_fare_tables.py::test_chuyen_moi_tinh_theo_gia_2…` | ✅ |
+| PRD-PAY-18 | Chưa xuất bản bảng giá hai phần thì giữ nguyên biểu giá cũ | Nâng cấp an toàn | `test_fare_tables.py::test_chua_xuat_ban…` | ✅ |
+| PRD-PAY-19 | Voucher giá: giảm đúng phần chênh giữa Giá 1 và giá km đầu/km sau của voucher; điều kiện quãng đường tối thiểu | Yêu cầu set up giá 21/12/2026 | `test_fare_tables.py::test_voucher_gia_giam…` | ✅ |
+| PRD-SEC-30 | Sửa giá: cần vai trò Quản lý giá **và** có tên trong danh sách chỉ định; Marketing không sửa được giá | Yêu cầu set up giá 21/12/2026 | `test_fare_tables.py::test_co_quyen_gia_nhung…`, `::test_marketing_khong…` | ✅ |
+| PRD-SEC-31 | Voucher Marketing tạo phải được người sửa giá duyệt; không tự duyệt mã của mình | Yêu cầu set up giá 21/12/2026 | `test_fare_tables.py::test_marketing_tao_voucher…` | ✅ |
+| PRD-SEC-32 | Tra mã voucher không lộ chủ sở hữu; chuyển nhượng chỉ chủ làm, có giới hạn, ghi lịch sử | Yêu cầu set up giá 21/12/2026 | `test_fare_tables.py::test_chuyen_voucher…`, `::test_nguoi_chua_dang_nhap…` | ✅ |
 
 ## B. Ký quỹ
 

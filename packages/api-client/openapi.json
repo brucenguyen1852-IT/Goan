@@ -1366,6 +1366,22 @@
             "title": "Code",
             "type": "string"
           },
+          "distance_km": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
           "fare": {
             "anyOf": [
               {
@@ -1377,6 +1393,16 @@
               }
             ],
             "title": "Fare"
+          },
+          "time_band": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeBand"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2047,6 +2073,50 @@
         "title": "DriverProfileOut",
         "type": "object"
       },
+      "EditorIn": {
+        "properties": {
+          "email": {
+            "maxLength": 160,
+            "minLength": 5,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "EditorIn",
+        "type": "object"
+      },
+      "EditorOut": {
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "staff_id": {
+            "title": "Staff Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "staff_id",
+          "email",
+          "full_name",
+          "added_at"
+        ],
+        "title": "EditorOut",
+        "type": "object"
+      },
       "EkycResult": {
         "properties": {
           "national_id_masked": {
@@ -2369,6 +2439,17 @@
             "title": "Duration Minutes",
             "type": "integer"
           },
+          "fare_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fare Kind"
+          },
           "route_polyline": {
             "anyOf": [
               {
@@ -2391,6 +2472,270 @@
           "breakdown"
         ],
         "title": "FareEstimateResponse",
+        "type": "object"
+      },
+      "FareTableIn": {
+        "properties": {
+          "a_km": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "A Km"
+          },
+          "a_price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "A Price"
+          },
+          "b_factor": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 3.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "1",
+            "title": "B Factor"
+          },
+          "b_price_per_km": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "B Price Per Km"
+          },
+          "b_until_km": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B Until Km"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "kind": {
+            "pattern": "^(standard|promo)$",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 3,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "a_km",
+          "a_price",
+          "b_price_per_km"
+        ],
+        "title": "FareTableIn",
+        "type": "object"
+      },
+      "FareTableOut": {
+        "properties": {
+          "a_km": {
+            "title": "A Km",
+            "type": "string"
+          },
+          "a_price": {
+            "title": "A Price",
+            "type": "string"
+          },
+          "b_factor": {
+            "default": "1",
+            "title": "B Factor",
+            "type": "string"
+          },
+          "b_price_per_km": {
+            "title": "B Price Per Km",
+            "type": "string"
+          },
+          "b_until_km": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B Until Km"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "pattern": "^(standard|promo)$",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 3,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "retired_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retired At"
+          },
+          "running_now": {
+            "title": "Running Now",
+            "type": "boolean"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "a_km",
+          "a_price",
+          "b_price_per_km",
+          "id",
+          "status",
+          "created_at",
+          "published_at",
+          "retired_at",
+          "running_now"
+        ],
+        "title": "FareTableOut",
         "type": "object"
       },
       "FeaturedIn": {
@@ -3679,6 +4024,17 @@
       },
       "OpsPromotionOut": {
         "properties": {
+          "a_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A Price"
+          },
           "amount_off": {
             "anyOf": [
               {
@@ -3690,9 +4046,81 @@
             ],
             "title": "Amount Off"
           },
+          "approval_status": {
+            "title": "Approval Status",
+            "type": "string"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "b_price_per_km": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B Price Per Km"
+          },
           "code": {
             "title": "Code",
             "type": "string"
+          },
+          "conditions_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conditions Note"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
           },
           "description": {
             "anyOf": [
@@ -3738,6 +4166,11 @@
             "title": "Kind",
             "type": "string"
           },
+          "level": {
+            "default": 1,
+            "title": "Level",
+            "type": "integer"
+          },
           "max_discount": {
             "anyOf": [
               {
@@ -3748,6 +4181,17 @@
               }
             ],
             "title": "Max Discount"
+          },
+          "min_distance_km": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Distance Km"
           },
           "min_fare": {
             "title": "Min Fare",
@@ -3767,6 +4211,17 @@
               }
             ],
             "title": "Percent Off"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
           },
           "reason": {
             "anyOf": [
@@ -3789,6 +4244,17 @@
               }
             ],
             "title": "Remaining"
+          },
+          "review_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Note"
           },
           "starts_at": {
             "anyOf": [
@@ -3842,7 +4308,8 @@
           "is_active",
           "total_limit",
           "per_user_limit",
-          "used"
+          "used",
+          "approval_status"
         ],
         "title": "OpsPromotionOut",
         "type": "object"
@@ -4704,6 +5171,100 @@
         "title": "PresenceRequest",
         "type": "object"
       },
+      "PreviewIn": {
+        "properties": {
+          "distance_km": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 500.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Distance Km"
+          },
+          "table": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FareTableIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "table_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Table Id"
+          },
+          "time_band": {
+            "$ref": "#/components/schemas/TimeBand",
+            "default": "normal"
+          }
+        },
+        "required": [
+          "distance_km"
+        ],
+        "title": "PreviewIn",
+        "type": "object"
+      },
+      "PreviewOut": {
+        "properties": {
+          "part_a": {
+            "title": "Part A",
+            "type": "string"
+          },
+          "part_b": {
+            "title": "Part B",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part_a",
+          "part_b",
+          "total"
+        ],
+        "title": "PreviewOut",
+        "type": "object"
+      },
+      "PricingMe": {
+        "properties": {
+          "can_manage_editors": {
+            "title": "Can Manage Editors",
+            "type": "boolean"
+          },
+          "can_manage_vouchers": {
+            "title": "Can Manage Vouchers",
+            "type": "boolean"
+          },
+          "is_editor": {
+            "title": "Is Editor",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_editor",
+          "can_manage_editors",
+          "can_manage_vouchers"
+        ],
+        "title": "PricingMe",
+        "type": "object"
+      },
       "ProfileUpdate": {
         "properties": {
           "accept_terms": {
@@ -4890,6 +5451,21 @@
       },
       "PromotionCreate": {
         "properties": {
+          "a_price": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A Price"
+          },
           "amount_off": {
             "anyOf": [
               {
@@ -4905,11 +5481,38 @@
             ],
             "title": "Amount Off"
           },
+          "b_price_per_km": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B Price Per Km"
+          },
           "code": {
             "maxLength": 32,
             "minLength": 3,
             "title": "Code",
             "type": "string"
+          },
+          "conditions_note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conditions Note"
           },
           "description": {
             "anyOf": [
@@ -4944,6 +5547,13 @@
             "title": "First Trip Only",
             "type": "boolean"
           },
+          "level": {
+            "default": 1,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Level",
+            "type": "integer"
+          },
           "max_discount": {
             "anyOf": [
               {
@@ -4958,6 +5568,22 @@
               }
             ],
             "title": "Max Discount"
+          },
+          "min_distance_km": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Distance Km"
           },
           "min_fare": {
             "anyOf": [
@@ -4990,6 +5616,18 @@
               }
             ],
             "title": "Percent Off"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
           },
           "starts_at": {
             "anyOf": [
@@ -5031,6 +5669,17 @@
       },
       "PromotionOut": {
         "properties": {
+          "a_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A Price"
+          },
           "amount_off": {
             "anyOf": [
               {
@@ -5042,9 +5691,31 @@
             ],
             "title": "Amount Off"
           },
+          "b_price_per_km": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B Price Per Km"
+          },
           "code": {
             "title": "Code",
             "type": "string"
+          },
+          "conditions_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conditions Note"
           },
           "description": {
             "anyOf": [
@@ -5082,6 +5753,11 @@
             "title": "Kind",
             "type": "string"
           },
+          "level": {
+            "default": 1,
+            "title": "Level",
+            "type": "integer"
+          },
           "max_discount": {
             "anyOf": [
               {
@@ -5092,6 +5768,17 @@
               }
             ],
             "title": "Max Discount"
+          },
+          "min_distance_km": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Distance Km"
           },
           "min_fare": {
             "title": "Min Fare",
@@ -5107,6 +5794,17 @@
               }
             ],
             "title": "Percent Off"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
           },
           "reason": {
             "anyOf": [
@@ -5534,6 +6232,24 @@
           "confirmed"
         ],
         "title": "ReviewDecision",
+        "type": "object"
+      },
+      "ReviewIn": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "ReviewIn",
         "type": "object"
       },
       "RiskDecision": {
@@ -6585,6 +7301,21 @@
           "refresh_token"
         ],
         "title": "TokenPair",
+        "type": "object"
+      },
+      "TransferIn": {
+        "properties": {
+          "phone": {
+            "maxLength": 15,
+            "minLength": 9,
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone"
+        ],
+        "title": "TransferIn",
         "type": "object"
       },
       "TransferRequest": {
@@ -7984,6 +8715,62 @@
           "items"
         ],
         "title": "ViolationsOut",
+        "type": "object"
+      },
+      "VoucherLookupOut": {
+        "properties": {
+          "owned": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owned"
+          },
+          "personal": {
+            "title": "Personal",
+            "type": "boolean"
+          },
+          "promotion": {
+            "$ref": "#/components/schemas/PromotionOut"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "transferable": {
+            "title": "Transferable",
+            "type": "boolean"
+          },
+          "usable": {
+            "title": "Usable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "promotion",
+          "status",
+          "personal",
+          "owned",
+          "usable",
+          "reason",
+          "transferable"
+        ],
+        "title": "VoucherLookupOut",
         "type": "object"
       },
       "WalletOut": {
@@ -11297,6 +12084,142 @@
         ]
       }
     },
+    "/api/v1/driver/vouchers": {
+      "get": {
+        "description": "Voucher cá nhân đang sở hữu (khách hoặc tài xế).",
+        "operationId": "my_vouchers_api_v1_driver_vouchers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PromotionOut"
+                  },
+                  "title": "Response My Vouchers Api V1 Driver Vouchers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Vouchers",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/vouchers/{code}": {
+      "get": {
+        "description": "Tra mã khi đã đăng nhập: mình có sở hữu không, dùng được không, chuyển được không.",
+        "operationId": "check_voucher_api_v1_driver_vouchers__code__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoucherLookupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check Voucher",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/vouchers/{code}/transfer": {
+      "post": {
+        "operationId": "transfer_voucher_api_v1_driver_vouchers__code__transfer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Transfer Voucher",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
     "/api/v1/drivers/me": {
       "get": {
         "deprecated": true,
@@ -14466,6 +15389,461 @@
         ]
       }
     },
+    "/api/v1/ops/pricing/editors": {
+      "get": {
+        "operationId": "ops_list_pricing_editors_api_v1_ops_pricing_editors_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EditorOut"
+                  },
+                  "title": "Response Ops List Pricing Editors Api V1 Ops Pricing Editors Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops List Pricing Editors",
+        "tags": [
+          "ops-pricing"
+        ]
+      },
+      "post": {
+        "operationId": "ops_add_pricing_editor_api_v1_ops_pricing_editors_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditorIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditorOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Add Pricing Editor",
+        "tags": [
+          "ops-pricing"
+        ]
+      }
+    },
+    "/api/v1/ops/pricing/editors/{staff_id}": {
+      "delete": {
+        "operationId": "ops_remove_pricing_editor_api_v1_ops_pricing_editors__staff_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staff_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Staff Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Remove Pricing Editor",
+        "tags": [
+          "ops-pricing"
+        ]
+      }
+    },
+    "/api/v1/ops/pricing/me": {
+      "get": {
+        "operationId": "ops_pricing_me_api_v1_ops_pricing_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingMe"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Pricing Me",
+        "tags": [
+          "ops-pricing"
+        ]
+      }
+    },
+    "/api/v1/ops/pricing/preview": {
+      "post": {
+        "description": "Thử giá một quãng đường theo bảng (đã lưu hoặc đang soạn) trước khi xuất bản.",
+        "operationId": "ops_preview_fare_api_v1_ops_pricing_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Preview Fare",
+        "tags": [
+          "ops-pricing"
+        ]
+      }
+    },
+    "/api/v1/ops/pricing/tables": {
+      "get": {
+        "operationId": "ops_list_fare_tables_api_v1_ops_pricing_tables_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FareTableOut"
+                  },
+                  "title": "Response Ops List Fare Tables Api V1 Ops Pricing Tables Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops List Fare Tables",
+        "tags": [
+          "ops-pricing"
+        ]
+      },
+      "post": {
+        "operationId": "ops_create_fare_table_api_v1_ops_pricing_tables_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FareTableIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FareTableOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Create Fare Table",
+        "tags": [
+          "ops-pricing"
+        ]
+      }
+    },
+    "/api/v1/ops/pricing/tables/{table_id}": {
+      "delete": {
+        "operationId": "ops_delete_fare_table_api_v1_ops_pricing_tables__table_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Table Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Delete Fare Table",
+        "tags": [
+          "ops-pricing"
+        ]
+      },
+      "put": {
+        "operationId": "ops_update_fare_table_api_v1_ops_pricing_tables__table_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Table Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FareTableIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FareTableOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Update Fare Table",
+        "tags": [
+          "ops-pricing"
+        ]
+      }
+    },
+    "/api/v1/ops/pricing/tables/{table_id}/publish": {
+      "post": {
+        "operationId": "ops_publish_fare_table_api_v1_ops_pricing_tables__table_id__publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Table Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FareTableOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Publish Fare Table",
+        "tags": [
+          "ops-pricing"
+        ]
+      }
+    },
+    "/api/v1/ops/pricing/tables/{table_id}/retire": {
+      "post": {
+        "operationId": "ops_retire_fare_table_api_v1_ops_pricing_tables__table_id__retire_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Table Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FareTableOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Retire Fare Table",
+        "tags": [
+          "ops-pricing"
+        ]
+      }
+    },
     "/api/v1/ops/promotions": {
       "get": {
         "operationId": "ops_list_promotions_api_v1_ops_promotions_get",
@@ -14496,6 +15874,7 @@
         ]
       },
       "post": {
+        "description": "Marketing tạo voucher ở trạng thái chờ duyệt — chưa ai dùng được cho tới khi người sửa\ngiá duyệt.",
         "operationId": "ops_create_promotion_api_v1_ops_promotions_post",
         "requestBody": {
           "content": {
@@ -14540,9 +15919,164 @@
         ]
       }
     },
+    "/api/v1/ops/promotions/{code}": {
+      "delete": {
+        "description": "Xoá hẳn chỉ áp cho voucher chưa ai dùng; đã có người dùng thì chỉ được tắt.",
+        "operationId": "ops_delete_promotion_api_v1_ops_promotions__code__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Delete Promotion",
+        "tags": [
+          "ops-promotions"
+        ]
+      },
+      "put": {
+        "description": "Sửa voucher. Voucher đã duyệt mà sửa thì quay về chờ duyệt lại — không để nội dung đã\nduyệt bị đổi lặng lẽ.",
+        "operationId": "ops_update_promotion_api_v1_ops_promotions__code__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromotionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsPromotionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Update Promotion",
+        "tags": [
+          "ops-promotions"
+        ]
+      }
+    },
+    "/api/v1/ops/promotions/{code}/approve": {
+      "post": {
+        "description": "Người sửa giá duyệt voucher của Marketing → voucher chạy cùng Giá 1.",
+        "operationId": "ops_approve_promotion_api_v1_ops_promotions__code__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsPromotionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Approve Promotion",
+        "tags": [
+          "ops-promotions"
+        ]
+      }
+    },
     "/api/v1/ops/promotions/{code}/copy": {
       "post": {
-        "description": "Nhân bản một mã sang ngày khác (giữ mức giảm, giới hạn, hiện trang chủ) — đặt voucher hằng ngày nhanh.",
+        "description": "Nhân bản một mã sang ngày khác (giữ mức giảm, giới hạn, hiện trang chủ). Mã mới vẫn phải\nđược duyệt như mọi voucher khác.",
         "operationId": "ops_copy_promotion_api_v1_ops_promotions__code__copy_post",
         "parameters": [
           {
@@ -14647,7 +16181,7 @@
     },
     "/api/v1/ops/promotions/{code}/featured": {
       "post": {
-        "description": "Bật/tắt hiện mã ở mục \"Voucher hôm nay\" trên trang chủ app khách.",
+        "description": "Bật/tắt hiện mã ở mục \"Voucher hôm nay\" trên trang chủ app khách (chỉ hiện khi đã duyệt).",
         "operationId": "ops_set_featured_api_v1_ops_promotions__code__featured_post",
         "parameters": [
           {
@@ -14698,6 +16232,63 @@
           }
         ],
         "summary": "Ops Set Featured",
+        "tags": [
+          "ops-promotions"
+        ]
+      }
+    },
+    "/api/v1/ops/promotions/{code}/reject": {
+      "post": {
+        "operationId": "ops_reject_promotion_api_v1_ops_promotions__code__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsPromotionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Reject Promotion",
         "tags": [
           "ops-promotions"
         ]
@@ -17655,6 +19246,49 @@
         ]
       }
     },
+    "/api/v1/public/vouchers/lookup/{code}": {
+      "get": {
+        "description": "Người chưa đăng nhập tra mã: còn hiệu lực không, là mã chung hay voucher cá nhân.",
+        "operationId": "lookup_voucher_api_v1_public_vouchers_lookup__code__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoucherLookupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lookup Voucher",
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/api/v1/rider/chat/attachments": {
       "post": {
         "description": "Xin URL tải ảnh lên, có hạn 15 phút.\n\nẢnh đi THẲNG lên kho, không qua backend: một ảnh 5MB đi qua tiến trình API là chiếm một\nworker suốt thời gian truyền, đúng lúc mạng của người gửi đang chậm nhất.",
@@ -19350,6 +20984,142 @@
         ]
       }
     },
+    "/api/v1/rider/vouchers": {
+      "get": {
+        "description": "Voucher cá nhân đang sở hữu (khách hoặc tài xế).",
+        "operationId": "my_vouchers_api_v1_rider_vouchers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PromotionOut"
+                  },
+                  "title": "Response My Vouchers Api V1 Rider Vouchers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Vouchers",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/vouchers/{code}": {
+      "get": {
+        "description": "Tra mã khi đã đăng nhập: mình có sở hữu không, dùng được không, chuyển được không.",
+        "operationId": "check_voucher_api_v1_rider_vouchers__code__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoucherLookupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check Voucher",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/vouchers/{code}/transfer": {
+      "post": {
+        "operationId": "transfer_voucher_api_v1_rider_vouchers__code__transfer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Transfer Voucher",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
     "/api/v1/support/tickets": {
       "get": {
         "deprecated": true,
@@ -20777,6 +22547,189 @@
         "summary": "Appeal Violation",
         "tags": [
           "violations"
+        ]
+      }
+    },
+    "/api/v1/vouchers": {
+      "get": {
+        "deprecated": true,
+        "description": "Voucher cá nhân đang sở hữu (khách hoặc tài xế).",
+        "operationId": "my_vouchers_api_v1_vouchers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PromotionOut"
+                  },
+                  "title": "Response My Vouchers Api V1 Vouchers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Vouchers",
+        "tags": [
+          "vouchers"
+        ]
+      }
+    },
+    "/api/v1/vouchers/lookup/{code}": {
+      "get": {
+        "deprecated": true,
+        "description": "Người chưa đăng nhập tra mã: còn hiệu lực không, là mã chung hay voucher cá nhân.",
+        "operationId": "lookup_voucher_api_v1_vouchers_lookup__code__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoucherLookupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lookup Voucher",
+        "tags": [
+          "vouchers"
+        ]
+      }
+    },
+    "/api/v1/vouchers/{code}": {
+      "get": {
+        "deprecated": true,
+        "description": "Tra mã khi đã đăng nhập: mình có sở hữu không, dùng được không, chuyển được không.",
+        "operationId": "check_voucher_api_v1_vouchers__code__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoucherLookupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check Voucher",
+        "tags": [
+          "vouchers"
+        ]
+      }
+    },
+    "/api/v1/vouchers/{code}/transfer": {
+      "post": {
+        "deprecated": true,
+        "operationId": "transfer_voucher_api_v1_vouchers__code__transfer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Transfer Voucher",
+        "tags": [
+          "vouchers"
         ]
       }
     },

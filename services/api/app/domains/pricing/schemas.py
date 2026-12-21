@@ -44,3 +44,5 @@ class FareEstimateResponse(BaseModel):
     duration_minutes: int
     breakdown: FareBreakdown
     route_polyline: str | None = None  # "lat,lng;lat,lng;…" theo đường bộ để app vẽ
+    # "promo" = đang chạy Giá 1 (được áp voucher), "standard" = Giá 2, None = biểu giá cũ.
+    fare_kind: str | None = None

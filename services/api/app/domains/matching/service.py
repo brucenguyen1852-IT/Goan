@@ -220,7 +220,7 @@ async def accept_offer(
             trip.driver_to_pickup_distance_km
         )
         # Cập nhật lại ước tính đã gồm phụ thu đón xa để rider thấy trước khi lên xe.
-        rule = await pricing_service.get_fare_rule(db, trip.time_band)
+        rule = await pricing_service.get_fare_rule(db, trip.time_band, table_id=trip.fare_table_id)
         estimate = pricing_service.calculate_fare(
             distance_km=trip.distance_km or Decimal("0"),
             duration_minutes=trip.duration_minutes or 0,

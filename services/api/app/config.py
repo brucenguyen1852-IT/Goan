@@ -140,6 +140,12 @@ class Settings(BaseSettings):
     REFERRAL_FRIEND_DISCOUNT: Decimal = Decimal("30000")  # bạn mới: giảm chuyến đầu
     REFERRAL_REWARD: Decimal = Decimal("30000")  # người giới thiệu: voucher sau khi bạn chạy xong
     REFERRAL_REWARD_VALID_DAYS: int = 90
+    VOUCHER_MAX_TRANSFERS: int = 3  # một voucher riêng chuyển tay tối đa bấy nhiêu lần
+
+    # --- Bảng giá hai phần: hệ số theo khung giờ (giờ thường = 1) ---
+    # Biểu giá cũ: km giờ đêm 24.000 / giờ thường 20.000 = 1,2; cao điểm 27.000 / 20.000 = 1,35.
+    FARE_NIGHT_FACTOR: Decimal = Decimal("1.2")
+    FARE_PEAK_FACTOR: Decimal = Decimal("1.35")
     TRIP_COMPLETE_RADIUS_M: int = 300  # tài xế phải ở gần điểm đến khi bấm kết thúc
 
     # --- Duyệt tài xế ---
