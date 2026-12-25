@@ -9,10 +9,16 @@
 
 name: goan
 
+# Log của Docker mặc định lớn vô hạn; ổ đĩa đầy là Postgres ngừng ghi và cả hệ thống đứng.
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "20m", max-file: "5"}
+
 services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *logging
     # Máy chủ đã có nginx giữ 80/443 (các website khác) thì server-setup.sh đặt GoAn ra cổng
     # riêng (mặc định 8088) để không đụng tới các website đó.
     ports:
@@ -30,6 +36,7 @@ services:
   postgres:
     image: postgis/postgis:16-3.4
     restart: unless-stopped
+    logging: *logging
     env_file: ../services/api/.env
     environment:
       POSTGRES_USER: goan
@@ -39,6 +46,9 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./backup:/backup
       - wal_archive:/wal_archive
+      # Cho service backup nối qua socket nội bộ để chụp bản nền (pg_basebackup). Không phải mở
+      # quyền replication qua mạng.
+      - pgsocket:/var/run/postgresql
     command:
       - postgres
       # Bật WAL archiving cho PITR. Không có nó thì bản dump hàng ngày chỉ khôi phục được
@@ -60,6 +70,7 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    logging: *logging
     command: ["redis-server", "--appendonly", "yes"]
     volumes: [redisdata:/data]
     healthcheck:
@@ -71,12 +82,22 @@ services:
   api:
     build: ../services/api
     restart: unless-stopped
+    logging: *logging
     env_file: ../services/api/.env
     # Ảnh giấy tờ tài xế (var/private) phải sống qua mỗi lần build lại image.
     volumes: [apivar:/app/var]
     command: >-
       sh -c "alembic upgrade head &&
-             uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${GOAN_API_WORKERS:-2}"
+             exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${GOAN_API_WORKERS:-2} --proxy-headers --forwarded-allow-ips='*' --timeout-graceful-shutdown 20"
+    # --proxy-headers: lấy IP thật của khách từ Caddy. Thiếu nó thì mọi người dùng chung một IP
+    # (của Caddy) và chung một hạn mức chống dò OTP. An toàn vì cổng 8000 không mở ra ngoài.
+    # exec: uvicorn nhận trực tiếp tín hiệu dừng, xử lý nốt request rồi mới tắt khi triển khai.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 60s
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -84,6 +105,7 @@ services:
   worker:
     build: ../services/api
     restart: unless-stopped
+    logging: *logging
     env_file: ../services/api/.env
     command: celery -A app.workers.celery_app.celery_app worker --loglevel=info --concurrency=${GOAN_WORKER_CONCURRENCY:-1}
     depends_on:
@@ -95,6 +117,7 @@ services:
   beat:
     build: ../services/api
     restart: unless-stopped
+    logging: *logging
     env_file: ../services/api/.env
     command: celery -A app.workers.celery_app.celery_app beat --loglevel=info
     depends_on:
@@ -104,17 +127,23 @@ services:
   backup:
     image: postgis/postgis:16-3.4
     restart: unless-stopped
+    logging: *logging
     env_file: ../services/api/.env
     volumes:
       - ./backup.sh:/usr/local/bin/backup.sh:ro
       - ./backup:/backup
-    entrypoint: ["/bin/sh", "-c", "while true; do sleep 86400; backup.sh; done"]
+      - wal_archive:/wal_archive
+      - pgsocket:/var/run/postgresql
+    # Mỗi giờ hỏi một lần "đã đủ một ngày chưa". Kiểu ngủ 24 giờ rồi mới chạy thì mỗi lần triển
+    # khai là đồng hồ về 0, tuần nào cập nhật liên tục là tuần đó không có bản sao lưu nào.
+    entrypoint: ["/bin/sh", "-c", "while true; do sh /usr/local/bin/backup.sh || echo 'LỖI sao lưu'; sleep 3600; done"]
     depends_on:
       postgres: {condition: service_healthy}
 
 volumes:
   apivar:
   pgdata:
+  pgsocket:
   redisdata:
   wal_archive:
   caddy_data:

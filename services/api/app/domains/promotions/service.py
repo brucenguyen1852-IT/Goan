@@ -246,8 +246,17 @@ async def quote(
     )
 
 
+async def _lock_code(db: AsyncSession, code: str) -> None:
+    """Khoá dòng mã trước khi đếm lượt. "Còn 1 lượt" mà 10 người bấm cùng lúc thì cả 10 cùng đếm
+    thấy còn, và ngân sách khuyến mãi vượt trần."""
+    await db.execute(
+        select(Promotion.id).where(Promotion.code == normalize(code)).with_for_update()
+    )
+
+
 async def reserve(db: AsyncSession, rider: User, trip: Trip, code: str) -> Quote:
     """Gọi trong transaction tạo chuyến: giữ lượt dùng mã cho chuyến này."""
+    await _lock_code(db, code)
     rule = await pricing_service.get_fare_rule(db, trip.time_band, table_id=trip.fare_table_id)
     q = await quote(
         db,
@@ -569,6 +578,7 @@ async def my_vouchers(db: AsyncSession, user: User) -> list[Promotion]:
 
 async def transfer(db: AsyncSession, user: User, code: str, phone: str) -> Promotion:
     """Chuyển voucher cá nhân chưa dùng cho người khác (khách hoặc tài xế) qua số điện thoại."""
+    await _lock_code(db, code)
     p = await find(db, code)
     if p is None:
         raise NotFoundError("Không tìm thấy mã")

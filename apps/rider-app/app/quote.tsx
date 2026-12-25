@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
-import { Appear, Button, DEMO, DEMO_START, FareBreakdownView, Field, H1, MAP_PROVIDER, MAP_STYLE, Note, P, TIME_BAND_LABEL, color, font, formatKm, formatTime, formatVnd, parsePolyline, tap, toCoords, type, uuid, type FareEstimate, type PromotionCheck, type TripCreateResponse, tr, Icon } from "@goan/mobile";
+import { Appear, Button, DEMO, DEMO_START, FareBreakdownView, Field, H1, MAP_PROVIDER, MAP_STYLE, Note, P, TIME_BAND_LABEL, color, font, formatKm, formatTime, formatVnd, parsePolyline, tap, toCoords, type, uuid, reversePlace, type FareEstimate, type PromotionCheck, type TripCreateResponse, tr, Icon } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider } from "@/store";
 
@@ -81,8 +81,13 @@ export default function Quote() {
     setBooking(true);
     setError(null);
     try {
+      let from = fullAddress(pickup!);
+      if (!from || from === tr("Vị trí của bạn") || from === tr("Vị trí hiện tại")) {
+        const found = await reversePlace(pickup!.lat, pickup!.lng).catch(() => null);
+        if (found) from = [found.name, found.address].filter(Boolean).join(", ");
+      }
       const res = await api.post<TripCreateResponse>("/trips", {
-        pickup: { lat: pickup!.lat, lng: pickup!.lng }, pickup_address: fullAddress(pickup!),
+        pickup: { lat: pickup!.lat, lng: pickup!.lng }, pickup_address: from,
         dropoff: { lat: dropoff!.lat, lng: dropoff!.lng }, dropoff_address: fullAddress(dropoff!),
         restaurant_partner_qr_token: partnerToken, idempotency_key: idem,
         promo_code: promo ? promo.promotion.code : null,
@@ -116,17 +121,17 @@ export default function Quote() {
       <Pressable accessibilityRole="button" accessibilityLabel={tr("Quay lại")} onPress={() => router.back()} style={{ position: "absolute", top: 56, left: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: color.paper, alignItems: "center", justifyContent: "center", elevation: 3, shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }}>
         <Icon name="arrow-left" size={22} />
       </Pressable>
-      <View style={{ flex: 1, marginTop: -18, borderTopLeftRadius: 18, borderTopRightRadius: 18, backgroundColor: color.canvas, overflow: "hidden" }}>
+      <View style={{ flex: 1, marginTop: -18, borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: color.canvas, overflow: "hidden" }}>
         <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 12 }}>
-          <View style={{ backgroundColor: color.paper, borderRadius: 14, padding: 14, gap: 8 }}>
+          <View style={{ backgroundColor: color.paper, borderRadius: 20, padding: 14, gap: 8 }}>
             <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color.ink }} /><Text numberOfLines={1} style={[type.body, { flex: 1 }]}>{fullAddress(pickup)}</Text></View>
             <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: color.green }} /><Text numberOfLines={1} style={[type.bodyStrong, { flex: 1 }]}>{fullAddress(dropoff)}</Text></View>
           </View>
 
-          <View style={{ flexDirection: "row", backgroundColor: color.field, borderRadius: 12, padding: 4 }}>
+          <View style={{ flexDirection: "row", backgroundColor: color.border, borderRadius: 16, padding: 4 }}>
             {[{ k: false, t: tr("Đi ngay") }, { k: true, t: tr("Hẹn giờ") }].map((o) => (
               <Pressable key={o.t} accessibilityRole="button" accessibilityState={{ selected: later === o.k }} onPress={() => { tap(); setLater(o.k); }}
-                style={{ flex: 1, height: 40, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: later === o.k ? color.paper : "transparent" }}>
+                style={{ flex: 1, height: 42, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: later === o.k ? color.paper : "transparent" }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: 15, color: later === o.k ? color.text : color.muted }}>{o.t}</Text>
               </Pressable>
             ))}
@@ -142,7 +147,7 @@ export default function Quote() {
                   const on = when?.getTime() === d.getTime();
                   return (
                     <Pressable key={d.getTime()} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { tap(); setSlot(d); }}
-                      style={{ width: 72, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.ink : color.paper, borderWidth: on ? 0 : 1, borderColor: color.border }}>
+                      style={{ width: 72, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.ink : color.paper, borderWidth: on ? 0 : 1, borderColor: color.border }}>
                       <Text style={{ fontFamily: font.semibold, fontSize: 15, color: on ? color.paper : color.text }}>{formatTime(d.toISOString())}</Text>
                     </Pressable>
                   );
@@ -151,8 +156,8 @@ export default function Quote() {
             </Appear>
           ) : null}
 
-          <View style={{ backgroundColor: color.paper, borderRadius: 14, borderWidth: 2, borderColor: color.ink, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: color.ink, alignItems: "center", justifyContent: "center" }}><Icon name="navigation" size={19} color={color.onInk} mono /></View>
+          <View style={{ backgroundColor: color.paper, borderRadius: 20, borderWidth: 1.5, borderColor: color.green, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: color.brand, alignItems: "center", justifyContent: "center" }}><Icon name="navigation" size={19} color="#FFFFFF" mono /></View>
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Text style={{ fontFamily: font.bold, fontSize: 16.5, color: color.text }}>{tr("GoAn Lái hộ")}</Text>
@@ -166,7 +171,7 @@ export default function Quote() {
             </View>
           </View>
 
-          <View style={{ backgroundColor: color.paper, borderRadius: 14, paddingHorizontal: 14 }}>
+          <View style={{ backgroundColor: color.paper, borderRadius: 20, paddingHorizontal: 14 }}>
             <Pressable accessibilityRole="button" onPress={() => { setDraftName(other?.name ?? ""); setDraftPhone(other?.phone ?? ""); setOtherOpen(true); }} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: color.line }}>
               <Icon name="user" size={18} color={other ? color.greenDeep : color.text} />
               <View style={{ flex: 1 }}><Text style={type.bodyStrong}>{other ? tr("Đặt hộ {0}", other.name || other.phone) : tr("Người đi: tôi")}</Text><Text style={type.caption}>{other ? tr("{0} nhận mã nhận xe qua tin nhắn", other.phone) : tr("Đặt cho bạn bè, người nhà")}</Text></View>
@@ -194,7 +199,7 @@ export default function Quote() {
       </View>
       <Modal visible={otherOpen} transparent animationType="slide" onRequestClose={() => setOtherOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: color.scrim }} onPress={() => setOtherOpen(false)} accessibilityLabel={tr("Đóng")} />
-        <View style={{ backgroundColor: color.paper, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 20, paddingBottom: 32, gap: 12 }}>
+        <View style={{ backgroundColor: color.paper, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, paddingBottom: 32, gap: 12 }}>
           <H1>{tr("Đặt cho người khác")}</H1>
           <P muted>{tr("Người đi nhận tin nhắn có mã 4 số và link theo dõi. Gặp tài xế, họ đọc mã là bắt đầu chuyến, không cần cài app.")}</P>
           <Field label={tr("Tên người đi")} value={draftName} onChangeText={setDraftName} placeholder={tr("Ví dụ: anh Minh")} />

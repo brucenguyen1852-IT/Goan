@@ -3,6 +3,7 @@
 import contextlib
 import logging
 import random
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from redis.asyncio import Redis
@@ -17,7 +18,7 @@ from app.core.security import encrypt_national_id, generate_qr_token, mask_natio
 from app.domains.fraud.models import DriverOnlineSession
 from app.domains.users.models import DriverProfile, User
 from app.integrations.ekyc import get_ekyc_provider
-from app.redis_client import DRIVER_GEO_KEY
+from app.redis_client import DRIVER_GEO_KEY, DRIVER_SEEN_KEY
 
 logger = logging.getLogger("goan.users")
 
@@ -91,6 +92,7 @@ async def go_online(
     await db.commit()
 
     await redis.geoadd(DRIVER_GEO_KEY, (lng, lat, str(profile.user_id)))
+    await mark_seen(redis, profile.user_id)
     log_event(logger, "driver_online", driver_id=str(profile.user_id))
     return profile.active_qr_token
 
@@ -117,6 +119,55 @@ async def go_offline(db: AsyncSession, redis: Redis, profile: DriverProfile) -> 
     log_event(logger, "driver_offline", driver_id=str(profile.user_id))
 
 
+async def mark_seen(redis: Redis, driver_id: uuid.UUID) -> None:
+    """App tài xế vừa gửi tín hiệu — dùng để tự tắt ca của máy đã im lặng quá lâu."""
+    import time
+
+    with contextlib.suppress(Exception):
+        await redis.hset(DRIVER_SEEN_KEY, str(driver_id), str(int(time.time())))  # type: ignore[misc]
+
+
+async def offline_idle_drivers(db: AsyncSession, redis: Redis) -> int:
+    """Tắt nhận chuyến cho tài xế im lặng quá DRIVER_IDLE_OFFLINE_MINUTES.
+
+    Không dọn thì tài xế tắt máy đi ngủ vẫn là "tài xế gần nhất": lời mời gửi vào khoảng không,
+    khách chờ hết đợt mời mới tới người thật.
+    """
+    import time
+
+    from app.domains.notifications import service as notifications
+
+    rows = (
+        (
+            await db.execute(
+                select(DriverProfile).where(DriverProfile.online_status == OnlineStatus.ONLINE)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    now = time.time()
+    limit = settings.DRIVER_IDLE_OFFLINE_MINUTES * 60
+    count = 0
+    for profile in rows:
+        raw = await redis.hget(DRIVER_SEEN_KEY, str(profile.user_id))  # type: ignore[misc]
+        if raw is None:
+            await mark_seen(redis, profile.user_id)  # chưa có mốc: bắt đầu đếm từ bây giờ
+            continue
+        if now - int(raw) < limit:
+            continue
+        await go_offline(db, redis, profile)
+        count += 1
+        await notifications.send_push(
+            db,
+            profile.user_id,
+            title="Đã tắt nhận chuyến",
+            body="GoAn không nhận được tín hiệu từ máy của bạn. Mở app và bật lại khi sẵn sàng.",
+            data={"type": "driver_offline"},
+        )
+    return count
+
+
 LAST_FIX_KEY = "driver:lastfix:{driver_id}"
 
 
@@ -137,6 +188,7 @@ async def update_location(
     from app.core.constants import FraudType
     from app.domains.fraud import guards as fraud_guards
 
+    await mark_seen(redis, profile.user_id)
     key = LAST_FIX_KEY.format(driver_id=profile.user_id)
     now = time.time()
     try:

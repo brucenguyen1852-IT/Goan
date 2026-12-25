@@ -7,8 +7,9 @@
 #
 # Hai lớp:
 #   1. Bản dump đầy đủ mỗi ngày (file này) — khôi phục về thời điểm chạy dump.
-#   2. WAL archiving liên tục (bật trong docker-compose.prod.yml) — khôi phục về BẤT KỲ thời
-#      điểm nào giữa hai lần dump. Chỉ có (1) thì mọi chuyến phát sinh trong ngày là mất trắng.
+#   2. Bản nền hằng tuần + WAL liên tục (bật trong docker-compose.prod.yml) — khôi phục về BẤT KỲ
+#      thời điểm nào. Chỉ có (1) thì mọi chuyến phát sinh trong ngày là mất trắng. Cách khôi phục:
+#      xem mục "Khôi phục theo thời điểm" trong deploy/README.md.
 #
 # Chạy: backup.sh [thư-mục-đích]
 set -eu
@@ -24,6 +25,41 @@ FILE="$BACKUP_DIR/goan-$STAMP.dump"
 export PGHOST PGUSER PGDATABASE
 
 mkdir -p "$BACKUP_DIR"
+
+# --- Bản nền cho PITR -------------------------------------------------------------------------
+# WAL chỉ phát lại được TRÊN một bản nền (pg_basebackup), không phát lại được trên bản dump. Chỉ
+# lưu WAL mà không có bản nền thì khôi phục theo thời điểm là lời hứa suông, còn ổ đĩa thì đầy dần.
+WAL_DIR="${GOAN_WAL_DIR:-/wal_archive}"
+BASE_DIR="$BACKUP_DIR/base"
+SOCKET_DIR="${GOAN_PG_SOCKET_DIR:-/var/run/postgresql}"
+
+base_backup() {
+	mkdir -p "$BASE_DIR"
+	rm -rf "$BASE_DIR"/*.tmp
+	# Mỗi tuần một bản nền mới.
+	if [ -n "$(find "$BASE_DIR" -mindepth 1 -maxdepth 1 -type d -mtime -7)" ]; then return 0; fi
+	name="$BASE_DIR/$(date -u +%Y%m%dT%H%M%SZ)"
+	pg_basebackup -h "$SOCKET_DIR" -U "$PGUSER" -D "$name.tmp" -Ft -z -X fetch -c fast
+	gzip -t "$name.tmp/base.tar.gz"
+	mv "$name.tmp" "$name"
+	# Giữ 2 bản nền gần nhất, rồi xoá WAL cũ hơn bản nền cũ nhất còn giữ.
+	ls -1d "$BASE_DIR"/*Z | sort -r | tail -n +3 | while read -r old; do rm -rf "$old"; done
+	oldest="$(ls -1d "$BASE_DIR"/*Z | sort | head -n 1)"
+	first_wal="$(tar -xzOf "$oldest/base.tar.gz" backup_label | sed -n 's/^START WAL LOCATION.*file \([0-9A-F]*\)).*/\1/p')"
+	if [ -n "$first_wal" ] && [ -d "$WAL_DIR" ]; then pg_archivecleanup "$WAL_DIR" "$first_wal"; fi
+	echo "Đã chụp bản nền: $name (WAL giữ từ $first_wal)"
+}
+
+if [ -S "$SOCKET_DIR/.s.PGSQL.5432" ]; then
+	# Bản nền hỏng không được chặn bản dump hằng ngày bên dưới.
+	(base_backup) || echo "LỖI: chưa chụp được bản nền PITR" >&2
+fi
+
+# --- Bản dump hằng ngày -------------------------------------------------------------------------
+# Gọi mỗi giờ; đã có bản trong 23 giờ qua thì thôi. GOAN_BACKUP_FORCE=1 để chụp ngay.
+if [ -z "${GOAN_BACKUP_FORCE:-}" ] && [ -n "$(find "$BACKUP_DIR" -maxdepth 1 -name 'goan-*.dump' -mmin -1380)" ]; then
+	exit 0
+fi
 
 # Định dạng custom (-Fc): nén sẵn, và pg_restore chọn được từng bảng khi cần khôi phục một phần.
 pg_dump -Fc -f "$FILE"

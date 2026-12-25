@@ -116,5 +116,8 @@ else
   say "Tài khoản quản trị đã tạo từ lần trước (xem $ACC trên máy chủ)"
 fi
 
+# Mỗi lần triển khai để lại một image cũ. Chỉ dọn image của GoAn, không đụng website khác.
+docker image prune -f --filter "label=com.docker.compose.project=goan" >/dev/null 2>&1 || true
+
 say "Trạng thái"
 docker compose -f docker-compose.prod.yml ps --format 'table {{.Service}}\t{{.Status}}'

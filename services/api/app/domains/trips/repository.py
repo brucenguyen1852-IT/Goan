@@ -1,16 +1,44 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from math import asin, cos, radians, sin, sqrt
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.geo import haversine_km
-from app.domains.trips.models import Trip, TripGpsLog, TripRating
+from app.config import settings
+from app.core.geo import EARTH_RADIUS_KM
+from app.domains.trips.models import Trip, TripEvent, TripGpsLog, TripRating
 
 
 async def get_trip(db: AsyncSession, trip_id: uuid.UUID) -> Trip | None:
     return await db.get(Trip, trip_id)
+
+
+async def lock_trip(db: AsyncSession, trip: Trip) -> None:
+    """Khoá dòng chuyến và đọc lại trạng thái mới nhất, giữ tới hết transaction.
+
+    Gọi ĐẦU TIÊN trong mọi thao tác đổi trạng thái. Không khoá thì hai request song song (bấm
+    "Kết thúc" hai lần, khách huỷ đúng lúc tài xế nhận) cùng đọc trạng thái cũ, cùng thấy hợp lệ
+    và cùng ghi: tiền cộng hai lần, hoặc chuyến đã huỷ sống lại.
+    """
+    await db.refresh(trip, with_for_update=True)
+
+
+async def count_ratings(db: AsyncSession, driver_id: uuid.UUID) -> int:
+    stmt = select(func.count(TripRating.id)).where(TripRating.driver_id == driver_id)
+    return int((await db.execute(stmt)).scalar_one())
+
+
+async def last_gps_log(
+    db: AsyncSession, trip_id: uuid.UUID, *, since: datetime | None = None
+) -> TripGpsLog | None:
+    """Điểm GPS mới nhất. Mỗi ping chỉ cần đúng điểm này, không phải đọc lại cả chuyến."""
+    stmt = select(TripGpsLog).where(TripGpsLog.trip_id == trip_id)
+    if since is not None:
+        stmt = stmt.where(TripGpsLog.recorded_at >= since)
+    stmt = stmt.order_by(TripGpsLog.recorded_at.desc()).limit(1)
+    return (await db.execute(stmt)).scalar_one_or_none()
 
 
 async def get_trip_by_idempotency_key(db: AsyncSession, key: str) -> Trip | None:
@@ -52,11 +80,31 @@ async def add_gps_log(
 
 
 def total_gps_distance_km(points: list[TripGpsLog]) -> Decimal:
-    """Tổng quãng đường thực tế từ chuỗi GPS log (SPEC 7.2)."""
-    total = Decimal("0")
-    for prev, cur in zip(points, points[1:], strict=False):  # lệch 1 phần tử là cố ý
-        total += haversine_km(prev.lat, prev.lng, cur.lat, cur.lng)
-    return total.quantize(Decimal("0.01"))
+    """Tổng quãng đường thực tế từ chuỗi GPS log (SPEC 7.2).
+
+    Bỏ các bước nhỏ hơn GPS_NOISE_M tính từ điểm mốc gần nhất: đó là GPS rung khi xe đứng yên.
+    Điểm mốc chỉ dời khi đã đi đủ xa, nên xe bò chậm vẫn được cộng đủ, chỉ có rung tại chỗ là
+    không thành km tính tiền.
+    """
+    if not points:
+        return Decimal("0.00")
+    total_m = 0.0
+    anchor = points[0]
+    last = points[-1]
+    for cur in points[1:]:
+        step = _distance_m(anchor.lat, anchor.lng, cur.lat, cur.lng)
+        if step >= settings.GPS_NOISE_M or (cur is last and step >= settings.GPS_NOISE_M / 2):
+            total_m += step
+            anchor = cur
+    return Decimal(str(total_m / 1000)).quantize(Decimal("0.01"))
+
+
+def _distance_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    """Khoảng cách theo mét, KHÔNG làm tròn 10 m như `haversine_km` — điểm GPS cách nhau vài mét
+    mà làm tròn từng bước thì sai số cộng dồn cả chuyến."""
+    d_lat, d_lng = radians(lat2 - lat1), radians(lng2 - lng1)
+    a = sin(d_lat / 2) ** 2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(d_lng / 2) ** 2
+    return 2 * EARTH_RADIUS_KM * 1000 * asin(sqrt(a))
 
 
 async def get_rating(db: AsyncSession, trip_id: uuid.UUID) -> TripRating | None:
@@ -112,11 +160,21 @@ async def count_driver_cancellations(db: AsyncSession, driver_id: uuid.UUID, sin
     """Số chuyến tài xế đã huỷ (sau khi nhận) kể từ `since`."""
     from sqlalchemy import func
 
-    from app.core.constants import TripStatus
+    from app.core.constants import TripActorType, TripEventType, TripStatus
 
     stmt = select(func.count(Trip.id)).where(
         Trip.driver_id == driver_id,
         Trip.status == TripStatus.CANCELLED_BY_DRIVER,
         Trip.matched_at >= since,
     )
-    return int((await db.execute(stmt)).scalar_one())
+    # Huỷ trước khi tới nơi thì chuyến được chuyển cho tài xế khác (không còn mang tên họ), nên
+    # đếm thêm qua dấu vết — không thì nhận rồi nhả liên tục là không ai thấy.
+    released = select(func.count(TripEvent.id)).where(
+        TripEvent.event_type == TripEventType.MATCHING_RETRIED,
+        TripEvent.actor_type == TripActorType.DRIVER,
+        TripEvent.actor_id == driver_id,
+        TripEvent.created_at >= since,
+    )
+    return int((await db.execute(stmt)).scalar_one()) + int(
+        (await db.execute(released)).scalar_one()
+    )

@@ -9,7 +9,7 @@
  * Chỉ cài đặt đúng phần app dùng: MapView (region / initialRegion, tắt kéo-zoom, showsUserLocation),
  * Marker (chấm màu hoặc view tuỳ chỉnh), Polyline (tự canh khung vừa tuyến), Circle (bán kính mét).
  */
-import { Children, isValidElement, useId, useMemo, type ReactElement, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useId, useMemo, useRef, type ReactElement, type ReactNode } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import { color, scheme } from "./theme";
@@ -74,18 +74,35 @@ interface MapProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   provider?: Any;
   customMapStyle?: Any;
+  /** Thu phóng cho thấy đủ các điểm này, chỉ khi `fitKey` đổi — không giật lại lúc người dùng đang kéo. */
+  fitTo?: LatLng[];
+  fitKey?: string;
+  onMapReady?: () => void;
+}
+
+const FIT_PAD = { top: 110, right: 52, bottom: 64, left: 52 };
+function boundsOf(pts: LatLng[]): [number, number, number, number] | null {
+  if (pts.length < 2) return null;
+  const lat = pts.map((p) => p.latitude), lng = pts.map((p) => p.longitude);
+  return [Math.min(...lng), Math.min(...lat), Math.max(...lng), Math.max(...lat)];
 }
 
 export default function MapView(props: MapProps) {
   if (IN_EXPO_GO) {
-    const Original = ORIGINAL.default;
-    return <Original userInterfaceStyle={scheme()} {...props} />;
+    return <ExpoGoMap {...props} />;
   }
   const r = props.region ?? props.initialRegion ?? { latitude: 16.0544, longitude: 108.2022, latitudeDelta: 0.04, longitudeDelta: 0.04 };
-  const bounds = useMemo(() => lineBounds(props.children), [props.children]);
-  const camera = bounds
-    ? { bounds, padding: { top: 48, right: 48, bottom: 48, left: 48 }, duration: 400 }
-    : { center: lngLat(r), zoom: zoomFor(r.longitudeDelta), duration: props.region ? 300 : 0 };
+  const auto = props.fitKey === undefined ? lineBounds(props.children) : null;
+  // Camera chỉ đổi khi thứ cần nhìn thật sự đổi. Dựng lại mỗi lần render thì bản đồ tự giật về
+  // chỗ cũ trong lúc người dùng đang kéo xem.
+  const cameraKey = props.fitKey ?? (auto ? auto.join() : `${r.latitude},${r.longitude}`);
+  const camera = useMemo(() => {
+    const fit = props.fitTo ? boundsOf(props.fitTo) : null;
+    if (fit) return { bounds: fit, padding: FIT_PAD, duration: 500 };
+    if (auto) return { bounds: auto, padding: { top: 48, right: 48, bottom: 48, left: 48 }, duration: 400 };
+    return { center: lngLat(r), zoom: zoomFor(r.longitudeDelta), duration: props.region ? 300 : 0 };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cameraKey]);
   const interactive = props.scrollEnabled !== false;
   return (
     <View style={[{ backgroundColor: color.map, overflow: "hidden" }, props.style]} pointerEvents={props.pointerEvents}>
@@ -108,6 +125,22 @@ export default function MapView(props: MapProps) {
       </ML.Map>
     </View>
   );
+}
+
+/** Bản đồ gốc trong Expo Go: canh khung bằng lệnh fitToCoordinates. */
+function ExpoGoMap({ fitTo, fitKey, ...props }: MapProps) {
+  const Original = ORIGINAL.default;
+  const ref = useRef<Any>(null);
+  const fit = (animated: boolean) => {
+    if (fitTo && fitTo.length > 1) ref.current?.fitToCoordinates(fitTo, { edgePadding: FIT_PAD, animated });
+  };
+  useEffect(() => {
+    if (fitKey === undefined) return;
+    const t = setTimeout(() => fit(true), 200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitKey]);
+  return <Original ref={ref} userInterfaceStyle={scheme()} {...props} onMapReady={() => { fit(false); props.onMapReady?.(); }} />;
 }
 
 interface MarkerProps { coordinate: LatLng; title?: string; description?: string; pinColor?: string; children?: ReactNode }

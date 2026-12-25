@@ -300,3 +300,18 @@ dl.facts dd { margin: 0; }
 aside nav a .count.count-sos { background: var(--red); color: #fff; }
 .handover-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0 14px; }
 .handover-photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); background: #eef1f5; }
+
+/* --- Chuyến đi -------------------------------------------------------------------------- */
+.nowrap { white-space: nowrap; }
+input.search { width: 300px; }
+.route-cell { min-width: 220px; max-width: 360px; }
+.route-cell span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.route-cell span:first-child { color: var(--muted); font-size: 13px; }
+.trip-panel { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(320px, 1fr); gap: 24px; align-items: start; }
+.trip-panel dl.facts { grid-template-columns: 110px 1fr; }
+.map-route { height: 320px; }
+.trip-act { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+@media (max-width: 1000px) { .trip-panel { grid-template-columns: 1fr; } }
+/* Hàng đợi hỗ trợ: mã phiếu và nút giữ một dòng, phần co giãn là tên vấn đề. */
+.desk td:first-child { white-space: nowrap; font-size: 12px; }
+.desk .table-wrap td, .desk .table-wrap th { padding-left: 8px; padding-right: 8px; }

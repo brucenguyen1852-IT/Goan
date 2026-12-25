@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -48,16 +48,20 @@ async def pending_offers(
     from app.config import settings
     from app.core.constants import TripStatus
     from app.domains.trips.models import Trip
-    from app.redis_client import TRIP_OFFER_KEY
+    from app.redis_client import TRIP_DECLINED_KEY, TRIP_OFFER_KEY
 
     trips = (
         (await db.execute(select(Trip).where(Trip.status == TripStatus.MATCHING))).scalars().all()
     )
     out: list[PendingOffer] = []
     for t in trips:
-        if await cast(
+        invited = await cast(
             Awaitable[bool], redis.sismember(TRIP_OFFER_KEY.format(trip_id=t.id), str(driver.id))
-        ):
+        )
+        declined = await cast(
+            Awaitable[bool], redis.sismember(TRIP_DECLINED_KEY.format(trip_id=t.id), str(driver.id))
+        )
+        if invited and not declined:
             out.append(
                 PendingOffer(
                     trip_id=t.id,
@@ -97,6 +101,16 @@ async def accept_trip(
         raise NotFoundError("Không tìm thấy chuyến")
     trip = await matching_service.accept_offer(db, redis, trip, driver.id)
     return TripOut.model_validate(trip)
+
+
+@router.post("/trips/{trip_id}/decline", status_code=status.HTTP_204_NO_CONTENT)
+async def decline_trip(
+    trip_id: uuid.UUID,
+    driver: User = Depends(get_current_driver),
+    redis: Redis = Depends(get_redis),
+) -> None:
+    """Tài xế bấm bỏ qua: không mời lại chuyến này, và mời người kế tiếp sớm hơn."""
+    await matching_service.decline_offer(redis, trip_id, driver.id)
 
 
 @router.get("/heatmap", response_model=list[HeatmapZone])

@@ -11,8 +11,10 @@ ALLOWED_TRANSITIONS: dict[TripStatus, frozenset[TripStatus]] = {
     TripStatus.MATCHING: frozenset(
         {TripStatus.MATCHED, TripStatus.NO_DRIVER_FOUND, TripStatus.CANCELLED_BY_RIDER}
     ),
+    # -> MATCHING: tài xế nhận rồi huỷ trước khi tới nơi, hệ thống tìm người khác cho khách.
     TripStatus.MATCHED: frozenset(
         {
+            TripStatus.MATCHING,
             TripStatus.DRIVER_ARRIVING,
             TripStatus.CANCELLED_BY_RIDER,
             TripStatus.CANCELLED_BY_DRIVER,
@@ -20,6 +22,7 @@ ALLOWED_TRANSITIONS: dict[TripStatus, frozenset[TripStatus]] = {
     ),
     TripStatus.DRIVER_ARRIVING: frozenset(
         {
+            TripStatus.MATCHING,
             TripStatus.QR_VERIFIED,
             TripStatus.CANCELLED_BY_RIDER,
             TripStatus.CANCELLED_BY_DRIVER,

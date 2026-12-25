@@ -84,6 +84,11 @@ jobs:
         env:
           DATABASE_URL: postgresql+asyncpg://goan:goan@localhost:5432/goan
         run: alembic check
+      - name: Tranh chấp đồng thời (tiền, ghép chuyến) trên Postgres thật
+        env:
+          TEST_POSTGRES_URL: postgresql+asyncpg://goan:goan@localhost:5432/goan
+          JWT_SECRET: ci-only-secret-0123456789abcdef0123456789abcdef
+        run: pytest -q tests/postgres
 
   api-contract:
     name: OpenAPI khớp api-client

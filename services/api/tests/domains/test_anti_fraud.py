@@ -171,6 +171,7 @@ async def test_quang_duong_di_don_khong_tinh_vao_cuoc_khach(db):
         started_at=t0 + timedelta(minutes=10),
         qr_verified=True,
     )
+    trip.matched_at = t0
     trip.qr_verified_at = t0 + timedelta(minutes=10)
     # Đi đón: 17 km. Chở khách: điểm đón -> điểm đến (~5 km).
     await trips_repo.add_gps_log(db, trip.id, FAR[0], FAR[1], t0)

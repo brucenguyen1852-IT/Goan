@@ -3,7 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Appear, DEMO, DEMO_START, LOGO, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, tr, scheme, Icon, type IconName, parseTs, BrandBanner, preciseFix, Backdrop, IlloCard, TAB_SPACE, elevation, promoHeadline } from "@goan/mobile";
+import { Appear, DEMO, DEMO_START, LOGO, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, tr, scheme, Icon, type IconName, parseTs, BrandBanner, preciseFix, Backdrop, IlloCard, TAB_SPACE, elevation, promoHeadline, reversePlace } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider, type Place } from "@/store";
 
@@ -95,12 +95,16 @@ export default function Home() {
       }).catch(() => null);
       if (!fix) return setDraft({ pickup: pickup ?? fallback() });
       const [addr] = await Location.reverseGeocodeAsync({ latitude: fix.lat, longitude: fix.lng }).catch(() => []);
+      const line = addr ? [addr.streetNumber, addr.street, addr.district].filter(Boolean).join(" ") || addr.name : null;
+      // Máy không dịch được toạ độ ra địa chỉ (hay gặp trên Android) thì hỏi OpenStreetMap: tài xế
+      // cần tên đường, không phải dòng "Vị trí của bạn".
+      const osm = line ? null : await reversePlace(fix.lat, fix.lng).catch(() => null);
       const cur = useRider.getState().pickup;
       if (cur && cur.name !== tr("Vị trí hiện tại")) return; // khách đã tự chọn điểm đón khác
       setDraft({
         pickup: {
           lat: fix.lat, lng: fix.lng, name: tr("Vị trí hiện tại"),
-          address: addr ? [addr.streetNumber, addr.street, addr.district].filter(Boolean).join(" ") || addr.name || tr("Vị trí của bạn") : tr("Vị trí của bạn"),
+          address: line || (osm ? [osm.name, osm.address].filter(Boolean).join(", ") : "") || tr("Vị trí của bạn"),
         },
       });
     })();
@@ -186,7 +190,7 @@ export default function Home() {
           <Appear>
             <Pressable accessibilityRole="button" onPress={() => router.push(`/trip/${unrated.id}`)} style={{ backgroundColor: color.paper, borderRadius: 20, padding: 16, ...elevation(), flexDirection: "row", alignItems: "center", gap: 12 }}>
               <Icon name="star" size={18} color="#E9A23B" />
-              <Text style={{ flex: 1, ...type.bodyStrong }}>{tr("Chuyến vừa rồi thế nào? Đánh giá tài xế")}</Text>
+              <Text style={{ flex: 1, ...type.bodyStrong }}>{tr("Đánh giá chuyến vừa rồi")}</Text>
               <Icon name="chevron-right" size={18} color={color.muted} />
             </Pressable>
           </Appear>

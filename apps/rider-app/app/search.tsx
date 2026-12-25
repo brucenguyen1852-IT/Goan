@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
-import { CITY_CENTER, DEMO, DEMO_START, Empty, Field, H1, Note, Row, Screen, formatKm, haversineKm, searchPlaces, type, tr, Icon } from "@goan/mobile";
+import { Text } from "react-native";
+import { CITY_CENTER, DEMO, DEMO_START, Empty, Field, H1, Note, Row, Screen, Section, formatKm, haversineKm, searchPlaces, type, tr, Icon } from "@goan/mobile";
 import { useRider, type Place } from "@/store";
 
 /** Tìm địa chỉ thật (OpenStreetMap). `?k=pickup` đổi điểm đón, `?k=home|work` lưu địa chỉ Nhà/Công ty, mặc định chọn điểm đến. */
@@ -60,13 +60,13 @@ export default function Search() {
       <H1>{saving === "home" ? tr("Địa chỉ nhà") : saving === "work" ? tr("Địa chỉ công ty") : saving === "other" ? tr("Thêm địa chỉ quen") : forPickup ? tr("Đón ở đâu?") : tr("Về đâu?")}</H1>
       <Field label={tr("Tìm địa chỉ")} placeholder={tr("Số nhà, tên đường, quán, toà nhà")} value={q} onChangeText={setQ} autoFocus returnKeyType="search" />
       {error ? <Note tone="danger">{error}</Note> : null}
-      <View>
+      <Section>
         {list.map((p, i) => (
           <Row key={`${p.lat},${p.lng},${i}`} title={p.name} subtitle={p.address} icon={<Icon name="map-pin" size={20} />}
             right={!forPickup && !saving ? <Text style={type.caption}>{formatKm(haversineKm(origin, p))}</Text> : null} onPress={() => pick(p)} last={i === list.length - 1} />
         ))}
         {!list.length ? <Empty title={busy ? tr("Đang tìm…") : q.trim().length >= 3 ? tr("Không tìm thấy. Thử thêm tên quận hoặc thành phố.") : tr("Gõ ít nhất 3 ký tự, ví dụ: Landmark 81, Bùi Viện, 45 Lê Lợi.")} /> : null}
-      </View>
+      </Section>
     </Screen>
   );
 }

@@ -109,14 +109,14 @@ beforeEach(() => {
 });
 
 describe("Hàng đợi CSKH (P2-16)", () => {
-  it("ticket quá hạn phản hồi đầu hiện rõ là quá hạn", async () => {
+  it("phiếu quá hạn phản hồi đầu hiện rõ là quá hạn", async () => {
     // Hàng đợi im lặng cho một ticket quá hạn là đúng thứ khiến cam kết SLA thành giấy tờ.
     mockApi();
     renderPage(<SupportPage />);
 
     expect(await screen.findByText("GA-260904-0001")).toBeInTheDocument();
     expect(screen.getByText(/quá hạn 5 phút/)).toBeInTheDocument();
-    expect(screen.getByText(/đã tự leo thang lên trưởng nhóm/)).toBeInTheDocument();
+    expect(screen.getByText(/đã báo trưởng nhóm/)).toBeInTheDocument();
   });
 
   it("mở một ticket thì thấy luôn nội dung hội thoại, không phải sang màn hình khác", async () => {

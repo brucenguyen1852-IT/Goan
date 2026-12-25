@@ -40,7 +40,7 @@ TRIP_CREATE_RULE: tuple[str, int, int] = ("/api/v1/trips", 20, 60)
 _AUDIENCE_SEGMENTS = ("public", "rider", "driver", "ops")
 
 
-def _canonical_path(path: str) -> str:
+def canonical_path(path: str) -> str:
     """`/api/v1/public/auth/verify-otp` -> `/api/v1/auth/verify-otp`.
 
     API theo đối tượng (rider/driver/ops/public) là bản sao của API cũ. Không quy về một dạng
@@ -57,7 +57,7 @@ def _canonical_path(path: str) -> str:
 
 
 def _resolve_rule(path: str, method: str = "GET") -> tuple[str, int, int]:
-    path = _canonical_path(path).rstrip("/")
+    path = canonical_path(path).rstrip("/")
     if method == "POST" and path == TRIP_CREATE_RULE[0]:
         return TRIP_CREATE_RULE
     for prefix, limit, window in STRICT_RULES:

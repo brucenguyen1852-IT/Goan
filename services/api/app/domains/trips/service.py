@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -32,6 +33,7 @@ from app.core.timeutil import ensure_utc
 from app.domains.escrow import service as escrow_service
 from app.domains.fraud import guards as fraud_guards
 from app.domains.fraud import service as fraud_service
+from app.domains.iam.models import StaffUser
 from app.domains.notifications import service as notifications
 from app.domains.partners import service as partners_service
 from app.domains.partners.invoice import get_invoice_service
@@ -41,7 +43,7 @@ from app.domains.pricing.schemas import FareBreakdown
 from app.domains.trips import events as trip_events
 from app.domains.trips import repository as trips_repo
 from app.domains.trips.models import Trip, TripRating
-from app.domains.trips.schemas import TripCreate
+from app.domains.trips.schemas import TripContactOut, TripCreate
 from app.domains.trips.state_machine import assert_transition
 from app.domains.users.models import DriverProfile, User
 from app.integrations.maps import get_maps_provider
@@ -132,7 +134,7 @@ async def _notify_status(trip: Trip, db: AsyncSession | None = None) -> None:
         who, title, body = text
         target = trip.rider_id if who == "rider" else trip.driver_id
         if target:
-            await notifications.send_push(
+            await notifications.push_soon(
                 db,
                 target,
                 title=title,
@@ -175,9 +177,8 @@ async def _latest_driver_position(
     db: AsyncSession, trip: Trip, profile: DriverProfile | None
 ) -> tuple[float, float] | None:
     """Vị trí tài xế máy chủ đang tin: GPS ping mới nhất của chuyến, rồi tới vị trí hồ sơ."""
-    points = await trips_repo.list_gps_logs(db, trip.id)
-    if points:
-        last = points[-1]
+    last = await trips_repo.last_gps_log(db, trip.id, since=trip.matched_at)
+    if last is not None:
         age = datetime.now(timezone.utc) - ensure_utc(last.recorded_at)
         if age <= timedelta(seconds=settings.DRIVER_POSITION_MAX_AGE_SECONDS):
             return last.lat, last.lng
@@ -199,7 +200,8 @@ async def create_trip(
             return existing, await _rebuild_estimate(db, existing)
 
     # Mỗi khách một chuyến đang mở: chặn đặt hàng loạt để giữ nhiều mã khuyến mãi một lúc,
-    # và chặn spam gọi tài xế.
+    # và chặn spam gọi tài xế. Khoá dòng khách để hai lệnh đặt cùng lúc không cùng lọt qua phép đếm.
+    await db.execute(select(User.id).where(User.id == rider.id).with_for_update())
     now = datetime.now(timezone.utc)
     lead = timedelta(minutes=settings.SCHEDULE_DISPATCH_LEAD_MINUTES)
     scheduled_at = ensure_utc(payload.scheduled_at) if payload.scheduled_at else None
@@ -432,6 +434,7 @@ async def verify_passenger_pin(
 
     Mã 4 số đoán được nếu thử mãi, nên khoá sau vài lần sai và đưa vào hàng chờ kiểm soát.
     """
+    await trips_repo.lock_trip(db, trip)
     if trip.driver_id != driver.id:
         raise PermissionDeniedError("Chuyến không thuộc về tài xế này")
     if not trip.passenger_pin:
@@ -482,6 +485,7 @@ async def verify_qr(
     quen ở xa quét là có "chuyến" mà không ai lái. Vì vậy máy chủ đòi thêm: tài xế đang ở gần
     điểm đón, và nếu app khách gửi vị trí thì khách phải ở cạnh tài xế.
     """
+    await trips_repo.lock_trip(db, trip)
     if trip.rider_id != rider.id:
         raise PermissionDeniedError("Chỉ khách của chuyến mới được quét QR")
     if trip.driver_id is None:
@@ -529,9 +533,8 @@ async def record_gps_ping(
     if when > now + timedelta(seconds=30) or when < floor:
         when = now
 
-    points = await trips_repo.list_gps_logs(db, trip.id)
-    if points:
-        last = points[-1]
+    last = await trips_repo.last_gps_log(db, trip.id, since=trip.matched_at)
+    if last is not None:
         meters, speed = fraud_guards.implied_speed_kmh(
             last.lat, last.lng, ensure_utc(last.recorded_at), lat, lng, when
         )
@@ -577,6 +580,7 @@ async def complete_trip(
     idempotency_key: str | None = None,
 ) -> CompleteResult:
     """Chốt chuyến theo đúng thứ tự SPEC 5.2, toàn bộ trong một transaction."""
+    await trips_repo.lock_trip(db, trip)
     if trip.driver_id != driver.id:
         raise PermissionDeniedError("Chuyến không thuộc về tài xế này")
 
@@ -609,7 +613,9 @@ async def complete_trip(
         if await safety_repo.get_handover(db, trip.id, "dropoff") is None:
             raise ConflictError("Cần lập biên bản trả xe (chụp ảnh xe) trước khi kết thúc chuyến")
 
-    all_points = await trips_repo.list_gps_logs(db, trip.id)
+    # Từ lúc tài xế này nhận: chuyến từng có tài xế khác nhận rồi huỷ thì GPS của người trước
+    # không được tính cho người sau.
+    all_points = _since(await trips_repo.list_gps_logs(db, trip.id), trip.matched_at)
     ride_points = _since(all_points, trip.qr_verified_at)
 
     # Vị trí lúc bấm kết thúc: app gửi lên, và điểm GPS cuối máy chủ đã ghi. Cả hai (nếu có)
@@ -779,12 +785,23 @@ async def complete_trip(
             await get_invoice_service().issue_vat_invoice(trip.id)
 
     # (6) Emit WS event cho cả rider và driver.
-    await notifications.notify_users(
-        [trip.rider_id, driver.id],
+    await notifications.notify_user(
+        trip.rider_id, ServerEvent.TRIP_COMPLETED, trip_id=str(trip.id), final_fare=str(rider_pays)
+    )
+    await notifications.notify_user(
+        driver.id,
         ServerEvent.TRIP_COMPLETED,
         trip_id=str(trip.id),
         final_fare=str(fare.final_fare),
         driver_payout=str(actual_payout),
+    )
+    amount = f"{int(rider_pays):,}".replace(",", ".")
+    await notifications.push_soon(
+        db,
+        trip.rider_id,
+        title="Xe đã về tới nơi",
+        body=f"Tổng tiền {amount}đ. Kiểm tra xe và đánh giá tài xế trong app.",
+        data={"type": "trip_status", "trip_id": str(trip.id)},
     )
     log_event(
         logger,
@@ -819,10 +836,44 @@ async def _rebuild_final_fare(db: AsyncSession, trip: Trip) -> FareBreakdown:
 # --- Huỷ chuyến -----------------------------------------------------------
 
 
+def can_rematch_after_driver_cancel(trip: Trip, user: User) -> bool:
+    """Tài xế của chuyến huỷ khi CHƯA báo tới nơi -> tìm người khác thay vì huỷ chuyến của khách."""
+    return (
+        settings.REMATCH_ON_DRIVER_CANCEL
+        and trip.driver_id == user.id
+        and trip.status in {TripStatus.MATCHED, TripStatus.DRIVER_ARRIVING}
+        and trip.driver_arrived_at is None
+    )
+
+
+async def contact_card(db: AsyncSession, trip: Trip, viewer: User) -> TripContactOut:
+    """Tên và số gọi của người bên kia. Hết chuyến thì ẩn số: không ai muốn khách cũ gọi lúc 2h sáng."""
+    active = trip.status in ACTIVE_TRIP_STATUSES
+    if viewer.id == trip.driver_id:
+        rider = await db.get(User, trip.rider_id)
+        name = trip.passenger_name or (rider.full_name if rider else None)
+        phone = trip.passenger_phone or (rider.phone if rider else None)
+        return TripContactOut(name=name, phone=phone if active else None)
+    if trip.driver_id is None:
+        return TripContactOut(name=None, phone=None)
+    driver = await db.get(User, trip.driver_id)
+    profile = await _get_driver_profile(db, trip.driver_id)
+    rated = await trips_repo.count_ratings(db, trip.driver_id)
+    return TripContactOut(
+        name=driver.full_name if driver else None,
+        phone=driver.phone if driver and active else None,
+        # Chưa ai đánh giá thì đừng khoe 5,0 sao — đó là giá trị khởi tạo, không phải lời khen.
+        rating_avg=profile.rating_avg if rated else None,
+        rating_count=rated,
+        total_trips=profile.total_trips,
+        years_experience=profile.license_years_experience,
+    )
+
+
 async def cancel_trip(
     db: AsyncSession,
     trip: Trip,
-    user: User,
+    user: User | StaffUser,
     reason: str | None,
     *,
     on_behalf_of_ops: bool = False,
@@ -832,6 +883,7 @@ async def cancel_trip(
     `on_behalf_of_ops`: CSKH huỷ hộ khi khách gọi tổng đài hoặc tài xế mất liên lạc. Bắt
     buộc có lý do và ghi rõ người thao tác vào dòng thời gian của chuyến.
     """
+    await trips_repo.lock_trip(db, trip)
     if on_behalf_of_ops:
         if not reason:
             raise AppError("Huỷ hộ bắt buộc phải ghi lý do")
@@ -883,7 +935,7 @@ async def cancel_trip(
     )
     trip.cancellation_reason = reason
     if target is TripStatus.CANCELLED_BY_DRIVER and not on_behalf_of_ops:
-        await _watch_driver_cancellation(db, trip, previous_status)
+        await watch_driver_cancellation(db, trip, previous_status)
     from app.domains.promotions import service as promotions_service
 
     await promotions_service.release(db, trip)
@@ -932,7 +984,7 @@ async def _driver_made_real_progress(db: AsyncSession, trip: Trip) -> bool:
     return now_gap_km <= start_km * Decimal("0.5")
 
 
-async def _watch_driver_cancellation(db: AsyncSession, trip: Trip, previous: TripStatus) -> None:
+async def watch_driver_cancellation(db: AsyncSession, trip: Trip, previous: TripStatus) -> None:
     """Tài xế huỷ: huỷ GIỮA chuyến là dấu hiệu nhận tiền mặt ngoài app; huỷ hàng loạt là lựa cuốc."""
     if trip.driver_id is None:
         return
@@ -976,6 +1028,7 @@ async def mark_driver_arrived(
     (một mốc thời gian), không phải trạng thái mới trong state machine — chuyến vẫn ở
     `driver_arriving` cho tới khi khách quét QR.
     """
+    await trips_repo.lock_trip(db, trip)
     if trip.driver_id != driver.id:
         raise PermissionDeniedError("Chuyến không thuộc về tài xế này")
     if trip.status is not TripStatus.DRIVER_ARRIVING:
@@ -1009,6 +1062,13 @@ async def mark_driver_arrived(
         status=trip.status.value,
         driver_arrived=True,
     )
+    await notifications.push_soon(
+        db,
+        trip.rider_id,
+        title="Tài xế đã tới điểm đón",
+        body=f"Miễn phí chờ {settings.WAIT_FREE_MINUTES} phút đầu. Mở app để quét mã bắt đầu chuyến.",
+        data={"type": "trip_status", "trip_id": str(trip.id)},
+    )
     log_event(
         logger,
         "trip_driver_arrived",
@@ -1025,6 +1085,7 @@ async def rate_trip(
     db: AsyncSession, trip: Trip, rider: User, stars: int, comment: str | None
 ) -> tuple[TripRating, DriverProfile]:
     """Khách đánh giá tài xế — bước cuối của vòng đời chuyến (deck mục 3.3: `rated`)."""
+    await trips_repo.lock_trip(db, trip)
     if trip.rider_id != rider.id:
         raise PermissionDeniedError("Chỉ khách của chuyến mới được đánh giá")
     if trip.status is not TripStatus.COMPLETED:
@@ -1116,8 +1177,6 @@ async def dispatch_due_scheduled(db: AsyncSession, redis) -> int:
     Chưa có tài xế quanh đó mà vẫn còn trước giờ hẹn thì chờ phút sau tìm lại, không báo
     "không tìm được" sớm cho khách.
     """
-    from sqlalchemy import select
-
     from app.domains.matching import service as matching_service
 
     now = datetime.now(timezone.utc)

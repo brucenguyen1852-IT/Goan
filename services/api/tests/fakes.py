@@ -64,6 +64,7 @@ class FakeRedis:
         self.geo: dict[str, dict[str, tuple[float, float]]] = {}
         self.sets: dict[str, set[str]] = {}
         self.lists: dict[str, list[str]] = {}
+        self.hashes: dict[str, dict[str, str]] = {}
         self.fail = False  # bật để mô phỏng Redis chết
 
     def _check(self) -> None:
@@ -163,6 +164,23 @@ class FakeRedis:
         before = len(current)
         current.update(str(m) for m in members)
         return len(current) - before
+
+    async def smembers(self, key: str) -> set[str]:
+        self._check()
+        return set(self.sets.get(key, set()))
+
+    async def hset(self, key: str, field: str, value: str) -> int:
+        self._check()
+        self.hashes.setdefault(key, {})[field] = str(value)
+        return 1
+
+    async def hget(self, key: str, field: str) -> str | None:
+        self._check()
+        return self.hashes.get(key, {}).get(field)
+
+    async def zrem(self, key: str, *members: str) -> int:
+        self._check()
+        return sum(1 for m in members if self.geo.get(key, {}).pop(m, None) is not None)
 
     async def sismember(self, key: str, member: str) -> bool:
         self._check()

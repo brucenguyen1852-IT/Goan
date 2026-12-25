@@ -67,8 +67,13 @@
 | PRD-TRIP-06 | Huỷ muộn thì tính phí huỷ | Thanh toán §6 | `test_trips_flow.py` | ✅ |
 | PRD-MATCH-01 | Nới bán kính 5 → 8 → 12 km | Kiến trúc §3.3 | `test_matching.py` QA-MATCH-01…04 | ✅ |
 | PRD-MATCH-02 | Hai tài xế cùng nhận: ai trước thắng (khoá phân tán) | Kiến trúc §3.3 | `test_matching.py` QA-MATCH-06…07 | ✅ |
-| PRD-MATCH-03 | Quá 90 giây không ai nhận → `no_driver_found` | Kiến trúc §3.3 | `test_matching.py` QA-MATCH-08…09 | ✅ |
+| PRD-MATCH-03 | Hết giờ tìm (180 giây) không ai nhận → `no_driver_found` | Kiến trúc §3.3 | `test_matching.py` QA-MATCH-08…09, `test_matching_waves.py` QA-MATCH-23 | ✅ |
 | PRD-MATCH-04 | Chỉ ghép tài xế đang rảnh, chưa quá ngưỡng cảnh cáo, tài khoản còn hoạt động | Kiến trúc §3.2 | `test_matching.py` QA-MATCH-05 | ✅ |
+| PRD-MATCH-05 | Mời theo từng đợt 20 giây, bấm bỏ qua thì mời ngay người kế tiếp | Rà soát 25/12/2026 | `test_matching_waves.py` QA-MATCH-20…24, 30 | ✅ |
+| PRD-MATCH-06 | Tài xế nhả chuyến trước khi tới nơi → tự tìm người khác, vẫn đếm là một lần huỷ | Rà soát 25/12/2026 | `test_matching_waves.py` QA-MATCH-25…28 | ✅ |
+| PRD-MATCH-07 | App tài xế im lặng quá 30 phút → tự tắt nhận chuyến | Rà soát 25/12/2026 | `test_matching_waves.py` QA-MATCH-29 | ✅ |
+| PRD-MONEY-RACE | Thao tác đồng thời không nhân đôi tiền, không ghép trùng | Rà soát 25/12/2026 | `tests/postgres/test_tranh_chap.py` QA-RACE-01…05 (Postgres thật) | ✅ |
+| PRD-SEC-23 | Token không vào log, số điện thoại ẩn sau chuyến, ảnh kiểm theo nội dung, khử trùng đặt chuyến | Rà soát 25/12/2026 | `test_hardening.py` QA-HARD-01…07 | ✅ |
 | PRD-TRIP-07 | **`trip_events` — dấu vết đầy đủ vòng đời chuyến** | Kiến trúc §4 (bảng trip_events) | `test_trip_lifecycle.py` QA-LIFE-01…03, 22 | ✅ |
 | PRD-TRIP-08 | Mốc **tài xế đã tới điểm đón**, tách khỏi lúc nhận chuyến | Kiến trúc §3.3 | `test_trip_lifecycle.py` QA-LIFE-04…07 | ✅ |
 | PRD-TRIP-09 | **Đánh giá sau chuyến → trạng thái `rated`** | Kiến trúc §3.3 (state machine) | `test_trip_lifecycle.py` QA-LIFE-08…13 | ✅ |

@@ -4,7 +4,7 @@ import logging
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import PartnerType
@@ -89,6 +89,11 @@ async def record_marketing_subsidy(
     db.add(subsidy)
     await db.flush()
     return subsidy
+
+
+async def void_marketing_subsidy(db: AsyncSession, trip_id: uuid.UUID) -> None:
+    """Tài xế nhả chuyến trước khi tới nơi: khoản trợ cấp ghi lúc nhận không còn ai hưởng."""
+    await db.execute(delete(MarketingSubsidy).where(MarketingSubsidy.trip_id == trip_id))
 
 
 async def list_satellite_zones(db: AsyncSession) -> list[SatelliteZone]:

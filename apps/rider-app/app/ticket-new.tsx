@@ -1,7 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { Button, Field, H1, Note, Screen, color, font, type Ticket, type TicketCategory, tr, lz } from "@goan/mobile";
+import { Button, ChoiceList, Field, H1, Note, Screen, type Ticket, type TicketCategory, tr, lz } from "@goan/mobile";
 import { api } from "@/api";
 
 const CATS: { label: string; category: TicketCategory }[] = lz(() => ([
@@ -43,15 +42,9 @@ export default function TicketNew() {
     <Screen back footer={<Button title={chat ? tr("Bắt đầu trò chuyện") : tr("Gửi khiếu nại")} loading={busy} onPress={submit} />}>
       <H1>{chat ? tr("Nhắn CSKH") : tr("Gửi khiếu nại")}</H1>
       {!chat ? (
-        <View accessibilityRole="radiogroup" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {CATS.map((c, i) => (
-            <Pressable key={c.label} accessibilityRole="radio" accessibilityState={{ checked: pick === i }} onPress={() => setPick(i)} style={{ minHeight: 40, paddingHorizontal: 16, borderRadius: 20, justifyContent: "center", backgroundColor: pick === i ? color.ink : color.field }}>
-              <Text style={{ fontFamily: font.semibold, fontSize: 15, color: pick === i ? color.paper : color.ink }}>{c.label}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <ChoiceList items={CATS.map((c) => c.label)} value={pick} onChange={setPick} />
       ) : null}
-      <Field label={chat ? tr("Bạn cần hỗ trợ gì?") : tr("Chuyện gì đã xảy ra?")} value={body} onChangeText={setBody} multiline style={{ minHeight: 120, textAlignVertical: "top", paddingTop: 14, borderRadius: 8, backgroundColor: color.field, paddingHorizontal: 16, fontSize: 17 }} />
+      <Field label={chat ? tr("Bạn cần hỗ trợ gì?") : tr("Chuyện gì đã xảy ra?")} value={body} onChangeText={setBody} multiline style={{ minHeight: 120, textAlignVertical: "top", paddingTop: 14 }} />
       {trip ? <Note>{tr("Yêu cầu được gắn với chuyến này để CSKH xem lộ trình GPS và tin nhắn.")}</Note> : null}
       {error ? <Note tone="danger">{error}</Note> : null}
     </Screen>

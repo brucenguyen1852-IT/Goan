@@ -20,6 +20,17 @@ async def get_driver_profile_by_user(db: AsyncSession, user_id: uuid.UUID) -> Dr
     return (await db.execute(stmt)).scalar_one_or_none()
 
 
+async def lock_driver_profile(db: AsyncSession, user_id: uuid.UUID) -> DriverProfile | None:
+    """Khoá dòng hồ sơ tài xế rồi đọc lại — dùng trước khi đổi "đang rảnh" thành "đang có chuyến"."""
+    stmt = (
+        select(DriverProfile)
+        .where(DriverProfile.user_id == user_id)
+        .with_for_update(of=DriverProfile)
+        .execution_options(populate_existing=True)
+    )
+    return (await db.execute(stmt)).scalar_one_or_none()
+
+
 async def get_driver_profiles_by_user_ids(
     db: AsyncSession, user_ids: list[uuid.UUID]
 ) -> list[DriverProfile]:

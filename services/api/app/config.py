@@ -111,8 +111,16 @@ class Settings(BaseSettings):
     # --- Matching (SPEC 6) ---
     MATCHING_RADIUS_STEPS_KM: list[int] = [5, 8, 12]
     MATCHING_OFFER_FANOUT: int = 5  # số tài xế được broadcast đồng thời
-    MATCHING_TIMEOUT_SECONDS: int = 90
+    # Tìm theo từng đợt: mời nhóm gần nhất, sau MATCHING_OFFER_TTL_SECONDS chưa ai nhận (hoặc cả
+    # nhóm bấm bỏ qua) thì mời nhóm kế tiếp, tới hết MATCHING_TIMEOUT_SECONDS mới báo không có xe.
+    MATCHING_TIMEOUT_SECONDS: int = 180
     MATCHING_OFFER_TTL_SECONDS: int = 20
+    MATCHING_CANDIDATE_POOL: int = 100  # số tài xế gần nhất đem ra lọc ở mỗi bán kính
+    MATCHING_SWEEP_SECONDS: float = 3.0  # 0 = tắt vòng quét
+    # Tài xế nhận rồi huỷ trước khi tới nơi: tự tìm người khác, khách không phải đặt lại.
+    REMATCH_ON_DRIVER_CANCEL: bool = True
+    # Đang bật nhận chuyến mà app im lặng quá lâu (tắt máy, mất mạng) thì tự tắt giúp.
+    DRIVER_IDLE_OFFLINE_MINUTES: int = 30
     NEW_ZONE_SUBSIDY_AMOUNT: Decimal = Decimal(
         "20000"
     )  # trợ cấp vùng mới, lấy từ ngân sách marketing
@@ -238,6 +246,8 @@ class Settings(BaseSettings):
     # GPS: tốc độ suy ra giữa hai điểm vượt ngưỡng này là "dịch chuyển tức thời" (fake GPS).
     GPS_MAX_SPEED_KMH: float = 150.0
     GPS_JUMP_MIN_M: int = 300  # nhảy ngắn hơn coi là nhiễu GPS, không xét tốc độ
+    # Xe đứng yên GPS vẫn rung vài mét mỗi lần đo. Cộng hết lại thì dừng đèn đỏ cũng ra km tính tiền.
+    GPS_NOISE_M: int = 12
     GPS_SPOOF_FLAGS_FOR_INCIDENT: int = 3  # số lần nhảy bất thường trước khi lập hồ sơ
     # Quét QR: tài xế phải đang ở gần điểm đón (chặn gửi mã QR cho người ở xa để tạo chuyến ma).
     QR_REQUIRE_DRIVER_NEAR_PICKUP: bool = True

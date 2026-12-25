@@ -95,3 +95,18 @@ git pull && docker compose -f docker-compose.prod.yml up -d --build api worker b
 
 Migration chạy tự động khi `api` khởi động. Migration nào cũng phải `downgrade` được (quy ước
 trong CLAUDE.md), nên quay lui là đổi lại tag rồi dựng lại.
+
+## Khôi phục theo thời điểm (PITR)
+
+Dùng khi cần đưa dữ liệu về đúng trước lúc xảy ra sự cố (xoá nhầm, chạy nhầm lệnh).
+`backup/base/<mốc>/base.tar.gz` là bản nền hằng tuần, volume `wal_archive` là nhật ký thay đổi.
+
+1. Dừng dịch vụ ghi: `docker compose -f docker-compose.prod.yml stop api worker beat postgres`.
+2. Giải nén bản nền **cũ hơn** thời điểm cần về vào một thư mục dữ liệu MỚI (đừng đè `pgdata`).
+3. Tạo file rỗng `recovery.signal` trong đó và thêm vào `postgresql.auto.conf`:
+   `restore_command = 'cp /wal_archive/%f %p'`,
+   `recovery_target_time = '2026-12-25 21:30:00+07'`, `recovery_target_action = 'promote'`.
+4. Khởi động một Postgres tạm trên thư mục đó, kiểm tra số liệu, rồi mới đổi sang dùng.
+
+Các bản sao lưu vẫn nằm **cùng máy chủ** với dữ liệu. Máy chủ hỏng ổ là mất cả hai: cần chép
+`deploy/backup/` sang nơi khác (máy khác hoặc kho lưu trữ đám mây) mỗi ngày.

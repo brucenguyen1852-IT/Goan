@@ -4,6 +4,7 @@ Lỗi kênh thông báo KHÔNG được làm hỏng giao dịch nghiệp vụ đ
 nên mọi lỗi gửi đều được nuốt và ghi log.
 """
 
+import asyncio
 import logging
 import uuid
 from collections.abc import Sequence
@@ -81,6 +82,47 @@ async def active_tokens(db: AsyncSession, user_id: uuid.UUID) -> list[PushToken]
         .scalars()
         .all()
     )
+
+
+# Bật trong lifespan của API. Celery và test không có vòng lặp sống lâu nên gửi tại chỗ.
+_background_push = False
+_push_tasks: set[asyncio.Task] = set()
+
+
+def enable_background_push(on: bool) -> None:
+    global _background_push
+    _background_push = on
+
+
+async def push_soon(
+    db: AsyncSession,
+    user_id: uuid.UUID | str,
+    *,
+    title: str,
+    body: str,
+    data: dict[str, str] | None = None,
+) -> None:
+    """Push không bắt người bấm nút phải chờ.
+
+    Máy chủ push của Google/Expo có lúc trả lời mất vài giây. Gửi ngay trong request thì tài xế
+    bấm "Nhận chuyến" xong nhìn nút quay, dù chuyến đã là của họ từ lâu.
+    """
+    if not _background_push:
+        await send_push(db, user_id, title=title, body=body, data=data)
+        return
+
+    async def run() -> None:
+        from app.database import SessionFactory
+
+        try:
+            async with SessionFactory() as session:
+                await send_push(session, user_id, title=title, body=body, data=data)
+        except Exception:  # pragma: no cover - push hỏng không ảnh hưởng nghiệp vụ
+            logger.warning("background push failed user=%s", user_id, exc_info=True)
+
+    task = asyncio.create_task(run())
+    _push_tasks.add(task)
+    task.add_done_callback(_push_tasks.discard)
 
 
 async def send_push(

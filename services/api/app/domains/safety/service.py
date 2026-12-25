@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.core.constants import TripActorType, TripEventType, TripStatus, UserRole
 from app.core.exceptions import AppError, ConflictError, NotFoundError, PermissionDeniedError
+from app.core.images import require_image
 from app.core.logging import log_event
 from app.core.timeutil import ensure_utc
 from app.domains.notifications import service as notifications
@@ -97,6 +98,7 @@ async def save_photo(trip: Trip, driver: User, content_type: str, data: bytes) -
         raise AppError("Ảnh quá lớn, chụp lại với chất lượng thấp hơn")
     if len(data) < 1024:
         raise AppError("Ảnh trống hoặc hỏng, chụp lại")
+    ext = require_image(data)
     folder = PHOTO_ROOT / str(trip.id)
     folder.mkdir(parents=True, exist_ok=True)
     name = f"{uuid.uuid4().hex}.{ext}"

@@ -2,15 +2,19 @@ import * as Location from "expo-location";
 import { useKeepAwake } from "expo-keep-awake";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState, useRef } from "react";
-import { Linking, Modal, Pressable, Text, TextInput, View } from "react-native";
-import MapView, { Marker, Polyline } from "react-native-maps";
+import { Linking, Text, TextInput, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
-import { Button, DEMO, SIM, DRIVER_DEMO_START, fetchRoute, parsePolyline, resample, toCoords, type LL, H1, KV, MAP_PROVIDER, MAP_STYLE, sendRealtime, Note, P, color, font, formatKm, formatVnd, haversineKm, s, type, useRealtime, type CompleteTripResponse, type Conversation, type Trip, paidAmount, type Handover, WAIT_FREE_MINUTES, WAIT_FEE_PER_MINUTE, tr, lz, Icon, parseTs, billableWait } from "@goan/mobile";
+import {
+  BottomSheet, Button, DEMO, DRIVER_DEMO_START, H1, Icon, KV, Note, P, PayLine, PersonCard, QuickActions, ReasonSheet, RouteLines, SIM, Screen, SheetCard, TripMap, TripSheet, TripSteps,
+  WAIT_FEE_PER_MINUTE, WAIT_FREE_MINUTES, billableWait, color, fetchRoute, font, formatKm, formatVnd, haversineKm, lz, paidAmount, parsePolyline, parseTs, resample, s, sendRealtime, toCoords, tr, type, useRealtime,
+  type CompleteTripResponse, type Conversation, type Handover, type LL, type Trip, type TripContact,
+} from "@goan/mobile";
 import { api } from "@/api";
 import { startTripGps, stopTripGps } from "@/background";
 import { useShift } from "@/shift";
 
-const DRIVER_CANCEL = lz(() => ([tr("Khách không có mặt sau 10 phút"), tr("Khách say, không an toàn để chở"), tr("Xe của khách có vấn đề kỹ thuật"), tr("Lý do khác")]));
+const CANCEL_BEFORE = lz(() => ([tr("Tôi gặp sự cố, không tới được"), tr("Điểm đón quá xa"), tr("Không liên lạc được với khách"), tr("Lý do khác")]));
+const CANCEL_AT_PICKUP = lz(() => ([tr("Khách không có mặt sau 10 phút"), tr("Khách say, không an toàn để chở"), tr("Xe của khách có vấn đề kỹ thuật"), tr("Lý do khác")]));
 
 export default function DriverTrip() {
   useKeepAwake();
@@ -25,6 +29,7 @@ export default function DriverTrip() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
   const [handovers, setHandovers] = useState<Handover[]>([]);
+  const [rider, setRider] = useState<TripContact | null>(null);
   const [pinOpen, setPinOpen] = useState(false);
   const [pin, setPin] = useState("");
   const [now, setNow] = useState(Date.now());
@@ -51,6 +56,11 @@ export default function DriverTrip() {
     return () => clearInterval(t);
   }, [load]);
   useRealtime((m) => { if (m.trip_id === id) load(); });
+
+  const mine = trip?.driver_id;
+  useEffect(() => {
+    if (mine) api.get<TripContact>(`/trips/${id}/contact`).then(setRider).catch(() => undefined);
+  }, [mine, id]);
 
   const [sim, setSim] = useState<string | null>(null);
   const simming = useRef(false);
@@ -145,143 +155,121 @@ export default function DriverTrip() {
     Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}&travelmode=driving`);
   }
 
+  async function cancel() {
+    await run(async () => {
+      const t = await api.post<Trip>(`/trips/${trip!.id}/cancel`, { reason }, { idempotent: true });
+      setCancelOpen(false);
+      // Chưa tới nơi thì máy chủ chuyển chuyến cho tài xế khác: chuyến này không còn là của mình.
+      if (t.status === "matching") {
+        await stopTripGps().catch(() => undefined);
+        router.replace("/(tabs)");
+      }
+    });
+  }
+
   if (summary) {
     const f = summary.fare;
     const riderPays = paidAmount(summary.trip);
     return (
-      <View style={{ flex: 1, backgroundColor: color.paper, padding: 20, paddingTop: 72, gap: 16 }}>
-        <P muted>{tr("Thu của khách (tiền mặt hoặc chuyển khoản)")}</P>
-        <Text style={{ fontFamily: font.bold, fontSize: 44, letterSpacing: -1.2, color: color.ink }}>{formatVnd(riderPays)}</Text>
-        <P muted>{tr("Bạn giữ toàn bộ số tiền này. Phần của GoAn (")}{formatVnd(Math.max(0, riderPays - Number(summary.driver_actual_payout)))}{tr(") được ghi vào công nợ trên ví, nộp lại sau.")}</P>
-        <View>
-          <KV k={tr("Cước chuyến")} v={formatVnd(f.final_fare)} />
-          {Number(summary.trip.discount_amount ?? 0) > 0 ? <KV k={tr("Khuyến mãi GoAn chịu")} v={`−${formatVnd(summary.trip.discount_amount)}`} /> : null}
+      <Screen footer={<Button title={tr("Tiếp tục nhận chuyến")} onPress={() => router.replace("/(tabs)")} />}>
+        <H1>{tr("Đã hoàn thành chuyến")}</H1>
+        <PayLine label={tr("Thu của khách")} amount={riderPays} />
+        <SheetCard style={{ gap: 6 }}>
           <KV k={tr("Phần của bạn")} v={formatVnd(f.driver_payout)} />
-          {Number(f.pickup_surcharge) > 0 ? <KV k={tr("Trong đó phụ thu đón xa (100%)")} v={formatVnd(f.pickup_surcharge)} /> : null}
-          {Number(f.waiting_fee ?? 0) > 0 ? <KV k={tr("Trong đó phí chờ (100%)")} v={formatVnd(f.waiting_fee ?? 0)} /> : null}
-          <KV k={tr("Trích ký quỹ (15%)")} v={`−${formatVnd(summary.escrow_deducted)}`} />
-          <KV k={tr("Bạn thực nhận")} v={formatVnd(summary.driver_actual_payout)} total />
-        </View>
-        <P muted>{tr("Nền tảng giữ")} {formatVnd(f.platform_commission)}{tr(", đã gồm bảo hiểm chuyến")} {formatVnd(f.insurance_fee)} {tr("và các chi phí vận hành.")}</P>
-        {summary.route_deviation_detected ? <Note tone="warning">{tr("Quãng đường thực tế dài hơn 1,5 lần tuyến tối ưu. Chuyến được chuyển đối soát; bạn có thể giải trình trong mục Hỗ trợ.")}</Note> : null}
-        <View style={{ marginTop: "auto" }}><Button title={tr("Tiếp tục nhận chuyến")} onPress={() => router.replace("/(tabs)")} /></View>
-      </View>
+          {Number(f.pickup_surcharge) > 0 ? <KV k={tr("Gồm phụ thu đón xa")} v={formatVnd(f.pickup_surcharge)} /> : null}
+          {Number(f.waiting_fee ?? 0) > 0 ? <KV k={tr("Gồm phí chờ")} v={formatVnd(f.waiting_fee ?? 0)} /> : null}
+          <KV k={tr("Trích ký quỹ")} v={`−${formatVnd(summary.escrow_deducted)}`} />
+          <KV k={tr("Thực nhận")} v={formatVnd(summary.driver_actual_payout)} total />
+        </SheetCard>
+        <P muted>{tr("Bạn giữ toàn bộ tiền khách trả. Phần nộp lại GoAn {0} đã ghi vào ví.", formatVnd(Math.max(0, riderPays - Number(summary.driver_actual_payout))))}</P>
+        {summary.route_deviation_detected ? <Note tone="warning">{tr("Quãng đường dài hơn nhiều so với lộ trình gợi ý nên chuyến được chuyển kiểm tra. Bạn có thể giải trình trong mục Hỗ trợ.")}</Note> : null}
+      </Screen>
     );
   }
 
+  const riding = st === "in_progress" || st === "qr_verified";
+  const near = distM != null && distM <= 300;
+  const title = going ? tr("Tới đón khách")
+    : waiting ? (!pickupDone ? tr("Chụp ảnh xe trước khi lái") : forOther ? tr("Nhập mã của người đi") : tr("Đưa mã cho khách quét"))
+    : riding ? tr("Đưa khách về")
+    : st === "cancelled_by_rider" ? tr("Khách đã huỷ chuyến") : st === "cancelled_by_driver" ? tr("Bạn đã huỷ chuyến") : tr("Chuyến đã kết thúc");
+  const sub = waiting
+    ? (billableMin > 0 ? tr("Đã chờ {0} phút, phí chờ {1}", waitedMin, formatVnd(billableMin * WAIT_FEE_PER_MINUTE)) : tr("Đã chờ {0} phút. Miễn phí {1} phút đầu.", waitedMin, WAIT_FREE_MINUTES))
+    : (going || riding) && distM != null ? tr("Còn {0}", formatKm(distM / 1000)) : null;
+  const over = st.startsWith("cancelled") || st === "completed" || st === "rated";
+
+  const footer = going ? <Button title={tr("Đã đến điểm đón")} loading={busy} onPress={() => run(() => api.post(`/trips/${trip.id}/arrived`, here ?? {}))} />
+    : waiting && !pickupDone ? <Button title={tr("Chụp ảnh nhận xe")} onPress={() => router.push({ pathname: "/handover", params: { trip: trip.id, phase: "pickup" } })} />
+    : waiting && forOther ? <Button title={tr("Nhập mã 4 số")} onPress={() => { setPin(""); setPinOpen(true); }} />
+    : riding && !dropoffDone ? <Button title={tr("Chụp ảnh trả xe")} onPress={() => router.push({ pathname: "/handover", params: { trip: trip.id, phase: "dropoff" } })} />
+    : riding ? <Button title={tr("Kết thúc chuyến")} loading={busy} onPress={() => run(async () => {
+        const r = await api.post<CompleteTripResponse>(`/trips/${trip.id}/complete`, { ...(here ?? {}) }, { idempotent: true });
+        await stopTripGps();
+        setSummary(r);
+      })} />
+    : over ? <Button title={tr("Về ca làm")} onPress={() => router.replace("/(tabs)")} /> : null;
+
   return (
-    <View style={{ flex: 1, backgroundColor: color.paper }}>
-      <MapView provider={MAP_PROVIDER} customMapStyle={MAP_STYLE} style={{ height: waiting ? "28%" : "44%" }} initialRegion={{ latitude: pickup.lat, longitude: pickup.lng, latitudeDelta: 0.05, longitudeDelta: 0.05 }} showsUserLocation>
-        <Marker coordinate={{ latitude: pickup.lat, longitude: pickup.lng }} pinColor={color.ink} title={tr("Điểm đón")} />
-        {dropoff ? <Marker coordinate={{ latitude: dropoff.lat, longitude: dropoff.lng }} pinColor={color.green} title={tr("Điểm đến")} /> : null}
-        {here ? <Marker coordinate={{ latitude: here.lat, longitude: here.lng }} title={tr("Bạn")}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: color.ink, borderWidth: 3, borderColor: color.paper }} /></Marker> : null}
-        {going && approach ? <Polyline coordinates={toCoords(approach)} strokeColor={color.ink} strokeWidth={5} /> : null}
-        {!going && dropoff ? <Polyline coordinates={trip.route_polyline ? toCoords(parsePolyline(trip.route_polyline)) : [{ latitude: pickup.lat, longitude: pickup.lng }, { latitude: dropoff.lat, longitude: dropoff.lng }]} strokeColor={color.green} strokeWidth={5} /> : null}
-      </MapView>
-      <View style={{ flex: 1, marginTop: -16, borderTopLeftRadius: 16, borderTopRightRadius: 16, backgroundColor: color.paper, padding: 20, gap: 14 }}>
-        <H1>{going ? tr("Đến điểm đón") : waiting ? (!pickupDone ? tr("Lập biên bản nhận xe") : forOther ? tr("Nhập mã người đi") : tr("Chờ khách quét QR")) : st === "in_progress" ? tr("Đang chở khách về") : st.startsWith("cancelled") ? (st === "cancelled_by_rider" ? tr("Khách đã huỷ chuyến") : tr("Bạn đã huỷ chuyến")) : tr("Chuyến đã kết thúc")}</H1>
-        {waiting ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 10, backgroundColor: color.field }}>
-            <Icon name="clock" size={18} color={color.ink} />
-            <Text style={[type.body, { flex: 1 }]}>
-              {tr("Đã chờ")} {waitedMin} {tr("phút.")}{" "}
-              {billableMin > 0 ? tr("Phí chờ {0} (tính tới lúc bắt đầu).", formatVnd(billableMin * WAIT_FEE_PER_MINUTE)) : tr("Miễn phí {0} phút đầu, sau đó {1}/phút.", WAIT_FREE_MINUTES, formatVnd(WAIT_FEE_PER_MINUTE))}
-            </Text>
-          </View>
-        ) : null}
-        {(going || waiting) && forOther ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={type.caption}>{tr("Đặt hộ · người đi")}</Text>
-              <Text style={type.bodyStrong}>{trip.passenger_name ?? tr("Khách")} · {trip.passenger_phone}</Text>
-            </View>
-            <Pressable accessibilityRole="button" accessibilityLabel={tr("Gọi người đi")} onPress={() => Linking.openURL(`tel:${trip.passenger_phone}`)} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: color.field, alignItems: "center", justifyContent: "center" }}><Icon name="phone" size={20} /></Pressable>
-          </View>
-        ) : null}
-        {waiting && !pickupDone ? <P muted>{tr("Chụp bốn góc xe, đồng hồ km và mức xăng trước khi lái. Chưa có biên bản thì chuyến không bắt đầu được.")}</P> : null}
-        {waiting && pickupDone && forOther ? <P muted>{tr("Người đi đã nhận mã 4 số qua tin nhắn. Hỏi mã rồi nhập để bắt đầu chuyến. Người đặt có app thì cũng có thể quét QR.")}</P> : null}
-        {waiting && pickupDone && qrToken ? (
-          <View style={{ alignItems: "center", gap: 8 }}>
-            <QRCode value={qrToken} size={180} />
-            <Text selectable style={{ fontFamily: font.bold, fontSize: 16, letterSpacing: 0.6, textAlign: "center", color: color.ink, alignSelf: "stretch" }}>{qrToken.slice(0, 16)}{"\n"}{qrToken.slice(16)}</Text>
-            <P muted>{tr("Chuyến chỉ bắt đầu khi khách quét đúng mã này. Không có QR thì không tính cước và không có bảo hiểm.")}</P>
-          </View>
-        ) : null}
-        {trip.vehicle_model ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 4 }}>
-            <Icon name="car" size={22} color={color.muted} />
-            <View style={{ flex: 1 }}>
-              <Text style={type.bodyStrong}>{trip.vehicle_model} · {trip.vehicle_gearbox === "manual" ? tr("Số sàn") : tr("Số tự động")}</Text>
-              <Text style={type.caption}>{tr("Xe của khách")}</Text>
-            </View>
-            {trip.vehicle_plate ? <View style={s.plate}><Text style={s.plateText}>{trip.vehicle_plate}</Text></View> : null}
-          </View>
-        ) : null}
-        <View style={{ gap: 2 }}>
-          <Text style={type.caption}>{going || waiting ? tr("Đón tại") : tr("Đưa tới")}</Text>
-          <Text style={type.bodyStrong}>{(going || waiting ? trip.pickup_address : trip.dropoff_address) ?? "—"}</Text>
-          {distM != null && !waiting ? <Text style={type.caption}>{tr("Còn")} {formatKm(distM / 1000)}</Text> : null}
+    <View style={{ flex: 1, backgroundColor: color.canvas }}>
+      <TripMap trip={trip} car={here ? { latitude: here.lat, longitude: here.lng } : null} carTitle={tr("Bạn")} focus={going || waiting ? "pickup" : "route"} approach={going && approach ? toCoords(approach) : null} onBack={() => router.replace("/(tabs)")} />
+      <TripSheet ratio={waiting ? 0.7 : 0.58} footer={<>{footer}{going || waiting ? <Button variant="danger" title={tr("Huỷ chuyến")} onPress={() => { setReason(null); setCancelOpen(true); }} /> : null}</>}>
+        <View style={{ gap: 4 }}>
+          <H1>{title}</H1>
+          {sub ? <Text style={type.caption}>{sub}</Text> : null}
         </View>
-        {going || st === "in_progress" ? (
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <Pressable accessibilityRole="button" onPress={navigate} style={[s.row, { flex: 1, justifyContent: "center", borderRadius: 10, backgroundColor: color.field, borderBottomWidth: 0, minHeight: 56 }]}><Icon name="navigation" size={18} /><Text style={type.bodyStrong}>{tr("Chỉ đường")}</Text></Pressable>
-            <Pressable accessibilityRole="button" onPress={openChat} style={[s.row, { flex: 1, justifyContent: "center", borderRadius: 10, backgroundColor: color.field, borderBottomWidth: 0, minHeight: 56 }]}><Icon name="message-circle" size={18} /><Text style={type.bodyStrong}>{tr("Nhắn khách")}</Text></Pressable>
-          </View>
-        ) : null}
-        {SIM && (going || st === "in_progress") ? <Button variant="secondary" title={sim ?? (going ? tr("Giả lập chạy tới điểm đón") : tr("Giả lập chở khách tới nơi"))} disabled={!!sim} onPress={simulateDrive} /> : null}
-        {SIM && sim && here ? <Text style={type.caption}>{tr("Vị trí giả lập:")} {here.lat.toFixed(5)}, {here.lng.toFixed(5)}</Text> : null}
-        {st === "in_progress" ? <P muted>{tr("Đang ghi GPS mỗi 3 giây, kể cả khi khoá màn hình. Chỉ kết thúc được khi cách điểm đến dưới 300 m.")}</P> : null}
-        {st === "cancelled_by_rider" && Number(trip.cancellation_fee) > 0 ? <P muted>{tr("Khách chịu phí huỷ")} {formatVnd(trip.cancellation_fee)}.</P> : null}
+        {!over ? <TripSteps step={going ? 0 : waiting ? 1 : near ? 3 : 2} /> : null}
         {error ? <Note tone="danger">{error}</Note> : null}
-        <View style={{ marginTop: "auto", gap: 8 }}>
-          {going ? <Button title={tr("Đã đến điểm đón")} loading={busy} onPress={() => run(() => api.post(`/trips/${trip.id}/arrived`, here ?? {}))} /> : null}
-          {waiting ? <Button variant={pickupDone ? "secondary" : "primary"} title={pickupDone ? tr("Chụp lại biên bản nhận xe") : tr("Lập biên bản nhận xe")} onPress={() => router.push({ pathname: "/handover", params: { trip: trip.id, phase: "pickup" } })} /> : null}
-          {waiting && pickupDone && forOther ? <Button title={tr("Nhập mã người đi")} onPress={() => { setPin(""); setPinOpen(true); }} /> : null}
-          {st === "in_progress" && !dropoffDone ? <Button title={tr("Lập biên bản trả xe")} onPress={() => router.push({ pathname: "/handover", params: { trip: trip.id, phase: "dropoff" } })} /> : null}
-          {st === "in_progress" && dropoffDone ? <Button title={tr("Kết thúc chuyến")} loading={busy} onPress={() => run(async () => {
-            const r = await api.post<CompleteTripResponse>(`/trips/${trip.id}/complete`, { ...(here ?? {}) }, { idempotent: true });
-            await stopTripGps();
-            setSummary(r);
-          })} /> : null}
-          {going || waiting || st === "in_progress" ? (
-            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/sos", params: { trip: trip.id } })} style={{ alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 6, padding: 10 }}>
-              <Icon name="alert-octagon" size={16} color={color.danger} />
-              <Text style={[type.bodyStrong, { color: color.danger }]}>{tr("SOS khẩn cấp")}</Text>
-            </Pressable>
-          ) : null}
-          {going || waiting ? <Button variant="danger" title={waiting ? tr("Khách không có mặt, huỷ chuyến") : tr("Huỷ chuyến")} onPress={() => setCancelOpen(true)} /> : null}
-          {st.startsWith("cancelled") || st === "completed" || st === "rated" ? <Button variant="secondary" title={tr("Về ca làm")} onPress={() => router.replace("/(tabs)")} /> : null}
-        </View>
-      </View>
-      <Modal visible={cancelOpen} transparent animationType="slide" onRequestClose={() => setCancelOpen(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: color.scrim }} onPress={() => setCancelOpen(false)} accessibilityLabel={tr("Đóng")} />
-        <View style={{ backgroundColor: color.paper, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, gap: 12 }}>
-          <H1>{tr("Huỷ chuyến?")}</H1>
-          <P muted>{tr("Huỷ không có lý do chính đáng sẽ bị trừ điểm hoàn thành.")}</P>
-          {DRIVER_CANCEL.map((r) => (
-            <Pressable key={r} accessibilityRole="radio" accessibilityState={{ checked: reason === r }} onPress={() => setReason(r)} style={s.row}>
-              <Text style={[type.bodyStrong, { flex: 1 }]}>{r}</Text>
-              {reason === r ? <Icon name="check" size={22} /> : null}
-            </Pressable>
-          ))}
-          <Button title={tr("Huỷ chuyến")} disabled={!reason} loading={busy} onPress={() => run(async () => { await api.post(`/trips/${trip.id}/cancel`, { reason }, { idempotent: true }); setCancelOpen(false); })} />
-          <Button variant="secondary" title={tr("Quay lại")} onPress={() => setCancelOpen(false)} />
-        </View>
-      </Modal>
-      <Modal visible={pinOpen} transparent animationType="slide" onRequestClose={() => setPinOpen(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: color.scrim }} onPress={() => setPinOpen(false)} accessibilityLabel={tr("Đóng")} />
-        <View style={{ backgroundColor: color.paper, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, gap: 12 }}>
-          <H1>{tr("Mã người đi")}</H1>
-          <P muted>{tr("Hỏi người đi mã 4 số trong tin nhắn GoAn. Nhập sai 5 lần thì chuyến bị khoá.")}</P>
-          <TextInput value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" autoFocus maxLength={4} accessibilityLabel={tr("Mã 4 số")}
-            style={{ fontFamily: font.bold, fontSize: 36, letterSpacing: 18, textAlign: "center", paddingVertical: 12, borderRadius: 10, backgroundColor: color.field, color: color.ink }} />
-          {error ? <Note tone="danger">{error}</Note> : null}
-          <Button title={tr("Bắt đầu chuyến")} disabled={pin.length !== 4} loading={busy} onPress={() => run(async () => {
-            await api.post(`/trips/${trip.id}/verify-pin`, { pin, ...(here ?? {}) });
-            setPinOpen(false);
-          })} />
-        </View>
-      </Modal>
+
+        {waiting && pickupDone && !forOther && qrToken ? (
+          <SheetCard style={{ alignItems: "center", gap: 10, paddingVertical: 18 }}>
+            <View style={{ padding: 10, borderRadius: 14, backgroundColor: "#FFFFFF" }}><QRCode value={qrToken} size={184} /></View>
+            <Text selectable style={{ fontFamily: font.semibold, fontSize: 14, letterSpacing: 0.6, textAlign: "center", color: color.muted }}>{qrToken.slice(0, 16)}{"\n"}{qrToken.slice(16)}</Text>
+            <Text style={[type.caption, { textAlign: "center" }]}>{tr("Khách quét xong mới lái. Chưa quét thì không có cước và bảo hiểm.")}</Text>
+          </SheetCard>
+        ) : null}
+        {waiting && !pickupDone ? <P muted>{tr("Bốn góc xe, đồng hồ km và mức xăng. Ảnh bảo vệ bạn nếu có tranh chấp về vết xước.")}</P> : null}
+
+        {rider && !over ? (
+          <PersonCard who={rider} role="rider" onChat={openChat}>
+            {trip.vehicle_model ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: color.line }}>
+                <Icon name="car" size={20} color={color.muted} />
+                <View style={{ flex: 1 }}>
+                  <Text numberOfLines={1} style={type.bodyStrong}>{trip.vehicle_model}</Text>
+                  <Text style={type.caption}>{trip.vehicle_gearbox === "manual" ? tr("Số sàn") : tr("Số tự động")}</Text>
+                </View>
+                {trip.vehicle_plate ? <View style={s.plate}><Text style={s.plateText}>{trip.vehicle_plate}</Text></View> : null}
+              </View>
+            ) : null}
+          </PersonCard>
+        ) : null}
+
+        {!over ? (
+          <QuickActions items={[
+            ...(going || riding ? [{ icon: "navigation" as const, label: tr("Chỉ đường"), onPress: navigate }] : []),
+            ...(waiting && pickupDone ? [{ icon: "camera" as const, label: tr("Chụp lại ảnh"), onPress: () => router.push({ pathname: "/handover", params: { trip: trip.id, phase: "pickup" } }) }] : []),
+            { icon: "alert-octagon" as const, label: "SOS", danger: true, onPress: () => router.push({ pathname: "/sos", params: { trip: trip.id } }) },
+          ]} />
+        ) : null}
+        {SIM && (going || riding) ? <Button variant="secondary" title={sim ?? (going ? tr("Giả lập chạy tới điểm đón") : tr("Giả lập chở khách tới nơi"))} disabled={!!sim} onPress={simulateDrive} /> : null}
+
+        {!over ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={trip.dropoff_address ?? tr("Điểm đến")} /></SheetCard> : null}
+        {riding && !near ? <P muted>{tr("Nút kết thúc dùng được khi còn cách điểm đến dưới 300 m.")}</P> : null}
+        {st === "cancelled_by_rider" && Number(trip.cancellation_fee) > 0 ? <P muted>{tr("Khách chịu phí huỷ")} {formatVnd(trip.cancellation_fee)}</P> : null}
+      </TripSheet>
+
+      <ReasonSheet open={cancelOpen} onClose={() => setCancelOpen(false)} title={tr("Huỷ chuyến?")}
+        note={waiting ? tr("Gọi khách trước khi huỷ. Huỷ nhiều lần trong ngày sẽ bị xem xét.") : tr("Chuyến sẽ được chuyển cho tài xế khác. Huỷ nhiều lần trong ngày sẽ bị xem xét.")}
+        reasons={waiting ? CANCEL_AT_PICKUP : CANCEL_BEFORE} value={reason} onChange={setReason} keep={tr("Giữ chuyến")} confirm={tr("Huỷ chuyến")} busy={busy} onConfirm={cancel} />
+      <BottomSheet open={pinOpen} onClose={() => setPinOpen(false)} title={tr("Mã của người đi")} note={tr("Hỏi người đi mã 4 số trong tin nhắn GoAn. Nhập sai 5 lần thì chuyến bị khoá.")}>
+        <TextInput value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" autoFocus maxLength={4} accessibilityLabel={tr("Mã 4 số")}
+          style={{ fontFamily: font.bold, fontSize: 36, letterSpacing: 18, textAlign: "center", paddingVertical: 12, borderRadius: 16, backgroundColor: color.field, color: color.text }} />
+        {error ? <Note tone="danger">{error}</Note> : null}
+        <Button title={tr("Bắt đầu chuyến")} disabled={pin.length !== 4} loading={busy} onPress={() => run(async () => {
+          await api.post(`/trips/${trip.id}/verify-pin`, { pin, ...(here ?? {}) });
+          setPinOpen(false);
+        })} />
+      </BottomSheet>
     </View>
   );
 }

@@ -24,7 +24,7 @@ const LIGHT = {
   canvas: "#F1F4F2", // nền sau các khối trắng (xám ngả xanh rất nhẹ, theo màu đường của logo)
   wash: "#D7EBDF", // vệt màu đầu màn hình, nhạt dần xuống nền — xanh lá logo pha rất loãng
   wash2: "#E3EAF3", // vệt navy rất nhạt ở góc phải đầu màn hình
-  glass: "rgba(255,255,255,0.78)", // thanh menu nổi
+  glass: "rgba(255,255,255,0.94)", // thanh menu nổi
   glassLine: "rgba(255,255,255,0.9)",
   activeSoft: "#E2F0E7", // nền tròn sau mục đang chọn
   field: "#F1F3F2",
@@ -59,7 +59,7 @@ const DARK: typeof LIGHT = {
   canvas: "#0C0E11",
   wash: "#12261A",
   wash2: "#141D2B",
-  glass: "rgba(28,32,37,0.82)",
+  glass: "rgba(28,32,37,0.95)",
   glassLine: "rgba(255,255,255,0.08)",
   activeSoft: "#1B3324",
   field: "#1F2328",

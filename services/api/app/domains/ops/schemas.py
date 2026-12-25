@@ -76,6 +76,32 @@ class OpsTripOut(BaseModel):
     completed_at: datetime | None = None
     cancelled_at: datetime | None = None
     cancellation_reason: str | None = None
+    pickup_lat: float | None = None
+    pickup_lng: float | None = None
+    dropoff_lat: float | None = None
+    dropoff_lng: float | None = None
+    vehicle_model: str | None = None
+    vehicle_plate: str | None = None
+    # Tên và số đã che: đủ để đối chiếu với người đang gọi tới, không đủ để chép danh bạ.
+    rider_name: str | None = None
+    rider_phone_masked: str | None = None
+    driver_name: str | None = None
+    driver_phone_masked: str | None = None
+
+
+class OpsNearbyDriver(BaseModel):
+    driver_id: uuid.UUID
+    name: str | None
+    phone_masked: str | None
+    distance_km: Decimal
+
+
+class OpsTripReason(BaseModel):
+    reason: str = Field(min_length=5, max_length=300)
+
+
+class OpsAssignRequest(OpsTripReason):
+    driver_id: uuid.UUID
 
 
 class OpsTripPage(BaseModel):

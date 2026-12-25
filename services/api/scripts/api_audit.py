@@ -29,6 +29,8 @@ from datetime import date
 
 import httpx
 
+from scripts import _handover as handover
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 BASE = os.environ.get("GOAN_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
@@ -285,7 +287,8 @@ def main():
     body = {
         "pickup": {"lat": 10.7769, "lng": 106.7009},
         "pickup_address": "Quận 1",
-        "dropoff": {"lat": 10.81, "lng": 106.66},
+        # Gần và đi từng bước dưới 300 m: "chạy" 6 km trong vài giây bị coi là vị trí giả.
+        "dropoff": {"lat": 10.7809, "lng": 106.7009},
         "dropoff_address": "Thảo Điền",
     }
     r = rider.post("/trips", json=body, headers={"Idempotency-Key": uuid.uuid4().hex})
@@ -344,7 +347,15 @@ def main():
         "POST",
         "/trips/{id}/verify-qr (QR sai)",
         403,
-        rider.post(f"/trips/{trip_id}/verify-qr", json={"qr_token": "sai"}).status_code,
+        rider.post(f"/trips/{trip_id}/verify-qr", json={"qr_token": "ma-qr-gia-mao"}).status_code,
+    )
+    check(
+        "safety",
+        "POST",
+        "/trips/{id}/handover (nhận xe)",
+        200,
+        handover.submit(driver, trip_id, "pickup").status_code,
+        "4 ảnh + số km + mức xăng",
     )
     check(
         "trips",
@@ -358,9 +369,11 @@ def main():
         "POST",
         "/trips/{id}/gps-ping",
         204,
-        driver.post(f"/trips/{trip_id}/gps-ping", json={"lat": 10.79, "lng": 106.68}).status_code,
+        driver.post(
+            f"/trips/{trip_id}/gps-ping", json={"lat": 10.7789, "lng": 106.7009}
+        ).status_code,
     )
-    driver.post(f"/trips/{trip_id}/gps-ping", json={"lat": 10.81, "lng": 106.66})
+    driver.post(f"/trips/{trip_id}/gps-ping", json={"lat": 10.7809, "lng": 106.7009})
     check(
         "trips",
         "GET",
@@ -368,9 +381,10 @@ def main():
         200,
         rider.get(f"/trips/{trip_id}/gps-history").status_code,
     )
+    handover.submit(driver, trip_id, "dropoff")
     r = driver.post(
         f"/trips/{trip_id}/complete",
-        json={"lat": 10.81, "lng": 106.66},
+        json={"lat": 10.7809, "lng": 106.7009},
         headers={"Idempotency-Key": uuid.uuid4().hex},
     )
     check(

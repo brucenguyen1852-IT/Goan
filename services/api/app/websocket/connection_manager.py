@@ -27,6 +27,7 @@ class ConnectionManager:
         self._listener_task: asyncio.Task | None = None
         self._pubsub: PubSub | None = None
         self._lock = asyncio.Lock()
+        self._origin = uuid.uuid4().hex  # nhận ra tin do chính tiến trình này phát
 
     async def connect(self, user_id: uuid.UUID | str, websocket: WebSocket) -> None:
         await websocket.accept()
@@ -55,21 +56,37 @@ class ConnectionManager:
 
     async def _listen(self) -> None:
         assert self._pubsub is not None
+        while True:
+            try:
+                async for message in self._pubsub.listen():
+                    if message.get("type") != "message":
+                        continue
+                    user_id = message["channel"].split(":")[1]
+                    try:
+                        payload = json.loads(message["data"])
+                    except (TypeError, ValueError):
+                        continue
+                    if payload.pop("_origin", None) == self._origin:
+                        continue  # đã gửi trực tiếp ở send_to_user
+                    await self._send_local(user_id, payload)
+                return
+            except asyncio.CancelledError:  # pragma: no cover - shutdown path
+                raise
+            except Exception:  # pragma: no cover - Redis khởi động lại
+                # Listener chết im lặng thì mọi người đang nối vào tiến trình này ngừng nhận tin
+                # mà không ai hay. Chờ rồi đăng ký lại toàn bộ kênh đang có.
+                logger.exception("ws pubsub listener error")
+                await asyncio.sleep(1)
+                await self._resubscribe()
+
+    async def _resubscribe(self) -> None:  # pragma: no cover - cần Redis thật
+        channels = [USER_EVENTS_CHANNEL.format(user_id=k) for k in self._connections]
         try:
-            async for message in self._pubsub.listen():
-                if message.get("type") != "message":
-                    continue
-                channel = message["channel"]
-                user_id = channel.split(":")[1]
-                try:
-                    payload = json.loads(message["data"])
-                except (TypeError, ValueError):
-                    continue
-                await self._send_local(user_id, payload)
-        except asyncio.CancelledError:  # pragma: no cover - shutdown path
-            raise
-        except Exception:  # pragma: no cover - listener phải tự hồi phục
-            logger.exception("ws pubsub listener error")
+            self._pubsub = get_redis().pubsub()
+            if channels:
+                await self._pubsub.subscribe(*channels)
+        except Exception:
+            logger.warning("ws resubscribe failed", exc_info=True)
 
     async def _send_local(self, user_id: str, payload: dict[str, Any]) -> int:
         sent = 0
@@ -82,12 +99,17 @@ class ConnectionManager:
         return sent
 
     async def send_to_user(self, user_id: uuid.UUID | str, payload: dict[str, Any]) -> None:
-        """Gửi trực tiếp nếu user đang nối vào process này, ngược lại publish qua Redis."""
+        """Gửi cho mọi kết nối của user: trực tiếp ở process này VÀ qua Redis cho process khác.
+
+        Không dừng lại khi process này đã "gửi được": điện thoại mất sóng rồi nối lại vào process
+        khác thì socket cũ ở đây vẫn tưởng còn sống, ghi vào đó không báo lỗi — lời mời chuyến
+        biến mất. Người dùng hai máy cũng cần cả hai máy cùng nhận.
+        """
         key = str(user_id)
-        if await self._send_local(key, payload):
-            return
+        await self._send_local(key, payload)
         await get_redis().publish(
-            USER_EVENTS_CHANNEL.format(user_id=key), json.dumps(payload, default=str)
+            USER_EVENTS_CHANNEL.format(user_id=key),
+            json.dumps({**payload, "_origin": self._origin}, default=str),
         )
 
     async def broadcast(self, user_ids: list[uuid.UUID | str], payload: dict[str, Any]) -> None:

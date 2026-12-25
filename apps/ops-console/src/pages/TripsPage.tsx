@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
+import { useAuth } from "@/auth/useAuth";
+import { RouteMap } from "@/components/RouteMap";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 
 /** API trả về hình dạng lạ (proxy chèn trang lỗi, gateway trả HTML) không được làm trắng
@@ -20,6 +22,26 @@ interface OpsTrip {
   driver_payout: string | null;
   requested_at: string | null;
   completed_at: string | null;
+  cancellation_reason?: string | null;
+  pickup_address?: string | null;
+  dropoff_address?: string | null;
+  pickup_lat?: number | null;
+  pickup_lng?: number | null;
+  dropoff_lat?: number | null;
+  dropoff_lng?: number | null;
+  vehicle_model?: string | null;
+  vehicle_plate?: string | null;
+  rider_name?: string | null;
+  rider_phone_masked?: string | null;
+  driver_name?: string | null;
+  driver_phone_masked?: string | null;
+}
+
+interface NearbyDriver {
+  driver_id: string;
+  name: string | null;
+  phone_masked: string | null;
+  distance_km: string;
 }
 
 interface GpsPoint {
@@ -64,97 +86,94 @@ interface Handover {
 
 const RIDER_STATUS: Record<string, string> = { pending: "Khách chưa phản hồi", confirmed: "Khách đã xác nhận", disputed: "Khách khiếu nại" };
 
+const DANG_TIM = ["matching", "no_driver_found"];
+const HUY_DUOC = ["requested", "matching", "matched", "driver_arriving", "no_driver_found"];
+
+const gio = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "—";
+
 export function TripsPage() {
+  const { can } = useAuth();
   const [status, setStatus] = useState("");
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
   const [rows, setRows] = useState<OpsTrip[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [gps, setGps] = useState<{ tripId: string; points: GpsPoint[] } | null>(null);
-  const [handover, setHandover] = useState<{ tripId: string; items: Handover[] } | null>(null);
+  const [open, setOpen] = useState<OpsTrip | null>(null);
+
+  const params = useCallback((next?: string) => {
+    const q = new URLSearchParams({ limit: "25" });
+    if (status) q.set("status", status);
+    if (query) q.set("q", query);
+    if (next) q.set("cursor", next);
+    return q;
+  }, [status, query]);
 
   const load = useCallback(async () => {
     try {
-      const query = new URLSearchParams({ limit: "25" });
-      if (status) query.set("status", status);
-      const page = await api.get<{ items: OpsTrip[]; next_cursor: string | null }>(
-        `/ops/trips?${query}`,
-      );
+      const page = await api.get<{ items: OpsTrip[]; next_cursor: string | null }>(`/ops/trips?${params()}`);
       setRows(asList<OpsTrip>(page.items));
       setCursor(page.next_cursor);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không tải được danh sách chuyến");
     }
-  }, [status]);
+  }, [params]);
 
   useEffect(() => {
     void load();
   }, [load]);
+  // Gõ xong mới tìm, không gọi máy chủ theo từng phím.
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(search.trim()), 350);
+    return () => clearTimeout(t);
+  }, [search]);
 
   async function loadMore() {
     if (!cursor) return;
-    const query = new URLSearchParams({ limit: "25", cursor });
-    if (status) query.set("status", status);
-    const page = await api.get<{ items: OpsTrip[]; next_cursor: string | null }>(
-      `/ops/trips?${query}`,
-    );
+    const page = await api.get<{ items: OpsTrip[]; next_cursor: string | null }>(`/ops/trips?${params(cursor)}`);
     setRows((prev) => [...prev, ...asList<OpsTrip>(page.items)]);
     setCursor(page.next_cursor);
   }
 
-  async function showGps(tripId: string) {
-    try {
-      setGps({ tripId, points: await api.get<GpsPoint[]>(`/ops/trips/${tripId}/gps`) });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Không tải được lộ trình");
-    }
-  }
-
-  async function showHandover(tripId: string) {
-    try {
-      setHandover({ tripId, items: await api.get<Handover[]>(`/ops/safety/trips/${tripId}/handover`) });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Không tải được biên bản");
-    }
-  }
-
   return (
     <>
+      {open && <TripPanel key={open.id} trip={open} canAssign={can("trip:trip:assign")} canCancel={can("trip:trip:cancel")} onClose={() => setOpen(null)} onChanged={(t) => { setOpen(t); void load(); }} />}
       <Card
         title="Chuyến đi"
         action={
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">Tất cả trạng thái</option>
-            <option value="matching">Đang ghép</option>
-            <option value="in_progress">Đang chạy</option>
-            <option value="completed">Hoàn thành</option>
-            <option value="rated">Đã đánh giá</option>
-            <option value="cancelled_by_rider">Khách huỷ</option>
-            <option value="no_driver_found">Không tìm được tài xế</option>
-          </select>
+          <div className="actions">
+            <input className="search" type="search" aria-label="Tìm chuyến" placeholder="Số điện thoại, mã chuyến hoặc địa chỉ" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <select aria-label="Lọc trạng thái" value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="">Tất cả trạng thái</option>
+              {Object.entries(TEN_TRANG_THAI).filter(([k]) => k !== "qr_verified").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </div>
         }
       >
         <ErrorText>{error}</ErrorText>
         {rows.length === 0 ? (
-          <Empty>Chưa có chuyến nào.</Empty>
+          <Empty>{query || status ? "Không có chuyến nào khớp." : "Chưa có chuyến nào."}</Empty>
         ) : (
           <>
-            <Table head={["Mã", "Trạng thái", "Quãng đường", "Cước", "Tài xế nhận", "Thời điểm", ""]}>
+            <Table head={["Mã", "Trạng thái", "Lộ trình", "Khách", "Tài xế", "Cước", "Lúc đặt", ""]}>
               {rows.map((t) => (
                 <tr key={t.id}>
                   <td className="mono">{t.id.slice(0, 8)}</td>
                   <td>
-                    <Badge kind={TRANG_THAI_XAU.includes(t.status) ? "bad" : ["completed", "rated"].includes(t.status) ? "ok" : "warn"}>{TEN_TRANG_THAI[t.status] ?? t.status}</Badge>
+                    <TripBadge status={t.status} />
                   </td>
-                  <td>{t.distance_km ? `${t.distance_km} km` : "—"}</td>
-                  <td>{vnd(t.final_fare ?? t.estimated_fare)}</td>
-                  <td>{vnd(t.driver_payout)}</td>
-                  <td className="muted small">
-                    {t.requested_at ? new Date(t.requested_at).toLocaleString("vi-VN") : "—"}
+                  <td className="route-cell">
+                    <span>{t.pickup_address ?? "—"}</span>
+                    <span>{t.dropoff_address ?? "—"}</span>
                   </td>
+                  <td><Who name={t.rider_name} phone={t.rider_phone_masked} /></td>
+                  <td><Who name={t.driver_name} phone={t.driver_phone_masked} /></td>
+                  <td className="nowrap">{vnd(t.final_fare ?? t.estimated_fare)}</td>
+                  <td className="muted small nowrap">{gio(t.requested_at)}</td>
                   <td>
-                    <Button onClick={() => void showGps(t.id)}>Lộ trình</Button>{" "}
-                    <Button onClick={() => void showHandover(t.id)}>Biên bản xe</Button>
+                    <Button onClick={() => { setOpen(t); window.scrollTo({ top: 0 }); }}>Mở</Button>
                   </td>
                 </tr>
               ))}
@@ -163,55 +182,116 @@ export function TripsPage() {
           </>
         )}
       </Card>
-
-      {handover && (
-        <Card title={`Biên bản giao/nhận xe · chuyến ${handover.tripId.slice(0, 8)}`} action={<Button onClick={() => setHandover(null)}>Đóng</Button>}>
-          {handover.items.length === 0 ? (
-            <Empty>Chuyến này chưa có biên bản nào.</Empty>
-          ) : (
-            handover.items.map((h) => (
-              <div key={h.phase}>
-                <h3 style={{ fontSize: 14, margin: "4px 0" }}>
-                  {h.phase === "pickup" ? "Lúc nhận xe" : "Lúc trả xe"} · {new Date(h.submitted_at).toLocaleString("vi-VN")}{" "}
-                  <Badge kind={h.rider_status === "disputed" ? "bad" : h.rider_status === "confirmed" ? "ok" : "muted"}>{RIDER_STATUS[h.rider_status] ?? h.rider_status}</Badge>
-                </h3>
-                <div className="handover-photos">
-                  {h.photo_urls.map((u) => (
-                    <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="Ảnh xe" loading="lazy" /></a>
-                  ))}
-                </div>
-                <dl className="facts">
-                  <dt>Số km</dt><dd>{h.odometer_km?.toLocaleString("vi-VN") ?? "—"}</dd>
-                  <dt>Mức xăng</dt><dd>{h.fuel_level ?? "—"}</dd>
-                  <dt>Đồ trong xe</dt><dd>{h.belongings ?? "—"}</dd>
-                  <dt>Ghi chú tài xế</dt><dd>{h.note ?? "—"}</dd>
-                  {h.rider_note ? (<><dt>Khách phản hồi</dt><dd>{h.rider_note}</dd></>) : null}
-                </dl>
-              </div>
-            ))
-          )}
-        </Card>
-      )}
-
-      {gps && (
-        <Card title={`Lộ trình chuyến ${gps.tripId.slice(0, 8)}`} action={<Button onClick={() => setGps(null)}>Đóng</Button>}>
-          {gps.points.length === 0 ? (
-            <Empty>Chuyến này không có điểm GPS nào được ghi.</Empty>
-          ) : (
-            <Table head={["#", "Toạ độ", "Thời điểm"]}>
-              {gps.points.map((p, i) => (
-                <tr key={`${p.recorded_at}-${i}`}>
-                  <td>{i + 1}</td>
-                  <td className="mono">
-                    {p.lat.toFixed(5)}, {p.lng.toFixed(5)}
-                  </td>
-                  <td className="muted small">{new Date(p.recorded_at).toLocaleString("vi-VN")}</td>
-                </tr>
-              ))}
-            </Table>
-          )}
-        </Card>
-      )}
     </>
+  );
+}
+
+function TripBadge({ status }: { status: string }) {
+  return <Badge kind={TRANG_THAI_XAU.includes(status) ? "bad" : ["completed", "rated"].includes(status) ? "ok" : "warn"}>{TEN_TRANG_THAI[status] ?? status}</Badge>;
+}
+
+function Who({ name, phone }: { name?: string | null; phone?: string | null }) {
+  if (!name) return <span className="muted">—</span>;
+  return <><div>{name}</div><div className="muted small">{phone}</div></>;
+}
+
+/** Mọi thứ về một chuyến ở một chỗ: khách đang chờ máy thì không ai muốn mở ba màn hình. */
+function TripPanel({ trip, canAssign, canCancel, onClose, onChanged }: { trip: OpsTrip; canAssign: boolean; canCancel: boolean; onClose: () => void; onChanged: (t: OpsTrip) => void }) {
+  const [gps, setGps] = useState<GpsPoint[]>([]);
+  const [handover, setHandover] = useState<Handover[]>([]);
+  const [drivers, setDrivers] = useState<NearbyDriver[] | null>(null);
+  const [picked, setPicked] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const assignable = canAssign && DANG_TIM.includes(trip.status);
+  const cancellable = canCancel && HUY_DUOC.includes(trip.status);
+
+  useEffect(() => {
+    api.get<GpsPoint[]>(`/ops/trips/${trip.id}/gps`).then((p) => setGps(asList<GpsPoint>(p))).catch(() => setGps([]));
+    api.get<Handover[]>(`/ops/safety/trips/${trip.id}/handover`).then((h) => setHandover(asList<Handover>(h))).catch(() => setHandover([]));
+  }, [trip.id, trip.status]);
+  useEffect(() => {
+    if (assignable) api.get<NearbyDriver[]>(`/ops/trips/${trip.id}/nearby-drivers`).then((d) => setDrivers(asList<NearbyDriver>(d))).catch(() => setDrivers([]));
+  }, [assignable, trip.id]);
+
+  async function act(path: string, body: Record<string, string>) {
+    setBusy(true);
+    setError("");
+    try {
+      onChanged(await api.post<OpsTrip>(`/ops/trips/${trip.id}/${path}`, body));
+      setReason("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thực hiện được");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const at = (lat?: number | null, lng?: number | null) => (lat != null && lng != null ? { lat, lng } : null);
+  const ready = reason.trim().length >= 5;
+  return (
+    <Card title={`Chuyến ${trip.id.slice(0, 8)}`} action={<Button onClick={onClose}>Đóng</Button>}>
+      <div className="trip-panel">
+        <div>
+          <dl className="facts">
+            <dt>Trạng thái</dt><dd><TripBadge status={trip.status} /></dd>
+            <dt>Đón</dt><dd>{trip.pickup_address ?? "—"}</dd>
+            <dt>Đến</dt><dd>{trip.dropoff_address ?? "—"}</dd>
+            <dt>Khách</dt><dd>{trip.rider_name ?? "—"} <span className="muted">{trip.rider_phone_masked}</span></dd>
+            <dt>Tài xế</dt><dd>{trip.driver_name ?? "—"} <span className="muted">{trip.driver_phone_masked}</span></dd>
+            <dt>Xe</dt><dd>{trip.vehicle_model ? `${trip.vehicle_model}, ${trip.vehicle_plate ?? "chưa có biển số"}` : "—"}</dd>
+            <dt>Cước</dt><dd>{vnd(trip.final_fare ?? trip.estimated_fare)}{trip.final_fare ? "" : " (ước tính)"}{trip.driver_payout ? `, tài xế nhận ${vnd(trip.driver_payout)}` : ""}</dd>
+            <dt>Quãng đường</dt><dd>{trip.distance_km ? `${Number(trip.distance_km).toLocaleString("vi-VN")} km` : "—"}</dd>
+            <dt>Lúc đặt</dt><dd>{gio(trip.requested_at)}</dd>
+            {trip.cancellation_reason ? (<><dt>Lý do huỷ</dt><dd>{trip.cancellation_reason}</dd></>) : null}
+          </dl>
+          {(assignable || cancellable) && (
+            <div className="trip-act">
+              {assignable && (
+                drivers === null ? <p className="muted small">Đang tìm tài xế rảnh gần điểm đón…</p>
+                : drivers.length === 0 ? <p className="muted small">Không có tài xế nào đang rảnh trong 12 km.</p>
+                : (
+                  <select aria-label="Chọn tài xế" value={picked} onChange={(e) => setPicked(e.target.value)}>
+                    <option value="">Chọn tài xế để gán</option>
+                    {drivers.map((d) => <option key={d.driver_id} value={d.driver_id}>{`${d.name ?? "Tài xế"} (${d.phone_masked}), cách ${Number(d.distance_km).toLocaleString("vi-VN")} km`}</option>)}
+                  </select>
+                )
+              )}
+              <input aria-label="Lý do" placeholder="Lý do, ví dụ: khách gọi tổng đài" value={reason} onChange={(e) => setReason(e.target.value)} />
+              <div className="actions">
+                {assignable && <Button kind="primary" disabled={busy || !ready || !picked} onClick={() => void act("desk-assign", { driver_id: picked, reason: reason.trim() })}>Gán tài xế</Button>}
+                {cancellable && <Button kind="danger" disabled={busy || !ready} onClick={() => { if (window.confirm("Huỷ chuyến này thay khách?")) void act("desk-cancel", { reason: reason.trim() }); }}>Huỷ hộ khách</Button>}
+              </div>
+              <ErrorText>{error}</ErrorText>
+            </div>
+          )}
+        </div>
+        <div>
+          <RouteMap points={gps} pickup={at(trip.pickup_lat, trip.pickup_lng)} dropoff={at(trip.dropoff_lat, trip.dropoff_lng)} />
+          <p className="muted small">{gps.length ? `${gps.length} điểm GPS, từ ${gio(gps[0]!.recorded_at)} tới ${gio(gps[gps.length - 1]!.recorded_at)}` : "Chưa có điểm GPS nào."}</p>
+        </div>
+      </div>
+      {handover.map((h) => (
+        <div key={h.phase}>
+          <h3 style={{ fontSize: 14, margin: "4px 0" }}>
+            {h.phase === "pickup" ? "Ảnh lúc nhận xe" : "Ảnh lúc trả xe"}, {gio(h.submitted_at)}{" "}
+            <Badge kind={h.rider_status === "disputed" ? "bad" : h.rider_status === "confirmed" ? "ok" : "muted"}>{RIDER_STATUS[h.rider_status] ?? h.rider_status}</Badge>
+          </h3>
+          <div className="handover-photos">
+            {h.photo_urls.map((u) => (
+              <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="Ảnh xe" loading="lazy" /></a>
+            ))}
+          </div>
+          <dl className="facts">
+            <dt>Số km</dt><dd>{h.odometer_km?.toLocaleString("vi-VN") ?? "—"}</dd>
+            <dt>Mức xăng</dt><dd>{h.fuel_level ?? "—"}</dd>
+            <dt>Đồ trong xe</dt><dd>{h.belongings ?? "—"}</dd>
+            <dt>Ghi chú tài xế</dt><dd>{h.note ?? "—"}</dd>
+            {h.rider_note ? (<><dt>Khách phản hồi</dt><dd>{h.rider_note}</dd></>) : null}
+          </dl>
+        </div>
+      ))}
+    </Card>
   );
 }

@@ -1,14 +1,17 @@
 import * as Location from "expo-location";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Modal, Pressable, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { AccessibilityInfo, Animated, Easing, Modal, Pressable, Text, View } from "react-native";
 import MapView, { Circle, Marker } from "react-native-maps";
 import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, Note, P, color, font, formatKm, formatVnd, haversineKm, sendRealtime, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type Trip, tr, Icon, TAB_SPACE, elevation } from "@goan/mobile";
+import { Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type Trip, tr, Icon, TAB_SPACE, elevation } from "@goan/mobile";
 import { api } from "@/api";
 import { primeOfferAlerts, startOfferAlert, stopOfferAlert } from "@/alert";
 import { declinedOffers, OFFER_TTL_MS, useShift } from "@/shift";
+
+// Bộ chuyển bản đồ của GoAn có thêm fitTo/fitKey: chỉ canh lại khi bấm nút, kéo bản đồ không bị giật về.
+const FitMap = MapView as unknown as ComponentType<Record<string, unknown> & { children?: ReactNode }>;
 
 interface HomeMode { home_lat: number | null; home_lng: number | null; home_address: string | null; radius_km: number | null; uses_left: number }
 
@@ -57,6 +60,7 @@ export default function Shift() {
 
   useEffect(() => {
     let sub: Location.LocationSubscription | null = null;
+    let last: { lat: number; lng: number } | null = null;
     if (DEMO) {
       // Demo: đứng chờ ở Công viên APEC, Đà Nẵng; vẫn gửi vị trí định kỳ để matching thấy mình.
       setHere({ lat: DRIVER_DEMO_START.lat, lng: DRIVER_DEMO_START.lng });
@@ -73,13 +77,14 @@ export default function Shift() {
       sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 8_000, distanceInterval: 20 }, (pos) => {
         const p = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         setHere(p);
-        if (online) {
-          api.post("/drivers/me/location", p).catch(() => undefined);
-          sendRealtime({ type: "location_update", ...p });
-        }
+        last = p;
+        if (online) api.post("/drivers/me/location", p).catch(() => undefined);
       });
     })();
-    return () => sub?.remove();
+    // Đứng yên chờ cuốc thì GPS không báo điểm mới. Vẫn phải gửi nhịp đều, không thì máy chủ
+    // tưởng app đã tắt và tự ngừng gửi lời mời.
+    const beat = setInterval(() => { if (online && last) api.post("/drivers/me/location", last).catch(() => undefined); }, 45_000);
+    return () => { clearInterval(beat); sub?.remove(); };
   }, [online, profile?.online_status]);
 
   // Chuông + rung lặp lại đến khi tài xế nhận, bỏ qua hoặc lời mời hết hạn.
@@ -89,11 +94,11 @@ export default function Shift() {
     return stopOfferAlert;
   }, [offer?.trip_id]);
 
-  // Thẻ cuốc mới trượt lên có lò xo; máy bật Giảm chuyển động thì hiện ngay.
+  // Thẻ cuốc mới trượt lên một nhịp, không nảy; máy bật Giảm chuyển động thì hiện ngay.
   useEffect(() => {
     if (!offer) return slide.setValue(0);
     AccessibilityInfo.isReduceMotionEnabled().then((reduce) =>
-      reduce ? slide.setValue(1) : Animated.spring(slide, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 6 }).start(),
+      reduce ? slide.setValue(1) : Animated.timing(slide, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(),
     );
   }, [offer?.trip_id, slide]);
 
@@ -154,27 +159,30 @@ export default function Shift() {
   function decline() {
     if (offer) {
       declinedOffers.add(offer.trip_id);
-      sendRealtime({ type: "trip_offer_response", trip_id: offer.trip_id, accept: false });
+      // Báo máy chủ để mời ngay người kế tiếp, khách khỏi chờ hết 20 giây.
+      api.post(`/matching/trips/${offer.trip_id}/decline`).catch(() => undefined);
     }
     setOffer(null);
   }
 
   const toPickup = offer && here ? haversineKm(here, offer.pickup) : null;
   const towardsHome = !!(offer && home?.radius_km && home.home_lat != null && offer.dropoff.lat != null && haversineKm({ lat: home.home_lat, lng: home.home_lng! }, { lat: offer.dropoff.lat, lng: offer.dropoff.lng! }) <= home.radius_km);
-  const region = here ? { latitude: here.lat, longitude: here.lng, latitudeDelta: 0.045, longitudeDelta: 0.045 } : undefined;
+  const [again, setAgain] = useState(0);
   const onTrip = profile?.online_status === "on_trip";
   const pill = { minHeight: 42, paddingHorizontal: 15, borderRadius: 21, backgroundColor: color.paper, flexDirection: "row" as const, alignItems: "center" as const, gap: 8, ...elevation() };
 
   return (
     <View style={{ flex: 1, backgroundColor: color.canvas }}>
-      <MapView provider={MAP_PROVIDER} customMapStyle={MAP_STYLE} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} region={region} showsUserLocation>
+      <FitMap provider={MAP_PROVIDER} customMapStyle={MAP_STYLE} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} showsUserLocation
+        fitKey={`${!!here}-${again}`} fitTo={here ? [{ latitude: here.lat - 0.022, longitude: here.lng - 0.016 }, { latitude: here.lat + 0.022, longitude: here.lng + 0.016 }] : undefined}
+        initialRegion={{ latitude: here?.lat ?? DRIVER_DEMO_START.lat, longitude: here?.lng ?? DRIVER_DEMO_START.lng, latitudeDelta: 0.045, longitudeDelta: 0.045 }}>
         {zones.map((z) => (
           <Circle key={z.id} center={{ latitude: z.lat, longitude: z.lng }} radius={z.radius_m} fillColor="rgba(39,162,67,0.12)" strokeColor="rgba(27,138,62,0.5)" />
         ))}
         {zones.map((z) => <Marker key={`l${z.id}`} pinColor={color.greenDeep} coordinate={{ latitude: z.lat, longitude: z.lng }} title={z.name} description={z.is_new_zone ? tr("Vùng mới, có trợ cấp đón xa") : tr("Nhiều khách")} />)}
         {home?.home_lat != null && home.radius_km ? <Circle center={{ latitude: home.home_lat, longitude: home.home_lng! }} radius={home.radius_km * 1000} fillColor="rgba(11,54,99,0.08)" strokeColor="rgba(11,54,99,0.45)" /> : null}
         {here ? <Marker coordinate={{ latitude: here.lat, longitude: here.lng }} title={tr("Bạn")}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: color.green, borderWidth: 4, borderColor: color.paper }} /></Marker> : null}
-      </MapView>
+      </FitMap>
 
       <SafeAreaView edges={["top"]} style={{ paddingHorizontal: 16, paddingTop: 8, flexDirection: "row", gap: 8 }}>
         <View style={pill}>
@@ -185,6 +193,9 @@ export default function Shift() {
         <Pressable accessibilityRole="button" onPress={() => router.push("/home-mode")} style={[pill, home?.radius_km ? { backgroundColor: color.ink } : null]}>
           <Icon name="home" size={15} color={home?.radius_km ? color.onInk : color.text} mono />
           <Text style={{ fontFamily: font.semibold, fontSize: 14, color: home?.radius_km ? color.onInk : color.text }}>{home?.radius_km ? tr("Về nhà · {0} km", home.radius_km) : tr("Về nhà")}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("Về vị trí của tôi")} onPress={() => { tap(); setAgain((n) => n + 1); }} style={[pill, { width: 42, paddingHorizontal: 0, justifyContent: "center" }]}>
+          <Icon name="crosshair" size={18} color={color.text} />
         </Pressable>
       </SafeAreaView>
 

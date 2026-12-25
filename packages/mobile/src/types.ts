@@ -40,6 +40,11 @@ export interface Trip {
   vehicle_model?: string | null; vehicle_plate?: string | null; vehicle_gearbox?: string | null;
   waiting_minutes?: number; waiting_fee?: string; scheduled_at?: string | null;
 }
+/** Người ở đầu bên kia của chuyến. Số điện thoại chỉ có khi chuyến đang diễn ra. */
+export interface TripContact {
+  name: string | null; phone: string | null; rating_avg: string | null; rating_count: number;
+  total_trips: number; years_experience: number | null;
+}
 export type HandoverPhase = "pickup" | "dropoff";
 export interface Handover {
   phase: HandoverPhase; photo_urls: string[]; odometer_km: number | null; fuel_level: string | null;

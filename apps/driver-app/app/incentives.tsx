@@ -1,7 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
-import { Empty, H1, Note, P, Screen, color, font, formatDate, formatTime, formatVnd, type, type Incentives, tr } from "@goan/mobile";
+import { Empty, H1, Note, P, Screen, Section, color, font, formatDate, formatTime, formatVnd, type, type Incentives, tr } from "@goan/mobile";
 import { api } from "@/api";
 
 /** Thưởng: tiến độ từng chương trình kỳ này, và lịch sử thưởng đã vào ví. */
@@ -15,14 +15,14 @@ export default function IncentivesScreen() {
   return (
     <Screen back>
       <H1>{tr("Thưởng")}</H1>
-      <P muted>{tr("Thưởng do GoAn chi riêng, không lấy từ cước của khách. Đạt mốc là cộng vào ví ngay, khả dụng sau 24 giờ như thu nhập chuyến.")}</P>
-      <P muted>{tr("Chuyến được tính: từ 1 km và 5 phút trở lên; mỗi khách tính tối đa 2 chuyến trong một kỳ.")}</P>
+      <P muted>{tr("Đạt mốc là cộng vào ví, rút được sau 24 giờ.")}</P>
+      <P muted>{tr("Tính chuyến từ 1 km và 5 phút trở lên, mỗi khách tối đa 2 chuyến trong một kỳ.")}</P>
       {error ? <Note tone="danger">{error}</Note> : null}
       {data?.programs.map((p) => {
         const pct = Math.min(1, p.trips / p.target_trips);
         const done = p.awarded;
         return (
-          <View key={p.code} style={{ borderRadius: 14, padding: 16, gap: 10, backgroundColor: done ? color.greenSoft : color.fog }}>
+          <View key={p.code} style={{ borderRadius: 22, padding: 16, gap: 10, backgroundColor: done ? color.greenSoft : color.paper }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[type.title, { fontSize: 17 }]}>{p.title}</Text>
@@ -30,8 +30,8 @@ export default function IncentivesScreen() {
               </View>
               <Text style={{ fontFamily: font.bold, fontSize: 18, color: done ? color.greenDeep : color.ink }}>+{formatVnd(p.reward)}</Text>
             </View>
-            <View style={{ height: 8, borderRadius: 4, backgroundColor: color.paper, overflow: "hidden" }}>
-              <View style={{ height: 8, width: `${pct * 100}%`, backgroundColor: done ? color.green : color.ink, borderRadius: 4 }} />
+            <View style={{ height: 8, borderRadius: 4, backgroundColor: done ? color.paper : color.field, overflow: "hidden" }}>
+              <View style={{ height: 8, width: `${pct * 100}%`, backgroundColor: color.green, borderRadius: 4 }} />
             </View>
             <Text style={[type.caption, { color: done ? color.greenDeep : color.muted }]}>
               {done
@@ -42,13 +42,15 @@ export default function IncentivesScreen() {
         );
       })}
       <Text style={[type.title, { marginTop: 8 }]}>{tr("Đã nhận")}</Text>
-      {data && !data.history.length ? <Empty title={tr("Chưa có khoản thưởng nào. Hoàn thành mốc đầu tiên để nhận.")} /> : null}
-      {data?.history.map((h) => (
-        <View key={`${h.program_code}-${h.period_key}`} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line }}>
-          <View><Text style={type.bodyStrong}>{h.title}</Text><Text style={type.caption}>{formatDate(h.created_at)}, {formatTime(h.created_at)}</Text></View>
-          <Text style={{ fontFamily: font.bold, fontSize: 17, color: color.greenDeep }}>+{formatVnd(h.amount)}</Text>
-        </View>
-      ))}
+      <Section>
+        {data && !data.history.length ? <Empty title={tr("Chưa có khoản thưởng nào. Hoàn thành mốc đầu tiên để nhận.")} /> : null}
+        {data?.history.map((h) => (
+          <View key={`${h.program_code}-${h.period_key}`} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line }}>
+            <View><Text style={type.bodyStrong}>{h.title}</Text><Text style={type.caption}>{formatDate(h.created_at)}, {formatTime(h.created_at)}</Text></View>
+            <Text style={{ fontFamily: font.bold, fontSize: 17, color: color.greenDeep }}>+{formatVnd(h.amount)}</Text>
+          </View>
+        ))}
+      </Section>
     </Screen>
   );
 }

@@ -34,6 +34,7 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "list_my_trips": ("rider", "driver"),  # tài xế xem lại chuyến đã chạy (đối soát)
     "get_trip": ("rider", "driver"),
     "trip_driver_location": ("rider", "driver"),
+    "trip_contact": ("rider", "driver"),
     "cancel_trip": (
         "rider",
         "driver",
@@ -75,6 +76,7 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "gps_ping": ("driver",),
     "driver_arrived": ("driver",),
     "accept_trip": ("driver",),
+    "decline_trip": ("driver",),
     "pending_offers": ("driver",),
     "satellite_heatmap": ("driver",),
     "my_escrow": ("driver",),

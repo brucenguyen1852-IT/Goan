@@ -30,7 +30,7 @@ const STATUS: Record<VoucherLookup["status"], string> = {
   active: "Đang áp dụng", upcoming: "Chưa tới ngày áp dụng", expired: "Đã hết hạn", inactive: "Đã ngừng", pending: "Chưa phát hành",
 };
 
-function VoucherCard({ p, children, note }: { p: Promotion; children?: ReactNode; note?: string | null }) {
+export function VoucherCard({ p, children, note }: { p: Promotion; children?: ReactNode; note?: string | null }) {
   return (
     <View style={{ backgroundColor: color.paper, borderRadius: radius.card, padding: 16, gap: 6, ...elevation() }}>
       <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
@@ -48,7 +48,7 @@ function VoucherCard({ p, children, note }: { p: Promotion; children?: ReactNode
         {p.ends_at ? tr(". Hạn {0}", formatDate(p.ends_at)) : ""}
       </Text>
       {p.conditions_note ? <Text style={type.caption}>{p.conditions_note}</Text> : null}
-      {note ? <Text style={[type.caption, { color: color.danger }]}>{note}</Text> : null}
+      {note ? <Text style={[type.caption, { fontFamily: font.medium, color: color.warning }]}>{note}</Text> : null}
       {children}
     </View>
   );
@@ -114,8 +114,8 @@ export function VoucherCenter({ api, onUse }: { api: Api; onUse?: (code: string)
   return (
     <View style={{ gap: 16 }}>
       <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end" }}>
-        <View style={{ flex: 1 }}><Field label={tr("Tra mã voucher")} value={code} onChangeText={(t: string) => setCode(t.toUpperCase())} autoCapitalize="characters" placeholder={tr("Ví dụ: GOAN50")} onSubmitEditing={lookup} /></View>
-        <View style={{ width: 96 }}><Button variant="secondary" title={tr("Tra")} disabled={code.trim().length < 3} onPress={lookup} /></View>
+        <View style={{ flex: 1 }}><Field label={tr("Nhập mã voucher")} value={code} onChangeText={(t: string) => setCode(t.toUpperCase())} autoCapitalize="characters" placeholder={tr("Ví dụ: GOAN50")} onSubmitEditing={lookup} /></View>
+        <View style={{ width: 112 }}><Button variant="secondary" title={tr("Kiểm tra")} disabled={code.trim().length < 3} onPress={lookup} /></View>
       </View>
       {error ? <Note tone="danger">{error}</Note> : null}
       {found ? (

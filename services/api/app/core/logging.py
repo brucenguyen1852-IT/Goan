@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 import sys
 from datetime import datetime, timezone
 from typing import Any
@@ -16,6 +17,23 @@ SENSITIVE_KEYS = {
     "access_token",
     "refresh_token",
 }
+
+
+_TOKEN_IN_URL = re.compile(r"([?&](?:token|access_token)=)[^&\s\"]+")
+
+
+class RedactTokenFilter(logging.Filter):
+    """WebSocket mang access token trong query (?token=…) và uvicorn ghi nguyên đường dẫn ra log.
+
+    Ai đọc được log là đăng nhập được thay người dùng, nên che ngay ở nguồn.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        text = record.getMessage()
+        if "token=" in text:
+            record.msg = _TOKEN_IN_URL.sub(r"\1***", text)
+            record.args = ()
+        return True
 
 
 class JsonFormatter(logging.Formatter):
@@ -47,6 +65,9 @@ def setup_logging() -> None:
     from app.core.observability import RequestIdLogFilter
 
     handler.addFilter(RequestIdLogFilter())
+    handler.addFilter(RedactTokenFilter())
+    for name in ("uvicorn.access", "uvicorn.error", "uvicorn"):
+        logging.getLogger(name).addFilter(RedactTokenFilter())
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(logging.DEBUG if settings.DEBUG else logging.INFO)

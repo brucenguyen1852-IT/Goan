@@ -48,13 +48,13 @@ export function Screen({ children, scroll = true, footer, edges, back, canvas, t
     <SafeAreaView style={[s.screen, canvas !== false && { backgroundColor: color.canvas }]} edges={edges ?? ["top"]}>
       {canvas !== false ? <Backdrop /> : null}
       {back ? (
-        <View style={{ height: 48, justifyContent: "center", paddingHorizontal: 8 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={tr("Quay lại")} hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22 }}>
+        <View style={{ height: 54, justifyContent: "center", paddingHorizontal: 8 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("Quay lại")} hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={{ width: 44, height: 44, marginLeft: 6, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: color.paper }}>
             <Icon name="arrow-left" size={22} color={color.ink} />
           </Pressable>
         </View>
       ) : null}
-      {scroll ? <ScrollView contentContainerStyle={[s.body, tabs && { paddingBottom: TAB_SPACE }]} keyboardShouldPersistTaps="handled">{children}</ScrollView> : <View style={[s.body, { flex: 1 }]}>{children}</View>}
+      {scroll ? <ScrollView contentContainerStyle={[s.body, back && { paddingTop: 4 }, tabs && { paddingBottom: TAB_SPACE }]} keyboardShouldPersistTaps="handled">{children}</ScrollView> : <View style={[s.body, { flex: 1 }]}>{children}</View>}
       {footer ? <View style={s.footer}>{footer}</View> : null}
     </SafeAreaView>
   );
@@ -117,7 +117,7 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
       >
         {loading ? <ActivityIndicator color={fg} /> : (
           <>
-            <Text style={[s.btnText, { color: fg }, off && variant !== "danger" && { color: color.disabled }]}>{title}</Text>
+            <Text style={[s.btnText, { color: fg }, off && { color: variant === "danger" ? color.disabled : color.muted }]}>{title}</Text>
             {right}
           </>
         )}
@@ -250,8 +250,23 @@ export function Note({ children, tone = "neutral" }: { children: ReactNode; tone
   return <View style={[s.note, { backgroundColor: bg }]}><Text style={[type.body, { fontSize: 15 }]}>{children}</Text></View>;
 }
 
+/** Danh sách lựa chọn một đáp án dạng dòng — đọc nhanh hơn một đám nút bo tròn dài ngắn khác nhau. */
+export function ChoiceList({ items, value, onChange }: { items: string[]; value: number | null; onChange: (i: number) => void }) {
+  return (
+    <View accessibilityRole="radiogroup" style={s.section}>
+      {items.map((label, i) => (
+        <Pressable key={label} accessibilityRole="radio" accessibilityState={{ checked: value === i }} onPress={() => { tap(); onChange(i); }}
+          style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: color.line }}>
+          <Text style={[type.body, { flex: 1 }, value === i && { fontFamily: font.semibold }]}>{label}</Text>
+          <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: value === i ? 7 : 1.5, borderColor: value === i ? color.green : color.disabled }} />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 export function Empty({ title, action }: { title: string; action?: ReactNode }) {
-  return <View style={{ paddingVertical: 32, gap: 16 }}><Text style={[type.body, { color: color.muted }]}>{title}</Text>{action}</View>;
+  return <View style={{ paddingVertical: 28, gap: 16 }}><Text style={[type.body, { color: color.muted, textAlign: "center" }]}>{title}</Text>{action}</View>;
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -269,7 +284,7 @@ const makeStyles = () => StyleSheet.create({
   go: { backgroundColor: color.green },
   secondary: { backgroundColor: color.paper, borderWidth: 1, borderColor: color.border },
   danger: { backgroundColor: "transparent", minHeight: HIT },
-  btnOff: { backgroundColor: color.field, borderWidth: 0 },
+  btnOff: { backgroundColor: color.border, borderWidth: 0 },
   btnText: { fontFamily: font.semibold, fontSize: 16, letterSpacing: -0.1, color: color.text },
   label: { fontFamily: font.medium, fontSize: 14, color: color.muted },
   input: { minHeight: 54, borderRadius: radius.control, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, paddingHorizontal: space.lg, fontSize: 16, fontFamily: font.regular, color: color.text },

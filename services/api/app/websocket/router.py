@@ -1,5 +1,6 @@
 """WebSocket endpoint chung cho rider và driver (SPEC 6.1, 6.3)."""
 
+import contextlib
 import logging
 import uuid
 from datetime import datetime, timezone
@@ -17,8 +18,10 @@ from app.domains.iam import service as iam_service
 from app.domains.iam.models import StaffUser
 from app.domains.matching import service as matching_service
 from app.domains.trips import repository as trips_repo
+from app.domains.trips import service as trips_service
 from app.domains.users import repository as users_repo
 from app.domains.users import service as users_service
+from app.domains.users.models import User
 from app.redis_client import get_redis
 from app.websocket.connection_manager import manager
 from app.websocket.events import ClientEvent, ServerEvent, server_message
@@ -37,6 +40,9 @@ async def websocket_endpoint(websocket: WebSocket, token: str = Query(...)) -> N
         await websocket.close(code=4401)
         return
 
+    if payload.get("role") == STAFF_ROLE:
+        await websocket.close(code=4403)  # nhân sự dùng /ws/ops/fleet
+        return
     user_id = uuid.UUID(payload["sub"])
     role = UserRole(payload["role"])
     await manager.connect(user_id, websocket)
@@ -63,6 +69,9 @@ async def _handle_message(
     user_id: uuid.UUID, role: UserRole, message: dict, websocket: WebSocket
 ) -> None:
     msg_type = message.get("type")
+
+    if role is UserRole.DRIVER:
+        await users_service.mark_seen(get_redis(), user_id)
 
     if msg_type == ClientEvent.PING.value:
         await websocket.send_json(server_message(ServerEvent.PONG))
@@ -107,21 +116,20 @@ async def _handle_message(
             trip_id = message.get("trip_id")
             if trip_id:
                 trip = await trips_repo.get_trip(db, uuid.UUID(trip_id))
-                if trip is not None and trip.driver_id == user_id:
-                    await trips_repo.add_gps_log(db, trip.id, lat, lng, datetime.now(timezone.utc))
-                    await db.commit()
-                    await manager.send_to_user(
-                        trip.rider_id,
-                        server_message(
-                            ServerEvent.DRIVER_LOCATION, trip_id=str(trip.id), lat=lat, lng=lng
-                        ),
-                    )
+                driver = await db.get(User, user_id)
+                if trip is not None and driver is not None:
+                    # Đi chung một cửa với /gps-ping. Trước đây đường này ghi thẳng vào nhật ký
+                    # GPS, bỏ qua kiểm tra trạng thái chuyến và chặn "dịch chuyển tức thời" —
+                    # tức là một lối vòng để cộng km giả vào cước.
+                    with contextlib.suppress(AppError):
+                        await trips_service.record_gps_ping(db, trip, driver, lat, lng, None)
         return
 
     if msg_type == ClientEvent.TRIP_OFFER_RESPONSE.value and role is UserRole.DRIVER:
-        if not message.get("accept"):
-            return
         trip_id = uuid.UUID(message["trip_id"])
+        if not message.get("accept"):
+            await matching_service.decline_offer(get_redis(), trip_id, user_id)
+            return
         async with SessionFactory() as db:
             trip = await trips_repo.get_trip(db, trip_id)
             if trip is None:

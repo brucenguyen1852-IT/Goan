@@ -181,6 +181,7 @@ async def upload_driver_document(
     from pathlib import Path
 
     from app.core.exceptions import AppError as ValidationAppError
+    from app.core.images import require_image
 
     if kind not in DOC_KINDS:
         raise ValidationAppError("Loại giấy tờ không hợp lệ")
@@ -192,6 +193,7 @@ async def upload_driver_document(
         raise ValidationAppError("Ảnh quá 8 MB, chụp lại với độ phân giải thấp hơn")
     if len(data) < 1024:
         raise ValidationAppError("Ảnh trống hoặc hỏng, chụp lại")
+    ext = require_image(data)
     folder = Path("var/private/driver-docs") / str(user.id)
     folder.mkdir(parents=True, exist_ok=True)
     name = f"{kind}-{uuid.uuid4().hex}.{ext}"

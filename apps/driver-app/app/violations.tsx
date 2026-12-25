@@ -39,7 +39,7 @@ export default function ViolationsScreen() {
   return (
     <Screen back>
       <H1>{tr("Vi phạm")}</H1>
-      <View style={{ backgroundColor: strikes >= max - 1 && strikes > 0 ? color.roseSoft : color.fog, borderRadius: 14, padding: 16, gap: 8 }}>
+      <View style={{ backgroundColor: strikes >= max - 1 && strikes > 0 ? color.roseSoft : color.paper, borderRadius: 22, padding: 16, gap: 8 }}>
         <Text style={type.caption}>{tr("Vi phạm đã xác nhận")}</Text>
         <Text style={{ fontFamily: font.bold, fontSize: 28, color: strikes ? color.danger : color.ink }}>{strikes}/{max}</Text>
         <View style={{ flexDirection: "row", gap: 6 }}>
@@ -53,7 +53,7 @@ export default function ViolationsScreen() {
       {error ? <Note tone="danger">{error}</Note> : null}
       {data && !data.items.length ? <Empty title={tr("Bạn chưa có vi phạm nào. Giữ vững nhé.")} /> : null}
       {data?.items.map((v) => (
-        <View key={v.id} style={{ borderRadius: 14, borderWidth: 1, borderColor: color.line, padding: 14, gap: 8 }}>
+        <View key={v.id} style={{ borderRadius: 22, backgroundColor: color.paper, padding: 16, gap: 8 }}>
           <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
             <Icon name="alert-triangle" size={20} color={v.severity === "account_locked" ? color.danger : color.warning} style={{ marginTop: 2 }} />
             <View style={{ flex: 1, gap: 2 }}>
@@ -72,7 +72,7 @@ export default function ViolationsScreen() {
       ))}
       <Modal visible={!!target} transparent animationType="slide" onRequestClose={() => setTarget(null)}>
         <View style={{ flex: 1, backgroundColor: color.scrim, justifyContent: "flex-end" }}>
-          <View style={{ backgroundColor: color.paper, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, gap: 12 }}>
+          <View style={{ backgroundColor: color.paper, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, gap: 12 }}>
             <Text style={type.title}>{tr("Khiếu nại:")} {target?.title}</Text>
             <P muted>{tr("Trình bày điều đã xảy ra. Có ảnh hoặc bằng chứng thì gửi tiếp trong cuộc trò chuyện CSKH sau khi tạo khiếu nại.")}</P>
             <Field label={tr("Lý do (ít nhất 10 ký tự)")} value={reason} onChangeText={setReason} multiline style={{ minHeight: 100, textAlignVertical: "top" }} />

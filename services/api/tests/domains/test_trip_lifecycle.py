@@ -6,6 +6,7 @@ gán thủ công, và phí huỷ thực sự tới tay tài xế.
 
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import select
@@ -23,6 +24,7 @@ from app.core.exceptions import (
     InvalidTransitionError,
     PermissionDeniedError,
 )
+from app.core.timeutil import ensure_utc
 from app.domains.matching import service as matching_service
 from app.domains.payments.models import DriverWallet
 from app.domains.trips import events as trip_events
@@ -33,6 +35,11 @@ from app.domains.users.models import User
 from tests.conftest import create_driver, create_rider, create_trip
 
 pytestmark = [pytest.mark.integration, pytest.mark.prd]
+
+
+def _hom_nay():
+    """Ngày dương lịch Việt Nam — đúng cách job đối soát cắt ngày."""
+    return datetime.now(ZoneInfo(settings.LOCAL_TZ)).date()
 
 
 async def _completed_trip(db, *, rider=None, driver=None):
@@ -151,10 +158,10 @@ async def test_bao_da_toi_hai_lan_khong_doi_gi(db):
     trip = await create_trip(db, rider, driver, status=TripStatus.DRIVER_ARRIVING)
 
     await trips_service.mark_driver_arrived(db, trip, driver, 10.7769, 106.7009)
-    first = trip.driver_arrived_at
+    first = ensure_utc(trip.driver_arrived_at)
     await trips_service.mark_driver_arrived(db, trip, driver, 10.7769, 106.7009)
 
-    assert trip.driver_arrived_at == first
+    assert ensure_utc(trip.driver_arrived_at) == first
     kinds = [e.event_type for e in await trip_events.list_for_trip(db, trip.id)]
     assert kinds.count(TripEventType.DRIVER_ARRIVED) == 1
 
@@ -438,7 +445,7 @@ async def test_doi_soat_can_khi_co_phi_huy(db):
     await db.commit()
 
     await trips_service.cancel_trip(db, trip, rider, "Đổi ý")
-    report = await payments_service.run_daily_reconciliation(db, datetime.now(timezone.utc).date())
+    report = await payments_service.run_daily_reconciliation(db, _hom_nay())
 
     assert report.total_cancellation_fee == settings.CANCELLATION_FEE
     assert report.fare_payment_diff == Decimal("0")
@@ -462,7 +469,7 @@ async def test_chuyen_da_danh_gia_van_nam_trong_doi_soat(db):
     await trips_service.rate_trip(db, trip, rider, 5, None)
     assert trip.status is TripStatus.RATED
 
-    report = await payments_service.run_daily_reconciliation(db, datetime.now(timezone.utc).date())
+    report = await payments_service.run_daily_reconciliation(db, _hom_nay())
 
     assert report.total_trips == 1, "Chuyến đã đánh giá vẫn phải được đếm"
     assert report.total_final_fare == Decimal("150000")

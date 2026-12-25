@@ -4,6 +4,7 @@ import logging
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,8 +33,19 @@ from app.domains.trips.models import Trip
 logger = logging.getLogger("goan.payments")
 
 
-async def get_or_create_wallet(db: AsyncSession, driver_id: uuid.UUID) -> DriverWallet:
-    wallet = await db.get(DriverWallet, driver_id)
+async def get_or_create_wallet(
+    db: AsyncSession, driver_id: uuid.UUID, *, lock: bool = False
+) -> DriverWallet:
+    """`lock=True` khi sắp cộng/trừ số dư: khoá dòng ví tới hết transaction.
+
+    Chốt chuyến (API) và nhả tiền chờ (Celery) có thể chạm cùng một ví cùng lúc. Kiểu "đọc số dư
+    rồi ghi lại" không khoá thì bên ghi sau đè mất khoản của bên ghi trước.
+    """
+    if lock:
+        await db.flush()
+        wallet = await db.get(DriverWallet, driver_id, with_for_update=True, populate_existing=True)
+    else:
+        wallet = await db.get(DriverWallet, driver_id)
     if wallet is None:
         wallet = DriverWallet(driver_id=driver_id)
         db.add(wallet)
@@ -108,7 +120,7 @@ async def credit_driver_wallet(
 ) -> WalletTransaction:
     """Tiền vào pending_balance trước, giải phóng sau WALLET_HOLD_HOURS."""
     amount = vnd(amount)
-    wallet = await get_or_create_wallet(db, driver_id)
+    wallet = await get_or_create_wallet(db, driver_id, lock=True)
     wallet.pending_balance = vnd(wallet.pending_balance + amount)
     tx = WalletTransaction(
         driver_id=driver_id,
@@ -131,7 +143,7 @@ async def credit_driver_incentive(
     — thưởng không đến từ cước nên không có dòng tương ứng ở phía khách trả.
     """
     amount = vnd(amount)
-    wallet = await get_or_create_wallet(db, driver_id)
+    wallet = await get_or_create_wallet(db, driver_id, lock=True)
     wallet.pending_balance = vnd(wallet.pending_balance + amount)
     tx = WalletTransaction(
         driver_id=driver_id,
@@ -156,7 +168,7 @@ async def record_cash_collected(
     amount = vnd(amount)
     if amount <= 0:
         return None
-    wallet = await get_or_create_wallet(db, driver_id)
+    wallet = await get_or_create_wallet(db, driver_id, lock=True)
     wallet.available_balance = vnd(wallet.available_balance - amount)
     tx = WalletTransaction(
         driver_id=driver_id,
@@ -177,7 +189,7 @@ async def settle_driver_debt(
     amount = vnd(amount)
     if amount <= 0:
         raise AppError("Số tiền nộp phải lớn hơn 0")
-    wallet = await get_or_create_wallet(db, driver_id)
+    wallet = await get_or_create_wallet(db, driver_id, lock=True)
     wallet.available_balance = vnd(wallet.available_balance + amount)
     tx = WalletTransaction(
         driver_id=driver_id,
@@ -208,9 +220,11 @@ async def release_pending_balances(db: AsyncSession, *, now: datetime | None = N
         WalletTransaction.released.is_(False),
         WalletTransaction.available_at <= now,
     )
+    # skip_locked: hai worker chạy trùng thì mỗi khoản chỉ được nhả một lần.
+    stmt = stmt.order_by(WalletTransaction.driver_id).with_for_update(skip_locked=True)
     released = 0
     for tx in (await db.execute(stmt)).scalars().all():
-        wallet = await get_or_create_wallet(db, tx.driver_id)
+        wallet = await get_or_create_wallet(db, tx.driver_id, lock=True)
         wallet.pending_balance = vnd(wallet.pending_balance - tx.amount)
         wallet.available_balance = vnd(wallet.available_balance + tx.amount)
         tx.released = True
@@ -261,9 +275,14 @@ async def withdraw(db: AsyncSession, driver_id: uuid.UUID, amount: Decimal) -> W
 async def run_daily_reconciliation(
     db: AsyncSession, report_date: date | None = None
 ) -> ReconciliationReport:
-    """Đối soát ngày: fare vs payments, driver_payout vs wallet credit (SPEC 9.1)."""
-    report_date = report_date or (datetime.now(timezone.utc).date() - timedelta(days=1))
-    start = datetime.combine(report_date, time.min, tzinfo=timezone.utc)
+    """Đối soát ngày: fare vs payments, driver_payout vs wallet credit (SPEC 9.1).
+
+    Ngày là ngày dương lịch Việt Nam. Cắt theo UTC thì "ngày" chạy từ 7 giờ sáng tới 7 giờ sáng
+    hôm sau, số trên Console không bao giờ khớp sổ quỹ của kế toán.
+    """
+    tz = ZoneInfo(settings.LOCAL_TZ)
+    report_date = report_date or (datetime.now(tz).date() - timedelta(days=1))
+    start = datetime.combine(report_date, time.min, tzinfo=tz).astimezone(timezone.utc)
     end = start + timedelta(days=1)
 
     trips_row = (

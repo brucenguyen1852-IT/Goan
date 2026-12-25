@@ -51,6 +51,7 @@ interface CannedResponse {
   shortcut: string;
 }
 
+const TEN_UU_TIEN: Record<string, string> = { urgent: "Khẩn", high: "Cao", normal: "Thường", low: "Thấp" };
 const PRIORITY_KIND: Record<string, "ok" | "warn" | "bad" | "muted"> = {
   urgent: "bad",
   high: "warn",
@@ -198,7 +199,7 @@ export function SupportPage() {
         <ErrorText>{error}</ErrorText>
         {quaHan.length > 0 && (
           <p className="error">
-            {quaHan.length} ticket quá hạn phản hồi đầu — đã tự leo thang lên trưởng nhóm.
+            {quaHan.length} phiếu quá hạn phản hồi đầu tiên, đã báo trưởng nhóm.
           </p>
         )}
         {tickets.length === 0 ? (
@@ -212,7 +213,7 @@ export function SupportPage() {
                   <td>{t.code}</td>
                   <td>{t.subject}</td>
                   <td>
-                    <Badge kind={PRIORITY_KIND[t.priority] ?? "muted"}>{t.priority}</Badge>
+                    <Badge kind={PRIORITY_KIND[t.priority] ?? "muted"}>{TEN_UU_TIEN[t.priority] ?? t.priority}</Badge>
                   </td>
                   <td>
                     <Badge kind={sla.kind}>{sla.text}</Badge>
@@ -302,7 +303,7 @@ export function SupportPage() {
               </Button>
               <Button
                 onClick={() => {
-                  const note = window.prompt("Kết luận ticket — ghi rõ đã xử lý gì:");
+                  const note = window.prompt("Kết luận phiếu, ghi rõ đã xử lý gì:");
                   if (note) void thaoTac("/resolve", { note });
                 }}
               >
@@ -329,7 +330,7 @@ export function SupportPage() {
 
       {!chon && (
         <Card title="Chi tiết">
-          <Empty>Chọn một ticket ở hàng đợi để bắt đầu.</Empty>
+          <Empty>Chọn một phiếu ở hàng đợi để bắt đầu.</Empty>
           {can("support:conversation:read_all") && me && (
             <p className="muted small">
               Bạn có quyền xem mọi hội thoại. Mỗi lần mở lịch sử chat của khách đều được ghi

@@ -18,6 +18,7 @@ from app.domains.matching import service as matching_service
 from app.domains.trips import events as trip_events
 from app.domains.trips import repository as trips_repo
 from app.domains.trips import service as trips_service
+from app.domains.trips.models import Trip
 from app.domains.trips.schemas import (
     ArrivedRequest,
     AssignDriverRequest,
@@ -29,6 +30,7 @@ from app.domains.trips.schemas import (
     PassengerOut,
     RateTripRequest,
     RateTripResponse,
+    TripContactOut,
     TripCreate,
     TripCreateResponse,
     TripEventOut,
@@ -40,6 +42,15 @@ from app.domains.trips.schemas import (
 from app.domains.users.models import User
 
 router = APIRouter(prefix="/trips", tags=["trips"])
+
+
+def _out(trip: Trip, viewer: User) -> TripOut:
+    """Khách không thấy phần chia của tài xế và hoa hồng nền tảng — đó là chuyện giữa GoAn và tài xế."""
+    out = TripOut.model_validate(trip)
+    if viewer.id == trip.rider_id:
+        out.driver_payout = None
+        out.platform_commission = None
+    return out
 
 
 @router.post("", response_model=TripCreateResponse, status_code=status.HTTP_201_CREATED)
@@ -67,7 +78,7 @@ async def list_my_trips(
 ) -> list[TripOut]:
     """Lịch sử chuyến của chính người gọi — khách thấy chuyến mình đặt, tài xế thấy chuyến mình chạy."""
     trips = await trips_repo.list_trips_for_user(db, user.id, limit=limit, before=before)
-    return [TripOut.model_validate(t) for t in trips]
+    return [_out(t, user) for t in trips]
 
 
 @router.get("/{trip_id}", response_model=TripOut)
@@ -77,7 +88,18 @@ async def get_trip(
     db: AsyncSession = Depends(get_db),
 ) -> TripOut:
     trip = await trips_service.get_trip_for_user(db, trip_id, user)
-    return TripOut.model_validate(trip)
+    return _out(trip, user)
+
+
+@router.get("/{trip_id}/contact", response_model=TripContactOut)
+async def trip_contact(
+    trip_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> TripContactOut:
+    """Người ở đầu bên kia: khách xem tài xế, tài xế xem khách. Số điện thoại chỉ có khi đang đi."""
+    trip = await trips_service.get_trip_for_user(db, trip_id, user)
+    return await trips_service.contact_card(db, trip, user)
 
 
 @router.get("/{trip_id}/driver-location")
@@ -106,10 +128,15 @@ async def cancel_trip(
     payload: CancelTripRequest,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ) -> TripOut:
+    """Khách huỷ thì chuyến dừng. Tài xế huỷ khi chưa tới nơi thì chuyến được chuyển cho người khác."""
     trip = await trips_service.get_trip_for_user(db, trip_id, user)
-    trip = await trips_service.cancel_trip(db, trip, user, payload.reason)
-    return TripOut.model_validate(trip)
+    if trips_service.can_rematch_after_driver_cancel(trip, user):
+        trip = await matching_service.release_by_driver(db, redis, trip, user.id, payload.reason)
+    else:
+        trip = await trips_service.cancel_trip(db, trip, user, payload.reason)
+    return _out(trip, user)
 
 
 @router.post("/{trip_id}/verify-qr", response_model=TripOut)

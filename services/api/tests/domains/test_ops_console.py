@@ -215,3 +215,80 @@ async def test_so_lieu_dau_trang_tinh_ca_chuyen_da_danh_gia(db, api_client):
 
     assert stats["trips_settled"] == 2
     assert stats["platform_commission_total"] == "76000"
+
+
+# --- Điều phối viên xử lý chuyến ngay trên Console (25/12/2026) -----------------------------
+
+
+@pytest.mark.api
+@pytest.mark.parametrize("q", ["0911 111 111", "+84911111111", "Bạch Đằng"])
+async def test_tim_chuyen_theo_so_dien_thoai_hoac_dia_chi(db, api_client, q):
+    """QA-OPS-40: khách gọi tổng đài chỉ đọc được số của mình, không ai đọc được mã chuyến."""
+    headers = await staff_headers(db, api_client, roles=["dispatcher"])
+    rider = await create_rider(db, phone="0911111111")
+    khac = await create_rider(db, phone="0933333333")
+    trip = await create_trip(db, rider, status=TripStatus.MATCHING)
+    trip.pickup_address = "12 Bạch Đằng, Hải Châu"
+    await create_trip(db, khac, status=TripStatus.MATCHING)
+    await db.commit()
+
+    r = await api_client.get("/api/v1/ops/trips", params={"q": q}, headers=headers)
+
+    items = r.json()["items"]
+    assert [i["id"] for i in items] == [str(trip.id)]
+    assert items[0]["rider_phone_masked"] == "0911***111"
+    assert "0911111111" not in r.text
+
+
+@pytest.mark.api
+async def test_tim_chuyen_theo_ma_ngan(db, api_client):
+    """QA-OPS-41: mã 8 ký tự in trên biên nhận của khách."""
+    headers = await staff_headers(db, api_client, roles=["dispatcher"])
+    trip = await create_trip(db, await create_rider(db), status=TripStatus.MATCHING)
+
+    r = await api_client.get(
+        "/api/v1/ops/trips", params={"q": str(trip.id)[:8].upper()}, headers=headers
+    )
+
+    assert [i["id"] for i in r.json()["items"]] == [str(trip.id)]
+
+
+@pytest.mark.security
+@pytest.mark.api
+async def test_dieu_phoi_vien_huy_ho_va_gan_tai_xe_duoc_tu_console(db, api_client):
+    """QA-OPS-42: quyền có từ đầu nhưng endpoint cũ chỉ nhận tài khoản quản trị kiểu cũ."""
+    headers = await staff_headers(db, api_client, roles=["dispatcher"])
+    driver, _ = await create_driver(db, phone="0922222222")
+    a = await create_trip(
+        db, await create_rider(db, phone="0911111111"), status=TripStatus.MATCHING
+    )
+    b = await create_trip(
+        db, await create_rider(db, phone="0911111112"), status=TripStatus.MATCHING
+    )
+
+    r1 = await api_client.post(
+        f"/api/v1/ops/trips/{a.id}/desk-assign",
+        json={"driver_id": str(driver.id), "reason": "Khách gọi tổng đài"},
+        headers=headers,
+    )
+    r2 = await api_client.post(
+        f"/api/v1/ops/trips/{b.id}/desk-cancel", json={"reason": "Khách báo nhầm"}, headers=headers
+    )
+
+    assert (r1.status_code, r1.json()["status"]) == (200, "driver_arriving")
+    assert r1.json()["driver_name"] == driver.full_name
+    assert (r2.status_code, r2.json()["status"]) == (200, "cancelled_by_rider")
+
+
+@pytest.mark.security
+@pytest.mark.api
+async def test_ke_toan_khong_huy_duoc_chuyen(db, api_client):
+    """QA-OPS-43: xem được chuyến không có nghĩa là huỷ được chuyến của khách."""
+    headers = await staff_headers(db, api_client, roles=["finance_accountant"])
+    trip = await create_trip(db, await create_rider(db), status=TripStatus.MATCHING)
+
+    r = await api_client.post(
+        f"/api/v1/ops/trips/{trip.id}/desk-cancel", json={"reason": "Thử huỷ"}, headers=headers
+    )
+
+    assert r.status_code == 403

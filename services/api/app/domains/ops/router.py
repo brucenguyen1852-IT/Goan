@@ -8,7 +8,8 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, select
+from redis.asyncio import Redis
+from sqlalchemy import ColumnElement, String, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import (
@@ -22,8 +23,9 @@ from app.core.exceptions import ConflictError, NotFoundError
 from app.core.pii import mask_name, mask_phone
 from app.core.security import decrypt_national_id, mask_national_id
 from app.database import get_db
-from app.deps import require_permission
+from app.deps import get_redis, require_permission
 from app.domains.iam.models import StaffUser
+from app.domains.matching import service as matching_service
 from app.domains.notifications import service as notifications
 from app.domains.ops.schemas import (
     ApproveRequest,
@@ -31,10 +33,14 @@ from app.domains.ops.schemas import (
     FleetDriverOut,
     FleetSnapshot,
     GpsPointOut,
+    OpsAssignRequest,
     OpsDriverOut,
+    OpsNearbyDriver,
     OpsTripOut,
     OpsTripPage,
+    OpsTripReason,
 )
+from app.domains.trips import service as trips_service
 from app.domains.trips.models import Trip, TripGpsLog
 from app.domains.users.models import DriverProfile, User
 from app.websocket.events import ServerEvent
@@ -250,6 +256,50 @@ async def unlock_driver(
 # --- P1-11: tra cứu chuyến ------------------------------------------------------------
 
 
+async def _get_trip(db: AsyncSession, trip_id: uuid.UUID) -> Trip:
+    trip = await db.get(Trip, trip_id)
+    if trip is None:
+        raise NotFoundError("Không tìm thấy chuyến")
+    return trip
+
+
+async def _users_by_id(db: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, User]:
+    if not ids:
+        return {}
+    rows = (await db.execute(select(User).where(User.id.in_(ids)))).scalars().all()
+    return {u.id: u for u in rows}
+
+
+async def _trips_out(db: AsyncSession, trips: list[Trip]) -> list[OpsTripOut]:
+    """Gắn tên và số đã che. Lấy người dùng MỘT lần cho cả trang, không hỏi từng dòng."""
+    ids = {t.rider_id for t in trips} | {t.driver_id for t in trips if t.driver_id}
+    users = await _users_by_id(db, ids)
+    out = []
+    for t in trips:
+        item = OpsTripOut.model_validate(t)
+        if rider := users.get(t.rider_id):
+            item.rider_name, item.rider_phone_masked = rider.full_name, mask_phone(rider.phone)
+        if t.driver_id and (driver := users.get(t.driver_id)):
+            item.driver_name, item.driver_phone_masked = driver.full_name, mask_phone(driver.phone)
+        out.append(item)
+    return out
+
+
+async def _trip_search(db: AsyncSession, q: str) -> ColumnElement[bool]:
+    """Một ô tìm cho ba thứ khách đọc qua điện thoại: số của họ, mã chuyến, địa chỉ."""
+    digits = "".join(c for c in q if c.isdigit())
+    if len(digits) >= 9 and len(digits) >= len(q.replace(" ", "").replace(".", "")) - 1:
+        phone = "0" + digits.removeprefix("84").removeprefix("0")
+        user_ids = select(User.id).where(User.phone == phone)
+        return or_(Trip.rider_id.in_(user_ids), Trip.driver_id.in_(user_ids))
+    like = f"%{q.replace('%', '').replace('_', '')}%"
+    conds = [Trip.pickup_address.ilike(like), Trip.dropoff_address.ilike(like)]
+    code = q.lower().replace("-", "")
+    if 6 <= len(code) <= 32 and all(c in "0123456789abcdef" for c in code):
+        conds.append(func.replace(cast(Trip.id, String), "-", "").like(f"{code}%"))
+    return or_(*conds)
+
+
 @router.get("/trips", response_model=OpsTripPage)
 async def list_trips(
     status: TripStatus | None = Query(default=None),
@@ -258,6 +308,9 @@ async def list_trips(
     settled_only: bool = Query(default=False, description="Chỉ chuyến đã chốt tiền"),
     since: datetime | None = Query(default=None),
     until: datetime | None = Query(default=None),
+    q: str | None = Query(
+        default=None, max_length=60, description="Mã chuyến, số điện thoại hoặc địa chỉ"
+    ),
     limit: int = Query(default=50, ge=1, le=200),
     cursor: datetime | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
@@ -265,6 +318,8 @@ async def list_trips(
 ) -> OpsTripPage:
     """Phân trang bằng con trỏ thời gian: bảng chuyến chỉ lớn dần, OFFSET sẽ chậm dần."""
     stmt = select(Trip).order_by(Trip.created_at.desc()).limit(limit + 1)
+    if q and q.strip():
+        stmt = stmt.where(await _trip_search(db, q.strip()))
     if status:
         stmt = stmt.where(Trip.status == status)
     if settled_only:
@@ -290,7 +345,7 @@ async def list_trips(
             .isoformat()
             .replace("+00:00", "Z")
         )
-    return OpsTripPage(items=[OpsTripOut.model_validate(r) for r in rows], next_cursor=next_cursor)
+    return OpsTripPage(items=await _trips_out(db, rows), next_cursor=next_cursor)
 
 
 @router.get("/trips/{trip_id}/detail", response_model=OpsTripOut)
@@ -302,7 +357,64 @@ async def get_trip(
     trip = await db.get(Trip, trip_id)
     if trip is None:
         raise NotFoundError("Không tìm thấy chuyến")
-    return OpsTripOut.model_validate(trip)
+    return (await _trips_out(db, [trip]))[0]
+
+
+@router.get("/trips/{trip_id}/nearby-drivers", response_model=list[OpsNearbyDriver])
+async def trip_nearby_drivers(
+    trip_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    _: StaffUser = Depends(require_permission("trip:trip:assign")),
+) -> list[OpsNearbyDriver]:
+    """Tài xế rảnh gần điểm đón nhất, để điều phối viên gọi hỏi rồi gán."""
+    trip = await _get_trip(db, trip_id)
+    found = await matching_service.find_nearby_drivers(
+        db, redis, lat=trip.pickup_lat, lng=trip.pickup_lng, limit=10
+    )
+    users = await _users_by_id(db, {d.driver_id for d in found})
+    return [
+        OpsNearbyDriver(
+            driver_id=d.driver_id,
+            name=users[d.driver_id].full_name if d.driver_id in users else None,
+            phone_masked=mask_phone(users[d.driver_id].phone) if d.driver_id in users else None,
+            distance_km=d.distance_km,
+        )
+        for d in found
+    ]
+
+
+@router.post("/trips/{trip_id}/desk-assign", response_model=OpsTripOut)
+async def desk_assign_driver(
+    trip_id: uuid.UUID,
+    payload: OpsAssignRequest,
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    staff: StaffUser = Depends(require_permission("trip:trip:assign")),
+) -> OpsTripOut:
+    """Điều phối viên gán tài xế từ Console.
+
+    Quyền `trip:trip:assign` có sẵn trong vai trò từ đầu nhưng endpoint gán cũ chỉ nhận tài khoản
+    quản trị kiểu cũ, nên thực tế không nhân sự nào bấm được.
+    """
+    trip = await _get_trip(db, trip_id)
+    trip = await matching_service.assign_driver_manually(
+        db, redis, trip, payload.driver_id, staff.id, payload.reason
+    )
+    return (await _trips_out(db, [trip]))[0]
+
+
+@router.post("/trips/{trip_id}/desk-cancel", response_model=OpsTripOut)
+async def desk_cancel_trip(
+    trip_id: uuid.UUID,
+    payload: OpsTripReason,
+    db: AsyncSession = Depends(get_db),
+    staff: StaffUser = Depends(require_permission("trip:trip:cancel")),
+) -> OpsTripOut:
+    """Huỷ hộ từ Console, không tính phí cho khách, bắt buộc có lý do."""
+    trip = await _get_trip(db, trip_id)
+    trip = await trips_service.cancel_trip(db, trip, staff, payload.reason, on_behalf_of_ops=True)
+    return (await _trips_out(db, [trip]))[0]
 
 
 @router.get("/trips/{trip_id}/gps", response_model=list[GpsPointOut])

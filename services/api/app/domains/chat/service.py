@@ -133,6 +133,20 @@ async def get_member_conversation(
     return conversation, assert_member(conversation, user=user, staff=staff)
 
 
+async def leave_trip_conversation(
+    db: AsyncSession, *, trip_id: uuid.UUID, user_id: uuid.UUID
+) -> None:
+    """Tài xế nhả chuyến thì rời hội thoại: ghi mốc, không xoá dòng (không commit)."""
+    conv = (
+        await db.execute(select(Conversation).where(Conversation.trip_id == trip_id))
+    ).scalar_one_or_none()
+    if conv is None:
+        return
+    for m in conv.members:
+        if m.user_id == user_id and m.left_at is None:
+            m.left_at = datetime.now(timezone.utc)
+
+
 async def get_or_create_trip_conversation(
     db: AsyncSession, *, trip_id: uuid.UUID, rider_id: uuid.UUID, driver_id: uuid.UUID
 ) -> Conversation:
@@ -145,6 +159,20 @@ async def get_or_create_trip_conversation(
         await db.execute(select(Conversation).where(Conversation.trip_id == trip_id))
     ).scalar_one_or_none()
     if existing is not None:
+        # Chuyến đổi tài xế: thêm người mới vào đúng hội thoại cũ, lịch sử vẫn liền một mạch.
+        member = next((m for m in existing.members if m.user_id == driver_id), None)
+        if member is None:
+            db.add(
+                ConversationMember(
+                    conversation_id=existing.id, user_id=driver_id, role=MemberRole.DRIVER
+                )
+            )
+        elif member.left_at is not None:
+            member.left_at = None
+        else:
+            return existing
+        await db.commit()
+        await db.refresh(existing)
         return existing
 
     conversation = Conversation(kind=ConversationKind.TRIP, trip_id=trip_id)

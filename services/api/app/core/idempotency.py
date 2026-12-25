@@ -27,6 +27,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.responses import StreamingResponse
 
 from app.config import settings
+from app.core.middleware import canonical_path
 from app.core.security import decode_token
 from app.redis_client import get_redis
 
@@ -52,7 +53,9 @@ MAX_CACHED_BODY = 64_000
 def is_protected(method: str, path: str) -> bool:
     if method != "POST":
         return False
-    if path.rstrip("/") in PROTECTED_EXACT:
+    # Quy về đường dẫn gốc: app gọi /api/v1/rider/trips, so khớp thẳng thì đặt chuyến không hề
+    # được khử trùng (từng có lỗi thật).
+    if canonical_path(path).rstrip("/") in PROTECTED_EXACT:
         return True
     return path.endswith(PROTECTED_SUFFIXES)
 

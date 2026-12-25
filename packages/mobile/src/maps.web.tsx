@@ -30,10 +30,10 @@ function loadLeaflet(): Promise<L> {
   return leaflet;
 }
 
-const Ctx = createContext<{ L: L; map: L } | null>(null);
+const Ctx = createContext<{ L: L; map: L; fit?: boolean } | null>(null);
 const ll = (c: LatLng) => [c.latitude, c.longitude] as [number, number];
 
-export default function MapView(props: { style?: StyleProp<ViewStyle>; region?: Region; initialRegion?: Region; children?: ReactNode; showsUserLocation?: boolean }) {
+export default function MapView(props: { style?: StyleProp<ViewStyle>; region?: Region; initialRegion?: Region; children?: ReactNode; showsUserLocation?: boolean; fitTo?: LatLng[]; fitKey?: string }) {
   const el = useRef<HTMLDivElement | null>(null);
   const [ctx, setCtx] = useState<{ L: L; map: L } | null>(null);
   const r = props.region ?? props.initialRegion ?? { latitude: 16.0544, longitude: 108.2022, latitudeDelta: 0.04, longitudeDelta: 0.04 };
@@ -56,10 +56,14 @@ export default function MapView(props: { style?: StyleProp<ViewStyle>; region?: 
   useEffect(() => {
     if (ctx && props.region) ctx.map.setView([props.region.latitude, props.region.longitude], ctx.map.getZoom());
   }, [ctx, props.region?.latitude, props.region?.longitude]);
+  useEffect(() => {
+    if (ctx && props.fitTo && props.fitTo.length > 1) ctx.map.fitBounds(props.fitTo.map(ll), { paddingTopLeft: [52, 110], paddingBottomRight: [52, 64] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ctx, props.fitKey]);
   return (
     <View style={[{ backgroundColor: "#F2F2F0", overflow: "hidden" }, props.style]}>
       {createElement("div", { ref: el, style: { position: "absolute", inset: 0 } })}
-      {ctx ? <Ctx.Provider value={ctx}>{props.children}</Ctx.Provider> : null}
+      {ctx ? <Ctx.Provider value={{ ...ctx, fit: props.fitKey !== undefined }}>{props.children}</Ctx.Provider> : null}
     </View>
   );
 }
@@ -75,7 +79,7 @@ export function Marker(props: { coordinate: LatLng; title?: string; children?: R
     if (props.title) ref.current.bindTooltip(props.title);
     return () => ref.current?.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c]);
+  }, [c?.map]);
   useEffect(() => {
     ref.current?.setLatLng(ll(props.coordinate));
   }, [props.coordinate.latitude, props.coordinate.longitude]);
@@ -87,9 +91,9 @@ export function Polyline(props: { coordinates: LatLng[]; strokeColor?: string; s
   useEffect(() => {
     if (!c || props.coordinates.length < 2) return;
     const line = c.L.polyline(props.coordinates.map(ll), { color: props.strokeColor ?? "#1C8A44", weight: props.strokeWidth ?? 4 }).addTo(c.map);
-    c.map.fitBounds(line.getBounds(), { padding: [40, 40] });
+    if (!c.fit) c.map.fitBounds(line.getBounds(), { padding: [40, 40] });
     return () => line.remove();
-  }, [c, JSON.stringify(props.coordinates)]);
+  }, [c?.map, JSON.stringify(props.coordinates)]);
   return null;
 }
 
@@ -99,7 +103,7 @@ export function Circle(props: { center: LatLng; radius: number; fillColor?: stri
     if (!c) return;
     const circle = c.L.circle(ll(props.center), { radius: props.radius, color: "#1B8A3E", weight: 1, opacity: 0.5, fillColor: "#1C8A44", fillOpacity: 0.12 }).addTo(c.map);
     return () => circle.remove();
-  }, [c, props.center.latitude, props.center.longitude, props.radius]);
+  }, [c?.map, props.center.latitude, props.center.longitude, props.radius]);
   return null;
 }
 

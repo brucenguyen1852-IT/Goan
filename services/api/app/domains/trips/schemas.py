@@ -97,6 +97,17 @@ class TripOut(BaseModel):
     vehicle_gearbox: str | None = None
 
 
+class TripContactOut(BaseModel):
+    """Thẻ người ở đầu bên kia của chuyến."""
+
+    name: str | None
+    phone: str | None  # chỉ có khi chuyến đang diễn ra
+    rating_avg: Decimal | None = None
+    rating_count: int = 0
+    total_trips: int = 0
+    years_experience: int | None = None
+
+
 class TripCreateResponse(BaseModel):
     trip: TripOut
     estimate: FareBreakdown

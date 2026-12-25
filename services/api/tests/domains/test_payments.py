@@ -2,15 +2,22 @@
 
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import select
 
+from app.config import settings
 from app.core.constants import TripStatus
 from app.core.exceptions import ConflictError
 from app.domains.payments import service as payments_service
 from app.domains.payments.models import DriverWallet, WalletTransaction
 from tests.conftest import create_driver, create_rider, create_trip
+
+
+def _hom_nay():
+    """Ngày dương lịch Việt Nam — đúng cách job đối soát cắt ngày."""
+    return datetime.now(ZoneInfo(settings.LOCAL_TZ)).date()
 
 
 async def test_credit_goes_to_pending_then_released_after_hold(db):
@@ -79,7 +86,7 @@ async def test_daily_reconciliation_reports_balanced_day(db):
     )
     await db.commit()
 
-    report = await payments_service.run_daily_reconciliation(db, datetime.now(timezone.utc).date())
+    report = await payments_service.run_daily_reconciliation(db, _hom_nay())
 
     assert report.total_trips == 1
     assert report.total_final_fare == Decimal("250000")

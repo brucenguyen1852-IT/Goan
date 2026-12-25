@@ -25,6 +25,8 @@ import uuid
 
 import httpx
 
+from scripts import _handover as handover
+
 # Chạy được cả `python scripts/smoke_e2e.py` lẫn `python -m scripts.smoke_e2e`: cần thấy gói
 # `app` để đọc DATABASE_URL, nếu không sẽ âm thầm quay về SQLite và ngã ở bước audit.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
@@ -138,7 +140,8 @@ r = rider.post(
     "/pricing/estimate",
     json={
         "pickup": {"lat": 10.7769, "lng": 106.7009},
-        "dropoff": {"lat": 10.8100, "lng": 106.6600},
+        # Điểm đến gần, mỗi bước GPS dưới 300 m: chạy 6 km trong vài giây là máy chủ coi là vị trí giả.
+        "dropoff": {"lat": 10.7849, "lng": 106.7009},
     },
 )
 est = r.json()
@@ -171,7 +174,8 @@ idem = "demo-" + uuid.uuid4().hex[:8]
 payload = {
     "pickup": {"lat": 10.7769, "lng": 106.7009},
     "pickup_address": "Quán nhậu Nguyễn Huệ",
-    "dropoff": {"lat": 10.8100, "lng": 106.6600},
+    # Điểm đến gần, mỗi bước GPS dưới 300 m: chạy 6 km trong vài giây là máy chủ coi là vị trí giả.
+    "dropoff": {"lat": 10.7849, "lng": 106.7009},
     "dropoff_address": "Chung cư Thảo Điền",
 }
 r1 = rider.post("/trips", json=payload, headers={"Idempotency-Key": idem})
@@ -201,6 +205,9 @@ show(
 print("\n7. QUÉT QR (chống đơn ma)")
 r = rider.post(f"/trips/{trip['id']}/verify-qr", json={"qr_token": "qr-gia-mao"})
 show("Quét QR SAI bị từ chối", r.status_code >= 400, f"HTTP {r.status_code}")
+r = driver.post(f"/trips/{trip['id']}/arrived", json={"lat": 10.7769, "lng": 106.7009})
+r = handover.submit(driver, trip["id"], "pickup")
+show("Tài xế chụp ảnh, lập biên bản nhận xe", r.status_code == 200, r.text[:120])
 r = rider.post(f"/trips/{trip['id']}/verify-qr", json={"qr_token": qr_token})
 show(
     "Quét QR đúng → chuyến vào in_progress",
@@ -210,13 +217,7 @@ show(
 
 # --- 8. GPS ---
 print("\n8. GHI GPS DỌC ĐƯỜNG")
-pts = [
-    (10.7769, 106.7009),
-    (10.7850, 106.6950),
-    (10.7930, 106.6850),
-    (10.8010, 106.6740),
-    (10.8100, 106.6600),
-]
+pts = [(10.7769 + i * 0.002, 106.7009) for i in range(5)]
 okc = sum(
     1
     for la, ln in pts
@@ -226,9 +227,11 @@ show("Gửi 5 điểm GPS", okc == 5, f"{okc}/5 điểm được ghi")
 
 # --- 9. Kết thúc chuyến ---
 print("\n9. KẾT THÚC CHUYẾN — CHỐT TIỀN")
+r = handover.submit(driver, trip["id"], "dropoff")
+show("Tài xế lập biên bản trả xe", r.status_code == 200, r.text[:120])
 r = driver.post(
     f"/trips/{trip['id']}/complete",
-    json={"lat": 10.8100, "lng": 106.6600},
+    json={"lat": 10.7849, "lng": 106.7009},
     headers={"Idempotency-Key": "done-" + uuid.uuid4().hex[:8]},
 )
 if r.status_code == 200:
@@ -301,7 +304,10 @@ if conv:
         f"{len(ids)} tin được tạo cho cùng một client_msg_id",
     )
 
-    driver.post(f"/chat/conversations/{cid}/messages", json={"body": "Anh đang tới"})
+    driver.post(
+        f"/chat/conversations/{cid}/messages",
+        json={"body": "Anh đang tới", "client_msg_id": "smoke-d1"},
+    )
     r = rider.get(f"/chat/conversations/{cid}/messages", params={"after": moc})
     bu = [m["body"] for m in r.json()] if r.status_code == 200 else []
     show(

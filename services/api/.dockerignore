@@ -1,0 +1,17 @@
+# Không đóng vào image: secret, dữ liệu người dùng, thứ chỉ dùng lúc phát triển.
+.env
+.env.*
+!.env.example
+var/
+tests/
+*.db
+*.db-shm
+*.db-wal
+dump.rdb
+celerybeat-schedule*
+.coverage
+.venv/
+**/__pycache__/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/

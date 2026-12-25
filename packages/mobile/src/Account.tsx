@@ -3,7 +3,7 @@
  * dòng mục có minh hoạ nhỏ. Thẻ chỉ có một hình trang trí là con đường trong logo — không
  * quầng sáng, không đốm màu.
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import { Icon } from "./Icon";
@@ -21,10 +21,11 @@ export const maskPhone = (p?: string | null) => {
 };
 
 export function MemberCard({ name, phone, tier, stats, onPress }: { name: string; phone?: string | null; tier: string; stats: [string, string][]; onPress?: () => void }) {
-  const { width } = useWindowDimensions();
-  const w = width - 32;
+  // Lấy bề rộng thật của khung chứa: lề trang mỗi app một khác, trừ cứng 32 là thẻ tràn mép phải.
+  const [w, setW] = useState(useWindowDimensions().width - 40);
   const h = Math.round(w / 1.62);
   return (
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)}>
     <Pressable accessibilityRole={onPress ? "button" : undefined} disabled={!onPress} onPress={() => { tap(); onPress?.(); }}
       style={({ pressed }) => [{ width: w, height: h, borderRadius: 22, overflow: "hidden", backgroundColor: "#13386B" }, elevation(), pressed && { opacity: 0.92 }]}>
       <Svg width={w} height={h} style={{ position: "absolute" }}>
@@ -66,6 +67,7 @@ export function MemberCard({ name, phone, tier, stats, onPress }: { name: string
         </View>
       </View>
     </Pressable>
+    </View>
   );
 }
 

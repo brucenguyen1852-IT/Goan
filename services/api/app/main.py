@@ -1,5 +1,7 @@
 """FastAPI entrypoint: mount routers, lifespan (DB/Redis pool), health check."""
 
+import asyncio
+import contextlib
 import logging
 from contextlib import asynccontextmanager
 
@@ -28,6 +30,8 @@ from app.domains.fraud.router import router as fraud_router
 from app.domains.iam.router import router as iam_router
 from app.domains.incentives.router import router as incentives_router
 from app.domains.matching.router import router as matching_router
+from app.domains.matching.sweeper import run_forever as sweep_forever
+from app.domains.notifications import service as notifications_service
 from app.domains.notifications.router import router as notifications_router
 from app.domains.onboarding.legal import router as legal_router
 from app.domains.onboarding.router import ops_router as ops_onboarding_router
@@ -83,7 +87,14 @@ async def lifespan(app_: FastAPI):
         "on" if tracing_on else "off",
         "on" if settings.METRICS_ENABLED else "off",
     )
+    notifications_service.enable_background_push(True)
+    sweeper = asyncio.create_task(sweep_forever()) if settings.MATCHING_SWEEP_SECONDS > 0 else None
     yield
+    if sweeper is not None:
+        sweeper.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await sweeper
+    notifications_service.enable_background_push(False)
     await fleet_broadcaster.shutdown()
     await manager.shutdown()
     await close_redis()

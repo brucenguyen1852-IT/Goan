@@ -3908,6 +3908,27 @@
         "title": "OpsApplicationOut",
         "type": "object"
       },
+      "OpsAssignRequest": {
+        "properties": {
+          "driver_id": {
+            "format": "uuid",
+            "title": "Driver Id",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "driver_id"
+        ],
+        "title": "OpsAssignRequest",
+        "type": "object"
+      },
       "OpsDriverOut": {
         "properties": {
           "account_status": {
@@ -4020,6 +4041,49 @@
           "escrow_balance"
         ],
         "title": "OpsDriverOut",
+        "type": "object"
+      },
+      "OpsNearbyDriver": {
+        "properties": {
+          "distance_km": {
+            "title": "Distance Km",
+            "type": "string"
+          },
+          "driver_id": {
+            "format": "uuid",
+            "title": "Driver Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Masked"
+          }
+        },
+        "required": [
+          "driver_id",
+          "name",
+          "phone_masked",
+          "distance_km"
+        ],
+        "title": "OpsNearbyDriver",
         "type": "object"
       },
       "OpsPromotionOut": {
@@ -4374,6 +4438,17 @@
             ],
             "title": "Driver Id"
           },
+          "driver_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Name"
+          },
           "driver_payout": {
             "anyOf": [
               {
@@ -4385,6 +4460,17 @@
             ],
             "title": "Driver Payout"
           },
+          "driver_phone_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Phone Masked"
+          },
           "dropoff_address": {
             "anyOf": [
               {
@@ -4395,6 +4481,28 @@
               }
             ],
             "title": "Dropoff Address"
+          },
+          "dropoff_lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dropoff Lat"
+          },
+          "dropoff_lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dropoff Lng"
           },
           "estimated_fare": {
             "anyOf": [
@@ -4434,6 +4542,28 @@
             ],
             "title": "Pickup Address"
           },
+          "pickup_lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Lat"
+          },
+          "pickup_lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Lng"
+          },
           "requested_at": {
             "anyOf": [
               {
@@ -4451,8 +4581,52 @@
             "title": "Rider Id",
             "type": "string"
           },
+          "rider_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rider Name"
+          },
+          "rider_phone_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rider Phone Masked"
+          },
           "status": {
             "$ref": "#/components/schemas/TripStatus"
+          },
+          "vehicle_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Model"
+          },
+          "vehicle_plate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Plate"
           }
         },
         "required": [
@@ -4488,6 +4662,21 @@
           "items"
         ],
         "title": "OpsTripPage",
+        "type": "object"
+      },
+      "OpsTripReason": {
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "OpsTripReason",
         "type": "object"
       },
       "OpsUserOut": {
@@ -7503,6 +7692,71 @@
         ],
         "title": "TripActorType",
         "type": "string"
+      },
+      "TripContactOut": {
+        "description": "Thẻ người ở đầu bên kia của chuyến.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "rating_avg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating Avg"
+          },
+          "rating_count": {
+            "default": 0,
+            "title": "Rating Count",
+            "type": "integer"
+          },
+          "total_trips": {
+            "default": 0,
+            "title": "Total Trips",
+            "type": "integer"
+          },
+          "years_experience": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Years Experience"
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ],
+        "title": "TripContactOut",
+        "type": "object"
       },
       "TripCreate": {
         "properties": {
@@ -11033,6 +11287,48 @@
         ]
       }
     },
+    "/api/v1/driver/matching/trips/{trip_id}/decline": {
+      "post": {
+        "description": "Tài xế bấm bỏ qua: không mời lại chuyến này, và mời người kế tiếp sớm hơn.",
+        "operationId": "decline_trip_api_v1_driver_matching_trips__trip_id__decline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decline Trip",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
     "/api/v1/driver/notifications/devices": {
       "delete": {
         "description": "Đăng xuất thì gỡ token của MÁY NÀY, không đụng tới các máy khác của cùng người.",
@@ -11377,6 +11673,7 @@
     },
     "/api/v1/driver/trips/{trip_id}/cancel": {
       "post": {
+        "description": "Khách huỷ thì chuyến dừng. Tài xế huỷ khi chưa tới nơi thì chuyến được chuyển cho người khác.",
         "operationId": "cancel_trip_api_v1_driver_trips__trip_id__cancel_post",
         "parameters": [
           {
@@ -11486,6 +11783,55 @@
           }
         ],
         "summary": "Complete Trip",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/trips/{trip_id}/contact": {
+      "get": {
+        "description": "Người ở đầu bên kia: khách xem tài xế, tài xế xem khách. Số điện thoại chỉ có khi đang đi.",
+        "operationId": "trip_contact_api_v1_driver_trips__trip_id__contact_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripContactOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Trip Contact",
         "tags": [
           "driver"
         ]
@@ -13130,6 +13476,49 @@
           }
         ],
         "summary": "Accept Trip",
+        "tags": [
+          "matching"
+        ]
+      }
+    },
+    "/api/v1/matching/trips/{trip_id}/decline": {
+      "post": {
+        "deprecated": true,
+        "description": "Tài xế bấm bỏ qua: không mời lại chuyến này, và mời người kế tiếp sớm hơn.",
+        "operationId": "decline_trip_api_v1_matching_trips__trip_id__decline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decline Trip",
         "tags": [
           "matching"
         ]
@@ -18215,6 +18604,25 @@
             }
           },
           {
+            "description": "Mã chuyến, số điện thoại hoặc địa chỉ",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mã chuyến, số điện thoại hoặc địa chỉ",
+              "title": "Q"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -18395,6 +18803,124 @@
         ]
       }
     },
+    "/api/v1/ops/trips/{trip_id}/desk-assign": {
+      "post": {
+        "description": "Điều phối viên gán tài xế từ Console.\n\nQuyền `trip:trip:assign` có sẵn trong vai trò từ đầu nhưng endpoint gán cũ chỉ nhận tài khoản\nquản trị kiểu cũ, nên thực tế không nhân sự nào bấm được.",
+        "operationId": "desk_assign_driver_api_v1_ops_trips__trip_id__desk_assign_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsAssignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsTripOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Desk Assign Driver",
+        "tags": [
+          "ops-fleet"
+        ]
+      }
+    },
+    "/api/v1/ops/trips/{trip_id}/desk-cancel": {
+      "post": {
+        "description": "Huỷ hộ từ Console, không tính phí cho khách, bắt buộc có lý do.",
+        "operationId": "desk_cancel_trip_api_v1_ops_trips__trip_id__desk_cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsTripReason"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsTripOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Desk Cancel Trip",
+        "tags": [
+          "ops-fleet"
+        ]
+      }
+    },
     "/api/v1/ops/trips/{trip_id}/detail": {
       "get": {
         "deprecated": true,
@@ -18492,6 +19018,59 @@
           }
         ],
         "summary": "Trip Gps",
+        "tags": [
+          "ops-fleet"
+        ]
+      }
+    },
+    "/api/v1/ops/trips/{trip_id}/nearby-drivers": {
+      "get": {
+        "description": "Tài xế rảnh gần điểm đón nhất, để điều phối viên gọi hỏi rồi gán.",
+        "operationId": "trip_nearby_drivers_api_v1_ops_trips__trip_id__nearby_drivers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OpsNearbyDriver"
+                  },
+                  "title": "Response Trip Nearby Drivers Api V1 Ops Trips  Trip Id  Nearby Drivers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Trip Nearby Drivers",
         "tags": [
           "ops-fleet"
         ]
@@ -20254,6 +20833,7 @@
     },
     "/api/v1/rider/trips/{trip_id}/cancel": {
       "post": {
+        "description": "Khách huỷ thì chuyến dừng. Tài xế huỷ khi chưa tới nơi thì chuyến được chuyển cho người khác.",
         "operationId": "cancel_trip_api_v1_rider_trips__trip_id__cancel_post",
         "parameters": [
           {
@@ -20305,6 +20885,55 @@
           }
         ],
         "summary": "Cancel Trip",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/trips/{trip_id}/contact": {
+      "get": {
+        "description": "Người ở đầu bên kia: khách xem tài xế, tài xế xem khách. Số điện thoại chỉ có khi đang đi.",
+        "operationId": "trip_contact_api_v1_rider_trips__trip_id__contact_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripContactOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Trip Contact",
         "tags": [
           "rider"
         ]
@@ -21430,6 +22059,7 @@
     "/api/v1/trips/{trip_id}/cancel": {
       "post": {
         "deprecated": true,
+        "description": "Khách huỷ thì chuyến dừng. Tài xế huỷ khi chưa tới nơi thì chuyến được chuyển cho người khác.",
         "operationId": "cancel_trip_api_v1_trips__trip_id__cancel_post",
         "parameters": [
           {
@@ -21540,6 +22170,56 @@
           }
         ],
         "summary": "Complete Trip",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/contact": {
+      "get": {
+        "deprecated": true,
+        "description": "Người ở đầu bên kia: khách xem tài xế, tài xế xem khách. Số điện thoại chỉ có khi đang đi.",
+        "operationId": "trip_contact_api_v1_trips__trip_id__contact_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripContactOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Trip Contact",
         "tags": [
           "trips"
         ]
