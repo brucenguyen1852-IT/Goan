@@ -7,7 +7,7 @@ on:
       service:
         description: "Dịch vụ"
         type: choice
-        options: [api, worker, beat, caddy]
+        options: [api, worker, beat, caddy, postgres, backup, tinh-trang]
         default: api
       lines:
         description: "Số dòng cuối"
@@ -39,5 +39,10 @@ jobs:
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
+          if [ "${{ inputs.service }}" = "tinh-trang" ]; then
+            # Sức khoẻ máy chủ: ổ đĩa, bộ nhớ, bản sao lưu. Chỉ đọc.
+            ssh -i ~/.ssh/id_deploy "root@$VPS_HOST" 'cd /opt/goan/deploy && nproc && free -m && df -h / && docker system df && ls -la backup | tail -8 && C="docker compose -f docker-compose.prod.yml" && $C exec -T postgres sh -c "du -sh /wal_archive /var/lib/postgresql/data; ls /wal_archive | wc -l" && $C ps --format "table {{.Service}}\t{{.Status}}" && grep -oE "^(MAPS_PROVIDER|SMS_PROVIDER|PAYMENT_MODE|PUSH_PROVIDER|ENV|DEBUG|METRICS_ENABLED)=.*" ../services/api/.env'
+            exit 0
+          fi
           ssh -i ~/.ssh/id_deploy "root@$VPS_HOST" \
             "cd /opt/goan/deploy && docker compose -f docker-compose.prod.yml logs --no-color --tail ${{ inputs.lines }} ${{ inputs.service }}"

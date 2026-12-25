@@ -46,3 +46,6 @@ Claude outputs/
 
 # Expo (máy cục bộ)
 .expo/
+
+# Dữ liệu Redis chạy thử trên máy — có thể chứa số điện thoại
+dump.rdb
