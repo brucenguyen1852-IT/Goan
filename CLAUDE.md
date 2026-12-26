@@ -188,14 +188,16 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
   `lz(() => …)`, không thì không đổi theo ngôn ngữ và sáng/tối.
 - Biểu tượng chỉ lấy từ `Icon.tsx`: bản gốc vectơ ở `assets/icons/svg`, app dùng PNG kết xuất từ đó (`-mono` cho nút
   nền màu, `-on` cho mục đang chọn, `-lg` cho cỡ lớn). Hình lớn dùng `Illo.tsx`, cảnh và mảnh ghép ở `Scenery.tsx`, hình
-  trên bản đồ ở `MapKit.tsx`; tất cả chung màu `ART` và nét viền xanh rêu. Không cài thêm bộ icon ngoài.
-- Màu thương hiệu là tím chàm (`color.primary`, `brand`) và xanh bạc hà của logo. Chữ và biểu tượng đặt lên `primary` dùng
-  `onPrimary` (sáng là trắng, tối là chữ đậm); nền đậm (`brand`, `danger`) dùng `onColor`. Xanh lá (`positive`) chỉ mang nghĩa
-  tốt, xong, đang bật; không làm nút.
-- Chế độ tối là đêm tím chàm, không dùng nền đen với nút xanh lá (trùng Grab). Đổi nền tối thì đổi cả `DARK` trong
-  `mapBase.ts`.
+  trên bản đồ ở `MapKit.tsx`; tất cả chung màu `ART` và nét viền xanh đen. Không cài thêm bộ icon ngoài.
+- Màu thương hiệu lấy từ logo: xanh cổ vịt sâu `#0D4F4F` (`primary`, `brand`) và cam tươi `#F97316` (`accent`: tuyến đường, điểm
+  đến, tiến độ). Không đặt chữ trắng lên cam (tương phản 2,8:1). Chữ đặt lên `primary` dùng `onPrimary`: ban ngày nút cổ vịt chữ
+  trắng, ban đêm nút cam chữ đậm; nền đậm (`brand`, `danger`) dùng `onColor`. Xanh lá (`positive`) chỉ mang nghĩa tốt, xong, đang
+  bật; không làm nút. Bộ logo vectơ (sáng, tối, phẳng để in, biểu tượng app) ở `docs/brand`.
+- Chế độ tối là đêm cổ vịt với nút cam, không dùng nền đen với nút xanh lá (trùng Grab). Đổi nền tối thì đổi cả `DARK` trong
+  `mapBase.ts`. Icon có mảng xanh đen cần thêm bản `-dk`, `Icon.tsx` tự chọn.
 - Nền trời trang chủ (`sky.ts` + `RoadScene.tsx`) vẽ theo giờ mọc/lặn thật và thời tiết từ `/weather`;
-  không có mạng thì chỉ theo giờ. Chữ trên nền lấy `sky.ink`, đừng đặt màu cứng.
+  không có mạng thì chỉ theo giờ. Lời nhắc theo trời ở `weatherCare()`, chỉ nói khi có số liệu thật. Chữ trên nền lấy `sky.ink`, đừng đặt màu cứng.
+- Vòng lặp `Animated.loop` một nhịp phải bọc `spin()` (`RoadScene.tsx`), không thì trên web chạy một vòng rồi đứng.
 - Thư viện native mới phải `require` trễ có bắt lỗi: APK cũ nhận bản JS mới mà thiếu thư viện là sập.
 - Store dùng `create` của `@goan/mobile`, không dùng `zustand` (bản ESM làm app trắng trang trên web).
 - Bản đồ cứ import `react-native-maps`; `metro.config.js` của từng app tráo sang `maps.native.tsx`

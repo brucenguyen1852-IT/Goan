@@ -43,12 +43,12 @@ TRACK_HTML = """<!doctype html>
 <title>Theo dõi chuyến GoAn</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <style>
-:root{--navy:#2F2B94;--green:#2FA867;--ink:#14202e;--mute:#5b6878;--line:#e3e8ee}
+:root{--navy:#0D4F4F;--road:#F97316;--ink:#14202e;--mute:#5b6878;--line:#e3e8ee}
 *{box-sizing:border-box}html,body{margin:0;height:100%;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink)}
 #map{position:fixed;inset:0;background:#eef1f4}
 .sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -2px 18px rgba(11,54,99,.12);padding:18px 20px 22px;max-width:560px;margin:0 auto}
 .brand{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--navy);font-size:15px}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--green)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--road)}
 .dot.off{background:#a9b3bf}
 h1{font-size:20px;margin:10px 0 2px}
 .sub{color:var(--mute);font-size:14px;margin:0 0 14px}
@@ -74,7 +74,7 @@ const TOKEN = __TOKEN__;
 const map = L.map("map", {zoomControl:false}).setView([16.0544,108.2022], 13);
 L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {maxZoom:16, attribution:"© Esri, OpenStreetMap"}).addTo(map);
 const pin = (c) => L.circleMarker([0,0], {radius:8, color:"#fff", weight:3, fillColor:c, fillOpacity:1});
-const pk = pin("#2F2B94"), dp = pin("#14202e"), car = pin("#2FA867").setRadius(10);
+const pk = pin("#0D4F4F"), dp = pin("#14202e"), car = pin("#F97316").setRadius(10);
 let fitted = false;
 const $ = (id) => document.getElementById(id);
 async function tick(){

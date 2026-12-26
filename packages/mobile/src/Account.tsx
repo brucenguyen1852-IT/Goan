@@ -30,7 +30,7 @@ export function MemberCard({ name, phone, tier, stats, onPress }: { name: string
       <View pointerEvents="none" style={{ position: "absolute", right: 0, bottom: 0 }}><Hills width={h * 0.74} height={h * 0.61} /></View>
       <View style={{ flex: 1, padding: 20, justifyContent: "space-between" }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text allowFontScaling={false} style={{ fontFamily: "Montserrat_800ExtraBold", fontSize: 22, letterSpacing: -0.4, color: "#FFFFFF" }}>Go<Text style={{ color: "#6CCB90" }}>An</Text></Text>
+          <Text allowFontScaling={false} style={{ fontFamily: "Montserrat_800ExtraBold", fontSize: 22, letterSpacing: -0.4, color: "#FFFFFF" }}>Go<Text style={{ color: "#FB8A3C" }}>An</Text></Text>
           <View style={{ borderWidth: 1, borderColor: "rgba(255,255,255,0.45)", borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
             <Text style={{ fontFamily: font.semibold, fontSize: 12.5, color: "#FFFFFF" }}>{tier}</Text>
           </View>
@@ -115,7 +115,7 @@ export function RankCard({ rank, km, onPress }: { rank: Rank | null; km: number;
         </View>
       </View>
       <View style={{ gap: 7 }}>
-        <View style={{ height: 8, borderRadius: 4, backgroundColor: color.field, overflow: "hidden" }}><View style={{ width: `${Math.round(Math.max(0, Math.min(1, part)) * 100)}%`, height: 8, borderRadius: 4, backgroundColor: color.primary }} /></View>
+        <View style={{ height: 8, borderRadius: 4, backgroundColor: color.field, overflow: "hidden" }}><View style={{ width: `${Math.round(Math.max(0, Math.min(1, part)) * 100)}%`, height: 8, borderRadius: 4, backgroundColor: color.accent }} /></View>
         <Text style={type.caption}>{rank && next ? tr("Còn {0} chuyến nữa lên hạng {1}", rank.trips_to_next, tr(next.name)) : rank ? tr("Bạn đang ở hạng cao nhất") : " "}</Text>
       </View>
       <Button title={tr("Xem quyền lợi hạng")} onPress={onPress} />

@@ -47,7 +47,7 @@ function Week({ txs }: { txs: WalletTransaction[] }) {
           return (
             <View key={d.day} style={{ flex: 1, alignItems: "center", gap: 6 }}>
               <View style={{ width: "100%", height: 90, justifyContent: "flex-end" }}>
-                <View style={{ height: Math.max(3, (d.sum / max) * 90), borderRadius: 6, backgroundColor: isToday ? color.primary : d.sum ? color.ink : color.line }} />
+                <View style={{ height: Math.max(3, (d.sum / max) * 90), borderRadius: 6, backgroundColor: isToday ? color.accent : d.sum ? color.ink : color.line }} />
               </View>
               <Text style={[type.caption, { fontSize: 12.5, color: isToday ? color.primaryDeep : color.muted }]}>{isToday ? "Nay" : wd}</Text>
             </View>
@@ -115,7 +115,7 @@ export default function Earnings() {
             <Text style={{ color: "#FFFFFF", fontFamily: font.bold, fontSize: 38, letterSpacing: -1 }}>{formatVnd(debt)}</Text>
             <Text style={{ color: "rgba(255,255,255,0.76)", fontFamily: font.regular, fontSize: 14, lineHeight: 20, paddingRight: 84 }}>{tr("Vượt 500.000đ sẽ tạm ngưng nhận chuyến.")}</Text>
             <Pressable accessibilityRole="button" onPress={() => router.push("/debt")} style={{ marginTop: 8, minHeight: 52, borderRadius: 16, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" }}>
-              <Text style={{ fontFamily: font.bold, fontSize: 16.5, color: "#2A2760" }}>{tr("Nộp bằng mã QR ngân hàng")}</Text>
+              <Text style={{ fontFamily: font.bold, fontSize: 16.5, color: "#0B3B3C" }}>{tr("Nộp bằng mã QR ngân hàng")}</Text>
             </Pressable>
           </>
         ) : (

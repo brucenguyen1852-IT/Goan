@@ -210,13 +210,31 @@ async def test_nguoi_gan_thu_hep_khong_chan_nguoi_xa_hon(db, fake_redis):
     assert [d.driver_id for d in found] == [far.id]
 
 
+@pytest.mark.parametrize("choice", [1, 2, 3])
+async def test_pham_vi_hep_chi_goi_khach_that_gan(db, fake_redis, choice):
+    """QA-MATCH-23: chọn dưới 1, 2, 3 km mà vẫn bị gọi đi đón xa hơn thì nút chọn là vô nghĩa."""
+    near, p = await create_driver(db, phone="0900000010")
+    p.pickup_radius_km = choice
+    await db.commit()
+
+    async def found():
+        r = await matching.find_nearby_drivers(db, fake_redis, lat=PICKUP_LAT, lng=PICKUP_LNG)
+        return [d.driver_id for d in r]
+
+    await _place(fake_redis, near.id, choice - 0.2)
+    assert await found() == [near.id]
+    await _place(fake_redis, near.id, choice + 0.2)
+    assert await found() == []
+
+
 @pytest.mark.api
 async def test_dat_pham_vi_qua_api(db, api_client):
     """QA-MATCH-22: mức lạ bị từ chối, nếu không app sửa lệnh gọi là nhận chuyến cả thành phố."""
     driver, _ = await create_driver(db)
     head = {"Authorization": f"Bearer {create_access_token(str(driver.id), 'driver')}"}
     url = "/api/v1/driver/drivers/me/pickup-range"
-    assert (await api_client.get(url, headers=head)).json()["radius_km"] == 12
+    now = (await api_client.get(url, headers=head)).json()
+    assert now["radius_km"] == 12 and now["radii_km"][:3] == [1, 2, 3]
     assert (await api_client.put(url, json={"radius_km": 20}, headers=head)).json()[
         "radius_km"
     ] == 20

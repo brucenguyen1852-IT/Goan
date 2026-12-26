@@ -47,10 +47,11 @@ async def test_khong_hoi_lai_nguon_truoc_han_cua_ho(monkeypatch):
 
     def reply(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        details = {"air_temperature": 19.3}
+        details = {"air_temperature": 19.3, "wind_speed": 9.2}
         data = {
             "instant": {"details": details},
             "next_1_hours": {"summary": {"symbol_code": "cloudy"}},
+            "next_6_hours": {"summary": {"symbol_code": "rainshowers_day"}},
         }
         expires = format_datetime(datetime.now(UTC) + timedelta(minutes=40), usegmt=True)
         return httpx.Response(
@@ -65,6 +66,8 @@ async def test_khong_hoi_lai_nguon_truoc_han_cua_ho(monkeypatch):
     monkeypatch.setattr(get_settings(), "WEATHER_CONTACT", "lienhe@example.com")
     now = await weather.fetch_weather(16.1, 108.2)
     assert now is not None and (now.condition, now.temp_c) == ("cloudy", 19)
+    # Lời nhắc "gió mạnh", "sắp mưa" trong app dựa vào hai số này; nguồn trả gió bằng m/s.
+    assert (now.wind_kmh, now.rain_soon) == (33, True)
     assert 2300 < now.fresh_for <= 2400
     assert "lienhe@example.com" in seen[0].headers["User-Agent"]
 
@@ -85,13 +88,21 @@ async def test_ca_khu_vuc_dung_chung_mot_lan_hoi_va_khong_gui_vi_tri_that(
 
     async def fake(lat, lng):
         calls.append((lat, lng))
-        return Weather(condition="rain", temp_c=24, sunrise=1, sunset=2)
+        return Weather(condition="rain", temp_c=24, sunrise=1, sunset=2, wind_kmh=12)
 
     monkeypatch.setattr(weather, "fetch_weather", fake)
     h = headers_of(await create_rider(db))
     a = await api_client.get("/api/v1/rider/weather?lat=16.06781&lng=108.22123", headers=h)
     b = await api_client.get("/api/v1/rider/weather?lat=16.05432&lng=108.20222", headers=h)
-    assert a.json() == b.json() == {"condition": "rain", "temp_c": 24, "sunrise": 1, "sunset": 2}
+    assert a.json() == b.json()
+    assert a.json() == {
+        "condition": "rain",
+        "temp_c": 24,
+        "sunrise": 1,
+        "sunset": 2,
+        "wind_kmh": 12,
+        "rain_soon": False,
+    }
     assert calls == [(16.1, 108.2)]
 
 

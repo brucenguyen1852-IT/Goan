@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="GoAn">
+<rect width="512" height="512" rx="114" fill="#FFFFFF"/>
+<g transform="translate(256 256) scale(1.38) translate(-256.9 -177.7)">
+<defs><radialGradient id="blend" gradientUnits="userSpaceOnUse" cx="332" cy="186" r="66"><stop offset="0" stop-color="#F97316"/><stop offset=".3" stop-color="#F97316"/><stop offset="1" stop-color="#F97316" stop-opacity="0"/></radialGradient><clipPath id="bar"><path d="M236 180H340V310H236Z"/></clipPath></defs>
+<path d="M 295 185 L 308 185 C 322 185, 331 190, 336 200 L 372 300 L 236 300 A 94 94 0 0 0 329.6 214 C 329.6 196, 316 185, 295 185 Z" fill="#F97316"/>
+<path d="M 308 187 C 327 189, 336 199, 336 218 C 336 248, 322 278, 291 297" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-dasharray="14 8"/>
+<path d="M 244 185 L 296 185 C 316 185, 329.6 196, 329.6 214 A 94 94 0 1 1 246.5 112.59 L 252 125.5 L 257.5 114.49 A 94 94 0 0 1 305.85 143.1 L 279.84 166.5 A 59 59 0 1 0 294.3 215 L 244 215 Q 240 215 240 211 L 240 189 Q 240 185 244 185 Z" fill="#0D4F4F"/>
+<path d="M 244 185 L 296 185 C 316 185, 329.6 196, 329.6 214 A 94 94 0 1 1 246.5 112.59 L 252 125.5 L 257.5 114.49 A 94 94 0 0 1 305.85 143.1 L 279.84 166.5 A 59 59 0 1 0 294.3 215 L 244 215 Q 240 215 240 211 L 240 189 Q 240 185 244 185 Z" fill="url(#blend)" clip-path="url(#bar)"/>
+<circle cx="235" cy="255" r="30.5" fill="none" stroke="#0D4F4F" stroke-width="7"/>
+<path fill-rule="evenodd" d="M 204 251 Q 219 245 227 248 Q 235 244 243 248 Q 251 245 266 251 L 265 259 Q 252 257 245 265 L 241 285 L 229 285 L 225 265 Q 218 257 205 259 Z M 229.2 255 a 5.8 5.8 0 1 0 11.6 0 a 5.8 5.8 0 1 0 -11.6 0 Z" fill="#0D4F4F"/>
+<path d="M 252 121 C 246 111, 237 96, 233.34 88.66 A 22 22 0 1 1 270.66 88.66 C 267 96, 258 111, 252 121 Z M 252 68 A 9 9 0 1 0 252 86 A 9 9 0 1 0 252 68 Z" fill="#F97316" fill-rule="evenodd"/>
+</g>
+</svg>

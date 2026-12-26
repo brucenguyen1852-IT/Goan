@@ -14,9 +14,9 @@ const LIGHT = {
   text: "#4C5663", strong: "#222B36", halo: "#FFFFFF", waterText: "#4F7C9C", poi: "#7B6A4F", rail: "#CBD2CF", num: "#8A939D",
 };
 const DARK: typeof LIGHT = {
-  land: "#171531", green: "#1A2A3B", sand: "#26233A", water: "#15294F", building: "#211F42", buildingLine: "#2B2954",
-  road: "#312E5A", roadEdge: "#100F22", main: "#403C74", mainEdge: "#100F22", high: "#524C4A", highEdge: "#100F22",
-  text: "#AEABD0", strong: "#E4E2FA", halo: "#171531", waterText: "#7F9FDB", poi: "#B8A888", rail: "#37345F", num: "#7F7CA6",
+  land: "#102A2D", green: "#143A34", sand: "#28342F", water: "#0D3A4D", building: "#17383B", buildingLine: "#204649",
+  road: "#285255", roadEdge: "#0A1F21", main: "#346466", mainEdge: "#0A1F21", high: "#5A5546", highEdge: "#0A1F21",
+  text: "#A3BFBF", strong: "#E0F0EE", halo: "#102A2D", waterText: "#7FB5CC", poi: "#C2B28E", rail: "#2C5558", num: "#789798",
 };
 
 const REG = ["Noto Sans Regular"];

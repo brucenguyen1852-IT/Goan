@@ -8,7 +8,7 @@ export default function Welcome() {
     <SafeAreaView style={{ flex: 1, backgroundColor: color.paper, padding: 24, justifyContent: "space-between" }}>
       <LangButton />
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 28 }}>
-        <View style={scheme() === "dark" ? { backgroundColor: "#FFFFFF", borderRadius: 28, padding: 14 } : null}><Image source={LOGO.full} accessibilityLabel={tr("GoAn — Lái hộ an toàn, về nhà an tâm")} resizeMode="contain" style={{ width: 200, height: 211 }} /></View>
+        <View><Image source={scheme() === "dark" ? LOGO.fullDark : LOGO.full} accessibilityLabel={tr("GoAn — Lái hộ an toàn, về nhà an tâm")} resizeMode="contain" style={{ width: 200, height: 211 }} /></View>
       </View>
       <SceneCard />
       <View style={{ gap: 14, marginTop: 22 }}>

@@ -3,7 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, reversePlace } from "@goan/mobile";
+import { WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, reversePlace } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider, type Place } from "@/store";
 
@@ -158,13 +158,17 @@ export default function Home() {
       <View style={{ backgroundColor: sky.bg, paddingTop: insets.top + 10 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, zIndex: 1 }}>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: font.regular, fontSize: 14, color: sky.ink, opacity: 0.85 }}>{[greeting(sky.part === "night"), weatherLine(weather, sky.part)].filter(Boolean).join(". ")}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Text numberOfLines={1} style={{ fontFamily: font.regular, fontSize: 14, color: sky.ink, opacity: 0.85, flexShrink: 1 }}>{[greeting(sky.part === "night"), weatherLine(weather, sky.part)].filter(Boolean).join(". ")}</Text>
+              <WeatherIcon sky={sky} />
+            </View>
             <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 21, lineHeight: 27, letterSpacing: -0.4, color: sky.ink }}>{name ?? tr("Bạn")}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel={tr("Tài khoản")} onPress={() => router.push("/(tabs)/account")} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: sky.deep ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.7)", alignItems: "center", justifyContent: "center" }}>
             <Icon name="user" size={26} />
           </Pressable>
         </View>
+        <View style={{ paddingHorizontal: 16, paddingTop: 8, zIndex: 1 }}><WeatherCare sky={sky} /></View>
         <RoadScene width={width} sky={sky} />
       </View>
       <View style={{ paddingHorizontal: 16, gap: 18, marginTop: -16 }}>
@@ -189,7 +193,7 @@ export default function Home() {
           <Appear>
             <BrandBanner road={false} onPress={() => router.push(`/trip/${active.id}`)} style={{ minHeight: 0, paddingVertical: 14 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#8FC6A2" }} />
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#FB8A3C" }} />
                 <Text style={{ flex: 1, fontFamily: font.semibold, fontSize: 15, color: "#FFFFFF" }}>{tr("Chuyến đang diễn ra, chạm để mở")}</Text>
                 <Icon name="chevron-right" size={18} color="#FFFFFF" />
               </View>
@@ -253,8 +257,8 @@ export default function Home() {
             <Text style={{ fontFamily: font.bold, fontSize: 18, lineHeight: 23, letterSpacing: -0.3, color: "#FFFFFF" }}>{tr("Tiệc tối nay? Hẹn tài xế từ bây giờ")}</Text>
             <Text style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: "rgba(255,255,255,0.78)" }}>{tr("Tài xế tới đúng giờ bạn chọn. Huỷ miễn phí trước 30 phút.")}</Text>
             <View style={{ alignSelf: "flex-start", marginTop: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: "#FFFFFF", flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Icon name="calendar" size={15} color="#2A2760" />
-              <Text style={{ fontFamily: font.semibold, fontSize: 13.5, color: "#2A2760" }}>{tr("Hẹn ngay")}</Text>
+              <Icon name="calendar" size={15} color="#0B3B3C" />
+              <Text style={{ fontFamily: font.semibold, fontSize: 13.5, color: "#0B3B3C" }}>{tr("Hẹn ngay")}</Text>
             </View>
           </BrandBanner>
         )}

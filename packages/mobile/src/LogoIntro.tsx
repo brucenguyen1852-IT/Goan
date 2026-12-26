@@ -2,7 +2,7 @@
  * Màn mở app — dựng lại đúng bản animation chủ dự án thiết kế (goan-splash-white.svg):
  *   0,00s  chữ G và vô lăng hiện dần, phóng từ 88% lên 100%
  *   0,12s  vô lăng đánh lái từ −34° quá tay 5° rồi về thẳng
- *   0,24s  con đường xanh lộ dần từ trên xuống, vạch kẻ trắng chạy theo
+ *   0,24s  con đường cam lộ dần từ trên xuống, vạch kẻ trắng chạy theo
  *   0,48s  ghim định vị rơi xuống, nhún nhẹ rồi đứng yên
  *   0,66s  chữ GoAn trồi lên; 0,82s dòng "Lái hộ an toàn - Về nhà an tâm"
  * Giữ một nhịp rồi cả lớp tan vào app. Các lớp là SVG riêng để chạy chuyển động bằng native driver.
@@ -12,8 +12,8 @@ import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
 
-const NAVY = "#3D38B5";
-const GREEN = "#38B26F";
+const TEAL = "#0D4F4F";
+const ORANGE = "#F97316";
 const EASE = Easing.bezier(0.22, 1, 0.36, 1);
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -89,9 +89,9 @@ export function LogoIntro({ onDone }: { onDone?: () => void }) {
             <Svg width={box} height={box} viewBox="0 0 500 500">
               <Defs>
                 <LinearGradient id="introRoad" x1="0.1" y1="0" x2="0.3" y2="1">
-                  <Stop offset="0" stopColor="#5CD68D" />
-                  <Stop offset="0.45" stopColor="#43BE79" />
-                  <Stop offset="1" stopColor="#2FA867" />
+                  <Stop offset="0" stopColor="#FB8A3C" />
+                  <Stop offset="0.45" stopColor="#F97316" />
+                  <Stop offset="1" stopColor="#EE6608" />
                 </LinearGradient>
               </Defs>
               <Path d={ROAD} fill="url(#introRoad)" />
@@ -105,14 +105,14 @@ export function LogoIntro({ onDone }: { onDone?: () => void }) {
         <Animated.View style={[layer, { opacity: v.core, transform: around(252, 210, k, box, [{ scale: v.core.interpolate({ inputRange: [0, 1], outputRange: [0.88, 1] }) }]) }]}>
           <Animated.View style={[layer, { transform: around(235, 255, k, box, [{ rotate: v.wheel.interpolate({ inputRange: [0, 0.62, 1], outputRange: ["-34deg", "5deg", "0deg"] }) }]) }]}>
             <Svg width={box} height={box} viewBox="0 0 500 500">
-              <Circle cx={235} cy={255} r={30.5} fill="none" stroke={NAVY} strokeWidth={7} />
-              <Path d={WHEEL} fill={NAVY} />
+              <Circle cx={235} cy={255} r={30.5} fill="none" stroke={TEAL} strokeWidth={7} />
+              <Path d={WHEEL} fill={TEAL} />
               <Circle cx={235} cy={255} r={5.8} fill="#FFFFFF" />
             </Svg>
           </Animated.View>
           <View style={layer}>
             <Svg width={box} height={box} viewBox="0 0 500 500">
-              <Path d={G_PATH} fill={NAVY} />
+              <Path d={G_PATH} fill={TEAL} />
             </Svg>
           </View>
         </Animated.View>
@@ -128,8 +128,8 @@ export function LogoIntro({ onDone }: { onDone?: () => void }) {
           <Svg width={box} height={box} viewBox="0 0 500 500">
             <Defs>
               <LinearGradient id="introPin" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#5CD68D" />
-                <Stop offset="1" stopColor="#2FA867" />
+                <Stop offset="0" stopColor="#FB8A3C" />
+                <Stop offset="1" stopColor="#EE6608" />
               </LinearGradient>
             </Defs>
             <Path d={PIN} fill="url(#introPin)" fillRule="evenodd" />
@@ -138,13 +138,13 @@ export function LogoIntro({ onDone }: { onDone?: () => void }) {
 
         {/* GoAn + khẩu hiệu */}
         <Animated.View style={{ position: "absolute", left: 0, width: box, top: 318 * k, alignItems: "center", opacity: v.title, transform: [{ translateY: v.title.interpolate({ inputRange: [0, 1], outputRange: [14 * k, 0] }) }] }}>
-          <Text allowFontScaling={false} style={{ fontFamily: "Montserrat_800ExtraBold", fontSize: 82 * k, lineHeight: 92 * k, letterSpacing: -1.5 * k, color: NAVY }}>
-            Go<Text style={{ color: GREEN }}>An</Text>
+          <Text allowFontScaling={false} style={{ fontFamily: "Montserrat_800ExtraBold", fontSize: 82 * k, lineHeight: 92 * k, letterSpacing: -1.5 * k, color: TEAL }}>
+            Go<Text style={{ color: ORANGE }}>An</Text>
           </Text>
         </Animated.View>
         <Animated.View style={{ position: "absolute", left: -40, width: box + 80, top: 408 * k, alignItems: "center", opacity: v.tag, transform: [{ translateY: v.tag.interpolate({ inputRange: [0, 1], outputRange: [8 * k, 0] }) }] }}>
-          <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: "Montserrat_700Bold", fontSize: 13 * k, lineHeight: 18 * k, letterSpacing: 2 * k, color: NAVY }}>
-            <Text style={{ color: GREEN }}>—  </Text>LÁI HỘ AN TOÀN - VỀ NHÀ AN TÂM<Text style={{ color: GREEN }}>  —</Text>
+          <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: "Montserrat_700Bold", fontSize: 13 * k, lineHeight: 18 * k, letterSpacing: 2 * k, color: TEAL }}>
+            <Text style={{ color: ORANGE }}>—  </Text>LÁI HỘ AN TOÀN - VỀ NHÀ AN TÂM<Text style={{ color: ORANGE }}>  —</Text>
           </Text>
         </Animated.View>
       </View>

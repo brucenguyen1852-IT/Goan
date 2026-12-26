@@ -54,6 +54,7 @@ export interface CallState {
 export interface WeatherNow {
   condition: "clear" | "partly" | "cloudy" | "fog" | "drizzle" | "rain" | "storm" | null;
   temp_c: number | null; sunrise: number | null; sunset: number | null;
+  wind_kmh?: number | null; rain_soon?: boolean;
 }
 export interface PickupRange { radius_km: number; default_km: number; radii_km: number[] }
 export type HandoverPhase = "pickup" | "dropoff";

@@ -25,6 +25,8 @@ class WeatherOut(BaseModel):
     temp_c: int | None = None
     sunrise: int | None = None
     sunset: int | None = None
+    wind_kmh: int | None = None
+    rain_soon: bool = False
 
 
 @router.get("", response_model=WeatherOut)

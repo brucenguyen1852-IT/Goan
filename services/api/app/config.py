@@ -131,7 +131,7 @@ class Settings(BaseSettings):
     MATCHING_RADIUS_STEPS_KM: list[int] = [5, 8, 12, 20]
     # Phạm vi tài xế tự chọn. Chưa chọn thì như trước: không bị gọi đi đón quá 12 km. Bước 20 km ở
     # trên vì vậy chỉ tới được người đã tự mở rộng.
-    PICKUP_RANGE_CHOICES_KM: tuple[int, ...] = (3, 5, 8, 12, 15, 20)
+    PICKUP_RANGE_CHOICES_KM: tuple[int, ...] = (1, 2, 3, 5, 8, 12, 15, 20)
     PICKUP_RANGE_DEFAULT_KM: int = 12
     MATCHING_OFFER_FANOUT: int = 5  # số tài xế được broadcast đồng thời
     # Tìm theo từng đợt: mời nhóm gần nhất, sau MATCHING_OFFER_TTL_SECONDS chưa ai nhận (hoặc cả

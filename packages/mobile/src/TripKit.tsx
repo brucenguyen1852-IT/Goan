@@ -76,7 +76,7 @@ export function TripSteps({ step }: { step: 0 | 1 | 2 | 3 }) {
     <View accessibilityLabel={tr("Bước {0} trên 4: {1}", step + 1, names[step])} style={{ flexDirection: "row", gap: 6 }}>
       {names.map((n, i) => (
         <View key={n} style={{ flex: 1, gap: 5 }}>
-          <View style={{ height: 4, borderRadius: 2, backgroundColor: i <= step ? color.primary : color.border }} />
+          <View style={{ height: 4, borderRadius: 2, backgroundColor: i <= step ? color.accent : color.border }} />
           <Text numberOfLines={1} style={{ fontFamily: i === step ? font.semibold : font.regular, fontSize: 12, color: i === step ? color.text : color.muted }}>{n}</Text>
         </View>
       ))}
@@ -175,7 +175,7 @@ export function SearchBar() {
   }, [v]);
   return (
     <View accessibilityRole="progressbar" accessibilityLabel={tr("Đang tìm tài xế")} onLayout={(e) => w.setValue(e.nativeEvent.layout.width)} style={{ height: 5, borderRadius: 3, backgroundColor: color.border, overflow: "hidden" }}>
-      <Animated.View style={{ width: "34%", height: 5, borderRadius: 3, backgroundColor: color.primary, transform: [{ translateX: Animated.multiply(Animated.multiply(v, 0.66), w) }] }} />
+      <Animated.View style={{ width: "34%", height: 5, borderRadius: 3, backgroundColor: color.accent, transform: [{ translateX: Animated.multiply(Animated.multiply(v, 0.66), w) }] }} />
     </View>
   );
 }

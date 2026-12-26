@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-<path d="M 32 22 C 26 11 16 12 18 19 C 19.5 23 26 23 32 22 Z" fill="#4EC37F" stroke="#273F36" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 32 22 C 38 11 48 12 46 19 C 44.5 23 38 23 32 22 Z" fill="#4EC37F" stroke="#273F36" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="13" y="29" width="38" height="27" rx="5" fill="#88D6A4" stroke="#273F36" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="10" y="20" width="44" height="11" rx="4" fill="#4EC37F" stroke="#273F36" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="27.5" y="20" width="9" height="36" fill="#F7CE65" stroke="#273F36" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="13" y="38.5" width="38" height="7" fill="#F7CE65" stroke="#273F36" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="27.5" y="20" width="9" height="36" fill="#F7CE65" stroke="none"/>
-  <line x1="27.5" y1="20" x2="27.5" y2="56" stroke="#273F36" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
-  <line x1="36.5" y1="20" x2="36.5" y2="56" stroke="#273F36" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="32" cy="21" r="4.2" fill="#39A578" stroke="#273F36" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 32 22 C 26 11 16 12 18 19 C 19.5 23 26 23 32 22 Z" fill="#F59E0B" stroke="#111827" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 32 22 C 38 11 48 12 46 19 C 44.5 23 38 23 32 22 Z" fill="#F59E0B" stroke="#111827" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="13" y="29" width="38" height="27" rx="5" fill="#1E293B" stroke="#111827" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="10" y="20" width="44" height="11" rx="4" fill="#334155" stroke="#111827" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="27.5" y="20" width="9" height="36" fill="#F59E0B" stroke="#111827" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="13" y="38.5" width="38" height="7" fill="#F59E0B" stroke="#111827" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="27.5" y="20" width="9" height="36" fill="#F59E0B" stroke="none"/>
+  <line x1="27.5" y1="20" x2="27.5" y2="56" stroke="#111827" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="36.5" y1="20" x2="36.5" y2="56" stroke="#111827" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="32" cy="21" r="4.2" fill="#D97706" stroke="#111827" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

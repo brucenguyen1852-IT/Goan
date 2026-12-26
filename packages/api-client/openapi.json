@@ -9823,6 +9823,11 @@
             ],
             "title": "Condition"
           },
+          "rain_soon": {
+            "default": false,
+            "title": "Rain Soon",
+            "type": "boolean"
+          },
           "sunrise": {
             "anyOf": [
               {
@@ -9855,6 +9860,17 @@
               }
             ],
             "title": "Temp C"
+          },
+          "wind_kmh": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wind Kmh"
           }
         },
         "title": "WeatherOut",

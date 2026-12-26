@@ -2,7 +2,7 @@ import { Icon } from "./Icon";
 import { tr } from "./i18n";
 import { useRouter } from "expo-router";
 /**
- * Bộ thành phần giao diện dùng chung, kiểu app gọi xe phổ biến (nền bạc hà nhạt, khối trắng viền mảnh):
+ * Bộ thành phần giao diện dùng chung, kiểu app gọi xe phổ biến (nền xám cổ vịt rất nhạt, khối trắng viền mảnh):
  * - Nút chính nền xanh lá viền đậm, cao 54, bo 16, lún nhẹ khi bấm và rung nhẹ.
  * - Màn hình nền xám nhạt; nội dung nhóm trong các khối trắng (Section).
  */
@@ -188,7 +188,7 @@ export function Row({ title, subtitle, icon, right, onPress, last }: { title: st
 
 /** Chấm đón (tròn vàng) và đến (vuông xanh), cùng màu với ghim trên bản đồ. */
 export function StopDot({ kind, size = 12 }: { kind: "pickup" | "dropoff"; size?: number }) {
-  return <View style={{ width: size, height: size, borderRadius: kind === "pickup" ? size / 2 : 4, borderWidth: 2, borderColor: color.ink, backgroundColor: kind === "pickup" ? color.sun : color.primary }} />;
+  return <View style={{ width: size, height: size, borderRadius: kind === "pickup" ? size / 2 : 4, borderWidth: 2, borderColor: color.ink, backgroundColor: kind === "pickup" ? "#2A8C88" : color.accent }} />;
 }
 
 /** Biển số xe — chi tiết giúp tài xế tìm đúng xe của khách. */

@@ -5,7 +5,7 @@ import { AccessibilityInfo, Animated, Easing, Modal, Pressable, Text, View } fro
 import { Circle } from "react-native-maps";
 import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, MeMarker, ZoneMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type PickupRange, useWeatherAt, type Trip, tr, Icon, elevation, StopDot } from "@goan/mobile";
+import { WeatherStrip, useSky, Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, MeMarker, ZoneMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type PickupRange, useWeatherAt, type Trip, tr, Icon, elevation, StopDot } from "@goan/mobile";
 import { api } from "@/api";
 import { primeOfferAlerts, startOfferAlert, stopOfferAlert } from "@/alert";
 import { declinedOffers, OFFER_TTL_MS, useShift } from "@/shift";
@@ -31,6 +31,7 @@ export default function Shift() {
   const [range, setRange] = useState<PickupRange | null>(null);
   const [picking, setPicking] = useState(false);
   useWeatherAt(api, here);
+  const sky = useSky();
   const slide = useRef(new Animated.Value(0)).current;
 
   const refresh = useCallback(async () => {
@@ -203,13 +204,13 @@ export default function Shift() {
         fitKey={`${!!here}-${again}-${picking && range ? range.radius_km : ""}`} fitTo={here ? around(here, picking && range ? range.radius_km / 111 : 0.011) : undefined} fitPad={{ top: 110, right: 20, bottom: 310, left: 20 }}
         initialRegion={{ latitude: here?.lat ?? DRIVER_DEMO_START.lat, longitude: here?.lng ?? DRIVER_DEMO_START.lng, latitudeDelta: 0.045, longitudeDelta: 0.045 }}>
         {zones.map((z) => (
-          <Circle key={z.id} center={{ latitude: z.lat, longitude: z.lng }} radius={z.radius_m} fillColor="rgba(28,138,68,0.12)" strokeColor="rgba(22,115,58,0.45)" />
+          <Circle key={z.id} center={{ latitude: z.lat, longitude: z.lng }} radius={z.radius_m} fillColor="rgba(249,115,22,0.13)" strokeColor="rgba(234,88,12,0.5)" />
         ))}
-        {zones.map((z) => (
+        {picking ? null : zones.map((z) => (
           <ZoneMarker key={`l${z.id}`} at={{ latitude: z.lat, longitude: z.lng }} name={z.name} note={z.is_new_zone ? tr("Có trợ cấp đón xa") : tr("Nhiều khách")} />
         ))}
-        {home?.home_lat != null && home.radius_km ? <Circle center={{ latitude: home.home_lat, longitude: home.home_lng! }} radius={home.radius_km * 1000} fillColor="rgba(19,56,107,0.08)" strokeColor="rgba(19,56,107,0.45)" /> : null}
-        {picking && here && range ? <Circle center={{ latitude: here.lat, longitude: here.lng }} radius={range.radius_km * 1000} fillColor="rgba(28,138,68,0.10)" strokeColor="rgba(22,115,58,0.75)" /> : null}
+        {home?.home_lat != null && home.radius_km ? <Circle center={{ latitude: home.home_lat, longitude: home.home_lng! }} radius={home.radius_km * 1000} fillColor="rgba(42,140,136,0.10)" strokeColor="rgba(42,140,136,0.55)" /> : null}
+        {picking && here && range ? <Circle center={{ latitude: here.lat, longitude: here.lng }} radius={range.radius_km * 1000} fillColor="rgba(13,79,79,0.10)" strokeColor="rgba(13,79,79,0.8)" /> : null}
         {here ? <MeMarker at={here} active={online} /> : null}
       </GoMap>
 
@@ -227,6 +228,7 @@ export default function Shift() {
           <Icon name="crosshair" size={18} color={color.text} />
         </Pressable>
       </SafeAreaView>
+      {picking ? null : <View pointerEvents="none" style={{ paddingHorizontal: 16, paddingTop: 8 }}><WeatherStrip sky={sky} /></View>}
 
       <View style={{ position: "absolute", left: 12, right: 12, bottom: 12, backgroundColor: color.paper, borderRadius: 26, padding: 16, gap: 14, ...elevation() }}>
         {picking && range ? (
@@ -261,7 +263,7 @@ export default function Shift() {
             <Icon name="range" size={24} />
             <View style={{ flex: 1 }}>
               <Text style={type.bodyStrong}>{tr("Phạm vi nhận chuyến")}</Text>
-              <Text style={type.caption}>{tr("Đón khách cách bạn tới {0} km", range.radius_km)}</Text>
+              <Text style={type.caption}>{tr("Đón khách cách bạn dưới {0} km", range.radius_km)}</Text>
             </View>
             <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.primaryDeep }}>{tr("Đổi")}</Text>
           </Pressable>
@@ -277,7 +279,7 @@ export default function Shift() {
       {offer ? (
         <View style={{ flex: 1, backgroundColor: color.scrim, justifyContent: "flex-end" }}>
           <Animated.View accessibilityViewIsModal style={{ transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [620, 0] }) }], backgroundColor: color.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: "hidden" }}>
-            <View style={{ height: 4, backgroundColor: color.primarySoft }}><View style={{ height: 4, width: `${(left / 20) * 100}%`, backgroundColor: left <= 5 ? color.danger : color.primary }} /></View>
+            <View style={{ height: 4, backgroundColor: color.primarySoft }}><View style={{ height: 4, width: `${(left / 20) * 100}%`, backgroundColor: left <= 5 ? color.danger : color.accent }} /></View>
             <RoutePreview still style={{ height: 150 }} pickup={offer.pickup} dropoff={offer.dropoff.lat != null && offer.dropoff.lng != null ? { lat: offer.dropoff.lat, lng: offer.dropoff.lng } : null} car={here} pad={{ top: 56, right: 40, bottom: 20, left: 40 }} />
             <View style={{ padding: 16, paddingBottom: 30, gap: 14 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -339,16 +341,16 @@ function RangePicker({ range, onPick, onDone, error }: { range: PickupRange; onP
     <>
       <View style={{ gap: 4 }}>
         <Text style={type.title}>{tr("Bạn đón khách xa tới đâu?")}</Text>
-        <Text style={type.caption}>{range.radius_km > 5 ? tr("Phạm vi rộng thì nhiều lời mời hơn. Điểm đón xa hơn 5 km được cộng 20.000đ, bạn nhận 100%.") : tr("Chỉ nhận khách ở gần. Phạm vi hẹp thì ít lời mời hơn.")}</Text>
+        <Text style={type.caption}>{range.radius_km > 5 ? tr("Phạm vi rộng thì nhiều lời mời hơn. Điểm đón xa hơn 5 km được cộng 20.000đ, bạn nhận 100%.") : tr("Chỉ nhận khách cách bạn dưới {0} km. Phạm vi hẹp thì ít lời mời hơn.", range.radius_km)}</Text>
       </View>
-      <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: 6 }}>
+      <View accessibilityRole="radiogroup" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {range.radii_km.map((km) => {
           const on = km === range.radius_km;
           return (
-            <Pressable key={km} accessibilityRole="radio" accessibilityLabel={`${km} km`} accessibilityState={{ checked: on }} onPress={() => onPick(km)}
-              style={{ flex: 1, height: 58, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.ink : color.field }}>
-              <Text style={{ fontFamily: font.bold, fontSize: 18, lineHeight: 22, color: on ? color.onInk : color.text }}>{km}</Text>
-              <Text style={{ fontFamily: font.regular, fontSize: 12, color: on ? color.onInk : color.muted }}>km</Text>
+            <Pressable key={km} accessibilityRole="radio" accessibilityLabel={tr("Dưới {0} km", km)} accessibilityState={{ checked: on }} onPress={() => onPick(km)}
+              style={{ flexBasis: "22%", flexGrow: 1, height: 56, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.ink : color.field }}>
+              <Text style={{ fontFamily: font.regular, fontSize: 12, lineHeight: 15, color: on ? color.onInk : color.muted }}>{tr("Dưới")}</Text>
+              <Text style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 22, color: on ? color.onInk : color.text }}>{km} km</Text>
             </Pressable>
           );
         })}

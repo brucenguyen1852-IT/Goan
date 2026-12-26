@@ -18,6 +18,8 @@ from app.config import get_settings
 
 logger = logging.getLogger("goan.weather")
 
+WET = ("drizzle", "rain", "storm")
+
 
 @dataclass
 class Weather:
@@ -25,6 +27,8 @@ class Weather:
     temp_c: int
     sunrise: int  # epoch giây
     sunset: int
+    wind_kmh: int = 0
+    rain_soon: bool = False  # đang tạnh nhưng sáu giờ tới có mưa
     fresh_for: int = 0  # số giây nguồn yêu cầu không được hỏi lại
 
 
@@ -88,13 +92,18 @@ async def fetch_weather(lat: float, lng: float) -> Weather | None:
             )
             res.raise_for_status()
             now_data = res.json()["properties"]["timeseries"][0]["data"]
+        details = now_data["instant"]["details"]
+        condition = condition_from_symbol(now_data["next_1_hours"]["summary"]["symbol_code"])
+        later = now_data.get("next_6_hours", {}).get("summary", {}).get("symbol_code", "")
         now = time.time()
         sunrise, sunset = sun_times(lat, lng, now)
         return Weather(
-            condition=condition_from_symbol(now_data["next_1_hours"]["summary"]["symbol_code"]),
-            temp_c=round(now_data["instant"]["details"]["air_temperature"]),
+            condition=condition,
+            temp_c=round(details["air_temperature"]),
             sunrise=sunrise,
             sunset=sunset,
+            wind_kmh=round(details.get("wind_speed", 0) * 3.6),  # nguồn tính bằng m/s
+            rain_soon=condition not in WET and condition_from_symbol(later) in WET,
             fresh_for=_fresh_for(res.headers.get("Expires"), now),
         )
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:

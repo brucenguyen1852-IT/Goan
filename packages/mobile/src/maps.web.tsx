@@ -86,7 +86,7 @@ export function Marker(props: { coordinate: LatLng; title?: string; children?: R
       ref.current = c.L.marker(ll(props.coordinate), { icon: c.L.divIcon({ html: el, className: "", iconSize: [0, 0] }), zIndexOffset: (props.zIndex ?? 0) * 1000, keyboard: false }).addTo(c.map);
       setHost(el);
     } else {
-      ref.current = c.L.circleMarker(ll(props.coordinate), { radius: 7, color: "#fff", weight: 3, fillColor: props.pinColor ?? "#3A36B8", fillOpacity: 1 }).addTo(c.map);
+      ref.current = c.L.circleMarker(ll(props.coordinate), { radius: 7, color: "#fff", weight: 3, fillColor: props.pinColor ?? "#0D4F4F", fillOpacity: 1 }).addTo(c.map);
     }
     if (props.title) ref.current.bindTooltip(props.title);
     return () => ref.current?.remove();
@@ -102,7 +102,7 @@ export function Polyline(props: { coordinates: LatLng[]; strokeColor?: string; s
   const c = useContext(Ctx);
   useEffect(() => {
     if (!c || props.coordinates.length < 2) return;
-    const line = c.L.polyline(props.coordinates.map(ll), { color: props.strokeColor ?? "#1C8A44", weight: props.strokeWidth ?? 4, ...(props.dash ? { dashArray: props.dash.join(" "), lineCap: "butt" } : null) }).addTo(c.map);
+    const line = c.L.polyline(props.coordinates.map(ll), { color: props.strokeColor ?? "#F97316", weight: props.strokeWidth ?? 4, ...(props.dash ? { dashArray: props.dash.join(" "), lineCap: "butt" } : null) }).addTo(c.map);
     if (!c.fit) c.map.fitBounds(line.getBounds(), { padding: [40, 40] });
     return () => line.remove();
   }, [c?.map, JSON.stringify(props.coordinates), props.strokeColor]);
@@ -113,7 +113,7 @@ export function Circle(props: { center: LatLng; radius: number; fillColor?: stri
   const c = useContext(Ctx);
   useEffect(() => {
     if (!c) return;
-    const circle = c.L.circle(ll(props.center), { radius: props.radius, color: "#1B8A3E", weight: 1, opacity: 0.5, fillColor: "#1C8A44", fillOpacity: 0.12 }).addTo(c.map);
+    const circle = c.L.circle(ll(props.center), { radius: props.radius, color: props.strokeColor ?? "rgba(13,79,79,0.5)", weight: 1.5, opacity: 1, fillColor: props.fillColor ?? "rgba(13,79,79,0.12)", fillOpacity: 1 }).addTo(c.map);
     return () => circle.remove();
   }, [c?.map, props.center.latitude, props.center.longitude, props.radius]);
   return null;

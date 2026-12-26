@@ -90,7 +90,7 @@
       [
         "expo-notifications",
         {
-          "color": "#3A36B8",
+          "color": "#0D4F4F",
           "defaultChannel": "trip"
         }
       ]
@@ -99,12 +99,12 @@
       "typedRoutes": true
     },
     "icon": "./assets/icon.png",
-    "primaryColor": "#3A36B8",
+    "primaryColor": "#0D4F4F",
     "web": {
       "favicon": "./assets/favicon.png",
       "name": "GoAn Driver",
       "shortName": "GoAn Driver",
-      "themeColor": "#3A36B8",
+      "themeColor": "#0D4F4F",
       "backgroundColor": "#FFFFFF",
       "bundler": "metro",
       "output": "single"
