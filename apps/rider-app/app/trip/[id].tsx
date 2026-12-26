@@ -272,8 +272,8 @@ export default function TripScreen() {
                   {(stars >= 4 ? RATE_TAGS : []).map((t) => {
                     const on = tags.includes(t);
                     return (
-                      <Pressable key={t} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => { tap(); setTags(on ? tags.filter((x) => x !== t) : [...tags, t]); }} style={{ minHeight: 38, paddingHorizontal: 14, borderRadius: 19, justifyContent: "center", borderWidth: 1, borderColor: on ? color.green : color.border, backgroundColor: on ? color.greenSoft : color.paper }}>
-                        <Text style={{ fontFamily: font.medium, fontSize: 14, color: on ? color.greenDeep : color.text }}>{t}</Text>
+                      <Pressable key={t} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => { tap(); setTags(on ? tags.filter((x) => x !== t) : [...tags, t]); }} style={{ minHeight: 38, paddingHorizontal: 14, borderRadius: 19, justifyContent: "center", borderWidth: 1, borderColor: on ? color.primary : color.border, backgroundColor: on ? color.primarySoft : color.paper }}>
+                        <Text style={{ fontFamily: font.medium, fontSize: 14, color: on ? color.primaryDeep : color.text }}>{t}</Text>
                       </Pressable>
                     );
                   })}

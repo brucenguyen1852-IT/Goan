@@ -173,7 +173,7 @@ function LibreMarker(props: MarkerProps) {
   const id = useId();
   // Marker là view thật nằm trên bản đồ nên xoay và đổi hình được ngay; ghim chấm thì vẽ tại đây.
   const body: ReactElement = isValidElement(props.children) ? (props.children as ReactElement) : (
-    <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: props.pinColor ?? "#0B3663", borderWidth: 3, borderColor: "#FFFFFF" }} />
+    <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: props.pinColor ?? "#3A36B8", borderWidth: 3, borderColor: "#FFFFFF" }} />
   );
   return (
     <ML.Marker id={`m${id}`} lngLat={lngLat(props.coordinate)} anchor={props.anchor ?? "center"} style={{ zIndex: props.zIndex ?? 0 }}>

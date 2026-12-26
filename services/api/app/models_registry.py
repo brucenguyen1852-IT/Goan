@@ -21,6 +21,7 @@ from app.domains.iam.models import (
     TrustedDevice,
 )
 from app.domains.incentives.models import IncentiveAward
+from app.domains.loyalty.models import RiderOrder
 from app.domains.notifications.models import PushToken
 from app.domains.onboarding.models import DriverActivationCode, DriverApplication
 from app.domains.partners.models import (
@@ -53,6 +54,7 @@ from app.domains.support.models import (
 )
 from app.domains.trips.models import Trip, TripEvent, TripGpsLog, TripRating
 from app.domains.users.models import DriverProfile, User
+from app.domains.wallets.models import WalletLink
 
 __all__ = [
     "Base",
@@ -105,6 +107,8 @@ __all__ = [
     "SavedPlace",
     "DriverApplication",
     "DriverActivationCode",
+    "RiderOrder",
+    "WalletLink",
     "BankTransfer",
     "TripHandover",
 ]

@@ -62,8 +62,8 @@ export function AppTabBar(all: Props & { icons: Record<string, IconName>; badges
           <Fragment key={r.key}>
             {action && i === middle ? (
               <Pressable accessibilityRole="button" accessibilityLabel={action.label} onPress={() => { tap(); action.onPress(); }}
-                style={({ pressed }) => ({ width: 52, height: 52, marginHorizontal: 6, borderRadius: 26, backgroundColor: color.green, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
-                <Icon name={action.icon} size={32} solid mono color={color.onGreen} />
+                style={({ pressed }) => ({ width: 52, height: 52, marginHorizontal: 6, borderRadius: 26, backgroundColor: color.primary, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
+                <Icon name={action.icon} size={32} solid mono color={color.onPrimary} />
               </Pressable>
             ) : null}
             <Item focused={focused} icon={icons[r.name] ?? "home"} label={label} badge={all.badges?.[r.name] ?? 0} onPress={() => {

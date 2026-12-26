@@ -65,9 +65,9 @@ export default function OtpScreen() {
         <Field label={tr("Họ và tên")} autoComplete="name" textContentType="name" value={name} onChangeText={setName} autoFocus />
         <Field label={tr("Email (không bắt buộc, để nhận hoá đơn)")} keyboardType="email-address" autoCapitalize="none" autoComplete="email" value={email} onChangeText={setEmail} />
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agree }} onPress={() => setAgree(!agree)} style={{ flexDirection: "row", gap: 12, alignItems: "flex-start", paddingVertical: 4 }}>
-          <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: agree ? color.green : color.border, backgroundColor: agree ? color.green : "transparent", alignItems: "center", justifyContent: "center", marginTop: 1 }}>{agree ? <Icon name="check" size={16} color={color.onGreen} mono /> : null}</View>
+          <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: agree ? color.primary : color.border, backgroundColor: agree ? color.primary : "transparent", alignItems: "center", justifyContent: "center", marginTop: 1 }}>{agree ? <Icon name="check" size={16} color={color.onPrimary} mono /> : null}</View>
           <Text style={{ flex: 1, fontFamily: font.regular, fontSize: 14.5, lineHeight: 21, color: color.text }}>
-            {tr("Tôi đồng ý")} <Text style={{ fontFamily: font.semibold, color: color.greenDeep }} onPress={() => Linking.openURL(TERMS_URL)}>{tr("Điều khoản sử dụng")}</Text> {tr("và")} <Text style={{ fontFamily: font.semibold, color: color.greenDeep }} onPress={() => Linking.openURL(PRIVACY_URL)}>{tr("Chính sách bảo mật")}</Text> {tr("của GoAn.")}
+            {tr("Tôi đồng ý")} <Text style={{ fontFamily: font.semibold, color: color.primaryDeep }} onPress={() => Linking.openURL(TERMS_URL)}>{tr("Điều khoản sử dụng")}</Text> {tr("và")} <Text style={{ fontFamily: font.semibold, color: color.primaryDeep }} onPress={() => Linking.openURL(PRIVACY_URL)}>{tr("Chính sách bảo mật")}</Text> {tr("của GoAn.")}
           </Text>
         </Pressable>
         {error ? <Text accessibilityRole="alert" style={{ color: color.danger, fontFamily: font.semibold, fontSize: 14.5 }}>{error}</Text> : null}

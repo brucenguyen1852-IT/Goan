@@ -5,15 +5,16 @@
 import { type ReactNode } from "react";
 import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import { Hills } from "./Scenery";
+import { color } from "./theme";
 import { tap } from "./ui";
 
-const NAVY = "#24664A";
+
 
 export function BrandBanner({ children, onPress, style, road = true, accessibilityLabel }: {
   children: ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; road?: boolean; accessibilityLabel?: string;
 }) {
   const body = (
-    <View style={[{ borderRadius: 18, overflow: "hidden", backgroundColor: NAVY, padding: 18, minHeight: 112, justifyContent: "center" }, style]}>
+    <View style={[{ borderRadius: 18, overflow: "hidden", backgroundColor: color.brand, padding: 18, minHeight: 112, justifyContent: "center" }, style]}>
       {road ? (
         <View pointerEvents="none" style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 166 }}>
           <Hills width={166} height="100%" />

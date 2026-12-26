@@ -1,11 +1,11 @@
 /* GoAn Console — bảng điều khiển vận hành.
    Người dùng nhìn màn hình này 8 tiếng mỗi ca: nền sáng, chữ đậm vừa, số liệu thẳng cột.
-   Màu thương hiệu dùng có chủ đích: navy cho khung điều hướng, xanh lá chỉ cho hành động
-   chính và trạng thái tốt. Đỏ/cam chỉ xuất hiện khi thật sự có việc cần xử lý. */
+   Màu thương hiệu dùng có chủ đích: tím chàm (biến --navy) cho khung điều hướng và hành động
+   chính, xanh lá chỉ cho trạng thái tốt. Đỏ/cam chỉ xuất hiện khi thật sự có việc cần xử lý. */
 :root {
-  --navy: #0b3663;
-  --navy-2: #0f4479;
-  --navy-ink: #c9d6e6;
+  --navy: #2a2674;
+  --navy-2: #3d39b8;
+  --navy-ink: #d3d1f0;
   --green: #27a243;
   --green-deep: #1d7f34;
   --green-soft: #e8f5eb;
@@ -137,8 +137,8 @@ td.num, th.num { text-align: right; }
 }
 .btn:hover { border-color: var(--ink-2); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
-.btn-primary { background: var(--green); border-color: var(--green); color: #fff; }
-.btn-primary:hover { background: var(--green-deep); border-color: var(--green-deep); }
+.btn-primary { background: var(--navy-2); border-color: var(--navy-2); color: #fff; }
+.btn-primary:hover { background: var(--navy); border-color: var(--navy); }
 .btn-danger { background: var(--surface); border-color: #e8b4af; color: var(--red); }
 .btn-danger:hover { background: var(--red-soft); border-color: var(--red); }
 
@@ -197,7 +197,7 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; font-weight: 
   padding: 12px 14px; cursor: pointer; font: inherit; color: inherit;
 }
 .risk-list button:hover { background: var(--sunken); }
-.risk-list button[aria-current="true"] { background: #f0f5fb; border-left-color: var(--navy); }
+.risk-list button[aria-current="true"] { background: #f1f0fb; border-left-color: var(--navy); }
 .risk-list .k { font-weight: 600; }
 .risk-list .s { grid-row: span 2; align-self: center; }
 .risk-list .d { color: var(--muted); font-size: 13px; }
@@ -242,7 +242,7 @@ dl.facts dd { margin: 0; }
 
 /* --- Hỗ trợ (Support Desk) -------------------------------------------------------------- */
 .desk { display: grid; grid-template-columns: minmax(320px, 5fr) minmax(360px, 7fr); gap: 20px; align-items: start; }
-.desk tr.on td { background: #f0f5fb; }
+.desk tr.on td { background: #f1f0fb; }
 .meta { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0 0 12px; }
 .meta div { display: flex; flex-direction: column; gap: 2px; }
 .meta dt { color: var(--muted); font-size: 12px; }
@@ -267,7 +267,7 @@ dl.facts dd { margin: 0; }
 .triage-list h3 span { color: var(--muted); font-weight: 500; }
 .triage-list button { display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; border: 0; border-left: 3px solid transparent; background: transparent; padding: 10px 14px; cursor: pointer; font: inherit; color: inherit; }
 .triage-list button:hover { background: var(--sunken); }
-.triage-list button[aria-current="true"] { background: #f0f5fb; border-left-color: var(--navy); }
+.triage-list button[aria-current="true"] { background: #f1f0fb; border-left-color: var(--navy); }
 .triage-list .row-head { display: flex; justify-content: space-between; }
 .triage-list .row-body { color: var(--ink-2); font-size: 14px; }
 .triage-list .row-foot { display: flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600; }

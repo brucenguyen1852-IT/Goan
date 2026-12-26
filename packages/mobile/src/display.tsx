@@ -98,10 +98,10 @@ function ButtonRow<T extends string>({ label, value, options, onChange }: { labe
           const on = o.v === value;
           return (
             <Pressable key={o.v} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={o.label} onPress={() => { tap(); onChange(o.v); }}
-              style={({ pressed }) => ({ flex: 1, minHeight: 82, borderRadius: 16, borderWidth: 2, borderColor: on ? color.green : color.border, backgroundColor: on ? color.greenSoft : color.paper, alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 4, opacity: pressed ? 0.7 : 1 })}>
+              style={({ pressed }) => ({ flex: 1, minHeight: 82, borderRadius: 16, borderWidth: 2, borderColor: on ? color.primary : color.border, backgroundColor: on ? color.primarySoft : color.paper, alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 4, opacity: pressed ? 0.7 : 1 })}>
               <View style={{ height: 26, justifyContent: "center" }}>{o.art}</View>
-              <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 13.5, color: on ? color.greenDeep : color.text }}>{o.label}</Text>
-              {on ? <View style={{ position: "absolute", top: 6, right: 6, width: 18, height: 18, borderRadius: 9, backgroundColor: color.green, alignItems: "center", justifyContent: "center" }}><Icon name="check" size={11} mono color={color.onGreen} /></View> : null}
+              <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 13.5, color: on ? color.primaryDeep : color.text }}>{o.label}</Text>
+              {on ? <View style={{ position: "absolute", top: 6, right: 6, width: 18, height: 18, borderRadius: 9, backgroundColor: color.primary, alignItems: "center", justifyContent: "center" }}><Icon name="check" size={11} mono color={color.onPrimary} /></View> : null}
             </Pressable>
           );
         })}
@@ -112,20 +112,32 @@ function ButtonRow<T extends string>({ label, value, options, onChange }: { labe
 
 /** Khối "Giao diện" + "Ngôn ngữ" trong màn Tài khoản của cả hai app. */
 export function DisplaySettings() {
-  const { theme, lang, setTheme, setLangPref } = useDisplay();
+  return <View><ThemePicker /><LangPicker /></View>;
+}
+
+/** Tên lựa chọn đang dùng, để hiện ở cuối dòng trong danh sách cài đặt. */
+export const themeName = (v: ThemePref) => (v === "light" ? tr("Sáng") : v === "dark" ? tr("Tối") : tr("Theo máy"));
+export const langName = (v: LangPref) => (v === "vi" ? "Tiếng Việt" : v === "en" ? "English" : tr("Theo máy"));
+
+export function ThemePicker() {
+  const { theme, setTheme } = useDisplay();
   return (
-    <View>
       <ButtonRow label={tr("Giao diện")} value={theme} onChange={setTheme} options={[
         { v: "light", label: tr("Sáng"), art: <Icon name="sun" size={26} /> },
         { v: "dark", label: tr("Tối"), art: <Icon name="moon" size={26} /> },
         { v: "system", label: tr("Theo máy"), art: <Icon name="device" size={26} /> },
       ]} />
+  );
+}
+
+export function LangPicker() {
+  const { lang, setLangPref } = useDisplay();
+  return (
       <ButtonRow label={tr("Ngôn ngữ")} value={lang} onChange={setLangPref} options={[
         { v: "vi", label: "Tiếng Việt", art: <Flag lang="vi" size={32} /> },
         { v: "en", label: "English", art: <Flag lang="en" size={32} /> },
         { v: "system", label: tr("Theo máy"), art: <Icon name="globe" size={26} /> },
       ]} />
-    </View>
   );
 }
 

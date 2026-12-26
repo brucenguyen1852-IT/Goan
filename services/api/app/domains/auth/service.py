@@ -216,6 +216,11 @@ async def refresh_tokens(db: AsyncSession, redis: Redis, refresh_token: str) -> 
     user_id = str(payload["sub"])
     family = payload.get("fam")
 
+    if await token_store.is_cut_off(
+        redis, user_id=user_id, family=family, issued_at=int(payload.get("iat") or 0)
+    ):
+        raise UnauthorizedError("Phiên đăng nhập đã bị thu hồi, vui lòng đăng nhập lại")
+
     # Token cấp trước khi có cơ chế xoay vòng thì không có "fam" — chấp nhận một lần rồi
     # nâng cấp sang họ mới, để bản deploy này không đá toàn bộ người dùng ra.
     if not family:

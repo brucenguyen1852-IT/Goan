@@ -1,23 +1,28 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Alert, Text } from "react-native";
-import { DisplaySettings, MemberCard, MenuRow, Screen, Section, closeRealtime, type, useSession, type Trip, type User, tr, WeatherCredit } from "@goan/mobile";
+import { Pressable, Text, View } from "react-native";
+import { AccountHeader, ActionGrid, ArtTile, BrandBanner, Icon, MenuGroup, MenuRow, RankCard, Screen, WeatherCredit, closeRealtime, color, font, langName, tap, themeName, tierName, tr, type, useDisplay, useSession, type Rank, type Trip, type User } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider } from "@/store";
 
+const YEAR = 365 * 864e5;
+
 export default function Account() {
   const router = useRouter();
-  const { vehicle, emergency, home, work } = useRider();
+  const { vehicle, emergency } = useRider();
+  const { theme, lang } = useDisplay();
   const [me, setMe] = useState<User | null>(null);
+  const [rank, setRank] = useState<Rank | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   useFocusEffect(useCallback(() => {
     api.get<User>("/users/me").then(setMe).catch(() => undefined);
+    api.get<Rank>("/membership/rank").then(setRank).catch(() => undefined);
     api.get<Trip[]>("/trips").then(setTrips).catch(() => undefined);
   }, []));
 
-  const done = trips.filter((t) => t.status === "completed" || t.status === "rated");
-  const km = Math.round(done.reduce((a, t) => a + Number(t.distance_km ?? 0), 0));
-  const places = [home && tr("Nhà"), work && tr("Công ty")].filter(Boolean).join(", ");
+  const km = Math.round(trips
+    .filter((t) => (t.status === "completed" || t.status === "rated") && t.requested_at && Date.now() - Date.parse(t.requested_at) < YEAR)
+    .reduce((a, t) => a + Number(t.distance_km ?? 0), 0));
 
   async function logout() {
     const { refreshToken, clear } = useSession.getState();
@@ -26,42 +31,58 @@ export default function Account() {
     await clear();
   }
 
+  const value = (text: string) => <Text style={type.caption}>{text}</Text>;
   return (
     <Screen tabs>
-      <Text accessibilityRole="header" style={[type.display, { fontSize: 30, lineHeight: 36 }]}>{tr("Tài khoản")}</Text>
-      <MemberCard
-        name={me?.full_name || tr("Khách GoAn")}
-        phone={me?.phone}
-        tier={done.length >= 10 ? tr("Thân thiết") : tr("Thành viên")}
-        stats={[[tr("Chuyến đã đi"), String(done.length)], [tr("Quãng đường"), `${km} km`]]}
-      />
+      <View style={{ gap: 24 }}>
+        <AccountHeader name={me?.full_name || tr("Khách GoAn")} phone={me?.phone} tier={tierName(rank)} onPress={() => router.push("/profile")} onTier={() => router.push("/rank")} />
+        <View style={{ gap: 12 }}>
+          <RankCard rank={rank} km={km} onPress={() => router.push("/rank")} />
+          <View style={{ flexDirection: "row", gap: 12 }}>
+            <ArtTile title={tr("Xe của tôi")} value={vehicle ? `${vehicle.model}\n${vehicle.plate}` : tr("Thêm xe")} illo="car" onPress={() => router.push("/vehicle")} />
+            <ArtTile title={tr("Liên hệ khẩn cấp")} value={emergency ? emergency.name || emergency.phone : tr("Thêm người thân")} illo="shield" onPress={() => router.push("/vehicle")} />
+          </View>
+        </View>
 
-      <Section title={tr("Xe và địa chỉ")}>
-        <MenuRow icon="car" title={tr("Xe của tôi")} subtitle={vehicle ? `${vehicle.model} · ${vehicle.plate}` : tr("Thêm xe để tài xế nhận đúng xe")} onPress={() => router.push("/vehicle")} />
-        <MenuRow icon="home" title={tr("Địa chỉ quen")} subtitle={places || tr("Lưu nhà, công ty để đặt một chạm")} onPress={() => router.push({ pathname: "/search", params: { k: home ? "work" : "home" } })} />
-        <MenuRow icon="phone" title={tr("Liên hệ khẩn cấp")} subtitle={emergency ? `${emergency.name} · ${emergency.phone}` : tr("Người được báo khi bạn bấm SOS")} onPress={() => router.push("/vehicle")} last />
-      </Section>
+        <ActionGrid title={tr("Tác vụ")} items={[
+          { icon: "credit-card", label: tr("Thanh toán"), onPress: () => router.push("/payment") },
+          { icon: "ticket", label: tr("Mã khuyến mãi"), onPress: () => router.push("/promotions") },
+        ]} />
 
-      <Section title={tr("Thanh toán và ưu đãi")}>
-        <MenuRow icon="credit-card" title={tr("Thanh toán")} subtitle={tr("Tiền mặt hoặc chuyển khoản")} onPress={() => Alert.alert(tr("Thanh toán"), tr("Trả tài xế bằng tiền mặt hoặc chuyển khoản khi tới nơi. Chỉ trả đúng số tiền hiện trên app."))} />
-        <MenuRow icon="ticket" title={tr("Mã khuyến mãi")} onPress={() => router.push("/promotions")} />
-        <MenuRow icon="gift" title={tr("Giới thiệu bạn bè")} onPress={() => router.push("/referral")} last />
-      </Section>
+        <ActionGrid title={tr("Tiện ích và ưu đãi")} items={[
+          { icon: "medal", label: tr("Hạng thành viên"), onPress: () => router.push("/rank") },
+          { icon: "star-solid", label: tr("Hội viên"), onPress: () => router.push("/membership") },
+          { icon: "gift", label: tr("Thẻ quà tặng"), onPress: () => router.push("/gift-cards") },
+          { icon: "user-plus", label: tr("Giới thiệu bạn bè"), onPress: () => router.push("/referral") },
+        ]} />
 
-      <Section title={tr("Hỗ trợ")}>
-        <MenuRow icon="message-circle" title={tr("Nhắn CSKH")} subtitle={tr("Mở 24/7, phản hồi trong khoảng 5 phút")} onPress={() => router.push("/chat/support")} />
-        <MenuRow icon="headset" title={tr("Trung tâm hỗ trợ")} subtitle={tr("Khiếu nại và yêu cầu đã gửi")} onPress={() => router.push("/(tabs)/support")} last />
-      </Section>
+        <BrandBanner accessibilityLabel={tr("Tặng một chuyến về nhà an toàn")} onPress={() => router.push("/gift-cards")}>
+          <Text style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 22, color: color.onColor }}>{tr("Tặng một chuyến về nhà an toàn")}</Text>
+          <Text style={{ fontFamily: font.medium, fontSize: 13.5, lineHeight: 19, color: "rgba(255,255,255,0.78)" }}>{tr("Gửi thẻ quà cho người thân qua số điện thoại.")}</Text>
+        </BrandBanner>
 
-      <Section title={tr("Cài đặt")}>
-        <DisplaySettings />
-      </Section>
+        <MenuGroup title={tr("Hỗ trợ và hợp tác")}>
+          <MenuRow icon="steering" title={tr("Trở thành người lái hộ")} onPress={() => router.push("/become-driver")} />
+          <MenuRow icon="file-text" title={tr("Điều khoản và chính sách")} onPress={() => router.push("/legal")} />
+          <MenuRow icon="briefcase" title={tr("Thông tin công ty")} onPress={() => router.push("/company")} last />
+        </MenuGroup>
 
-      <Section>
-        <MenuRow icon="log-out" title={tr("Đăng xuất")} danger onPress={logout} last />
-      </Section>
-      <Text style={[type.caption, { textAlign: "center" }]}>{tr("GoAn — Lái hộ an toàn, về nhà an tâm. Phiên bản 0.1.0")}</Text>
-      <WeatherCredit />
+        <MenuGroup title={tr("Cài đặt chung")}>
+          <MenuRow icon="globe" title={tr("Ngôn ngữ")} value={value(langName(lang))} onPress={() => router.push({ pathname: "/display", params: { k: "lang" } })} />
+          <MenuRow icon="moon" title={tr("Chế độ sáng, tối")} value={value(themeName(theme))} onPress={() => router.push({ pathname: "/display", params: { k: "theme" } })} />
+          <MenuRow icon="shield" title={tr("Đăng nhập và bảo mật")} onPress={() => router.push("/security")} />
+          <MenuRow icon="heart" title={tr("Địa chỉ đã lưu")} onPress={() => router.push("/places")} />
+          <MenuRow icon="list" title={tr("Hoá đơn")} onPress={() => router.push("/invoices")} last />
+        </MenuGroup>
+
+        <View style={{ alignItems: "center", gap: 6 }}>
+          <Pressable accessibilityRole="button" onPress={() => { tap(); void logout(); }} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 20 }, pressed && { opacity: 0.6 }]}>
+            <Icon name="log-out" size={26} /><Text style={type.title}>{tr("Đăng xuất")}</Text>
+          </Pressable>
+          <Text style={[type.caption, { textAlign: "center" }]}>{tr("GoAn — Lái hộ an toàn, về nhà an tâm. Phiên bản 0.1.0")}</Text>
+          <WeatherCredit />
+        </View>
+      </View>
     </Screen>
   );
 }

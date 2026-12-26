@@ -50,7 +50,7 @@ export default function Promotions() {
           </VoucherCard>
         );
       })}
-      <Section><Row title={tr("Giới thiệu bạn bè")} subtitle={tr("Bạn bè được giảm chuyến đầu, bạn nhận voucher khi họ đi xong.")} icon={<Icon name="users" size={20} color={color.greenDeep} />} right={<Icon name="chevron-right" size={18} color={color.muted} />} onPress={() => router.push("/referral")} last /></Section>
+      <Section><Row title={tr("Giới thiệu bạn bè")} subtitle={tr("Bạn bè được giảm chuyến đầu, bạn nhận voucher khi họ đi xong.")} icon={<Icon name="users" size={20} color={color.primaryDeep} />} right={<Icon name="chevron-right" size={18} color={color.muted} />} onPress={() => router.push("/referral")} last /></Section>
     </Screen>
   );
 }

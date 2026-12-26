@@ -1,9 +1,10 @@
 /**
  * Token giao diện dùng chung cho app khách và app tài xế.
  *
- * Hướng thiết kế: màu và nét lấy từ chính bộ biểu tượng — viền xanh rêu, xanh lá tươi, vàng nắng, kem,
- * xanh trời. Hình vẽ được phép vui; bề mặt thì yên: thẻ trắng viền mảnh, chữ to, bản đồ chiếm chỗ.
- * Đỏ chỉ dành cho huỷ hoặc nguy hiểm. Logo giữ màu navy gốc, không đổi theo bảng này.
+ * Màu lấy từ logo: tím chàm là màu hành động và nền thẻ thương hiệu, xanh bạc hà là con đường trong logo và
+ * bộ hình vẽ. Tím chàm được chọn vì chưa hãng gọi xe, giao hàng lớn nào ở Việt Nam dùng. Xanh lá chỉ còn nghĩa
+ * "tốt, xong, đang bật" (`positive`), không làm nút. Bề mặt thì yên: thẻ trắng viền mảnh, chữ to, bản đồ chiếm chỗ.
+ * Đỏ chỉ dành cho huỷ hoặc nguy hiểm.
  */
 import { Appearance } from "react-native";
 import { readThemePref } from "./prefs";
@@ -11,68 +12,70 @@ import { readThemePref } from "./prefs";
 export type Scheme = "light" | "dark";
 
 const LIGHT = {
-  ink: "#273F36", // xanh rêu đậm: nét viền của bộ biểu tượng, tiêu đề, mục đang chọn, điểm đón
-  green: "#4EC37F", // xanh lá của bộ biểu tượng: nút chính, trạng thái bật, điểm đến. Chữ đặt lên phải là `onGreen`
-  greenDeep: "#1C7547", // xanh đậm cho chữ trên nền sáng (đủ tương phản)
-  navySoft: "#E4F1F6",
-  greenSoft: "#E3F5EA",
+  ink: "#2A2760", // chàm đậm: tiêu đề, mục đang chọn, điểm đón
+  primary: "#4B47D6", // tím chàm của logo: nút chính, trạng thái chọn. Chữ đặt lên phải là `onPrimary`
+  primaryDeep: "#3D39B8", // cho chữ và đường dẫn trên nền sáng
+  primarySoft: "#ECEBFC",
+  navySoft: "#E6EFF9",
   amberSoft: "#FDF1CF",
   roseSoft: "#FDE9E7",
-  text: "#1D2F28",
+  text: "#1F1D3D",
   paper: "#FFFFFF", // bề mặt khối/thẻ
-  canvas: "#F0F7F2", // nền sau các khối trắng: xanh bạc hà rất nhạt
-  field: "#EEF5F0",
-  fog: "#F6FAF7",
-  line: "#E0EAE4",
-  border: "#C8D6CD",
-  muted: "#566A60",
-  disabled: "#A0AEA6",
+  canvas: "#F4F4FB", // nền sau các khối trắng: tím rất nhạt
+  field: "#EFEEF9",
+  fog: "#F8F8FD",
+  line: "#E3E2F1",
+  border: "#CBC9E4",
+  muted: "#5E5C7C",
+  disabled: "#A4A2BE",
   danger: "#C93B33",
-  positive: "#1C7547",
+  positive: "#1C7547", // tốt, xong, tiền vào
+  positiveSoft: "#E3F5EA",
   warning: "#8A5A00",
   water: "#CBE6F0",
-  map: "#EEF0EF",
-  scrim: "rgba(20,34,28,0.45)",
+  map: "#EFEFF3",
+  scrim: "rgba(24,22,56,0.45)",
   onColor: "#FFFFFF", // chữ/biểu tượng trên nền đậm (thẻ thương hiệu, đỏ)
-  onGreen: "#1B3128", // chữ/biểu tượng trên nền `green`: trắng trên xanh tươi không đủ tương phản
+  onPrimary: "#FFFFFF", // chữ/biểu tượng trên `primary`; chế độ tối là chữ đậm
   onInk: "#FFFFFF", // chữ trên nền `ink`
-  brand: "#24664A", // nền thẻ thương hiệu
+  brand: "#2F2B94", // nền thẻ thương hiệu
   sun: "#F7CE65", // vàng nắng của bộ biểu tượng
-  outline: "#273F36", // viền nút chính và hình vẽ
+  outline: "#25226B", // viền nút chính
   shadow: "rgba(16,24,40,0.10)",
 };
 
-/** Tối: nền xanh rêu gần đen, bề mặt nâng nhẹ; xanh lá giữ nguyên vì hình vẽ dùng đúng màu đó. */
+/** Tối: đêm tím chàm theo logo. Không dùng nền đen với nút xanh lá: đó là mặt của Grab. */
 const DARK: typeof LIGHT = {
-  ink: "#BFDCCB",
-  green: "#4EC37F",
-  greenDeep: "#88D6A4",
-  navySoft: "#1B333C",
-  greenSoft: "#1C3A2A",
-  amberSoft: "#3A3018",
-  roseSoft: "#40211F",
-  text: "#EDF4F0",
-  paper: "#1A2520",
-  canvas: "#101814",
-  field: "#24322B",
-  fog: "#1E2A24",
-  line: "#2B3A32",
-  border: "#40534A",
-  muted: "#9FB2A8",
-  disabled: "#64766C",
-  danger: "#FF7D73",
-  positive: "#88D6A4",
+  ink: "#CFCDFF",
+  primary: "#8C88FF",
+  primaryDeep: "#B9B6FF",
+  primarySoft: "#2E2B5E",
+  navySoft: "#23305A",
+  amberSoft: "#3D3528",
+  roseSoft: "#47263C",
+  text: "#F0EFFC",
+  paper: "#1C1A38",
+  canvas: "#100F22",
+  field: "#282650",
+  fog: "#211F42",
+  line: "#2F2C57",
+  border: "#4A4685",
+  muted: "#AEABD0",
+  disabled: "#74719B",
+  danger: "#FF8A84",
+  positive: "#7FE0AB",
+  positiveSoft: "#1D3D45",
   warning: "#F7CE65",
-  water: "#1E3A44",
-  map: "#1A1C20",
-  scrim: "rgba(0,0,0,0.6)",
+  water: "#1F3560",
+  map: "#171531",
+  scrim: "rgba(6,5,18,0.64)",
   onColor: "#FFFFFF",
-  onGreen: "#12241B",
-  onInk: "#14201A",
-  brand: "#1F5A41",
+  onPrimary: "#14122E",
+  onInk: "#14122E",
+  brand: "#3B37A6",
   sun: "#F7CE65",
-  outline: "#0B120E",
-  shadow: "rgba(0,0,0,0.5)",
+  outline: "#0A0918",
+  shadow: "rgba(4,3,14,0.5)",
 };
 
 const resolveScheme = (): Scheme => {
@@ -128,7 +131,7 @@ export { resolveScheme };
 /** Bóng đổ mềm của thẻ nổi trên nền — rộng và nhạt, không viền. */
 export const elevation = () => (current === "dark"
   ? { shadowColor: "#000000", shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 3 }
-  : { shadowColor: "#16382A", shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 });
+  : { shadowColor: "#25226B", shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 });
 
 /** Vùng chạm tối thiểu 44pt theo HIG/Material. */
 export const HIT = 44;

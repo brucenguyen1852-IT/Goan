@@ -7,7 +7,16 @@ hoặc trong `domains/pricing/constants.py` để admin chỉnh được, không
 from decimal import Decimal
 from functools import lru_cache
 
+from pydantic import BaseModel
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class MemberTier(BaseModel):
+    key: str
+    name: str
+    min_trips: int
+    scheduled_trips: int  # số chuyến hẹn trước được giữ cùng lúc
+    priority_support: bool = False
 
 
 class Settings(BaseSettings):
@@ -170,6 +179,37 @@ class Settings(BaseSettings):
     REFERRAL_REWARD_VALID_DAYS: int = 90
     VOUCHER_MAX_TRANSFERS: int = 3  # một voucher riêng chuyển tay tối đa bấy nhiêu lần
 
+    # --- Hạng thành viên: theo số chuyến trong 12 tháng, quyền lợi không tốn tiền ---
+    MEMBER_WINDOW_DAYS: int = 365
+    MEMBER_TIERS: tuple[MemberTier, ...] = (
+        MemberTier(key="member", name="Thành viên", min_trips=0, scheduled_trips=3),
+        MemberTier(key="silver", name="Bạc", min_trips=10, scheduled_trips=5),
+        MemberTier(key="gold", name="Vàng", min_trips=30, scheduled_trips=8, priority_support=True),
+        MemberTier(
+            key="diamond",
+            name="Kim cương",
+            min_trips=60,
+            scheduled_trips=10,
+            priority_support=True,
+        ),
+    )
+
+    # --- Bán thẻ quà tặng và gói hội viên (trả bằng VietQR) ---
+    # Tắt cho tới khi chủ dự án chốt giá: đây là tiền thật thu trước của khách.
+    RIDER_STORE_OPEN: bool = False
+    GIFT_CARD_AMOUNTS: tuple[Decimal, ...] = (
+        Decimal("100000"),
+        Decimal("200000"),
+        Decimal("300000"),
+        Decimal("500000"),
+    )
+    GIFT_CARD_VALID_DAYS: int = 365
+    MEMBERSHIP_PRICE: Decimal = Decimal("49000")
+    MEMBERSHIP_DAYS: int = 30
+    MEMBERSHIP_PERCENT: int = 10
+    MEMBERSHIP_MAX_DISCOUNT: Decimal = Decimal("30000")
+    MEMBERSHIP_TRIPS: int = 8
+
     # --- Bảng giá hai phần: hệ số theo khung giờ (giờ thường = 1) ---
     # Biểu giá cũ: km giờ đêm 24.000 / giờ thường 20.000 = 1,2; cao điểm 27.000 / 20.000 = 1,35.
     FARE_NIGHT_FACTOR: Decimal = Decimal("1.2")
@@ -236,7 +276,6 @@ class Settings(BaseSettings):
     SCHEDULE_MIN_LEAD_MINUTES: int = 30  # hẹn sớm nhất sau 30 phút
     SCHEDULE_MAX_DAYS: int = 7
     SCHEDULE_DISPATCH_LEAD_MINUTES: int = 20  # bắt đầu tìm tài xế trước giờ hẹn
-    SCHEDULE_MAX_PER_RIDER: int = 3
     SCHEDULE_FREE_CANCEL_MINUTES: int = 30  # huỷ miễn phí trước giờ hẹn
 
     # --- Địa chỉ quen ---
@@ -253,6 +292,20 @@ class Settings(BaseSettings):
     BANK_ACCOUNT_NAME: str = ""
     # Khoá xác thực webhook báo tiền về (định dạng SePay: header "Authorization: Apikey <khoá>").
     BANK_WEBHOOK_KEY: str = ""
+
+    # --- Liên kết ví ZaloPay --- Trống = chưa bật. Khoá lấy ở Merchant Portal của ZaloPay.
+    ZALOPAY_BASE_URL: str = "https://sb-openapi.zalopay.vn"  # thật: https://openapi.zalopay.vn
+    ZALOPAY_APP_ID: str = ""
+    ZALOPAY_KEY1: str = ""
+    ZALOPAY_KEY2: str = ""
+    ZALOPAY_RETURN_LINK: str = "goan://payment"
+
+    # --- Thông tin công ty hiện trong app --- Trống thì app không hiện dòng đó.
+    COMPANY_NAME: str = ""
+    COMPANY_TAX_CODE: str = ""
+    COMPANY_ADDRESS: str = ""
+    COMPANY_EMAIL: str = ""
+    COMPANY_HOTLINE: str = ""
 
     # --- Kích hoạt tài xế: chỉ bằng mã GoAn cấp tận tay tại văn phòng ---
     # Bật thì Console không "duyệt thẳng" được nữa; tài xế được nhận chuyến khi nhập đúng mã.

@@ -50,7 +50,9 @@ export function formatDate(iso: string | null | undefined): string {
   if (!iso) return "";
   // Giờ Việt Nam (UTC+7) cố định, không đổi theo múi giờ máy.
   const d = new Date(parseServerDate(iso).getTime() + 7 * 3600_000);
-  return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  const day = `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  // Khác năm thì phải ghi năm: thẻ quà hạn đúng một năm từng hiện như hết hạn ngay hôm nay.
+  return d.getUTCFullYear() === new Date(Date.now() + 7 * 3600_000).getUTCFullYear() ? day : `${day}/${d.getUTCFullYear()}`;
 }
 
 

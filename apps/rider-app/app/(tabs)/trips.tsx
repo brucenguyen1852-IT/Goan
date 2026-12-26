@@ -28,7 +28,7 @@ function vnDay(iso: string): string {
 
 function StatusPill({ t }: { t: Trip }) {
   const live = LIVE.includes(t.status) && !isScheduled(t);
-  const [bg, fg] = isScheduled(t) ? [color.navySoft, color.ink] : live ? [color.greenSoft, color.greenDeep] : isDone(t) ? [color.greenSoft, color.greenDeep] : [color.field, color.muted];
+  const [bg, fg] = isScheduled(t) ? [color.navySoft, color.ink] : live ? [color.primarySoft, color.primaryDeep] : isDone(t) ? [color.positiveSoft, color.positive] : [color.field, color.muted];
   const label = isScheduled(t) ? tr("Đã hẹn") : live ? tr("Đang diễn ra") : isDone(t) ? tr("Hoàn thành") : TRIP_STATUS_LABEL[t.status] ?? t.status;
   return <View style={{ backgroundColor: bg, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 }}><Text style={{ fontFamily: font.semibold, fontSize: 13, color: fg }}>{label}</Text></View>;
 }
@@ -56,7 +56,7 @@ function TripCard({ t, onOpen, onRebook, onCancel }: { t: Trip; onOpen: () => vo
             <Text numberOfLines={1} style={[type.body, { flex: 1, fontSize: 16 }]}>{short(t.dropoff_address)}</Text>
           </View>
         </View>
-        <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: color.greenSoft, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: color.primarySoft, alignItems: "center", justifyContent: "center" }}>
           <Illo name={isCancelled(t) ? "car" : sched ? "calendar" : "steering"} size={42} />
         </View>
       </View>

@@ -229,9 +229,13 @@ async def create_ticket(
 ) -> SupportTicket:
     """Mở ticket kèm hội thoại `support` và phân công ngay nếu có người trực (P2-08, P2-09)."""
     from app.core.constants import UserRole
+    from app.domains.loyalty.service import has_priority_support
 
     now = datetime.now(timezone.utc)
     muc = effective_priority(category, priority)
+    # Quyền lợi hạng Vàng trở lên: vào hàng ưu tiên cao, vẫn đứng sau việc khẩn cấp (an toàn).
+    if muc in (TicketPriority.LOW, TicketPriority.NORMAL) and await has_priority_support(db, user):
+        muc = TicketPriority.HIGH
     doi = DEFAULT_TEAM[category]
 
     ticket = SupportTicket(

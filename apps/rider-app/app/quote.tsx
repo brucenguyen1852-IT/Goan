@@ -120,8 +120,8 @@ export default function Quote() {
       <View style={{ flex: 1, marginTop: -18, borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: color.canvas, overflow: "hidden" }}>
         <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 12 }}>
           <View style={{ backgroundColor: color.paper, borderRadius: 20, padding: 14, gap: 8 }}>
-            <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><StopDot kind="pickup" /><Text numberOfLines={1} style={[type.body, { flex: 1 }]}>{fullAddress(pickup)}</Text><Pressable accessibilityRole="button" accessibilityLabel={tr("Chỉnh điểm đón trên bản đồ")} hitSlop={12} onPress={() => router.push({ pathname: "/pick-point", params: { k: "pickup", from: "quote" } })}><Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.greenDeep }}>{tr("Chỉnh")}</Text></Pressable></View>
-            <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><StopDot kind="dropoff" /><Text numberOfLines={1} style={[type.bodyStrong, { flex: 1 }]}>{fullAddress(dropoff)}</Text><Pressable accessibilityRole="button" accessibilityLabel={tr("Chỉnh điểm đến trên bản đồ")} hitSlop={12} onPress={() => router.push({ pathname: "/pick-point", params: { k: "dropoff", from: "quote" } })}><Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.greenDeep }}>{tr("Chỉnh")}</Text></Pressable></View>
+            <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><StopDot kind="pickup" /><Text numberOfLines={1} style={[type.body, { flex: 1 }]}>{fullAddress(pickup)}</Text><Pressable accessibilityRole="button" accessibilityLabel={tr("Chỉnh điểm đón trên bản đồ")} hitSlop={12} onPress={() => router.push({ pathname: "/pick-point", params: { k: "pickup", from: "quote" } })}><Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.primaryDeep }}>{tr("Chỉnh")}</Text></Pressable></View>
+            <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><StopDot kind="dropoff" /><Text numberOfLines={1} style={[type.bodyStrong, { flex: 1 }]}>{fullAddress(dropoff)}</Text><Pressable accessibilityRole="button" accessibilityLabel={tr("Chỉnh điểm đến trên bản đồ")} hitSlop={12} onPress={() => router.push({ pathname: "/pick-point", params: { k: "dropoff", from: "quote" } })}><Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.primaryDeep }}>{tr("Chỉnh")}</Text></Pressable></View>
           </View>
 
           <View style={{ flexDirection: "row", backgroundColor: color.border, borderRadius: 16, padding: 4 }}>
@@ -152,12 +152,12 @@ export default function Quote() {
             </Appear>
           ) : null}
 
-          <View style={{ backgroundColor: color.paper, borderRadius: 20, borderWidth: 1.5, borderColor: color.green, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ backgroundColor: color.paper, borderRadius: 20, borderWidth: 1.5, borderColor: color.primary, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 }}>
             <Illo name="car" size={50} />
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Text style={{ fontFamily: font.bold, fontSize: 16.5, color: color.text }}>{tr("GoAn Lái hộ")}</Text>
-                {est?.fare_kind === "promo" ? <View style={{ backgroundColor: color.greenSoft, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ fontFamily: font.semibold, fontSize: 12, color: color.greenDeep }}>{tr("Giá ưu đãi")}</Text></View> : null}
+                {est?.fare_kind === "promo" ? <View style={{ backgroundColor: color.primarySoft, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ fontFamily: font.semibold, fontSize: 12, color: color.primaryDeep }}>{tr("Giá ưu đãi")}</Text></View> : null}
               </View>
               <Text style={type.caption}>{est ? (when ? tr("Đón lúc {0} · {1}", formatTime(when.toISOString()), formatKm(est.distance_km)) : tr("{0} · về tới khoảng {1}", formatKm(est.distance_km), eta)) : tr("Đang tính giá…")}</Text>
             </View>
@@ -169,12 +169,12 @@ export default function Quote() {
 
           <View style={{ backgroundColor: color.paper, borderRadius: 20, paddingHorizontal: 14 }}>
             <Pressable accessibilityRole="button" onPress={() => { setDraftName(other?.name ?? ""); setDraftPhone(other?.phone ?? ""); setOtherOpen(true); }} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: color.line }}>
-              <Icon name="user" size={22} color={other ? color.greenDeep : color.text} />
+              <Icon name="user" size={22} color={other ? color.primaryDeep : color.text} />
               <View style={{ flex: 1 }}><Text style={type.bodyStrong}>{other ? tr("Đặt hộ {0}", other.name || other.phone) : tr("Người đi: tôi")}</Text><Text style={type.caption}>{other ? tr("{0} nhận mã nhận xe qua tin nhắn", other.phone) : tr("Đặt cho bạn bè, người nhà")}</Text></View>
               <Icon name="chevron-right" size={18} color={color.muted} />
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/promotions", params: { pick: "1" } })} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: color.line }}>
-              <Icon name="tag" size={22} color={promo ? color.greenDeep : color.text} />
+              <Icon name="tag" size={22} color={promo ? color.primaryDeep : color.text} />
               <View style={{ flex: 1 }}><Text style={type.bodyStrong}>{promo ? promo.promotion.title : tr("Ưu đãi")}</Text><Text style={[type.caption, promoError ? { color: color.danger } : null]}>{promoError ?? (promo ? tr("Mã {0}, giảm {1}", promo.promotion.code, formatVnd(promo.discount)) : tr("Chọn hoặc nhập mã"))}</Text></View>
               {promoCode ? <Pressable accessibilityRole="button" accessibilityLabel={tr("Bỏ mã")} hitSlop={10} onPress={() => setDraft({ promoCode: null })}><Icon name="x" size={18} color={color.muted} /></Pressable> : <Icon name="chevron-right" size={18} color={color.muted} />}
             </Pressable>

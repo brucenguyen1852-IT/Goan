@@ -1,11 +1,18 @@
+import logging
+
 from fastapi import APIRouter, Depends
+from fastapi.security import HTTPAuthorizationCredentials
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.core.exceptions import ConflictError
+from app.core.logging import log_event
+from app.core.security import decode_token
 from app.database import get_db
-from app.deps import get_redis
+from app.deps import bearer_scheme, get_current_user, get_redis
 from app.domains.auth import service as auth_service
+from app.domains.auth import tokens as token_store
 from app.domains.auth.schemas import (
     OtpRequest,
     OtpRequestResponse,
@@ -13,6 +20,9 @@ from app.domains.auth.schemas import (
     RefreshRequest,
     TokenPair,
 )
+from app.domains.users.models import User
+
+logger = logging.getLogger("goan.auth")
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -60,7 +70,7 @@ async def refresh(
 @router.post("/logout", status_code=204)
 async def logout(payload: RefreshRequest, redis: Redis = Depends(get_redis)) -> None:
     """Đăng xuất thiết bị hiện tại. Không lỗi nếu token đã hết hạn — đăng xuất luôn thành công."""
-    from app.core.security import REFRESH_TOKEN, decode_token
+    from app.core.security import REFRESH_TOKEN
 
     try:
         claims = decode_token(payload.refresh_token, expected_type=REFRESH_TOKEN)
@@ -68,3 +78,17 @@ async def logout(payload: RefreshRequest, redis: Redis = Depends(get_redis)) -> 
         return None
     await auth_service.logout(redis, claims)
     return None
+
+
+@router.post("/logout-others", status_code=204)
+async def logout_others(
+    user: User = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    redis: Redis = Depends(get_redis),
+) -> None:
+    """Đăng xuất mọi thiết bị khác. Máy kia mất quyền khi access token đang giữ hết hạn (15 phút)."""
+    family = decode_token(credentials.credentials).get("fam")
+    if not family:
+        raise ConflictError("Đăng nhập lại rồi thử lần nữa")
+    await token_store.keep_only(redis, user_id=str(user.id), family=str(family))
+    log_event(logger, "logout_others", user_id=str(user.id))

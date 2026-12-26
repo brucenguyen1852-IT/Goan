@@ -30,6 +30,8 @@ interface State extends LocalProfile, Draft {
   saveVehicle: (v: Vehicle | null, e?: EmergencyContact | null) => Promise<void>;
   savePlace: (kind: "home" | "work" | "other", p: Place, label?: string) => Promise<void>;
   removeFavorite: (p: Place) => Promise<void>;
+  /** Xoá Nhà hoặc Công ty. */
+  clearPlace: (kind: "home" | "work") => Promise<void>;
   resetDraft: () => void;
 }
 
@@ -111,8 +113,14 @@ export const useRider = create<State>((set, get) => ({
   },
   async removeFavorite(p) {
     const { api } = await import("@/api");
-    if (p.id) await api.del(`/places/${p.id}`).catch(() => undefined);
+    if (p.id) await api.del(`/places/${p.id}`);
     await get().save({ favorites: get().favorites.filter((f) => f.address !== p.address) });
+  },
+  async clearPlace(kind) {
+    const { api } = await import("@/api");
+    const id = get()[kind]?.id;
+    if (id) await api.del(`/places/${id}`);
+    await get().save(kind === "home" ? { home: null } : { work: null });
   },
   resetDraft() {
     set({ dropoff: null, partnerToken: null, promoCode: null, scheduledAt: null, forOther: false });

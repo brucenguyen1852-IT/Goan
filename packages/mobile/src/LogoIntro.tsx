@@ -12,8 +12,8 @@ import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
 
-const NAVY = "#05375E";
-const GREEN = "#159A46";
+const NAVY = "#3D38B5";
+const GREEN = "#38B26F";
 const EASE = Easing.bezier(0.22, 1, 0.36, 1);
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -89,9 +89,9 @@ export function LogoIntro({ onDone }: { onDone?: () => void }) {
             <Svg width={box} height={box} viewBox="0 0 500 500">
               <Defs>
                 <LinearGradient id="introRoad" x1="0.1" y1="0" x2="0.3" y2="1">
-                  <Stop offset="0" stopColor="#3BB54A" />
-                  <Stop offset="0.45" stopColor="#179D47" />
-                  <Stop offset="1" stopColor="#0E893D" />
+                  <Stop offset="0" stopColor="#5CD68D" />
+                  <Stop offset="0.45" stopColor="#43BE79" />
+                  <Stop offset="1" stopColor="#2FA867" />
                 </LinearGradient>
               </Defs>
               <Path d={ROAD} fill="url(#introRoad)" />
@@ -128,8 +128,8 @@ export function LogoIntro({ onDone }: { onDone?: () => void }) {
           <Svg width={box} height={box} viewBox="0 0 500 500">
             <Defs>
               <LinearGradient id="introPin" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#27B154" />
-                <Stop offset="1" stopColor="#138F40" />
+                <Stop offset="0" stopColor="#5CD68D" />
+                <Stop offset="1" stopColor="#2FA867" />
               </LinearGradient>
             </Defs>
             <Path d={PIN} fill="url(#introPin)" fillRule="evenodd" />

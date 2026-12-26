@@ -41,9 +41,9 @@ export default function ReferralScreen() {
       {r ? (
         <>
           <View style={{ backgroundColor: color.brand, borderRadius: 16, padding: 20, gap: 8, alignItems: "center" }}>
-            <Text style={{ color: "#CFE3D6", fontFamily: font.regular, fontSize: 14.5 }}>{tr("Mã của bạn")}</Text>
+            <Text style={{ color: "#D5D3F7", fontFamily: font.regular, fontSize: 14.5 }}>{tr("Mã của bạn")}</Text>
             <Text selectable accessibilityLabel={tr("Mã giới thiệu {0}", r.code.split("").join(" "))} style={{ color: color.onColor, fontFamily: font.bold, fontSize: 34, letterSpacing: 4 }}>{r.code}</Text>
-            <Text onPress={copy} style={{ color: "#CFE3D6", fontFamily: font.semibold, fontSize: 15, paddingVertical: 6 }}>{copied ? tr("Đã chép mã") : tr("Chạm để chép mã")}</Text>
+            <Text onPress={copy} style={{ color: "#D5D3F7", fontFamily: font.semibold, fontSize: 15, paddingVertical: 6 }}>{copied ? tr("Đã chép mã") : tr("Chạm để chép mã")}</Text>
           </View>
           {[
             { icon: "send" as const, text: tr("Gửi mã cho bạn bè chưa từng đi GoAn.") },
@@ -51,8 +51,8 @@ export default function ReferralScreen() {
             { icon: "gift" as const, text: tr("Bạn bè đi xong chuyến đó, bạn nhận voucher {0}, dùng trong {1} ngày.", formatVnd(r.reward), r.reward_valid_days) },
           ].map((step) => (
             <View key={step.text} style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
-              <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: color.greenSoft, alignItems: "center", justifyContent: "center" }}>
-                <Icon name={step.icon} size={18} color={color.greenDeep} />
+              <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: color.primarySoft, alignItems: "center", justifyContent: "center" }}>
+                <Icon name={step.icon} size={18} color={color.primaryDeep} />
               </View>
               <Text style={[type.body, { flex: 1, paddingTop: 6 }]}>{step.text}</Text>
             </View>

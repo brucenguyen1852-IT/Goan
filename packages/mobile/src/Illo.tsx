@@ -4,7 +4,7 @@ import { Icon, type IconName } from "./Icon";
 
 const ART = {
   car: "car", steering: "steering", calendar: "calendar", people: "users", ticket: "ticket",
-  gift: "gift", chat: "message-circle", doc: "file-text", coins: "wallet", list: "list", shield: "shield", medal: "medal", search: "search",
+  gift: "gift", chat: "message-circle", doc: "file-text", coins: "wallet", list: "list", shield: "shield", medal: "medal", search: "search", home: "home", briefcase: "briefcase", phone: "phone", card: "credit-card",
 } satisfies Record<string, IconName>;
 export type IlloName = keyof typeof ART;
 

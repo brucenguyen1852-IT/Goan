@@ -13,6 +13,7 @@ from app.models_registry import Base
 
 NEW_COLUMNS = {
     "driver_profiles": {"pickup_radius_km": "INTEGER"},
+    "bank_transfers": {"order_id": "CHAR(32)"},
     "trips": {
         "promo_code": "VARCHAR(32)",
         "discount_amount": "NUMERIC(12, 0) NOT NULL DEFAULT 0",

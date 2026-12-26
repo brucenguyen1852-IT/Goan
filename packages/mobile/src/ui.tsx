@@ -82,7 +82,7 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
   const off = disabled || loading;
   const press = usePressScale();
   const light = variant === "primary" || variant === "go";
-  const fg = light ? color.onGreen : variant === "danger" ? color.danger : color.text;
+  const fg = light ? color.onPrimary : variant === "danger" ? color.danger : color.text;
   return (
     <Animated.View style={press.style}>
       <Pressable
@@ -146,7 +146,7 @@ export function ServiceTile({ title, illo, onPress }: { title: string; illo: Ill
 
 /** Nhãn nhỏ nền màu (Đặt hộ, Về hướng nhà…). */
 export function Tag({ children, tone = "green" }: { children: ReactNode; tone?: "green" | "navy" | "grey" | "amber" }) {
-  const map = { green: [color.greenSoft, color.greenDeep], navy: [color.navySoft, color.ink], grey: [color.field, color.text], amber: [color.amberSoft, color.warning] } as const;
+  const map = { green: [color.positiveSoft, color.positive], navy: [color.navySoft, color.ink], grey: [color.field, color.text], amber: [color.amberSoft, color.warning] } as const;
   const [bg, fg] = map[tone];
   return <View style={{ alignSelf: "flex-start", backgroundColor: bg, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}><Text style={{ fontFamily: font.semibold, fontSize: 12, letterSpacing: 0.1, color: fg }}>{children}</Text></View>;
 }
@@ -188,7 +188,7 @@ export function Row({ title, subtitle, icon, right, onPress, last }: { title: st
 
 /** Chấm đón (tròn vàng) và đến (vuông xanh), cùng màu với ghim trên bản đồ. */
 export function StopDot({ kind, size = 12 }: { kind: "pickup" | "dropoff"; size?: number }) {
-  return <View style={{ width: size, height: size, borderRadius: kind === "pickup" ? size / 2 : 4, borderWidth: 2, borderColor: color.ink, backgroundColor: kind === "pickup" ? color.sun : color.green }} />;
+  return <View style={{ width: size, height: size, borderRadius: kind === "pickup" ? size / 2 : 4, borderWidth: 2, borderColor: color.ink, backgroundColor: kind === "pickup" ? color.sun : color.primary }} />;
 }
 
 /** Biển số xe — chi tiết giúp tài xế tìm đúng xe của khách. */
@@ -222,7 +222,7 @@ export function ChoiceList({ items, value, onChange }: { items: string[]; value:
         <Pressable key={label} accessibilityRole="radio" accessibilityState={{ checked: value === i }} onPress={() => { tap(); onChange(i); }}
           style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: color.line }}>
           <Text style={[type.body, { flex: 1 }, value === i && { fontFamily: font.semibold }]}>{label}</Text>
-          <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: value === i ? 7 : 1.5, borderColor: value === i ? color.green : color.disabled }} />
+          <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: value === i ? 7 : 1.5, borderColor: value === i ? color.primary : color.disabled }} />
         </Pressable>
       ))}
     </View>
@@ -249,8 +249,8 @@ const makeStyles = () => StyleSheet.create({
   footer: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.lg, gap: space.sm, backgroundColor: color.canvas },
   section: { backgroundColor: color.paper, borderRadius: radius.card, borderWidth: 1.5, borderColor: color.line, paddingHorizontal: space.lg, paddingVertical: 4, ...elevation() },
   btn: { minHeight: 54, borderRadius: radius.control, paddingHorizontal: space.lg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm },
-  primary: { backgroundColor: color.green, borderWidth: 2, borderColor: color.outline },
-  go: { backgroundColor: color.green, borderWidth: 2, borderColor: color.outline },
+  primary: { backgroundColor: color.primary, borderWidth: 2, borderColor: color.outline },
+  go: { backgroundColor: color.primary, borderWidth: 2, borderColor: color.outline },
   secondary: { backgroundColor: color.paper, borderWidth: 2, borderColor: color.border },
   danger: { backgroundColor: "transparent", minHeight: HIT },
   btnOff: { backgroundColor: color.border, borderWidth: 0 },

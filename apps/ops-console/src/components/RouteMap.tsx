@@ -14,7 +14,7 @@ export function RouteMap({ points, pickup, dropoff }: { points: RoutePoint[]; pi
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap", maxZoom: 19 }).addTo(map);
     const all: [number, number][] = points.map((p) => [p.lat, p.lng]);
     if (all.length > 1) L.polyline(all, { color: "#1C8A44", weight: 5 }).addTo(map);
-    if (pickup) { L.circleMarker([pickup.lat, pickup.lng], dot("#13386B")).addTo(map).bindTooltip("Điểm đón"); all.push([pickup.lat, pickup.lng]); }
+    if (pickup) { L.circleMarker([pickup.lat, pickup.lng], dot("#2F2B94")).addTo(map).bindTooltip("Điểm đón"); all.push([pickup.lat, pickup.lng]); }
     if (dropoff) { L.circleMarker([dropoff.lat, dropoff.lng], dot("#1C8A44")).addTo(map).bindTooltip("Điểm đến"); all.push([dropoff.lat, dropoff.lng]); }
     if (all.length > 1) map.fitBounds(L.latLngBounds(all), { padding: [32, 32] });
     else map.setView(all[0] ?? [16.0544, 108.2022], 14);

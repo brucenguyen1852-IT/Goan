@@ -157,7 +157,7 @@ export function ZoneMarker({ at, name, note }: { at: Pt; name: string; note: str
         <Icon name="demand" size={23} />
         <View style={{ flexShrink: 1 }}>
           <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 12.5, color: color.text }}>{name}</Text>
-          <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: font.medium, fontSize: 11.5, color: color.greenDeep }}>{note}</Text>
+          <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: font.medium, fontSize: 11.5, color: color.primaryDeep }}>{note}</Text>
         </View>
       </View>
     </GoMarker>
@@ -299,7 +299,7 @@ export function PointPicker({ start, kind, title, confirm, onPick, onBack }: { s
       <View style={{ marginTop: -22, borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: color.paper, padding: 20, paddingBottom: Math.max(insets.bottom, 20), gap: 14 }}>
         <Text accessibilityRole="header" style={type.title}>{title}</Text>
         <View accessibilityLiveRegion="polite" style={{ minHeight: 46, justifyContent: "center" }}>
-          {looking ? <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><ActivityIndicator color={color.green} /><Text style={type.caption}>{tr("Đang lấy địa chỉ…")}</Text></View> : (
+          {looking ? <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><ActivityIndicator color={color.primary} /><Text style={type.caption}>{tr("Đang lấy địa chỉ…")}</Text></View> : (
             <>
               <Text numberOfLines={1} style={type.bodyStrong}>{place?.name ?? tr("Điểm bạn chọn trên bản đồ")}</Text>
               <Text numberOfLines={2} style={type.caption}>{place?.address || tr("Kéo bản đồ để đặt mũi ghim đúng chỗ")}</Text>

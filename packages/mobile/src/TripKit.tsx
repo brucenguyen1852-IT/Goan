@@ -76,7 +76,7 @@ export function TripSteps({ step }: { step: 0 | 1 | 2 | 3 }) {
     <View accessibilityLabel={tr("Bước {0} trên 4: {1}", step + 1, names[step])} style={{ flexDirection: "row", gap: 6 }}>
       {names.map((n, i) => (
         <View key={n} style={{ flex: 1, gap: 5 }}>
-          <View style={{ height: 4, borderRadius: 2, backgroundColor: i <= step ? color.green : color.border }} />
+          <View style={{ height: 4, borderRadius: 2, backgroundColor: i <= step ? color.primary : color.border }} />
           <Text numberOfLines={1} style={{ fontFamily: i === step ? font.semibold : font.regular, fontSize: 12, color: i === step ? color.text : color.muted }}>{n}</Text>
         </View>
       ))}
@@ -119,8 +119,8 @@ export function PersonCard({ who, role, tripId, onChat, children }: { who: TripC
 function RoundButton({ icon, label, onPress, fill }: { icon: IconName; label: string; onPress: () => void; fill?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }}
-      style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: fill ? color.green : color.field, opacity: pressed ? 0.75 : 1 })}>
-      <Icon name={icon} size={20} color={fill ? color.onGreen : color.text} mono={fill} />
+      style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: fill ? color.primary : color.field, opacity: pressed ? 0.75 : 1 })}>
+      <Icon name={icon} size={20} color={fill ? color.onPrimary : color.text} mono={fill} />
     </Pressable>
   );
 }
@@ -175,7 +175,7 @@ export function SearchBar() {
   }, [v]);
   return (
     <View accessibilityRole="progressbar" accessibilityLabel={tr("Đang tìm tài xế")} onLayout={(e) => w.setValue(e.nativeEvent.layout.width)} style={{ height: 5, borderRadius: 3, backgroundColor: color.border, overflow: "hidden" }}>
-      <Animated.View style={{ width: "34%", height: 5, borderRadius: 3, backgroundColor: color.green, transform: [{ translateX: Animated.multiply(Animated.multiply(v, 0.66), w) }] }} />
+      <Animated.View style={{ width: "34%", height: 5, borderRadius: 3, backgroundColor: color.primary, transform: [{ translateX: Animated.multiply(Animated.multiply(v, 0.66), w) }] }} />
     </View>
   );
 }
@@ -205,7 +205,7 @@ export function ReasonSheet({ open, onClose, title, note, reasons, value, onChan
         {reasons.map((r, i) => (
           <Pressable key={r} accessibilityRole="radio" accessibilityState={{ checked: value === r }} onPress={() => { tap(); onChange(r); }}
             style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, borderTopWidth: i ? 1 : 0, borderTopColor: color.line }}>
-            <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: value === r ? 7 : 1.5, borderColor: value === r ? color.green : color.disabled }} />
+            <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: value === r ? 7 : 1.5, borderColor: value === r ? color.primary : color.disabled }} />
             <Text style={[type.body, { flex: 1 }]}>{r}</Text>
           </Pressable>
         ))}
@@ -222,7 +222,7 @@ export function PayLine({ label, amount, discount }: { label: string; amount: st
     <SheetCard style={{ gap: 2 }}>
       <Text style={type.caption}>{label}</Text>
       <Text style={{ fontFamily: font.bold, fontSize: 34, lineHeight: 41, letterSpacing: -1, color: color.text, fontVariant: ["tabular-nums"] }}>{formatVnd(amount)}</Text>
-      {Number(discount ?? 0) > 0 ? <Text style={[type.caption, { color: color.greenDeep }]}>{tr("Đã giảm {0}", formatVnd(discount))}</Text> : null}
+      {Number(discount ?? 0) > 0 ? <Text style={[type.caption, { color: color.primaryDeep }]}>{tr("Đã giảm {0}", formatVnd(discount))}</Text> : null}
     </SheetCard>
   );
 }

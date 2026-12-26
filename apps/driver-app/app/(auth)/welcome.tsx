@@ -9,8 +9,8 @@ export default function Welcome() {
       <LangButton />
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 28 }}>
         <View style={scheme() === "dark" ? { backgroundColor: "#FFFFFF", borderRadius: 28, padding: 14 } : null}><Image source={LOGO.full} accessibilityLabel={tr("GoAn — Lái hộ an toàn, về nhà an tâm")} resizeMode="contain" style={{ width: 200, height: 211 }} /></View>
-        <View style={{ backgroundColor: color.greenSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
-          <Text style={{ color: color.greenDeep, fontFamily: font.semibold, fontSize: 15 }}>{tr("Ứng dụng dành cho tài xế")}</Text>
+        <View style={{ backgroundColor: color.primarySoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
+          <Text style={{ color: color.primaryDeep, fontFamily: font.semibold, fontSize: 15 }}>{tr("Ứng dụng dành cho tài xế")}</Text>
         </View>
       </View>
       <SceneCard />
@@ -19,8 +19,8 @@ export default function Welcome() {
           {tr("Lái hộ gần nhà, nhận tiền rõ ràng từng chuyến.")}
         </Text>
         <Link href="/(auth)/phone" asChild>
-          <Pressable accessibilityRole="button" style={{ minHeight: 56, borderRadius: 16, borderWidth: 2, borderColor: color.outline, backgroundColor: color.green, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 18, color: color.onGreen }}>{tr("Tiếp tục bằng số điện thoại")}</Text>
+          <Pressable accessibilityRole="button" style={{ minHeight: 56, borderRadius: 16, borderWidth: 2, borderColor: color.outline, backgroundColor: color.primary, alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ fontFamily: font.semibold, fontSize: 18, color: color.onPrimary }}>{tr("Tiếp tục bằng số điện thoại")}</Text>
           </Pressable>
         </Link>
         <Text style={{ color: color.muted, fontFamily: font.regular, fontSize: 13.5, textAlign: "center" }}>

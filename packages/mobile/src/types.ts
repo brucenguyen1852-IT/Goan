@@ -143,7 +143,7 @@ export interface Violations { strikes: number; lock_threshold: number; items: Vi
 
 // --- Ưu đãi (khách) ---
 export interface Promotion {
-  code: string; kind: "public" | "referral" | "reward"; title: string; description: string | null;
+  code: string; kind: "public" | "referral" | "reward" | "member"; title: string; description: string | null;
   percent_off: number | null; amount_off: string | null; max_discount: string | null; min_fare: string;
   ends_at: string | null; first_trip_only: boolean; usable: boolean; reason: string | null;
   starts_at?: string | null; featured?: boolean; remaining?: number | null;
@@ -155,5 +155,20 @@ export interface VoucherLookup {
   promotion: Promotion; status: "active" | "pending" | "expired" | "upcoming" | "inactive";
   personal: boolean; owned: boolean | null; usable: boolean; reason: string | null; transferable: boolean;
 }
+// --- Tài khoản khách: hạng, thẻ quà tặng, hội viên, ví ---
+export interface MemberTier { key: string; name: string; min_trips: number; scheduled_trips: number; priority_support: boolean }
+export interface Rank { tier: string; trips: number; window_days: number; next_tier: string | null; trips_to_next: number; tiers: MemberTier[] }
+export interface RiderStore {
+  open: boolean; gift_amounts: string[]; gift_valid_days: number;
+  plan: { price: string; days: number; percent: number; max_discount: string; trips: number };
+  membership: { code: string; starts_at: string | null; ends_at: string | null; trips_left: number } | null;
+}
+export interface RiderOrder {
+  id: string; kind: "gift_card" | "membership"; amount: string; status: "pending" | "paid"; transfer_note: string;
+  bank_bin: string; account_no: string; account_name: string; qr_image_url: string; voucher_code: string | null; created_at: string;
+}
+export interface PaymentMethods { zalopay: { available: boolean; status: "none" | "pending" | "linked"; masked_phone: string | null } }
+export interface LegalDoc { title: string; updated: string; sections: { title: string; body: string }[] }
+export interface Company { name: string; tax_code: string; address: string; email: string; hotline: string; driver_app_android_url: string }
 export interface PromotionCheck { promotion: Promotion; discount: string; fare_after: string }
 export interface Referral { code: string; friend_discount: string; reward: string; reward_valid_days: number; friends_rewarded: number }

@@ -58,7 +58,7 @@ export default function TripDetail() {
         {timeline.map((e, i) => (
           <View key={`${e.event_type}-${i}`} style={{ flexDirection: "row", gap: 12 }}>
             <View style={{ alignItems: "center", width: 12 }}>
-              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: i === timeline.length - 1 ? color.green : color.ink, marginTop: 7 }} />
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: i === timeline.length - 1 ? color.primary : color.ink, marginTop: 7 }} />
               {i < timeline.length - 1 ? <View style={{ width: 2, flex: 1, backgroundColor: color.line, marginVertical: 2 }} /> : null}
             </View>
             <View style={{ paddingBottom: 14, flex: 1 }}>

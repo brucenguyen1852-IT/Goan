@@ -59,7 +59,7 @@ export default function Search() {
     <Screen back>
       <H1>{saving === "home" ? tr("Địa chỉ nhà") : saving === "work" ? tr("Địa chỉ công ty") : saving === "other" ? tr("Thêm địa chỉ quen") : forPickup ? tr("Đón ở đâu?") : tr("Về đâu?")}</H1>
       <Field label={tr("Tìm địa chỉ")} placeholder={tr("Số nhà, tên đường, quán, toà nhà")} value={q} onChangeText={setQ} autoFocus returnKeyType="search" />
-      <Section><Row title={tr("Chọn trên bản đồ")} subtitle={forPickup ? tr("Đặt ghim đúng cổng, đúng cửa quán") : tr("Kéo bản đồ tới đúng chỗ")} icon={<Icon name="map-pin" size={20} color={color.greenDeep} />} right={<Icon name="chevron-right" size={18} color={color.muted} />}
+      <Section><Row title={tr("Chọn trên bản đồ")} subtitle={forPickup ? tr("Đặt ghim đúng cổng, đúng cửa quán") : tr("Kéo bản đồ tới đúng chỗ")} icon={<Icon name="map-pin" size={20} color={color.primaryDeep} />} right={<Icon name="chevron-right" size={18} color={color.muted} />}
         onPress={() => router.replace({ pathname: "/pick-point", params: { k: k ?? "dropoff" } })} last /></Section>
       {error ? <Note tone="danger">{error}</Note> : null}
       <Section>

@@ -43,6 +43,10 @@
 | PRD-SEC-30 | Sửa giá: cần vai trò Quản lý giá **và** có tên trong danh sách chỉ định; Marketing không sửa được giá | Yêu cầu set up giá 21/12/2026 | `test_fare_tables.py::test_co_quyen_gia_nhung…`, `::test_marketing_khong…` | ✅ |
 | PRD-SEC-31 | Voucher Marketing tạo phải được người sửa giá duyệt; không tự duyệt mã của mình | Yêu cầu set up giá 21/12/2026 | `test_fare_tables.py::test_marketing_tao_voucher…` | ✅ |
 | PRD-SEC-32 | Tra mã voucher không lộ chủ sở hữu; chuyển nhượng chỉ chủ làm, có giới hạn, ghi lịch sử | Yêu cầu set up giá 21/12/2026 | `test_fare_tables.py::test_chuyen_voucher…`, `::test_nguoi_chua_dang_nhap…` | ✅ |
+| PRD-PAY-20 | Thẻ quà tặng, gói hội viên: chỉ phát hành khi tiền về đủ và đúng một lần; mệnh giá ngoài danh mục bị từ chối | Yêu cầu mục Tài khoản 12/2026 | `test_rider_account.py::test_the_qua_chi_phat_hanh…`, `::test_menh_gia_la…` | ✅ |
+| PRD-PAY-21 | Cước thật thấp hơn mệnh giá thì thẻ còn nguyên; gói hội viên hết lượt thì thôi, không chuyển nhượng | Yêu cầu mục Tài khoản 12/2026 | `test_rider_account.py::test_cuoc_that_thap_hon…`, `::test_goi_hoi_vien…` | ✅ |
+| PRD-SEC-33 | Liên kết ZaloPay chỉ tin kết quả hỏi thẳng ZaloPay, không tin callback; không xem được đơn của người khác | Yêu cầu mục Tài khoản 12/2026 | `test_rider_account.py::test_lien_ket_zalopay…`, `::test_khong_xem_duoc_don…` | ✅ |
+| PRD-SEC-34 | Đăng xuất các máy khác thu hồi phiên cũ, giữ máy đang dùng | Yêu cầu mục Tài khoản 12/2026 | `test_rider_account.py::test_dang_xuat_may_khac…` | ✅ |
 
 ## B. Ký quỹ
 

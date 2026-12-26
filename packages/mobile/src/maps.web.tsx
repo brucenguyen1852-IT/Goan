@@ -86,7 +86,7 @@ export function Marker(props: { coordinate: LatLng; title?: string; children?: R
       ref.current = c.L.marker(ll(props.coordinate), { icon: c.L.divIcon({ html: el, className: "", iconSize: [0, 0] }), zIndexOffset: (props.zIndex ?? 0) * 1000, keyboard: false }).addTo(c.map);
       setHost(el);
     } else {
-      ref.current = c.L.circleMarker(ll(props.coordinate), { radius: 7, color: "#fff", weight: 3, fillColor: props.pinColor ?? "#0B3663", fillOpacity: 1 }).addTo(c.map);
+      ref.current = c.L.circleMarker(ll(props.coordinate), { radius: 7, color: "#fff", weight: 3, fillColor: props.pinColor ?? "#3A36B8", fillOpacity: 1 }).addTo(c.map);
     }
     if (props.title) ref.current.bindTooltip(props.title);
     return () => ref.current?.remove();

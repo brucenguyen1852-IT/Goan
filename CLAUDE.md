@@ -60,7 +60,8 @@ Postgres/Redis (SQLite in-memory + `tests/fakes.FakeRedis`).
 không biết HTTP. Domain hiện có: `auth`, `users`, `pricing`, `trips`, `matching`, `fraud`,
 `escrow`, `payments`, `partners`, `notifications`, `audit`, `iam`, `approvals`, `ops`,
 `chat`, `support`, `safety` (biên bản xe, SOS, link theo dõi), `onboarding`, `contracts`,
-`promotions`, `incentives`, `places`, `calls` (gọi trong app), `weather`.
+`promotions`, `incentives`, `places`, `calls` (gọi trong app), `weather`, `loyalty` (hạng, thẻ quà,
+hội viên của khách), `wallets` (liên kết ZaloPay).
 
 **Bề mặt API chia theo đối tượng**: `/api/v1/{rider,driver,ops,partner,public}/...`, dựng tự động
 từ bảng `AUDIENCES` (tên hàm handler → nhóm) trong `app/api/__init__.py`; đường dẫn không tiền tố
@@ -95,6 +96,10 @@ dùng `float` ở bất kỳ đâu chạm tiền — có test riêng chặn vi�
 `DRIVER_CASH_DEBT_LIMIT` thì không bật nhận chuyến được. Nộp nợ qua VietQR, webhook ngân hàng tự
 khớp (`payments/bank.py`). Nhánh `in_app` chờ cổng thanh toán thật. Đụng tới chốt cước, huỷ chuyến
 hay ví thì phải xét cả hai nhánh.
+
+**Thẻ quà và gói hội viên là voucher, không phải ví.** Đơn (`rider_orders`) trả bằng chuyển khoản nội dung `GOAN MH…`,
+webhook ngân hàng khớp rồi mới sinh mã. Bán hàng tắt tới khi đặt `RIDER_STORE_OPEN=true` và có tài khoản ngân hàng. ZaloPay
+mới chỉ **liên kết** ví (cần `ZALOPAY_*`), chưa thu cước chuyến qua ví; trạng thái liên kết chỉ tin khi hỏi thẳng ZaloPay.
 
 **Tín hiệu gian lận không tự phạt.** Toạ độ và thời gian do app gửi là dữ liệu không đáng tin, phải
 đối chiếu với dấu vết máy chủ; nghi ngờ thì vào `FraudReviewQueue` chờ người xác nhận, trong lúc đó
@@ -184,8 +189,11 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
 - Biểu tượng chỉ lấy từ `Icon.tsx`: bản gốc vectơ ở `assets/icons/svg`, app dùng PNG kết xuất từ đó (`-mono` cho nút
   nền màu, `-on` cho mục đang chọn, `-lg` cho cỡ lớn). Hình lớn dùng `Illo.tsx`, cảnh và mảnh ghép ở `Scenery.tsx`, hình
   trên bản đồ ở `MapKit.tsx`; tất cả chung màu `ART` và nét viền xanh rêu. Không cài thêm bộ icon ngoài.
-- `color.green` là xanh tươi: chữ và biểu tượng đặt lên nó dùng `color.onGreen`, không dùng trắng (thiếu tương phản). Nền
-  đậm (`brand`, `danger`) mới dùng `onColor`.
+- Màu thương hiệu là tím chàm (`color.primary`, `brand`) và xanh bạc hà của logo. Chữ và biểu tượng đặt lên `primary` dùng
+  `onPrimary` (sáng là trắng, tối là chữ đậm); nền đậm (`brand`, `danger`) dùng `onColor`. Xanh lá (`positive`) chỉ mang nghĩa
+  tốt, xong, đang bật; không làm nút.
+- Chế độ tối là đêm tím chàm, không dùng nền đen với nút xanh lá (trùng Grab). Đổi nền tối thì đổi cả `DARK` trong
+  `mapBase.ts`.
 - Nền trời trang chủ (`sky.ts` + `RoadScene.tsx`) vẽ theo giờ mọc/lặn thật và thời tiết từ `/weather`;
   không có mạng thì chỉ theo giờ. Chữ trên nền lấy `sky.ink`, đừng đặt màu cứng.
 - Thư viện native mới phải `require` trễ có bắt lỗi: APK cũ nhận bản JS mới mà thiếu thư viện là sập.

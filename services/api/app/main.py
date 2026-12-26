@@ -31,10 +31,12 @@ from app.domains.fraud.driver_router import router as violations_router
 from app.domains.fraud.router import router as fraud_router
 from app.domains.iam.router import router as iam_router
 from app.domains.incentives.router import router as incentives_router
+from app.domains.loyalty.router import router as membership_router
 from app.domains.matching.router import router as matching_router
 from app.domains.matching.sweeper import run_forever as sweep_forever
 from app.domains.notifications import service as notifications_service
 from app.domains.notifications.router import router as notifications_router
+from app.domains.onboarding.legal import info_router
 from app.domains.onboarding.legal import router as legal_router
 from app.domains.onboarding.router import ops_router as ops_onboarding_router
 from app.domains.onboarding.router import public_router as onboarding_public_router
@@ -66,6 +68,8 @@ from app.domains.users.home_mode import router as home_mode_router
 from app.domains.users.ops_router import router as ops_users_router
 from app.domains.users.pickup_range import router as pickup_range_router
 from app.domains.users.router import router as users_router
+from app.domains.wallets.router import public_router as zalopay_public_router
+from app.domains.wallets.router import router as payment_methods_router
 from app.domains.weather.router import router as weather_router
 from app.redis_client import close_redis, get_redis
 from app.websocket.connection_manager import manager
@@ -160,6 +164,10 @@ for r in (
     pickup_range_router,
     calls_router,
     weather_router,
+    membership_router,
+    payment_methods_router,
+    zalopay_public_router,
+    info_router,
     chat_file_router,
     bank_router,
     bank_public_router,
@@ -202,6 +210,9 @@ for audience_router in build_audience_routers(
         pickup_range_router,
         calls_router,
         weather_router,
+        membership_router,
+        payment_methods_router,
+        info_router,
         bank_router,
         onboarding_router,
     ]

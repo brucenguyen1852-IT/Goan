@@ -83,14 +83,14 @@ export default function HandoverScreen() {
               {sh ? <Image source={{ uri: sh.uri }} style={{ position: "absolute", width: "100%", height: "100%" }} /> : null}
               {state === "empty" ? (
                 <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 8, padding: 8 }}>
-                  <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: color.greenSoft, alignItems: "center", justifyContent: "center" }}><Icon name="camera" size={21} /></View>
+                  <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: color.primarySoft, alignItems: "center", justifyContent: "center" }}><Icon name="camera" size={21} /></View>
                   <Text numberOfLines={2} style={{ fontFamily: font.semibold, fontSize: 14, color: color.text, textAlign: "center" }}>{label}</Text>
                   {i >= REQUIRED ? <Text style={[type.caption, { fontSize: 12 }]}>{tr("Nên có")}</Text> : null}
                 </View>
               ) : (
                 <>
-                  <View style={{ position: "absolute", top: 8, right: 8, width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: state === "ok" ? color.green : state === "error" ? color.danger : "rgba(0,0,0,0.5)" }}>
-                    {state === "loading" ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Icon name={state === "ok" ? "check" : "rotate-ccw"} size={15} color={state === "ok" ? color.onGreen : color.onColor} mono />}
+                  <View style={{ position: "absolute", top: 8, right: 8, width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: state === "ok" ? color.primary : state === "error" ? color.danger : "rgba(0,0,0,0.5)" }}>
+                    {state === "loading" ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Icon name={state === "ok" ? "check" : "rotate-ccw"} size={15} color={state === "ok" ? color.onPrimary : color.onColor} mono />}
                   </View>
                   <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: "rgba(10,20,30,0.62)" }}>
                     <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 13, color: "#FFFFFF" }}>{state === "error" ? tr("{0} · chạm để chụp lại", label) : label}</Text>

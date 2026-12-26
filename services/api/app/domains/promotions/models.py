@@ -24,7 +24,8 @@ from app.database import Base
 
 class Promotion(Base):
     """`kind`: public (ai cũng dùng), referral (mã giới thiệu của một khách — chủ mã KHÔNG tự dùng),
-    reward (voucher riêng — CHỈ chủ voucher dùng). Giảm theo % (có trần) hoặc số tiền cố định."""
+    reward (voucher riêng — CHỈ chủ voucher dùng),
+    member (gói hội viên — chỉ chủ dùng, không chuyển được). Giảm theo % (có trần) hoặc số tiền cố định."""
 
     __tablename__ = "promotions"
 

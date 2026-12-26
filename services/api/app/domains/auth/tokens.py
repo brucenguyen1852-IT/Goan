@@ -19,6 +19,7 @@ thêm refresh chỉ làm mọi người bị đăng xuất hàng loạt mà khô
 from __future__ import annotations
 
 import logging
+import time
 
 from redis.asyncio import Redis
 
@@ -61,6 +62,31 @@ async def is_family_revoked(redis: Redis, family: str) -> bool:
     except Exception:
         logger.warning("Redis lỗi khi kiểm tra họ token, cho qua", exc_info=True)
         return False
+
+
+def _cutoff_key(user_id: str) -> str:
+    return f"refresh:only:{user_id}"
+
+
+async def keep_only(redis: Redis, *, user_id: str, family: str) -> None:
+    """Đăng xuất mọi máy khác: token cấp trước lúc này chỉ còn hiệu lực với `family` đang dùng.
+
+    Dùng mốc thời gian chứ không liệt kê từng họ token, nên cả những máy đăng nhập trước khi có tính
+    năng này cũng bị thu hồi. Lỗi Redis thì ném ra: báo "đã đăng xuất" mà không làm được là nguy hiểm.
+    """
+    await redis.set(_cutoff_key(user_id), f"{int(time.time())}|{family}", ex=_ttl_seconds())
+
+
+async def is_cut_off(redis: Redis, *, user_id: str, family: str | None, issued_at: int) -> bool:
+    try:
+        raw = await redis.get(_cutoff_key(user_id))
+    except Exception:
+        logger.warning("Redis lỗi khi kiểm tra mốc đăng xuất, cho qua", exc_info=True)
+        return False
+    if not raw:
+        return False
+    at, kept = (raw.decode() if isinstance(raw, bytes) else str(raw)).split("|", 1)
+    return family != kept and issued_at < int(at)
 
 
 async def consume(redis: Redis, *, jti: str, family: str, user_id: str) -> None:

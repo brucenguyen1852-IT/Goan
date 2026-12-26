@@ -16,8 +16,10 @@ from app.domains.escrow.router import router as escrow_router
 from app.domains.fraud.driver_router import router as violations_router
 from app.domains.fraud.router import router as fraud_router
 from app.domains.incentives.router import router as incentives_router
+from app.domains.loyalty.router import router as membership_router
 from app.domains.matching.router import router as matching_router
 from app.domains.notifications.router import router as notifications_router
+from app.domains.onboarding.legal import info_router
 from app.domains.onboarding.router import router as onboarding_router
 from app.domains.partners.router import router as partners_router
 from app.domains.payments.bank import router as bank_router
@@ -32,6 +34,7 @@ from app.domains.trips.router import router as trips_router
 from app.domains.users.home_mode import router as home_mode_router
 from app.domains.users.pickup_range import router as pickup_range_router
 from app.domains.users.router import router as users_router
+from app.domains.wallets.router import router as payment_methods_router
 from app.domains.weather.router import router as weather_router
 
 DOMAIN_ROUTERS = [
@@ -58,6 +61,9 @@ DOMAIN_ROUTERS = [
     pickup_range_router,
     calls_router,
     weather_router,
+    membership_router,
+    payment_methods_router,
+    info_router,
     bank_router,
     onboarding_router,
 ]

@@ -13,7 +13,7 @@ import { usePushRegistration } from "@/push";
 SplashScreen.preventAutoHideAsync();
 
 /** Màn chính, nơi dựng lại giao diện (đổi sáng/tối, ngôn ngữ) không làm mất việc đang dở. */
-const SAFE_ROUTE = /^\/(|trips|support|account|earnings|welcome|phone|otp|onboarding)$/;
+const SAFE_ROUTE = /^\/(|trips|support|account|earnings|welcome|phone|otp|onboarding|display)$/;
 
 
 /** Cổng đăng nhập: chưa có phiên thì luôn ở nhóm (auth), có phiên thì không quay lại đó. */

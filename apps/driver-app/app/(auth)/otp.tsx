@@ -60,9 +60,9 @@ export default function OtpScreen() {
         <>
           <Field label={tr("Họ và tên như trên CCCD")} autoComplete="name" textContentType="name" value={name} onChangeText={setName} autoFocus />
           <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agree }} onPress={() => setAgree(!agree)} style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
-            <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: agree ? color.green : color.border, backgroundColor: agree ? color.green : "transparent", alignItems: "center", justifyContent: "center", marginTop: 1 }}>{agree ? <Icon name="check" size={16} color={color.onGreen} mono /> : null}</View>
+            <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: agree ? color.primary : color.border, backgroundColor: agree ? color.primary : "transparent", alignItems: "center", justifyContent: "center", marginTop: 1 }}>{agree ? <Icon name="check" size={16} color={color.onPrimary} mono /> : null}</View>
             <Text style={{ flex: 1, fontFamily: font.regular, fontSize: 14.5, lineHeight: 21, color: color.text }}>
-              {tr("Tôi đồng ý")} <Text style={{ fontFamily: font.semibold, color: color.greenDeep }} onPress={() => Linking.openURL("http://103.167.88.194:8090/api/v1/public/legal/terms")}>{tr("Điều khoản sử dụng")}</Text> {tr("và")} <Text style={{ fontFamily: font.semibold, color: color.greenDeep }} onPress={() => Linking.openURL("http://103.167.88.194:8090/api/v1/public/legal/privacy")}>{tr("Chính sách bảo mật")}</Text> {tr("của GoAn.")}
+              {tr("Tôi đồng ý")} <Text style={{ fontFamily: font.semibold, color: color.primaryDeep }} onPress={() => Linking.openURL("http://103.167.88.194:8090/api/v1/public/legal/terms")}>{tr("Điều khoản sử dụng")}</Text> {tr("và")} <Text style={{ fontFamily: font.semibold, color: color.primaryDeep }} onPress={() => Linking.openURL("http://103.167.88.194:8090/api/v1/public/legal/privacy")}>{tr("Chính sách bảo mật")}</Text> {tr("của GoAn.")}
             </Text>
           </Pressable>
           <P muted>{tr("Tài khoản chỉ nhận chuyến sau khi GoAn xác minh hồ sơ, gọi video và bạn làm thủ tục tại văn phòng.")}</P>

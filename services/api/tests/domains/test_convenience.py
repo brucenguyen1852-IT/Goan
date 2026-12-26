@@ -56,7 +56,7 @@ async def test_co_chuyen_hen_van_dat_duoc_chuyen_di_ngay(db):
 async def test_toi_da_so_chuyen_hen(db):
     rider = await create_rider(db)
     now = datetime.now(timezone.utc)
-    for i in range(settings.SCHEDULE_MAX_PER_RIDER):
+    for i in range(settings.MEMBER_TIERS[0].scheduled_trips):
         await trips_service.create_trip(db, rider, _payload(now + timedelta(hours=2 + i), f"k{i}"))
     with pytest.raises(ConflictError, match="chuyến hẹn"):
         await trips_service.create_trip(db, rider, _payload(now + timedelta(hours=8), "k9"))

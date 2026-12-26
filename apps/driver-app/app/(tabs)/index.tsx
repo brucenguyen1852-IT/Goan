@@ -215,7 +215,7 @@ export default function Shift() {
 
       <SafeAreaView edges={["top"]} style={{ paddingHorizontal: 16, paddingTop: 8, flexDirection: "row", gap: 8 }}>
         <View style={pill}>
-          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: onTrip ? color.ink : online ? color.green : color.disabled }} />
+          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: onTrip ? color.ink : online ? color.positive : color.disabled }} />
           <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.text }}>{onTrip ? tr("Đang có chuyến") : online ? tr("Đang trực tuyến") : tr("Đang nghỉ")}</Text>
         </View>
         <View style={{ flex: 1 }} />
@@ -263,7 +263,7 @@ export default function Shift() {
               <Text style={type.bodyStrong}>{tr("Phạm vi nhận chuyến")}</Text>
               <Text style={type.caption}>{tr("Đón khách cách bạn tới {0} km", range.radius_km)}</Text>
             </View>
-            <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.greenDeep }}>{tr("Đổi")}</Text>
+            <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.primaryDeep }}>{tr("Đổi")}</Text>
           </Pressable>
         ) : null}
         {profile && profile.fraud_strikes > 0 ? <Note tone="warning">{tr("Bạn có")} {profile.fraud_strikes}{tr("/3 lần vi phạm đã xác nhận. Đủ 3 lần tài khoản sẽ bị khoá.")}</Note> : null}
@@ -277,7 +277,7 @@ export default function Shift() {
       {offer ? (
         <View style={{ flex: 1, backgroundColor: color.scrim, justifyContent: "flex-end" }}>
           <Animated.View accessibilityViewIsModal style={{ transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [620, 0] }) }], backgroundColor: color.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: "hidden" }}>
-            <View style={{ height: 4, backgroundColor: color.greenSoft }}><View style={{ height: 4, width: `${(left / 20) * 100}%`, backgroundColor: left <= 5 ? color.danger : color.green }} /></View>
+            <View style={{ height: 4, backgroundColor: color.primarySoft }}><View style={{ height: 4, width: `${(left / 20) * 100}%`, backgroundColor: left <= 5 ? color.danger : color.primary }} /></View>
             <RoutePreview still style={{ height: 150 }} pickup={offer.pickup} dropoff={offer.dropoff.lat != null && offer.dropoff.lng != null ? { lat: offer.dropoff.lat, lng: offer.dropoff.lng } : null} car={here} pad={{ top: 56, right: 40, bottom: 20, left: 40 }} />
             <View style={{ padding: 16, paddingBottom: 30, gap: 14 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>

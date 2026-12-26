@@ -34,6 +34,7 @@ from app.domains.escrow import service as escrow_service
 from app.domains.fraud import guards as fraud_guards
 from app.domains.fraud import service as fraud_service
 from app.domains.iam.models import StaffUser
+from app.domains.loyalty import service as loyalty_service
 from app.domains.notifications import service as notifications
 from app.domains.partners import service as partners_service
 from app.domains.partners.invoice import get_invoice_service
@@ -212,13 +213,9 @@ async def create_trip(
             )
         if scheduled_at > now + timedelta(days=settings.SCHEDULE_MAX_DAYS):
             raise AppError(f"Chỉ hẹn trước tối đa {settings.SCHEDULE_MAX_DAYS} ngày")
-        if (
-            await trips_repo.count_upcoming_scheduled(db, rider.id, now)
-            >= settings.SCHEDULE_MAX_PER_RIDER
-        ):
-            raise ConflictError(
-                f"Bạn đã có {settings.SCHEDULE_MAX_PER_RIDER} chuyến hẹn. Huỷ bớt rồi hẹn thêm"
-            )
+        limit = (await loyalty_service.rank_of(db, rider.id)).tier.scheduled_trips
+        if await trips_repo.count_upcoming_scheduled(db, rider.id, now) >= limit:
+            raise ConflictError(f"Bạn đã có {limit} chuyến hẹn. Huỷ bớt rồi hẹn thêm")
     else:
         # Chuyến hẹn còn xa không tính là "đang mở": vẫn đặt được chuyến đi ngay.
         active = await trips_repo.count_active_trips_for_rider(

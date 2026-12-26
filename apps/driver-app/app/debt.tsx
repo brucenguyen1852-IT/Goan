@@ -34,13 +34,13 @@ export default function Debt() {
       <Text accessibilityRole="header" style={type.display}>{tr("Nộp công nợ")}</Text>
       <View style={{ gap: 2 }}>
         <Text style={type.caption}>{tr("Bạn đang nợ GoAn (phần nền tảng từ các cuốc thu tiền mặt)")}</Text>
-        <Text style={[type.big, { color: nothing ? color.greenDeep : color.text }]}>{formatVnd(info.debt)}</Text>
+        <Text style={[type.big, { color: nothing ? color.positive : color.text }]}>{formatVnd(info.debt)}</Text>
       </View>
       {paid ? (
         <Appear>
-          <View style={{ backgroundColor: color.greenSoft, borderRadius: 14, padding: 16, flexDirection: "row", gap: 12, alignItems: "center" }}>
-            <Icon name="check-circle" size={22} color={color.greenDeep} />
-            <Text style={[type.bodyStrong, { flex: 1, color: color.greenDeep }]}>{tr("GoAn đã nhận tiền. Công nợ đã cập nhật.")}</Text>
+          <View style={{ backgroundColor: color.positiveSoft, borderRadius: 14, padding: 16, flexDirection: "row", gap: 12, alignItems: "center" }}>
+            <Icon name="check-circle" size={22} color={color.positive} />
+            <Text style={[type.bodyStrong, { flex: 1, color: color.positive }]}>{tr("GoAn đã nhận tiền. Công nợ đã cập nhật.")}</Text>
           </View>
         </Appear>
       ) : null}
@@ -61,7 +61,7 @@ export default function Debt() {
             </View>
           </View>
           <View style={{ backgroundColor: color.paper, borderRadius: 14, padding: 14, flexDirection: "row", gap: 10, alignItems: "center" }}>
-            <ActivityIndicator color={color.green} />
+            <ActivityIndicator color={color.primary} />
             <Text style={[type.body, { flex: 1 }]}>{tr("Đang chờ tiền về. Giữ đúng nội dung")} <Text style={{ fontFamily: font.bold, color: color.text }}>{info.transfer_note}</Text> {tr("để GoAn tự ghi nhận, không cần gửi ảnh chụp.")}</Text>
           </View>
           <View style={{ flexDirection: "row", gap: 8 }}>

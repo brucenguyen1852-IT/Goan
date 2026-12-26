@@ -16,6 +16,50 @@
         "title": "ActivateIn",
         "type": "object"
       },
+      "ActivePlanOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "trips_left": {
+            "title": "Trips Left",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "starts_at",
+          "ends_at",
+          "trips_left"
+        ],
+        "title": "ActivePlanOut",
+        "type": "object"
+      },
       "AgentPerformanceOut": {
         "properties": {
           "agent_id": {
@@ -1320,6 +1364,35 @@
         "title": "CallOut",
         "type": "object"
       },
+      "CallbackIn": {
+        "properties": {
+          "data": {
+            "title": "Data",
+            "type": "string"
+          },
+          "mac": {
+            "title": "Mac",
+            "type": "string"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "data",
+          "mac"
+        ],
+        "title": "CallbackIn",
+        "type": "object"
+      },
       "CancelTripRequest": {
         "properties": {
           "reason": {
@@ -1544,6 +1617,45 @@
           "expires_in_hours"
         ],
         "title": "CodeOut",
+        "type": "object"
+      },
+      "CompanyOut": {
+        "description": "Trường nào trống là công ty chưa khai trên máy chủ, app bỏ qua dòng đó.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "driver_app_android_url": {
+            "title": "Driver App Android Url",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "hotline": {
+            "title": "Hotline",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tax_code": {
+            "title": "Tax Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "tax_code",
+          "address",
+          "email",
+          "hotline",
+          "driver_app_android_url"
+        ],
+        "title": "CompanyOut",
         "type": "object"
       },
       "CompleteTripRequest": {
@@ -3687,6 +3799,63 @@
         "title": "IncentivesOut",
         "type": "object"
       },
+      "LegalOut": {
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/LegalSection"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "updated",
+          "sections"
+        ],
+        "title": "LegalOut",
+        "type": "object"
+      },
+      "LegalSection": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body"
+        ],
+        "title": "LegalSection",
+        "type": "object"
+      },
+      "LinkOut": {
+        "properties": {
+          "deep_link": {
+            "title": "Deep Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deep_link"
+        ],
+        "title": "LinkOut",
+        "type": "object"
+      },
       "LocationUpdate": {
         "properties": {
           "lat": {
@@ -4911,6 +5080,109 @@
         "title": "OpsUserOut",
         "type": "object"
       },
+      "OrderIn": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "kind": {
+            "enum": [
+              "gift_card",
+              "membership"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "OrderIn",
+        "type": "object"
+      },
+      "OrderOut": {
+        "properties": {
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "account_no": {
+            "title": "Account No",
+            "type": "string"
+          },
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "bank_bin": {
+            "title": "Bank Bin",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "qr_image_url": {
+            "title": "Qr Image Url",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "transfer_note": {
+            "title": "Transfer Note",
+            "type": "string"
+          },
+          "voucher_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voucher Code"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "amount",
+          "status",
+          "transfer_note",
+          "bank_bin",
+          "account_no",
+          "account_name",
+          "qr_image_url",
+          "voucher_code",
+          "created_at"
+        ],
+        "title": "OrderOut",
+        "type": "object"
+      },
       "OtpRequest": {
         "properties": {
           "phone": {
@@ -5222,6 +5494,18 @@
         "title": "PassengerOut",
         "type": "object"
       },
+      "PaymentMethodsOut": {
+        "properties": {
+          "zalopay": {
+            "$ref": "#/components/schemas/ZaloPayOut"
+          }
+        },
+        "required": [
+          "zalopay"
+        ],
+        "title": "PaymentMethodsOut",
+        "type": "object"
+      },
       "PendingOffer": {
         "properties": {
           "dropoff": {
@@ -5498,6 +5782,39 @@
           "id"
         ],
         "title": "PlaceOut",
+        "type": "object"
+      },
+      "PlanOut": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "max_discount": {
+            "title": "Max Discount",
+            "type": "string"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          },
+          "trips": {
+            "title": "Trips",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "price",
+          "days",
+          "percent",
+          "max_discount",
+          "trips"
+        ],
+        "title": "PlanOut",
         "type": "object"
       },
       "PresenceOut": {
@@ -6282,6 +6599,54 @@
           "is_active"
         ],
         "title": "PushTokenOut",
+        "type": "object"
+      },
+      "RankOut": {
+        "properties": {
+          "next_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Tier"
+          },
+          "tier": {
+            "title": "Tier",
+            "type": "string"
+          },
+          "tiers": {
+            "items": {
+              "$ref": "#/components/schemas/TierOut"
+            },
+            "title": "Tiers",
+            "type": "array"
+          },
+          "trips": {
+            "title": "Trips",
+            "type": "integer"
+          },
+          "trips_to_next": {
+            "title": "Trips To Next",
+            "type": "integer"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tier",
+          "trips",
+          "window_days",
+          "next_tier",
+          "trips_to_next",
+          "tiers"
+        ],
+        "title": "RankOut",
         "type": "object"
       },
       "RateTripRequest": {
@@ -7319,6 +7684,47 @@
         "title": "StaffTokens",
         "type": "object"
       },
+      "StoreOut": {
+        "properties": {
+          "gift_amounts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gift Amounts",
+            "type": "array"
+          },
+          "gift_valid_days": {
+            "title": "Gift Valid Days",
+            "type": "integer"
+          },
+          "membership": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivePlanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanOut"
+          }
+        },
+        "required": [
+          "open",
+          "gift_amounts",
+          "gift_valid_days",
+          "plan",
+          "membership"
+        ],
+        "title": "StoreOut",
+        "type": "object"
+      },
       "SubjectType": {
         "enum": [
           "rider",
@@ -7687,6 +8093,39 @@
         ],
         "title": "TicketTeam",
         "type": "string"
+      },
+      "TierOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "min_trips": {
+            "title": "Min Trips",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "priority_support": {
+            "title": "Priority Support",
+            "type": "boolean"
+          },
+          "scheduled_trips": {
+            "title": "Scheduled Trips",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "min_trips",
+          "scheduled_trips",
+          "priority_support"
+        ],
+        "title": "TierOut",
+        "type": "object"
       },
       "TimeBand": {
         "enum": [
@@ -9459,6 +9898,35 @@
         ],
         "title": "WithdrawResponse",
         "type": "object"
+      },
+      "ZaloPayOut": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "masked_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Masked Phone"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "available",
+          "status"
+        ],
+        "title": "ZaloPayOut",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -9715,6 +10183,27 @@
           }
         },
         "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/logout-others": {
+      "post": {
+        "deprecated": true,
+        "description": "Đăng xuất mọi thiết bị khác. Máy kia mất quyền khi access token đang giữ hết hạn (15 phút).",
+        "operationId": "logout_others_api_v1_auth_logout_others_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Logout Others",
         "tags": [
           "auth"
         ]
@@ -10605,6 +11094,26 @@
         "summary": "Sign Contract",
         "tags": [
           "contracts"
+        ]
+      }
+    },
+    "/api/v1/driver/auth/logout-others": {
+      "post": {
+        "description": "Đăng xuất mọi thiết bị khác. Máy kia mất quyền khi access token đang giữ hết hạn (15 phút).",
+        "operationId": "logout_others_api_v1_driver_auth_logout_others_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Logout Others",
+        "tags": [
+          "driver"
         ]
       }
     },
@@ -12201,6 +12710,74 @@
           }
         ],
         "summary": "My Incentives",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/info/company": {
+      "get": {
+        "operationId": "company_info_api_v1_driver_info_company_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Company Info",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/info/legal/{doc}": {
+      "get": {
+        "description": "Cùng nội dung với trang web, dạng chữ để app tự trình bày (theo sáng/tối).",
+        "operationId": "legal_content_api_v1_driver_info_legal__doc__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc",
+            "required": true,
+            "schema": {
+              "enum": [
+                "terms",
+                "privacy"
+              ],
+              "title": "Doc",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Legal Content",
         "tags": [
           "driver"
         ]
@@ -14530,6 +15107,76 @@
         ]
       }
     },
+    "/api/v1/info/company": {
+      "get": {
+        "deprecated": true,
+        "operationId": "company_info_api_v1_info_company_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Company Info",
+        "tags": [
+          "info"
+        ]
+      }
+    },
+    "/api/v1/info/legal/{doc}": {
+      "get": {
+        "deprecated": true,
+        "description": "Cùng nội dung với trang web, dạng chữ để app tự trình bày (theo sáng/tối).",
+        "operationId": "legal_content_api_v1_info_legal__doc__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc",
+            "required": true,
+            "schema": {
+              "enum": [
+                "terms",
+                "privacy"
+              ],
+              "title": "Doc",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Legal Content",
+        "tags": [
+          "info"
+        ]
+      }
+    },
     "/api/v1/matching/heatmap": {
       "get": {
         "deprecated": true,
@@ -14684,6 +15331,188 @@
         "summary": "Decline Trip",
         "tags": [
           "matching"
+        ]
+      }
+    },
+    "/api/v1/membership/orders": {
+      "get": {
+        "deprecated": true,
+        "operationId": "my_rider_orders_api_v1_membership_orders_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrderOut"
+                  },
+                  "title": "Response My Rider Orders Api V1 Membership Orders Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Rider Orders",
+        "tags": [
+          "membership"
+        ]
+      },
+      "post": {
+        "deprecated": true,
+        "description": "Tạo đơn, trả về thông tin chuyển khoản. Voucher chỉ phát hành khi ngân hàng báo tiền đã về.",
+        "operationId": "create_rider_order_api_v1_membership_orders_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Rider Order",
+        "tags": [
+          "membership"
+        ]
+      }
+    },
+    "/api/v1/membership/orders/{order_id}": {
+      "get": {
+        "deprecated": true,
+        "description": "App hỏi lại định kỳ trong lúc khách chuyển khoản.",
+        "operationId": "get_rider_order_api_v1_membership_orders__order_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Rider Order",
+        "tags": [
+          "membership"
+        ]
+      }
+    },
+    "/api/v1/membership/rank": {
+      "get": {
+        "deprecated": true,
+        "operationId": "my_rank_api_v1_membership_rank_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Rank",
+        "tags": [
+          "membership"
+        ]
+      }
+    },
+    "/api/v1/membership/store": {
+      "get": {
+        "deprecated": true,
+        "description": "Thẻ quà tặng và gói hội viên đang bán, kèm gói khách đang có.",
+        "operationId": "rider_store_api_v1_membership_store_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rider Store",
+        "tags": [
+          "membership"
         ]
       }
     },
@@ -20439,6 +21268,79 @@
         ]
       }
     },
+    "/api/v1/payment-methods": {
+      "get": {
+        "deprecated": true,
+        "operationId": "my_payment_methods_api_v1_payment_methods_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentMethodsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Payment Methods",
+        "tags": [
+          "payment-methods"
+        ]
+      }
+    },
+    "/api/v1/payment-methods/zalopay": {
+      "delete": {
+        "deprecated": true,
+        "operationId": "unlink_zalopay_api_v1_payment_methods_zalopay_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unlink Zalopay",
+        "tags": [
+          "payment-methods"
+        ]
+      },
+      "post": {
+        "deprecated": true,
+        "description": "Trả về đường dẫn mở app ZaloPay. Khách xác nhận bên đó xong mới tính là đã liên kết.",
+        "operationId": "link_zalopay_api_v1_payment_methods_zalopay_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Link Zalopay",
+        "tags": [
+          "payment-methods"
+        ]
+      }
+    },
     "/api/v1/places": {
       "get": {
         "deprecated": true,
@@ -21077,6 +21979,69 @@
         "summary": "Lookup Voucher",
         "tags": [
           "public"
+        ]
+      }
+    },
+    "/api/v1/public/zalopay/callback": {
+      "post": {
+        "description": "ZaloPay báo kết quả liên kết. `return_code` 0 để họ gửi lại, 1 là đã nhận.",
+        "operationId": "zalopay_callback_api_v1_public_zalopay_callback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallbackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Zalopay Callback Api V1 Public Zalopay Callback Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Zalopay Callback",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/rider/auth/logout-others": {
+      "post": {
+        "description": "Đăng xuất mọi thiết bị khác. Máy kia mất quyền khi access token đang giữ hết hạn (15 phút).",
+        "operationId": "logout_others_api_v1_rider_auth_logout_others_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Logout Others",
+        "tags": [
+          "rider"
         ]
       }
     },
@@ -21752,6 +22717,251 @@
         ]
       }
     },
+    "/api/v1/rider/info/company": {
+      "get": {
+        "operationId": "company_info_api_v1_rider_info_company_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Company Info",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/info/legal/{doc}": {
+      "get": {
+        "description": "Cùng nội dung với trang web, dạng chữ để app tự trình bày (theo sáng/tối).",
+        "operationId": "legal_content_api_v1_rider_info_legal__doc__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc",
+            "required": true,
+            "schema": {
+              "enum": [
+                "terms",
+                "privacy"
+              ],
+              "title": "Doc",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Legal Content",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/membership/orders": {
+      "get": {
+        "operationId": "my_rider_orders_api_v1_rider_membership_orders_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrderOut"
+                  },
+                  "title": "Response My Rider Orders Api V1 Rider Membership Orders Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Rider Orders",
+        "tags": [
+          "rider"
+        ]
+      },
+      "post": {
+        "description": "Tạo đơn, trả về thông tin chuyển khoản. Voucher chỉ phát hành khi ngân hàng báo tiền đã về.",
+        "operationId": "create_rider_order_api_v1_rider_membership_orders_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Rider Order",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/membership/orders/{order_id}": {
+      "get": {
+        "description": "App hỏi lại định kỳ trong lúc khách chuyển khoản.",
+        "operationId": "get_rider_order_api_v1_rider_membership_orders__order_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Rider Order",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/membership/rank": {
+      "get": {
+        "operationId": "my_rank_api_v1_rider_membership_rank_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Rank",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/membership/store": {
+      "get": {
+        "description": "Thẻ quà tặng và gói hội viên đang bán, kèm gói khách đang có.",
+        "operationId": "rider_store_api_v1_rider_membership_store_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rider Store",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
     "/api/v1/rider/notifications/devices": {
       "delete": {
         "description": "Đăng xuất thì gỡ token của MÁY NÀY, không đụng tới các máy khác của cùng người.",
@@ -21832,6 +23042,76 @@
           }
         ],
         "summary": "Register Device",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/payment-methods": {
+      "get": {
+        "operationId": "my_payment_methods_api_v1_rider_payment_methods_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentMethodsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Payment Methods",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/payment-methods/zalopay": {
+      "delete": {
+        "operationId": "unlink_zalopay_api_v1_rider_payment_methods_zalopay_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unlink Zalopay",
+        "tags": [
+          "rider"
+        ]
+      },
+      "post": {
+        "description": "Trả về đường dẫn mở app ZaloPay. Khách xác nhận bên đó xong mới tính là đã liên kết.",
+        "operationId": "link_zalopay_api_v1_rider_payment_methods_zalopay_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Link Zalopay",
         "tags": [
           "rider"
         ]

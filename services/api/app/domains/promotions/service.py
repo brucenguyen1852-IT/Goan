@@ -30,6 +30,8 @@ from app.domains.users.models import User
 logger = logging.getLogger("goan.promotions")
 
 ACTIVE_REDEMPTION = ("reserved", "applied")
+# Chỉ chủ mã dùng được. "member" (gói hội viên) khác "reward" ở chỗ không chuyển cho người khác.
+OWNED_KINDS = ("reward", "member")
 
 
 def normalize(code: str) -> str:
@@ -188,7 +190,7 @@ async def eligibility_error(
         return "Mã đã hết hạn"
     if promo.kind == "referral" and promo.owner_user_id == rider.id:
         return "Đây là mã giới thiệu của chính bạn — gửi cho bạn bè dùng nhé"
-    if promo.kind == "reward" and promo.owner_user_id != rider.id:
+    if promo.kind in OWNED_KINDS and promo.owner_user_id != rider.id:
         return "Mã này không thuộc tài khoản của bạn"
     if promo.first_trip_only and (
         await _settled_trip_count(db, rider.id) > 0 or await _first_trip_promo_in_use(db, rider.id)
@@ -311,7 +313,10 @@ async def apply_on_complete(db: AsyncSession, trip: Trip) -> Decimal:
     real = _is_real_trip(trip, settings.REFERRAL_MIN_TRIP_KM, settings.REFERRAL_MIN_TRIP_MINUTES)
     if promo is not None and promo.first_trip_only and not real:
         discount = Decimal("0")
-    red.status = "applied"
+    # Voucher riêng (có thể là thẻ quà đã trả tiền) mà cước thật thấp hơn mức áp dụng: trả lại lượt,
+    # không tiêu mất mã khi khách không được giảm đồng nào.
+    unused = promo is not None and promo.kind in OWNED_KINDS and fare < promo.min_fare
+    red.status = "released" if unused else "applied"
     red.discount_amount = discount
     trip.discount_amount = discount
     if promo is not None and promo.first_trip_only and discount > 0 and trip.driver_id is not None:
@@ -433,7 +438,7 @@ async def wallet_for(db: AsyncSession, rider: User) -> list[tuple[Promotion, str
             Promotion.is_active.is_(True),
             (
                 (Promotion.kind == "public")
-                | ((Promotion.kind == "reward") & (Promotion.owner_user_id == rider.id))
+                | (Promotion.kind.in_(OWNED_KINDS) & (Promotion.owner_user_id == rider.id))
             ),
         )
         .where(Promotion.approval_status == "approved")
@@ -544,7 +549,7 @@ async def lookup(db: AsyncSession, code: str, user: User | None) -> Lookup:
         raise NotFoundError("Không tìm thấy mã")
     now = datetime.now(timezone.utc)
     status = _status(p, now)
-    personal = p.kind == "reward"
+    personal = p.kind in OWNED_KINDS
     if user is None:
         reason = None if status == "active" else "Mã chưa hoặc không còn áp dụng"
         if personal and status == "active":
@@ -570,7 +575,7 @@ async def lookup(db: AsyncSession, code: str, user: User | None) -> Lookup:
 async def my_vouchers(db: AsyncSession, user: User) -> list[Promotion]:
     rows = await db.execute(
         select(Promotion)
-        .where(Promotion.kind == "reward", Promotion.owner_user_id == user.id)
+        .where(Promotion.kind.in_(OWNED_KINDS), Promotion.owner_user_id == user.id)
         .order_by(Promotion.level.desc(), Promotion.created_at.desc())
     )
     return list(rows.scalars().all())

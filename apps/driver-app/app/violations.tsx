@@ -62,7 +62,7 @@ export default function ViolationsScreen() {
             </View>
           </View>
           {v.appeal_status ? (
-            <Text style={[type.caption, { color: color.greenDeep }]}>{tr("Đã khiếu nại (")}{v.appeal_ticket_code}{tr("), đang chờ xử lý")}</Text>
+            <Text style={[type.caption, { color: color.primaryDeep }]}>{tr("Đã khiếu nại (")}{v.appeal_ticket_code}{tr("), đang chờ xử lý")}</Text>
           ) : (
             <Pressable accessibilityRole="button" onPress={() => { setTarget(v); setError(null); }} style={{ alignSelf: "flex-start", minHeight: 40, justifyContent: "center" }}>
               <Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.ink, textDecorationLine: "underline" }}>{tr("Khiếu nại quyết định này")}</Text>

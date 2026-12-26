@@ -1,9 +1,16 @@
-"""Trang Điều khoản sử dụng và Chính sách bảo mật (bản nháp, cần luật sư rà soát trước khi chạy thật)."""
+"""Điều khoản sử dụng, Chính sách bảo mật (bản nháp, cần luật sư rà soát trước khi chạy thật) và thông tin công ty."""
+
+from typing import Literal
 
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
+
+from app.config import settings
 
 router = APIRouter(prefix="/public/legal", tags=["public"])
+info_router = APIRouter(prefix="/info", tags=["info"])
+UPDATED = "12/2026"
 
 _DOCS = {
     "terms": (
@@ -37,6 +44,10 @@ _DOCS = {
                 "Tài xế đối tác",
                 "Tài xế chỉ nhận chuyến sau khi hoàn tất xác minh tại văn phòng GoAn và ký hợp đồng hợp tác. Tài xế tuân thủ luật giao thông và không sử dụng rượu bia khi làm việc.",
             ),
+            (
+                "Thẻ quà tặng và gói hội viên",
+                "Thẻ quà tặng dùng một lần cho một chuyến có cước từ mệnh giá thẻ trở lên và chuyển được cho người khác. Gói hội viên chỉ dùng cho tài khoản đã mua. Thời hạn và số lượt hiện trước khi mua.",
+            ),
             ("Liên hệ", "Tổng đài và mục Hỗ trợ trong app."),
         ],
     ),
@@ -60,12 +71,61 @@ _DOCS = {
                 "Tài xế và khách chỉ thấy tên và số điện thoại được che một phần của nhau trong chuyến. GoAn không bán dữ liệu cá nhân.",
             ),
             (
+                "Liên kết ví điện tử",
+                "Khi bạn liên kết ZaloPay, GoAn lưu mã uỷ quyền đã mã hoá và số điện thoại ví đã che. GoAn không biết mật khẩu hay số dư ví. Bạn huỷ liên kết được bất cứ lúc nào trong mục Thanh toán.",
+            ),
+            (
                 "Quyền của bạn",
                 "Bạn có thể yêu cầu xem, sửa hoặc xoá dữ liệu qua mục Hỗ trợ, trừ dữ liệu pháp luật yêu cầu lưu giữ.",
             ),
         ],
     ),
 }
+
+
+class LegalSection(BaseModel):
+    title: str
+    body: str
+
+
+class LegalOut(BaseModel):
+    title: str
+    updated: str
+    sections: list[LegalSection]
+
+
+class CompanyOut(BaseModel):
+    """Trường nào trống là công ty chưa khai trên máy chủ, app bỏ qua dòng đó."""
+
+    name: str
+    tax_code: str
+    address: str
+    email: str
+    hotline: str
+    driver_app_android_url: str
+
+
+@info_router.get("/legal/{doc}", response_model=LegalOut)
+async def legal_content(doc: Literal["terms", "privacy"]) -> LegalOut:
+    """Cùng nội dung với trang web, dạng chữ để app tự trình bày (theo sáng/tối)."""
+    title, sections = _DOCS[doc]
+    return LegalOut(
+        title=title,
+        updated=UPDATED,
+        sections=[LegalSection(title=h, body=p) for h, p in sections],
+    )
+
+
+@info_router.get("/company", response_model=CompanyOut)
+async def company_info() -> CompanyOut:
+    return CompanyOut(
+        name=settings.COMPANY_NAME,
+        tax_code=settings.COMPANY_TAX_CODE,
+        address=settings.COMPANY_ADDRESS,
+        email=settings.COMPANY_EMAIL,
+        hotline=settings.COMPANY_HOTLINE,
+        driver_app_android_url=settings.APP_DRIVER_ANDROID_URL,
+    )
 
 
 @router.get("/{doc}", response_class=HTMLResponse, include_in_schema=False)
@@ -76,6 +136,6 @@ async def legal_page(doc: str) -> HTMLResponse:
         f"""<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title><style>body{{font:16px/1.6 -apple-system,Inter,system-ui,sans-serif;color:#1C1C1C;max-width:680px;margin:0 auto;padding:24px 20px 48px}}
 h1{{font-size:24px;margin:8px 0 4px}}h2{{font-size:17px;margin:24px 0 4px}}p{{margin:0;color:#374151}}.m{{color:#6B7280;font-size:14px}}</style></head>
-<body><h1>{title}</h1><p class="m">Cập nhật 12/2026</p>{body}</body></html>""",
+<body><h1>{title}</h1><p class="m">Cập nhật {UPDATED}</p>{body}</body></html>""",
         headers={"Cache-Control": "public, max-age=3600"},
     )

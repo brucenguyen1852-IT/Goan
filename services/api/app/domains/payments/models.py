@@ -109,6 +109,9 @@ class BankTransfer(Base):
     amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
     content: Mapped[str] = mapped_column(String(500), nullable=False)
     driver_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"), nullable=True)
+    order_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("rider_orders.id"), nullable=True
+    )
     matched: Mapped[bool] = mapped_column(default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

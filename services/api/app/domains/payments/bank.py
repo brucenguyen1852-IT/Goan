@@ -12,7 +12,6 @@ import logging
 import re
 import secrets
 from decimal import Decimal
-from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel
@@ -29,6 +28,7 @@ from app.deps import get_driver_profile
 from app.domains.notifications import service as notifications
 from app.domains.payments import service as payments_service
 from app.domains.payments.models import BankTransfer
+from app.domains.payments.vietqr import vietqr_url
 from app.domains.users.models import DriverProfile
 
 logger = logging.getLogger("goan.bank")
@@ -37,6 +37,7 @@ router = APIRouter(prefix="/drivers/me", tags=["payments"])
 public_router = APIRouter(prefix="/public", tags=["public"])
 
 CODE_RE = re.compile(r"GOAN\s*(TX[0-9A-Z]{6})", re.IGNORECASE)
+ORDER_RE = re.compile(r"GOAN\s*(MH[0-9A-Z]{6})", re.IGNORECASE)
 
 
 class DebtPaymentOut(BaseModel):
@@ -72,10 +73,7 @@ async def debt_payment(
     configured = bool(settings.BANK_BIN and settings.BANK_ACCOUNT_NO)
     qr = None
     if configured and pay > 0:
-        qr = (
-            f"https://img.vietqr.io/image/{settings.BANK_BIN}-{settings.BANK_ACCOUNT_NO}-compact2.png"
-            f"?amount={int(pay)}&addInfo={quote(note)}&accountName={quote(settings.BANK_ACCOUNT_NAME)}"
-        )
+        qr = vietqr_url(pay, note)
     return DebtPaymentOut(
         configured=configured,
         debt=debt,
@@ -86,6 +84,40 @@ async def debt_payment(
         account_name=settings.BANK_ACCOUNT_NAME or None,
         qr_image_url=qr,
     )
+
+
+async def _pay_rider_order(
+    db: AsyncSession, code: str, ref: str, amount: Decimal, content: str
+) -> dict:
+    """Khách trả tiền thẻ quà tặng hoặc gói hội viên. Ghi giao dịch và phát hành trong một transaction."""
+    from app.domains.loyalty import service as loyalty
+
+    order = await loyalty.pay_order(db, code, amount)
+    db.add(
+        BankTransfer(
+            provider_ref=ref,
+            amount=amount,
+            content=content,
+            order_id=order.id if order else None,
+            matched=order is not None,
+        )
+    )
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        return {"success": True, "matched": False, "duplicate": True}
+    log_event(logger, "bank_transfer", ref=ref, amount=str(amount), matched=order is not None)
+    if order is not None:
+        gift = order.kind == loyalty.GIFT
+        await notifications.send_push(
+            db,
+            order.user_id,
+            title="Thẻ quà tặng đã sẵn sàng" if gift else "Bạn đã là hội viên GoAn",
+            body="Mở app để dùng hoặc gửi tặng." if gift else "Ưu đãi áp dụng từ chuyến tới.",
+            data={"type": "order_paid"},
+        )
+    return {"success": True, "matched": order is not None}
 
 
 @public_router.post("/bank-webhook")
@@ -113,7 +145,10 @@ async def bank_webhook(
     if await db.scalar(select(BankTransfer).where(BankTransfer.provider_ref == ref)) is not None:
         return {"success": True, "matched": False, "duplicate": True}
 
-    m = CODE_RE.search(content.replace(" ", "").upper().replace("GOAN", "GOAN "))
+    text = content.replace(" ", "").upper().replace("GOAN", "GOAN ")
+    if (bought := ORDER_RE.search(text)) is not None:
+        return await _pay_rider_order(db, bought.group(1), ref, amount, content)
+    m = CODE_RE.search(text)
     profile = None
     if m:
         profile = await db.scalar(

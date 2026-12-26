@@ -22,18 +22,18 @@ export default function IncentivesScreen() {
         const pct = Math.min(1, p.trips / p.target_trips);
         const done = p.awarded;
         return (
-          <View key={p.code} style={{ borderRadius: 22, padding: 16, gap: 10, backgroundColor: done ? color.greenSoft : color.paper }}>
+          <View key={p.code} style={{ borderRadius: 22, padding: 16, gap: 10, backgroundColor: done ? color.primarySoft : color.paper }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[type.title, { fontSize: 17 }]}>{p.title}</Text>
                 <Text style={type.caption}>{p.description}</Text>
               </View>
-              <Text style={{ fontFamily: font.bold, fontSize: 18, color: done ? color.greenDeep : color.ink }}>+{formatVnd(p.reward)}</Text>
+              <Text style={{ fontFamily: font.bold, fontSize: 18, color: done ? color.primaryDeep : color.ink }}>+{formatVnd(p.reward)}</Text>
             </View>
             <View style={{ height: 8, borderRadius: 4, backgroundColor: done ? color.paper : color.field, overflow: "hidden" }}>
-              <View style={{ height: 8, width: `${pct * 100}%`, backgroundColor: color.green, borderRadius: 4 }} />
+              <View style={{ height: 8, width: `${pct * 100}%`, backgroundColor: color.primary, borderRadius: 4 }} />
             </View>
-            <Text style={[type.caption, { color: done ? color.greenDeep : color.muted }]}>
+            <Text style={[type.caption, { color: done ? color.primaryDeep : color.muted }]}>
               {done
                 ? tr("Đã nhận thưởng kỳ này")
                 : tr("{0}/{1} chuyến{2}. {3}", p.trips, p.target_trips, p.min_rating ? tr(", đánh giá {0}/{1}", p.rating?.toFixed(2).replace(".", ",") ?? "—", p.min_rating.toFixed(1).replace(".", ",")) : "", p.period === "day" ? tr("Hết hạn cuối ngày hôm nay") : tr("Hết hạn {0} lúc {1}", formatDate(p.ends_at), formatTime(p.ends_at)))}
@@ -47,7 +47,7 @@ export default function IncentivesScreen() {
         {data?.history.map((h) => (
           <View key={`${h.program_code}-${h.period_key}`} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line }}>
             <View><Text style={type.bodyStrong}>{h.title}</Text><Text style={type.caption}>{formatDate(h.created_at)}, {formatTime(h.created_at)}</Text></View>
-            <Text style={{ fontFamily: font.bold, fontSize: 17, color: color.greenDeep }}>+{formatVnd(h.amount)}</Text>
+            <Text style={{ fontFamily: font.bold, fontSize: 17, color: color.primaryDeep }}>+{formatVnd(h.amount)}</Text>
           </View>
         ))}
       </Section>

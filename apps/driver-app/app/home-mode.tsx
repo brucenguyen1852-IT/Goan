@@ -56,9 +56,9 @@ export default function HomeModeScreen() {
       <Section title={tr("Địa chỉ nhà")}>
         {m?.home_address && !editing ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 }}>
-            <Icon name="home" size={18} color={color.greenDeep} />
+            <Icon name="home" size={18} color={color.primaryDeep} />
             <Text style={[type.bodyStrong, { flex: 1 }]}>{m.home_address}</Text>
-            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setEditing(true)}><Text style={{ fontFamily: font.semibold, color: color.greenDeep }}>{tr("Sửa")}</Text></Pressable>
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setEditing(true)}><Text style={{ fontFamily: font.semibold, color: color.primaryDeep }}>{tr("Sửa")}</Text></Pressable>
           </View>
         ) : (
           <View style={{ paddingVertical: 12, gap: 10 }}>
@@ -69,10 +69,10 @@ export default function HomeModeScreen() {
               </Pressable>
             ))}
             <Pressable accessibilityRole="button" onPress={useHere} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 }}>
-              <Icon name="crosshair" size={16} color={color.greenDeep} /><Text style={{ fontFamily: font.semibold, color: color.greenDeep }}>{tr("Dùng vị trí hiện tại làm nhà")}</Text>
+              <Icon name="crosshair" size={16} color={color.primaryDeep} /><Text style={{ fontFamily: font.semibold, color: color.primaryDeep }}>{tr("Dùng vị trí hiện tại làm nhà")}</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => setMapOpen(true)} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 }}>
-              <Icon name="map-pin" size={16} color={color.greenDeep} /><Text style={{ fontFamily: font.semibold, color: color.greenDeep }}>{tr("Chọn trên bản đồ")}</Text>
+              <Icon name="map-pin" size={16} color={color.primaryDeep} /><Text style={{ fontFamily: font.semibold, color: color.primaryDeep }}>{tr("Chọn trên bản đồ")}</Text>
             </Pressable>
           </View>
         )}
@@ -93,7 +93,7 @@ export default function HomeModeScreen() {
           <Text style={type.title}>{on ? tr("Đang bật chế độ về nhà") : tr("Bật chế độ về nhà")}</Text>
           <Text style={type.caption}>{tr("Còn")} {m?.uses_left ?? 0} {tr("lần dùng hôm nay")}</Text>
         </View>
-        <View style={{ width: 52, height: 30, borderRadius: 15, backgroundColor: on ? color.green : color.border, padding: 3, alignItems: on ? "flex-end" : "flex-start" }}>
+        <View style={{ width: 52, height: 30, borderRadius: 15, backgroundColor: on ? color.primary : color.border, padding: 3, alignItems: on ? "flex-end" : "flex-start" }}>
           <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: color.paper }} />
         </View>
       </Pressable>

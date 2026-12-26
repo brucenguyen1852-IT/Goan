@@ -143,10 +143,10 @@ export function VoucherCenter({ api, onUse }: { api: Api; onUse?: (code: string)
                   <Text style={type.bodyStrong}>{promoHeadline(p)}</Text>
                   <Text style={type.caption}>{p.code}{p.ends_at ? tr(" · hạn {0}", formatDate(p.ends_at)) : ""}</Text>
                 </View>
-                <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setGiving(giving === p.code ? null : p.code)} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  <Icon name="send" size={16} color={color.greenDeep} />
-                  <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.greenDeep }}>{tr("Chuyển")}</Text>
-                </Pressable>
+                {p.kind === "member" ? null : <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setGiving(giving === p.code ? null : p.code)} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  <Icon name="send" size={16} color={color.primaryDeep} />
+                  <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.primaryDeep }}>{tr("Chuyển")}</Text>
+                </Pressable>}
               </View>
               {giveForm(p.code)}
             </View>
@@ -159,8 +159,8 @@ export function VoucherCenter({ api, onUse }: { api: Api; onUse?: (code: string)
 
 function Pill({ text, ok }: { text: string; ok?: boolean }) {
   return (
-    <View style={{ borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: ok ? color.greenSoft : color.field }}>
-      <Text style={{ fontFamily: font.semibold, fontSize: 12.5, color: ok ? color.greenDeep : color.muted }}>{text}</Text>
+    <View style={{ borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: ok ? color.primarySoft : color.field }}>
+      <Text style={{ fontFamily: font.semibold, fontSize: 12.5, color: ok ? color.primaryDeep : color.muted }}>{text}</Text>
     </View>
   );
 }
