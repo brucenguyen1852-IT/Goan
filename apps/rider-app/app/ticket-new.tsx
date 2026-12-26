@@ -14,9 +14,9 @@ const CATS: { label: string; category: TicketCategory }[] = lz(() => ([
 ]));
 
 export default function TicketNew() {
-  const { trip, chat } = useLocalSearchParams<{ trip?: string; chat?: string }>();
+  const { trip } = useLocalSearchParams<{ trip?: string }>();
   const router = useRouter();
-  const [pick, setPick] = useState<number | null>(chat ? CATS.length - 1 : null);
+  const [pick, setPick] = useState<number | null>(null);
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,12 +39,10 @@ export default function TicketNew() {
   }
 
   return (
-    <Screen back footer={<Button title={chat ? tr("Bắt đầu trò chuyện") : tr("Gửi khiếu nại")} loading={busy} onPress={submit} />}>
-      <H1>{chat ? tr("Nhắn CSKH") : tr("Gửi khiếu nại")}</H1>
-      {!chat ? (
-        <ChoiceList items={CATS.map((c) => c.label)} value={pick} onChange={setPick} />
-      ) : null}
-      <Field label={chat ? tr("Bạn cần hỗ trợ gì?") : tr("Chuyện gì đã xảy ra?")} value={body} onChangeText={setBody} multiline style={{ minHeight: 120, textAlignVertical: "top", paddingTop: 14 }} />
+    <Screen back footer={<Button title={tr("Gửi khiếu nại")} loading={busy} onPress={submit} />}>
+      <H1>{tr("Gửi khiếu nại")}</H1>
+      <ChoiceList items={CATS.map((c) => c.label)} value={pick} onChange={setPick} />
+      <Field label={tr("Chuyện gì đã xảy ra?")} value={body} onChangeText={setBody} multiline style={{ minHeight: 120, textAlignVertical: "top", paddingTop: 14 }} />
       {trip ? <Note>{tr("Yêu cầu được gắn với chuyến này để CSKH xem lộ trình GPS và tin nhắn.")}</Note> : null}
       {error ? <Note tone="danger">{error}</Note> : null}
     </Screen>

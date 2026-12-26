@@ -49,7 +49,7 @@ export default function Account() {
       </Section>
 
       <Section title={tr("Hỗ trợ")}>
-        <MenuRow icon="message-circle" title={tr("Nhắn CSKH")} subtitle={tr("Mở 24/7, phản hồi trong khoảng 5 phút")} onPress={() => router.push({ pathname: "/ticket-new", params: { chat: "1" } })} />
+        <MenuRow icon="message-circle" title={tr("Nhắn CSKH")} subtitle={tr("Mở 24/7, phản hồi trong khoảng 5 phút")} onPress={() => router.push("/chat/support")} />
         <MenuRow icon="headset" title={tr("Trung tâm hỗ trợ")} subtitle={tr("Khiếu nại và yêu cầu đã gửi")} onPress={() => router.push("/(tabs)/support")} last />
       </Section>
 

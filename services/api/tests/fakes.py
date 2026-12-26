@@ -178,6 +178,15 @@ class FakeRedis:
         self._check()
         return self.hashes.get(key, {}).get(field)
 
+    async def hgetall(self, key: str) -> dict[str, str]:
+        self._check()
+        return dict(self.hashes.get(key, {}))
+
+    async def hdel(self, key: str, *fields: str) -> int:
+        self._check()
+        row = self.hashes.get(key, {})
+        return sum(1 for f in fields if row.pop(f, None) is not None)
+
     async def zrem(self, key: str, *members: str) -> int:
         self._check()
         return sum(1 for m in members if self.geo.get(key, {}).pop(m, None) is not None)

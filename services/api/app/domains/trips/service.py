@@ -853,7 +853,11 @@ async def contact_card(db: AsyncSession, trip: Trip, viewer: User) -> TripContac
         rider = await db.get(User, trip.rider_id)
         name = trip.passenger_name or (rider.full_name if rider else None)
         phone = trip.passenger_phone or (rider.phone if rider else None)
-        return TripContactOut(name=name, phone=phone if active else None)
+        return TripContactOut(
+            name=name,
+            phone=phone if active else None,
+            can_call_in_app=active and not trip.passenger_phone,
+        )
     if trip.driver_id is None:
         return TripContactOut(name=None, phone=None)
     driver = await db.get(User, trip.driver_id)
@@ -867,6 +871,7 @@ async def contact_card(db: AsyncSession, trip: Trip, viewer: User) -> TripContac
         rating_count=rated,
         total_trips=profile.total_trips,
         years_experience=profile.license_years_experience,
+        can_call_in_app=active,
     )
 
 

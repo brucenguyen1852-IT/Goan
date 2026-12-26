@@ -331,10 +331,13 @@ async def list_messages(
         stmt = stmt.where(Message.created_at < before).order_by(
             Message.created_at.desc(), Message.id.desc()
         )
+    elif after:
+        stmt = stmt.where(Message.created_at > after).order_by(
+            Message.created_at.asc(), Message.id.asc()
+        )
     else:
-        if after:
-            stmt = stmt.where(Message.created_at > after)
-        stmt = stmt.order_by(Message.created_at.asc(), Message.id.asc())
+        # Mở hội thoại là xem tin MỚI nhất. Từng lấy từ đầu: quá 50 tin thì tin mới không bao giờ hiện.
+        stmt = stmt.order_by(Message.created_at.desc(), Message.id.desc())
 
     rows = list((await db.execute(stmt.limit(limit))).scalars().all())
     # Luôn trả về theo chiều thời gian tăng dần để client chỉ có một cách ghép vào danh sách.
@@ -399,6 +402,24 @@ async def list_conversations_for_user(
         .limit(limit)
     )
     return list((await db.execute(stmt)).scalars().all())
+
+
+async def peer_info(
+    db: AsyncSession, conversation: Conversation, user: User
+) -> tuple[str | None, datetime | None]:
+    """(tên người bên kia, mốc họ đã đọc tới) — cho tiêu đề và dấu "Đã xem"."""
+    others = (
+        await db.execute(
+            select(User.full_name, ConversationMember.last_read_at)
+            .join(User, User.id == ConversationMember.user_id)
+            .where(
+                ConversationMember.conversation_id == conversation.id,
+                ConversationMember.user_id != user.id,
+                ConversationMember.left_at.is_(None),
+            )
+        )
+    ).first()
+    return (others[0], others[1]) if others else (None, None)
 
 
 # --- Hội thoại 3 bên ------------------------------------------------------------------
@@ -572,6 +593,8 @@ async def claim_attachment(
             if da_gui is not None and da_gui.client_msg_id == client_msg_id:
                 return attachment
         raise ConflictError("Tệp đính kèm đã được gửi rồi")
+    if not get_storage().exists(attachment.storage_key):
+        raise ConflictError("Ảnh chưa tải lên xong, thử gửi lại")
     return attachment
 
 
@@ -619,6 +642,7 @@ async def purge_orphan_attachments(
         if moc.tzinfo is None:
             moc = moc.replace(tzinfo=timezone.utc)
         if moc <= cutoff:
+            get_storage().delete(attachment.storage_key)
             await db.delete(attachment)
             dem += 1
     if dem:
@@ -717,6 +741,9 @@ async def anonymize_expired_conversations(
             .limit(batch)
         )
         for message in (await db.execute(stmt)).scalars().all():
+            # Ảnh hiện trường, giấy tờ cũng là nội dung: bỏ chữ mà giữ ảnh thì chưa phải ẩn danh.
+            for attachment in message.attachments:
+                get_storage().delete(attachment.storage_key)
             message.body = ANONYMIZED_BODY
             message.flag_reason = None
             dem += 1

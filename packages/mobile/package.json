@@ -9,12 +9,16 @@
   },
   "peerDependencies": {
     "expo-blur": "*",
+    "expo-image-picker": "*",
+    "expo-keep-awake": "*",
     "expo-localization": "*",
     "expo-location": "*",
     "expo-secure-store": "*",
     "react": "*",
     "react-native": "*",
     "react-native-safe-area-context": "*",
+    "react-native-screens": "*",
+    "react-native-webview": "*",
     "zustand": "*"
   },
   "dependencies": {

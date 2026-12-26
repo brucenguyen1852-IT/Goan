@@ -6,7 +6,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { useRealtime, useSession, color, statusBarStyle, useDisplayKey, LogoIntro } from "@goan/mobile";
+import { CallHost, ChatWatch, useRealtime, useSession, color, statusBarStyle, useDisplayKey, LogoIntro } from "@goan/mobile";
 import "@/background"; // đăng ký task GPS nền trước khi hệ điều hành gọi lại
 import "@/alert";
 import { api } from "@/api";
@@ -84,6 +84,8 @@ export default function RootLayout() {
       <Stack key={displayKey} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.paper } }}>
         <Stack.Screen name="selfie" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
       </Stack>
+      <ChatWatch api={api} />
+      <CallHost api={api} />
       <LogoIntro />
     </SafeAreaProvider>
   );

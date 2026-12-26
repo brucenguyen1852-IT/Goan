@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text } from "react-native";
-import { MemberCard, MenuRow, Note, Screen, Section, closeRealtime, type, formatDate, useSession, type Contract, type DriverProfile, type Ticket, type User, tr, lz, DisplaySettings } from "@goan/mobile";
+import { MemberCard, MenuRow, Note, Screen, Section, closeRealtime, type, formatDate, useSession, type Contract, type DriverProfile, type Ticket, type User, tr, lz, DisplaySettings, useChats } from "@goan/mobile";
 import { api } from "@/api";
 import { useShift } from "@/shift";
 
@@ -30,6 +30,7 @@ export default function Account() {
     await clear();
   }
 
+  const chats = useChats((s) => s.list);
   const pending = !!(me && !me.national_id_verified);
   return (
     <Screen tabs>
@@ -55,9 +56,10 @@ export default function Account() {
       </Section>
 
       <Section title={tr("Hỗ trợ")}>
-        <MenuRow icon="headset" title={tr("Hỏi CSKH")} subtitle={tr("Mở 24/7")} onPress={() => router.push("/ticket-new")} last={!tickets.length} />
+        <MenuRow icon="headset" title={tr("Nhắn CSKH")} subtitle={tr("Mở 24/7, phản hồi trong khoảng 5 phút")} onPress={() => router.push("/chat/support")} />
+        <MenuRow icon="file-text" title={tr("Gửi khiếu nại")} subtitle={tr("Phạt, khoá, ký quỹ, sự cố với khách")} onPress={() => router.push("/ticket-new")} last={!tickets.length} />
         {tickets.map((t, i) => (
-          <MenuRow key={t.id} icon="message-circle" title={t.subject} subtitle={`${t.code} · ${formatDate(t.created_at)} · ${STATUS[t.status] ?? t.status}`} onPress={() => (t.conversation_id ? router.push(`/chat/${t.conversation_id}`) : undefined)} last={i === tickets.length - 1} />
+          <MenuRow key={t.id} icon="message-circle" title={t.subject} subtitle={`${t.code} · ${formatDate(t.created_at)} · ${chats.find((c) => c.id === t.conversation_id)?.unread_count ? tr("Có tin mới") : STATUS[t.status] ?? t.status}`} onPress={() => (t.conversation_id ? router.push(`/chat/${t.conversation_id}`) : undefined)} last={i === tickets.length - 1} />
         ))}
       </Section>
 

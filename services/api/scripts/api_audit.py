@@ -661,6 +661,10 @@ def main():
         check("chat", "POST", "/chat/attachments", 201, r.status_code, r.text[:70])
         if r.status_code == 201:
             att = r.json()["attachment_id"]
+            # Tin chỉ được gắn ảnh đã nằm trên máy chủ, nên phải tải tệp lên trước như app thật.
+            duoi = r.json()["upload_url"].split("/api/v1/", 1)[1]
+            up = httpx.put(f"{API}/{duoi}", content=b"\xff\xd8\xff" + b"0" * 2000)
+            check("chat", "PUT", "/public/chat-file/{key}", 204, up.status_code, up.text[:70])
             check(
                 "chat",
                 "POST",

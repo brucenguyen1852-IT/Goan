@@ -30,6 +30,9 @@ class ServerEvent(str, Enum):
     CHAT_MESSAGE = "chat.message"
     CHAT_TYPING = "chat.typing"
     CHAT_READ = "chat.read"
+    # Gọi thoại: chỉ báo "có việc", app tự hỏi lại trạng thái qua HTTP
+    CALL_INCOMING = "call.incoming"
+    CALL_UPDATE = "call.update"
     # Token hết hạn giữa lúc đang kết nối. Không báo thì client giữ một kết nối vô hiệu
     # và tưởng mình vẫn đang online (P2-14).
     AUTH_EXPIRED = "auth.expired"

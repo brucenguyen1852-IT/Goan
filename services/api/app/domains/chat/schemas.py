@@ -41,6 +41,9 @@ class ConversationOut(BaseModel):
     subject: str | None = None
     last_message_at: datetime | None = None
     unread_count: int = 0
+    # Người bên kia của chuyến. Hội thoại hỗ trợ thì để trống.
+    peer_name: str | None = None
+    peer_read_at: datetime | None = None
 
 
 class MarkReadRequest(BaseModel):

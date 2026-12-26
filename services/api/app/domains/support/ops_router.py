@@ -14,9 +14,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import NotFoundError
 from app.database import get_db
 from app.deps import require_permission
+from app.domains.chat import delivery as chat_delivery
 from app.domains.chat import service as chat_service
-from app.domains.chat.models import Conversation, ConversationMember, Message
-from app.domains.chat.schemas import ConversationOut, MessageOut
+from app.domains.chat.models import Conversation, ConversationMember, Message, MessageAttachment
+from app.domains.chat.schemas import AttachmentOut, ConversationOut, MessageOut
 from app.domains.iam import service as iam_service
 from app.domains.iam.models import StaffUser
 from app.domains.support import service
@@ -236,9 +237,11 @@ async def reply_ticket(
     # Agent chưa ở trong hội thoại thì vào trước, để khách thấy tin hệ thống báo có người
     # nhận việc chứ không phải bỗng dưng có người lạ nhắn tin.
     await chat_service.agent_join(db, conversation, staff)
-    message, _ = await chat_service.send_message(
+    message, created = await chat_service.send_message(
         db, conversation, body=body.body, sender_staff=staff, client_msg_id=body.client_msg_id
     )
+    if created:
+        await chat_delivery.deliver(db, message)
     if ticket.assigned_agent_id is None:
         await service.claim(db, ticket, staff)
     await service.record_first_response(db, ticket, staff)
@@ -348,6 +351,7 @@ async def join_conversation(
     """Tham gia hội thoại 3 bên. Cả khách và tài xế đều thấy tin hệ thống báo có CSKH vào."""
     conversation = await chat_service.get_conversation(db, conversation_id)
     await chat_service.agent_join(db, conversation, staff)
+    await chat_delivery.announce_latest(db, conversation)
     return ConversationOut.model_validate(conversation)
 
 
@@ -359,6 +363,7 @@ async def leave_conversation(
 ) -> ConversationOut:
     conversation = await chat_service.get_conversation(db, conversation_id)
     await chat_service.agent_leave(db, conversation, staff)
+    await chat_delivery.announce_latest(db, conversation)
     return ConversationOut.model_validate(conversation)
 
 
@@ -419,3 +424,21 @@ async def read_conversation(
         .all()
     )
     return [MessageOut.model_validate(m) for m in reversed(rows)]
+
+
+@chat_router.get("/attachments/{attachment_id}", response_model=AttachmentOut)
+async def read_attachment(
+    attachment_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    staff: StaffUser = Depends(require_permission("support:ticket:write")),
+) -> AttachmentOut:
+    """Xem ảnh khách gửi: cùng ranh giới quyền với đọc tin, URL có hạn 15 phút."""
+    attachment = await db.get(MessageAttachment, attachment_id)
+    if attachment is None:
+        raise NotFoundError("Không tìm thấy tệp đính kèm")
+    if not _read_all(staff):
+        conversation = await chat_service.get_conversation(db, attachment.conversation_id)
+        chat_service.assert_member(conversation, staff=staff)
+    out = AttachmentOut.model_validate(attachment)
+    out.download_url = await chat_service.attachment_download_url(db, attachment)
+    return out

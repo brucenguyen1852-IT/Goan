@@ -1,14 +1,16 @@
 import { Tabs, useRouter } from "expo-router";
-import { AppTabBar, color, tr } from "@goan/mobile";
+import { AppTabBar, color, tr, unreadSupport, useChats } from "@goan/mobile";
 
 export default function TabsLayout() {
   const router = useRouter();
+  const unread = useChats((s) => unreadSupport(s.list));
   return (
     <Tabs
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.canvas } }}
       tabBar={(props) => (
         <AppTabBar
           {...(props as unknown as Parameters<typeof AppTabBar>[0])}
+          badges={{ support: unread }}
           icons={{ index: "home", trips: "clock", support: "message-circle", account: "user" }}
           action={{ label: tr("Đặt lái hộ"), icon: "steering", onPress: () => router.push("/search") }}
         />

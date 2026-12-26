@@ -44,7 +44,18 @@ export interface Trip {
 export interface TripContact {
   name: string | null; phone: string | null; rating_avg: string | null; rating_count: number;
   total_trips: number; years_experience: number | null;
+  can_call_in_app?: boolean;
 }
+export interface CallState {
+  id: string; trip_id: string; status: "ringing" | "active" | "ended"; role: "caller" | "callee"; peer_name: string | null;
+  offer: string | null; answer: string | null; end_reason: string | null; ring_seconds: number;
+  ice_servers: { urls: string[]; username: string | null; credential: string | null }[];
+}
+export interface WeatherNow {
+  condition: "clear" | "partly" | "cloudy" | "fog" | "drizzle" | "rain" | "storm" | null;
+  temp_c: number | null; sunrise: number | null; sunset: number | null;
+}
+export interface PickupRange { radius_km: number; default_km: number; radii_km: number[] }
 export type HandoverPhase = "pickup" | "dropoff";
 export interface Handover {
   phase: HandoverPhase; photo_urls: string[]; odometer_km: number | null; fuel_level: string | null;
@@ -95,12 +106,14 @@ export interface HeatmapZone { id: string; name: string; lat: number; lng: numbe
 export interface Conversation {
   id: string; kind: "trip" | "support"; status: string; subject: string | null;
   trip_id: string | null; last_message_at: string | null; unread_count: number;
+  peer_name?: string | null; peer_read_at?: string | null;
 }
 export interface Message {
   id: string; conversation_id: string; kind: "text" | "image" | "system"; body: string;
   sender_user_id: string | null; sender_staff_id: string | null; created_at: string;
-  client_msg_id?: string | null;
+  client_msg_id?: string | null; attachment_id?: string | null;
 }
+export interface AttachmentInfo { id: string; content_type: string; download_url: string | null }
 export type TicketCategory = "payment" | "fraud" | "safety" | "app_issue" | "driver_conduct" | "rider_conduct" | "other";
 export interface Ticket {
   id: string; code: string; subject: string; category: TicketCategory; priority: string;

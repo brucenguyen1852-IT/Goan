@@ -228,7 +228,7 @@ export default function DriverTrip() {
         {waiting && !pickupDone ? <P muted>{tr("Bốn góc xe, đồng hồ km và mức xăng. Ảnh bảo vệ bạn nếu có tranh chấp về vết xước.")}</P> : null}
 
         {rider && !over ? (
-          <PersonCard who={rider} role="rider" onChat={openChat}>
+          <PersonCard who={rider} role="rider" tripId={trip.id} onChat={openChat}>
             {trip.vehicle_model ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: color.line }}>
                 <Icon name="car" size={20} color={color.muted} />

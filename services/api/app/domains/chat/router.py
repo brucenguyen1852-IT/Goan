@@ -6,11 +6,11 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import get_settings
 from app.database import get_db
 from app.deps import get_current_user
-from app.domains.chat import service
-from app.domains.chat.constants import MessageKind
+from app.domains.chat import delivery, service
+from app.domains.chat.constants import ConversationKind, MessageKind
+from app.domains.chat.models import Conversation
 from app.domains.chat.schemas import (
     AttachmentOut,
     ConversationOut,
@@ -20,27 +20,41 @@ from app.domains.chat.schemas import (
     UploadOut,
     UploadRequest,
 )
-from app.domains.notifications import service as notifications
+from app.domains.support import service as support_service
 from app.domains.users.models import User
-from app.websocket.events import ServerEvent
-from app.workers.queue import enqueue
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
 MAX_PAGE = 100
 
 
+async def _out(db: AsyncSession, conversation: Conversation, user: User) -> ConversationOut:
+    out = ConversationOut.model_validate(conversation)
+    member = service.active_member(conversation, user=user)
+    out.unread_count = await service.unread_count(db, conversation, member) if member else 0
+    if conversation.kind is ConversationKind.TRIP:
+        out.peer_name, out.peer_read_at = await service.peer_info(db, conversation, user)
+    return out
+
+
 @router.get("/conversations", response_model=list[ConversationOut])
 async def list_conversations(
     db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
 ) -> list[ConversationOut]:
-    result = []
-    for conversation in await service.list_conversations_for_user(db, user):
-        member = service.active_member(conversation, user=user)
-        out = ConversationOut.model_validate(conversation)
-        out.unread_count = await service.unread_count(db, conversation, member) if member else 0
-        result.append(out)
-    return result
+    return [
+        await _out(db, conversation, user)
+        for conversation in await service.list_conversations_for_user(db, user)
+    ]
+
+
+@router.get("/conversations/{conversation_id}", response_model=ConversationOut)
+async def get_conversation_detail(
+    conversation_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> ConversationOut:
+    conversation, _ = await service.get_member_conversation(db, conversation_id, user=user)
+    return await _out(db, conversation, user)
 
 
 @router.get("/conversations/{conversation_id}/messages", response_model=list[MessageOut])
@@ -90,25 +104,9 @@ async def send_message(
         attachment=attachment,
     )
     if created:
-        settings = get_settings()
-        for member in conversation.members:
-            if member.left_at is None and member.user_id and member.user_id != user.id:
-                await notifications.notify_user(
-                    member.user_id,
-                    ServerEvent.CHAT_MESSAGE,
-                    conversation_id=str(conversation.id),
-                    message_id=str(message.id),
-                    body=message.body,
-                )
-                # Push đi sau vài giây và chỉ khi tới lúc đó họ vẫn chưa đọc (P2-13). Bắn
-                # ngay lập tức là gửi thông báo cho tin người ta vừa đọc xong trên màn hình.
-                if settings.PUSH_ON_MESSAGE_ENABLED:
-                    enqueue(
-                        "app.workers.tasks.deliver_chat_push",
-                        str(message.id),
-                        str(member.user_id),
-                        countdown=settings.PUSH_ON_MESSAGE_DELAY_SECONDS,
-                    )
+        await delivery.deliver(db, message)
+        if conversation.kind is ConversationKind.SUPPORT:
+            await support_service.on_customer_message(db, conversation.id)
     return MessageOut.model_validate(message)
 
 
@@ -120,10 +118,11 @@ async def mark_read(
     user: User = Depends(get_current_user),
 ) -> ConversationOut:
     conversation, member = await service.get_member_conversation(db, conversation_id, user=user)
-    await service.mark_read(db, conversation, member, body.message_id)
-    out = ConversationOut.model_validate(conversation)
-    out.unread_count = await service.unread_count(db, conversation, member)
-    return out
+    before = member.last_read_at
+    member = await service.mark_read(db, conversation, member, body.message_id)
+    if member.last_read_at != before:
+        await delivery.announce_read(db, member)
+    return await _out(db, conversation, user)
 
 
 # --- Tệp đính kèm (P2-12) -------------------------------------------------------------

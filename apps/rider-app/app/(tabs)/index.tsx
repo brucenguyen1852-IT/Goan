@@ -2,20 +2,18 @@ import * as Location from "expo-location";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
-import { setStatusBarStyle } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, ServiceTile, statusBarStyle, TAB_SPACE, elevation, promoHeadline, reversePlace } from "@goan/mobile";
+import { Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, reversePlace } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider, type Place } from "@/store";
 
-// Khối đầu trang luôn navy của logo ở cả hai chế độ sáng/tối: Grab và Xanh SM đã giữ màu xanh.
-const HEAD = "#13386B";
 const LIVE: Trip["status"][] = ["requested", "matching", "matched", "driver_arriving", "qr_verified", "in_progress"];
 const fallback = (): Place => ({ lat: 16.0544, lng: 108.2022, name: tr("Vị trí hiện tại"), address: tr("Hải Châu, Đà Nẵng") });
 
-function greeting(): string {
+/** Trời đã tối thì chào "buổi tối", dù đồng hồ mới 17 giờ rưỡi: mùa đông mặt trời lặn sớm. */
+function greeting(dark: boolean): string {
   const h = new Date().getHours();
-  return h < 11 ? tr("Chào buổi sáng") : h < 14 ? tr("Chào buổi trưa") : h < 18 ? tr("Chào buổi chiều") : tr("Chào buổi tối");
+  return h < 11 ? tr("Chào buổi sáng") : h < 14 ? tr("Chào buổi trưa") : h < 18 && !(dark && h >= 17) ? tr("Chào buổi chiều") : tr("Chào buổi tối");
 }
 const short = (a: string | null) => (a ? a.split(",")[0]!.trim() : tr("Chuyến lái hộ"));
 const isScheduled = (t: Trip) => t.status === "requested" && !!t.scheduled_at && parseTs(t.scheduled_at).getTime() - Date.now() > 20 * 60000;
@@ -116,9 +114,6 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Chữ thanh trạng thái phải trắng trên nền navy, rời trang thì trả về như cũ.
-  useFocusEffect(useCallback(() => { setStatusBarStyle("light"); return () => setStatusBarStyle(statusBarStyle()); }, []));
-
   useFocusEffect(useCallback(() => {
     api.get<Trip[]>("/trips").then(setTrips).catch(() => undefined);
     api.get<Promotion[]>("/promotions/today").then(setToday).catch(() => undefined);
@@ -126,6 +121,10 @@ export default function Home() {
   }, []));
 
   const here = pickup ?? fallback();
+  // Khối đầu trang là trời thật ở khu vực này: buổi nào, nắng hay mưa.
+  const sky = useSky();
+  const weather = useWeather((s) => s.weather);
+  useWeatherAt(api, here);
   const active = trips.find((t) => LIVE.includes(t.status) && !isScheduled(t));
   const unrated = trips.find((t) => t.status === "completed");
   const upcoming = trips.filter(isScheduled).sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!))[0];
@@ -154,19 +153,19 @@ export default function Home() {
   return (
     <View style={{ flex: 1, backgroundColor: color.canvas }}>
       <ScrollView contentContainerStyle={{ paddingBottom: TAB_SPACE }}>
-      {/* Kéo quá đầu trang vẫn thấy navy, không hở nền xám. */}
-      <View style={{ position: "absolute", top: -600, left: 0, right: 0, height: 640, backgroundColor: HEAD }} />
-      <View style={{ backgroundColor: HEAD, paddingTop: insets.top + 10 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 }}>
+      {/* Kéo quá đầu trang vẫn thấy trời, không hở nền xám. */}
+      <View style={{ position: "absolute", top: -600, left: 0, right: 0, height: 640, backgroundColor: sky.bg }} />
+      <View style={{ backgroundColor: sky.bg, paddingTop: insets.top + 10 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, zIndex: 1 }}>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: font.regular, fontSize: 14, color: "rgba(255,255,255,0.76)" }}>{greeting()}</Text>
-            <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 21, lineHeight: 27, letterSpacing: -0.4, color: "#FFFFFF" }}>{name ?? tr("Bạn")}</Text>
+            <Text style={{ fontFamily: font.regular, fontSize: 14, color: sky.ink, opacity: 0.85 }}>{[greeting(sky.part === "night"), weatherLine(weather, sky.part)].filter(Boolean).join(". ")}</Text>
+            <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 21, lineHeight: 27, letterSpacing: -0.4, color: sky.ink }}>{name ?? tr("Bạn")}</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={tr("Tài khoản")} onPress={() => router.push("/(tabs)/account")} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.14)", alignItems: "center", justifyContent: "center" }}>
-            <Icon name="user" size={23} color="#FFFFFF" />
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("Tài khoản")} onPress={() => router.push("/(tabs)/account")} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: sky.deep ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.7)", alignItems: "center", justifyContent: "center" }}>
+            <Icon name="user" size={23} color={sky.ink} />
           </Pressable>
         </View>
-        <RoadScene width={width} />
+        <RoadScene width={width} sky={sky} />
       </View>
       <View style={{ paddingHorizontal: 16, gap: 18, marginTop: -16 }}>
         <View style={{ backgroundColor: color.paper, borderRadius: 20, padding: 8, ...elevation() }}>
@@ -191,7 +190,7 @@ export default function Home() {
             <BrandBanner road={false} onPress={() => router.push(`/trip/${active.id}`)} style={{ minHeight: 0, paddingVertical: 14 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#8FC6A2" }} />
-                <Text style={{ flex: 1, fontFamily: font.semibold, fontSize: 15, color: "#FFFFFF" }}>{tr("Chuyến đang diễn ra · chạm để mở")}</Text>
+                <Text style={{ flex: 1, fontFamily: font.semibold, fontSize: 15, color: "#FFFFFF" }}>{tr("Chuyến đang diễn ra, chạm để mở")}</Text>
                 <Icon name="chevron-right" size={18} color="#FFFFFF" />
               </View>
             </BrandBanner>

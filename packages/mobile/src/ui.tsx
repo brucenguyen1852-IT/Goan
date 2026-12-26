@@ -9,7 +9,7 @@ import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, type ReactNode } from "react";
 import {
-  AccessibilityInfo, ActivityIndicator, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  AccessibilityInfo, ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type PressableProps, type StyleProp, type TextInputProps, type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -23,7 +23,9 @@ import { HIT, color, elevation, font, onSchemeChange, radius, space, type } from
 export function Screen({ children, scroll = true, footer, edges, back, canvas, tabs }: { children: ReactNode; scroll?: boolean; footer?: ReactNode; edges?: ("top" | "bottom")[]; back?: boolean; canvas?: boolean; tabs?: boolean }) {
   const router = useRouter();
   return (
-    <SafeAreaView style={[s.screen, canvas !== false && { backgroundColor: color.canvas }]} edges={edges ?? ["top"]}>
+    // Bọc cả phần chân: bàn phím số trên iPhone không có phím xong, nút bị che là người dùng kẹt lại.
+    <KeyboardAvoidingView behavior="padding" style={[s.screen, canvas !== false && { backgroundColor: color.canvas }]}>
+    <SafeAreaView style={{ flex: 1 }} edges={edges ?? ["top"]}>
       {back ? (
         <View style={{ height: 54, justifyContent: "center", paddingHorizontal: 8 }}>
           <Pressable accessibilityRole="button" accessibilityLabel={tr("Quay lại")} hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={{ width: 44, height: 44, marginLeft: 6, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: color.paper }}>
@@ -34,6 +36,7 @@ export function Screen({ children, scroll = true, footer, edges, back, canvas, t
       {scroll ? <ScrollView contentContainerStyle={[s.body, back && { paddingTop: 4 }, tabs && { paddingBottom: TAB_SPACE }]} keyboardShouldPersistTaps="handled">{children}</ScrollView> : <View style={[s.body, { flex: 1 }]}>{children}</View>}
       {footer ? <View style={s.footer}>{footer}</View> : null}
     </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 

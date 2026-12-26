@@ -110,3 +110,14 @@ Dùng khi cần đưa dữ liệu về đúng trước lúc xảy ra sự cố (
 
 Các bản sao lưu vẫn nằm **cùng máy chủ** với dữ liệu. Máy chủ hỏng ổ là mất cả hai: cần chép
 `deploy/backup/` sang nơi khác (máy khác hoặc kho lưu trữ đám mây) mỗi ngày.
+
+## Cuộc gọi trong app (coturn)
+
+Âm thanh đi thẳng giữa hai điện thoại; khi nhà mạng chặn nối thẳng (thường gặp ở 4G) thì đi vòng qua
+`turn`. `server-setup.sh` tự sinh `TURN_SECRET`, viết `deploy/turnserver.conf` và bật dịch vụ này.
+
+Cần mở ở **tường lửa của nhà cung cấp máy chủ** (script chỉ lo được `ufw`): `3478` UDP và TCP,
+`49160-49300` UDP. Chưa mở thì cuộc gọi qua Wi-Fi vẫn chạy, qua 4G có thể đổ chuông mà không nghe được.
+
+Kiểm tra: `docker compose -f docker-compose.prod.yml --profile turn ps turn`, rồi gọi thử giữa hai máy
+đều tắt Wi-Fi.

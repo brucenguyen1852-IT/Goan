@@ -5,7 +5,8 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { useSession, color, statusBarStyle, useDisplayKey, LogoIntro } from "@goan/mobile";
+import { CallHost, ChatWatch, useSession, color, statusBarStyle, useDisplayKey, useSky, LogoIntro } from "@goan/mobile";
+import { api } from "@/api";
 import { useRider } from "@/store";
 import { usePushRegistration } from "@/push";
 
@@ -42,14 +43,19 @@ export default function RootLayout() {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
   useAuthGate(ready);
-  const displayKey = useDisplayKey(SAFE_ROUTE.test(usePathname()));
+  const path = usePathname();
+  const sky = useSky();
+  const displayKey = useDisplayKey(SAFE_ROUTE.test(path));
   if (!ready) return null;
   return (
     <SafeAreaProvider>
-      <StatusBar style={statusBarStyle()} />
+      {/* Trang chủ theo màu trời, màn quét nền navy: không theo chế độ sáng/tối của app. */}
+      <StatusBar style={path === "/" ? (sky.deep ? "light" : "dark") : path.startsWith("/scan") ? "light" : statusBarStyle()} />
       <Stack key={displayKey} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.paper } }}>
         <Stack.Screen name="scan/[id]" options={{ presentation: "fullScreenModal" }} />
       </Stack>
+      <ChatWatch api={api} />
+      <CallHost api={api} />
       <LogoIntro />
     </SafeAreaProvider>
   );

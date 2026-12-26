@@ -27,7 +27,10 @@ if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
   ufw allow OpenSSH >/dev/null || ufw allow 22/tcp >/dev/null
   ufw allow 80/tcp >/dev/null
   ufw allow 443/tcp >/dev/null
-  echo "ufw đang bật — đã mở 22, 80, 443"
+  # Cuộc gọi trong app (coturn): cổng bắt tay và dải cổng âm thanh.
+  ufw allow 3478 >/dev/null
+  ufw allow 49160:49300/udp >/dev/null
+  echo "ufw đang bật — đã mở 22, 80, 443, 3478, 49160-49300/udp"
 else
   echo "ufw không bật — giữ nguyên"
 fi
@@ -89,6 +92,9 @@ fi
 grep -q '^PUSH_PROVIDER=' "$ENVF" || echo 'PUSH_PROVIDER=expo' >> "$ENVF"
 grep -q '^PAYMENT_MODE=' "$ENVF" || echo 'PAYMENT_MODE=cash_to_driver' >> "$ENVF"
 
+# Khoá chung giữa API và coturn: API ký mật khẩu dùng một buổi, coturn kiểm chữ ký.
+grep -q '^TURN_SECRET=.' "$ENVF" || echo "TURN_SECRET=$(openssl rand -hex 32)" >> "$ENVF"
+
 say "Địa chỉ phục vụ: $SITE (cổng ngoài $HTTP_BIND)"
 printf 'GOAN_SITE=%s\nGOAN_HTTP_BIND=%s\nGOAN_HTTPS_BIND=%s\n' "$SITE" "$HTTP_BIND" "$HTTPS_BIND" > .env
 
@@ -96,6 +102,51 @@ say "Build và khởi động (lần đầu mất 3–6 phút)"
 docker compose -f docker-compose.prod.yml up -d --build --remove-orphans
 # Caddyfile gắn kiểu bind mount theo file: giải nén ghi đè tạo file mới nên container vẫn thấy bản cũ — khởi động lại caddy để gắn lại.
 docker compose -f docker-compose.prod.yml restart caddy >/dev/null 2>&1 || true
+
+say "Máy chủ chuyển tiếp cuộc gọi"
+TURN_IP="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)"
+if [ -z "$TURN_IP" ]; then
+  echo "Không xác định được địa chỉ IPv4, bỏ qua: cuộc gọi vẫn chạy khi hai máy nối thẳng được."
+elif ss -lunp "( sport = :3478 )" 2>/dev/null | grep 3478 | grep -vq turnserver; then
+  echo "Cổng 3478 đang có chương trình khác dùng, bỏ qua coturn."
+else
+  # Chặn chuyển tiếp vào mạng nội bộ, nếu không coturn thành cửa hậu vào Postgres/Redis.
+  cat > turnserver.conf.new <<CONF
+listening-ip=$TURN_IP
+relay-ip=$TURN_IP
+listening-port=3478
+min-port=49160
+max-port=49300
+use-auth-secret
+static-auth-secret=$(grep '^TURN_SECRET=.' "$ENVF" | tail -1 | cut -d= -f2-)
+realm=goan
+fingerprint
+no-tls
+no-dtls
+no-cli
+no-tcp-relay
+no-multicast-peers
+user-quota=8
+total-quota=120
+max-bps=32000
+denied-peer-ip=0.0.0.0-0.255.255.255
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=100.64.0.0-100.127.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+denied-peer-ip=169.254.0.0-169.254.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+allowed-peer-ip=$TURN_IP
+log-file=stdout
+CONF
+  # Chỉ khởi động lại khi cấu hình đổi: khởi động lại là ngắt các cuộc gọi đang nói.
+  FRESH=""
+  cmp -s turnserver.conf.new turnserver.conf || FRESH="--force-recreate"
+  mv turnserver.conf.new turnserver.conf
+  chown 65534:65534 turnserver.conf && chmod 400 turnserver.conf
+  # shellcheck disable=SC2086
+  docker compose -f docker-compose.prod.yml up -d $FRESH turn || echo "CẢNH BÁO: coturn chưa chạy, gọi qua 4G có thể không nối được. API không bị ảnh hưởng."
+fi
 
 say "Chờ backend sẵn sàng"
 for i in $(seq 1 60); do

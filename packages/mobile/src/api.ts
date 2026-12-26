@@ -78,12 +78,12 @@ export function uuid(): string {
 }
 
 export function createApi(audience: Audience) {
-  async function request<T>(path: string, init: RequestInit & { idempotent?: boolean } = {}, retry = true): Promise<T> {
+  async function request<T>(path: string, init: RequestInit & { idempotent?: boolean | string } = {}, retry = true): Promise<T> {
     const { accessToken } = useSession.getState();
     const headers = new Headers(init.headers);
     headers.set("Content-Type", "application/json");
     if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
-    if (init.idempotent) headers.set("Idempotency-Key", uuid());
+    if (init.idempotent) headers.set("Idempotency-Key", typeof init.idempotent === "string" ? init.idempotent : uuid());
     let res: Response;
     try {
       // Đăng nhập và tra QR đối tác là API công khai (/api/v1/public/...), còn lại theo audience.
@@ -103,7 +103,7 @@ export function createApi(audience: Audience) {
   }
   return {
     get: <T>(path: string) => request<T>(path),
-    post: <T>(path: string, body?: unknown, opts: { idempotent?: boolean } = {}) =>
+    post: <T>(path: string, body?: unknown, opts: { idempotent?: boolean | string } = {}) =>
       request<T>(path, { method: "POST", body: JSON.stringify(body ?? {}), idempotent: opts.idempotent }),
     del: <T>(path: string, body?: unknown) => request<T>(path, { method: "DELETE", body: JSON.stringify(body ?? {}) }),
     put: <T>(path: string, body?: unknown) => request<T>(path, { method: "PUT", body: JSON.stringify(body ?? {}) }),

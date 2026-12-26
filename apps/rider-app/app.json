@@ -12,7 +12,9 @@
       "supportsTablet": false,
       "infoPlist": {
         "NSCameraUsageDescription": "GoAn dùng camera để quét mã QR trên điện thoại tài xế trước khi bắt đầu chuyến.",
-        "NSLocationWhenInUseUsageDescription": "GoAn dùng vị trí để đặt điểm đón và hiển thị tài xế gần bạn."
+        "NSLocationWhenInUseUsageDescription": "GoAn dùng vị trí để đặt điểm đón và hiển thị tài xế gần bạn.",
+        "NSMicrophoneUsageDescription": "GoAn dùng micro để bạn gọi cho tài xế ngay trong app.",
+        "NSPhotoLibraryUsageDescription": "GoAn dùng ảnh bạn chọn để gửi cho tài xế hoặc CSKH."
       },
       "buildNumber": "2"
     },
@@ -24,7 +26,8 @@
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -38,7 +41,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "GoAn dùng camera để quét mã QR trên điện thoại tài xế."
+          "cameraPermission": "GoAn dùng camera để quét mã QR trên điện thoại tài xế.",
+          "microphonePermission": "GoAn dùng micro để bạn gọi cho tài xế ngay trong app."
         }
       ],
       [

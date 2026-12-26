@@ -16,7 +16,8 @@
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Khi đang chở khách, GoAn ghi vị trí cả lúc khoá màn hình để tính cước đúng quãng đường.",
         "UIBackgroundModes": [
           "location"
-        ]
+        ],
+        "NSMicrophoneUsageDescription": "GoAn dùng micro để bạn gọi cho khách ngay trong app."
       },
       "buildNumber": "3"
     },
@@ -31,7 +32,8 @@
         "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.RECEIVE_BOOT_COMPLETED",
-        "android.permission.POST_NOTIFICATIONS"
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -46,7 +48,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "GoAn dùng camera để chụp selfie xác minh."
+          "cameraPermission": "GoAn dùng camera để chụp selfie xác minh.",
+          "microphonePermission": "GoAn dùng micro để bạn gọi cho khách ngay trong app."
         }
       ],
       [

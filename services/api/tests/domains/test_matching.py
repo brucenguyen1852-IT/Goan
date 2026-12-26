@@ -12,6 +12,7 @@ import pytest
 from app.config import settings
 from app.core.constants import OnlineStatus, TripStatus, UserStatus
 from app.core.exceptions import ConflictError, PermissionDeniedError
+from app.core.security import create_access_token
 from app.domains.matching import service as matching
 from app.redis_client import DRIVER_GEO_KEY
 from tests.conftest import create_driver, create_rider, create_trip
@@ -49,7 +50,7 @@ async def test_noi_dan_ban_kinh_khi_khong_co_ai_o_gan(db, fake_redis):
     """
     driver, _ = await create_driver(db)
     await _place(fake_redis, driver.id, 10)
-    assert settings.MATCHING_RADIUS_STEPS_KM == [5, 8, 12]
+    assert settings.MATCHING_RADIUS_STEPS_KM == [5, 8, 12, 20]
 
     found = await matching.find_nearby_drivers(db, fake_redis, lat=PICKUP_LAT, lng=PICKUP_LNG)
 
@@ -174,3 +175,50 @@ async def test_chuyen_moi_dat_chua_qua_han_thi_van_cho(db, fake_redis):
 
     assert await matching.expire_stale_matching_trips(db) == 0
     assert trip.status is TripStatus.MATCHING
+
+
+# --- Phạm vi nhận chuyến tài xế tự chọn ----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("chosen", "distance", "invited"),
+    [(None, 11, True), (None, 14, False), (20, 14, True), (3, 2, True), (3, 4, False)],
+)
+async def test_chi_moi_trong_pham_vi_tai_xe_chon(db, fake_redis, chosen, distance, invited):
+    """QA-MATCH-20: người chưa chọn giữ nguyên mức 12 km cũ, chỉ ai tự mở rộng mới bị gọi đi xa hơn."""
+    driver, profile = await create_driver(db)
+    profile.pickup_radius_km = chosen
+    await db.commit()
+    await _place(fake_redis, driver.id, distance)
+
+    found = await matching.find_nearby_drivers(db, fake_redis, lat=PICKUP_LAT, lng=PICKUP_LNG)
+
+    assert [d.driver_id for d in found] == ([driver.id] if invited else [])
+
+
+async def test_nguoi_gan_thu_hep_khong_chan_nguoi_xa_hon(db, fake_redis):
+    """QA-MATCH-21: gặp người gần nhưng ngoài phạm vi của họ thì phải tìm tiếp, không dừng ở đó."""
+    near, p = await create_driver(db, phone="0900000010")
+    far, _ = await create_driver(db, phone="0900000011")
+    p.pickup_radius_km = 3
+    await db.commit()
+    await _place(fake_redis, near.id, 4)
+    await _place(fake_redis, far.id, 7)
+
+    found = await matching.find_nearby_drivers(db, fake_redis, lat=PICKUP_LAT, lng=PICKUP_LNG)
+
+    assert [d.driver_id for d in found] == [far.id]
+
+
+@pytest.mark.api
+async def test_dat_pham_vi_qua_api(db, api_client):
+    """QA-MATCH-22: mức lạ bị từ chối, nếu không app sửa lệnh gọi là nhận chuyến cả thành phố."""
+    driver, _ = await create_driver(db)
+    head = {"Authorization": f"Bearer {create_access_token(str(driver.id), 'driver')}"}
+    url = "/api/v1/driver/drivers/me/pickup-range"
+    assert (await api_client.get(url, headers=head)).json()["radius_km"] == 12
+    assert (await api_client.put(url, json={"radius_km": 20}, headers=head)).json()[
+        "radius_km"
+    ] == 20
+    assert (await api_client.put(url, json={"radius_km": 500}, headers=head)).status_code == 400
+    assert (await api_client.get(url, headers=head)).json()["radius_km"] == 20

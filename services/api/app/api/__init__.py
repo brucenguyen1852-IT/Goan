@@ -55,6 +55,16 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "get_home_mode": ("driver",),
     "set_home": ("driver",),
     "set_home_mode": ("driver",),
+    "get_pickup_range": ("driver",),
+    "set_pickup_range": ("driver",),
+    "current_weather": ("rider", "driver"),
+    # --- Gọi thoại trong app ---
+    "start_call": ("rider", "driver"),
+    "incoming_call": ("rider", "driver"),
+    "get_call": ("rider", "driver"),
+    "answer_call": ("rider", "driver"),
+    "send_call_sdp": ("rider", "driver"),
+    "end_call": ("rider", "driver"),
     "debt_payment": ("driver",),
     "verify_passenger_pin": ("driver",),
     # --- An toàn: biên bản giao/nhận xe, SOS, link theo dõi ---
@@ -100,6 +110,7 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "transfer_voucher": ("rider", "driver"),
     # --- Chat & hỗ trợ: cùng một bề mặt cho cả hai bên của chuyến ---
     "list_conversations": ("rider", "driver"),
+    "get_conversation_detail": ("rider", "driver"),
     "list_messages": ("rider", "driver"),
     "send_message": ("rider", "driver"),
     "mark_read": ("rider", "driver"),

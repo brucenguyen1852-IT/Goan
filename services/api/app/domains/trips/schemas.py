@@ -106,6 +106,8 @@ class TripContactOut(BaseModel):
     rating_count: int = 0
     total_trips: int = 0
     years_experience: int | None = None
+    # Gọi được trong app không. Đặt hộ thì tài xế phải gọi số của người đi: họ không có app.
+    can_call_in_app: bool = False
 
 
 class TripCreateResponse(BaseModel):

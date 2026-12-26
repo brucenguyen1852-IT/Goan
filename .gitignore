@@ -49,3 +49,6 @@ Claude outputs/
 
 # Dữ liệu Redis chạy thử trên máy — có thể chứa số điện thoại
 dump.rdb
+
+# Cấu hình coturn do server-setup.sh sinh, có khoá bí mật
+deploy/turnserver.conf*

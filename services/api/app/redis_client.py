@@ -17,6 +17,12 @@ TRIP_WAVE_KEY = "trip:{trip_id}:wave_at"  # thời điểm gửi đợt mời g�
 DRIVER_SEEN_KEY = "drivers:last_seen"  # hash: tài xế -> lần cuối app gửi tín hiệu
 TRIP_EVENTS_CHANNEL = "trip:{trip_id}:events"
 USER_EVENTS_CHANNEL = "user:{user_id}:events"
+CALL_KEY = "call:{call_id}"  # hash: một cuộc gọi thoại trong app
+CALL_LOGGED_KEY = "call:{call_id}:done"
+CALL_TRIP_KEY = "call:trip:{trip_id}"  # cuộc gọi đang mở của chuyến
+CALL_USER_KEY = "call:user:{user_id}"  # cuộc gọi đang đổ chuông tới người này
+CALL_QUOTA_KEY = "call:quota:{trip_id}:{user_id}"
+WEATHER_KEY = "weather:{cell}"  # thời tiết một ô ~11 km
 RATE_LIMIT_KEY = "ratelimit:{scope}"  # sorted set cửa sổ trượt, xem core/middleware.py
 
 

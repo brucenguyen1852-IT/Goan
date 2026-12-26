@@ -15,6 +15,19 @@ x-logging: &logging
   options: {max-size: "20m", max-file: "5"}
 
 services:
+  # Chuyển tiếp âm thanh cuộc gọi trong app khi hai điện thoại không nối thẳng được (thường gặp ở 4G).
+  # Dùng mạng của máy chủ vì phải mở cả dải cổng UDP. Nằm trong profile riêng: server-setup.sh sinh
+  # turnserver.conf rồi mới bật, và bật hỏng thì không kéo đổ API.
+  turn:
+    image: coturn/coturn:4.6-alpine
+    profiles: [turn]
+    restart: unless-stopped
+    logging: *logging
+    network_mode: host
+    command: ["-c", "/etc/coturn/turnserver.conf"]
+    volumes:
+      - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -107,6 +120,8 @@ services:
     restart: unless-stopped
     logging: *logging
     env_file: ../services/api/.env
+    # Job hết hạn lưu trữ xoá ảnh chat trên đĩa, nên phải thấy cùng thư mục với api.
+    volumes: [apivar:/app/var]
     command: celery -A app.workers.celery_app.celery_app worker --loglevel=info --concurrency=${GOAN_WORKER_CONCURRENCY:-1}
     depends_on:
       postgres: {condition: service_healthy}

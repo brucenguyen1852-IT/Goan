@@ -6,7 +6,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Animated, Easing, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { callSupported, startCall, useIncomingCalls } from "./Call";
+import { unreadOfTrip, useChats } from "./chats";
 import { Icon, type IconName } from "./Icon";
+import { Badge } from "./TabBar";
 import { formatVnd } from "./format";
 import { tr } from "./i18n";
 import { MAP_PROVIDER, MAP_STYLE } from "./mapStyle";
@@ -84,7 +87,10 @@ export function TripSteps({ step }: { step: 0 | 1 | 2 | 3 }) {
 const initials = (name: string) => name.trim().split(/\s+/).slice(-2).map((w) => w[0]?.toUpperCase() ?? "").join("");
 
 /** Thẻ người ở đầu bên kia: tên, uy tín, nút gọi và nhắn đặt ngay cạnh. */
-export function PersonCard({ who, role, onChat, children }: { who: TripContact; role: "driver" | "rider"; onChat?: () => void; children?: ReactNode }) {
+export function PersonCard({ who, role, tripId, onChat, children }: { who: TripContact; role: "driver" | "rider"; tripId?: string; onChat?: () => void; children?: ReactNode }) {
+  const inApp = !!tripId && !!who.can_call_in_app && callSupported();
+  useIncomingCalls(inApp);
+  const unread = useChats((s) => unreadOfTrip(s.list, tripId));
   const name = who.name ?? (role === "driver" ? tr("Tài xế") : tr("Khách"));
   const facts = role === "driver"
     ? [who.total_trips > 0 ? tr("{0} chuyến", who.total_trips) : tr("Tài xế mới"), who.years_experience ? tr("{0} năm lái xe", who.years_experience) : null].filter(Boolean).join(", ")
@@ -102,8 +108,8 @@ export function PersonCard({ who, role, onChat, children }: { who: TripContact; 
             <Text numberOfLines={1} style={[type.caption, { flexShrink: 1 }]}>{facts}</Text>
           </View>
         </View>
-        {onChat ? <RoundButton icon="message-circle" label={tr("Nhắn tin")} onPress={onChat} /> : null}
-        {who.phone ? <RoundButton icon="phone" label={tr("Gọi {0}", name)} onPress={() => { Linking.openURL(`tel:${who.phone}`).catch(() => undefined); }} fill /> : null}
+        {onChat ? <View><RoundButton icon="message-circle" label={unread ? tr("Nhắn tin, {0} tin chưa đọc", unread) : tr("Nhắn tin")} onPress={onChat} /><Badge n={unread} /></View> : null}
+        {who.phone ? <RoundButton icon="phone" label={tr("Gọi {0}", name)} onPress={() => { if (inApp) startCall({ tripId: tripId!, name, phone: who.phone }); else Linking.openURL(`tel:${who.phone}`).catch(() => undefined); }} fill /> : null}
       </View>
       {children}
     </SheetCard>

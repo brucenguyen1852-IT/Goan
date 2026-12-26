@@ -9,6 +9,7 @@ import pytest
 
 from app.api import AUDIENCE_NAMES, AUDIENCES, unassigned_routes
 from app.domains.auth.router import router as auth_router
+from app.domains.calls.router import router as calls_router
 from app.domains.chat.router import router as chat_router
 from app.domains.contracts.router import router as contracts_router
 from app.domains.escrow.router import router as escrow_router
@@ -29,7 +30,9 @@ from app.domains.safety.router import router as safety_router
 from app.domains.support.router import router as support_router
 from app.domains.trips.router import router as trips_router
 from app.domains.users.home_mode import router as home_mode_router
+from app.domains.users.pickup_range import router as pickup_range_router
 from app.domains.users.router import router as users_router
+from app.domains.weather.router import router as weather_router
 
 DOMAIN_ROUTERS = [
     auth_router,
@@ -52,6 +55,9 @@ DOMAIN_ROUTERS = [
     vouchers_router,
     places_router,
     home_mode_router,
+    pickup_range_router,
+    calls_router,
+    weather_router,
     bank_router,
     onboarding_router,
 ]

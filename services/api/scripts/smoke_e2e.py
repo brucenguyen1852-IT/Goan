@@ -81,7 +81,9 @@ def read_audit_rows():
             for r in rows
         ]
 
-    db_path = os.environ.get("GOAN_DB_PATH", "goan_dev.db")
+    # Đọc đúng file mà DATABASE_URL trỏ tới: đọc cố định goan_dev.db là chấm nhầm dữ liệu cũ.
+    in_url = url.split(":///", 1)[1] if url.startswith("sqlite") and ":///" in url else ""
+    db_path = os.environ.get("GOAN_DB_PATH") or in_url or "goan_dev.db"
     con = sqlite3.connect(db_path)
     try:
         return con.execute(f"SELECT {columns} FROM audit_logs {order}").fetchall()

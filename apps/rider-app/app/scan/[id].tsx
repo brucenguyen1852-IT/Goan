@@ -1,8 +1,8 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useEffect, useRef, useState } from "react";
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, Text, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Field, Note, color, font, type PartnerQrInfo, tr, Icon } from "@goan/mobile";
 import { api } from "@/api";
 import { DEMO } from "@goan/mobile";
@@ -29,11 +29,21 @@ import { useRider } from "@/store";
 export default function Scan() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [perm, ask] = useCameraPermissions();
   const [manual, setManual] = useState("");
   const [error, setError] = useState<string | null>(null);
   const handling = useRef(false);
   const partner = id === "partner";
+  // Đang gõ mã thì cất khung camera: bàn phím chiếm nửa màn hình, giữ camera là ô nhập bị đẩy khuất.
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const ios = Platform.OS === "ios";
+    const on = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", () => setTyping(true));
+    const off = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () => setTyping(false));
+    return () => { on.remove(); off.remove(); };
+  }, []);
+  const submit = () => { if (manual.trim().length < 6) return; Keyboard.dismiss(); handling.current = false; handle(manual); };
 
   async function handle(raw: string) {
     if (handling.current) return;
@@ -59,15 +69,16 @@ export default function Scan() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: color.brand }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: color.brand }}>
+      <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={tr("Đóng")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={{ width: 44, height: 44, margin: 8, alignItems: "center", justifyContent: "center" }}>
         <Icon name="x" size={26} color={color.onColor} mono />
       </Pressable>
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 18, padding: 20 }}>
+      <Pressable accessible={false} onPress={Keyboard.dismiss} style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 18, padding: 20 }}>
         <Text style={{ color: color.onColor, fontFamily: font.semibold, fontSize: 19, textAlign: "center" }}>
-          {partner ? tr("Quét mã QR trên bàn của quán") : tr("Quét mã QR trên điện thoại tài xế")}
+          {partner ? tr("Quét mã QR trên bàn của quán") : typing ? tr("Nhập mã in dưới QR của tài xế") : tr("Quét mã QR trên điện thoại tài xế")}
         </Text>
-        <View style={{ width: 260, height: 260, borderRadius: 18, overflow: "hidden", borderWidth: 3, borderColor: color.paper }}>
+        {typing ? null : <View style={{ width: 260, height: 260, borderRadius: 18, overflow: "hidden", borderWidth: 3, borderColor: color.paper }}>
           {perm?.granted ? (
             <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ["qr"] }} onBarcodeScanned={({ data }) => handle(data)} />
           ) : (
@@ -76,15 +87,16 @@ export default function Scan() {
               <Button title={tr("Cho phép camera")} variant="secondary" onPress={ask} />
             </View>
           )}
-        </View>
+        </View>}
         {error ? <Note tone="danger">{error}</Note> : null}
-      </View>
+      </Pressable>
       {!partner ? (
-        <View style={{ backgroundColor: color.paper, padding: 16, gap: 8 }}>
-          <Field label={tr("Hoặc nhập mã in dưới QR (phân biệt chữ hoa, chữ thường)")} value={manual} onChangeText={setManual} autoCapitalize="none" autoCorrect={false} placeholder={tr("Mã trên màn hình tài xế")} />
-          <Button title={tr("Xác nhận mã")} disabled={manual.trim().length < 6} onPress={() => { handling.current = false; handle(manual); }} />
+        <View style={{ backgroundColor: color.paper, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 16, paddingBottom: typing ? 12 : Math.max(insets.bottom, 16), gap: 10 }}>
+          <Field label={tr("Hoặc nhập mã in dưới QR (phân biệt chữ hoa, chữ thường)")} value={manual} onChangeText={setManual} autoCapitalize="none" autoCorrect={false} spellCheck={false} returnKeyType="done" onSubmitEditing={submit} placeholder={tr("Mã trên màn hình tài xế")} />
+          <Button title={tr("Xác nhận mã")} disabled={manual.trim().length < 6} onPress={submit} />
         </View>
       ) : null}
-    </SafeAreaView>
+      </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }

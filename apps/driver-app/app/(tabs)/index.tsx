@@ -5,7 +5,7 @@ import { AccessibilityInfo, Animated, Easing, Modal, Pressable, Text, View } fro
 import { Circle } from "react-native-maps";
 import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, MeMarker, ZoneMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type Trip, tr, Icon, elevation } from "@goan/mobile";
+import { Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, MeMarker, ZoneMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type PickupRange, useWeatherAt, type Trip, tr, Icon, elevation } from "@goan/mobile";
 import { api } from "@/api";
 import { primeOfferAlerts, startOfferAlert, stopOfferAlert } from "@/alert";
 import { declinedOffers, OFFER_TTL_MS, useShift } from "@/shift";
@@ -28,6 +28,9 @@ export default function Shift() {
   const [busy, setBusy] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [home, setHome] = useState<HomeMode | null>(null);
+  const [range, setRange] = useState<PickupRange | null>(null);
+  const [picking, setPicking] = useState(false);
+  useWeatherAt(api, here);
   const slide = useRef(new Animated.Value(0)).current;
 
   const refresh = useCallback(async () => {
@@ -49,6 +52,7 @@ export default function Shift() {
     }
     api.get<HeatmapZone[]>("/matching/heatmap").then(setZones).catch(() => undefined);
     api.get<HomeMode>("/drivers/me/home-mode").then(setHome).catch(() => undefined);
+    api.get<PickupRange>("/drivers/me/pickup-range").then(setRange).catch(() => undefined);
   }, [setQr]);
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
@@ -128,6 +132,21 @@ export default function Shift() {
     }
   }
 
+  /** Chọn là lưu ngay; máy chủ từ chối thì trả về mức cũ. */
+  async function pickRange(km: number) {
+    if (!range || km === range.radius_km) return;
+    const before = range;
+    tap();
+    setError(null);
+    setRange({ ...range, radius_km: km });
+    try {
+      setRange(await api.put<PickupRange>("/drivers/me/pickup-range", { radius_km: km }));
+    } catch (e) {
+      setRange(before);
+      setError((e as Error).message);
+    }
+  }
+
   async function goOffline() {
     setBusy(true);
     try {
@@ -181,7 +200,7 @@ export default function Shift() {
     <View style={{ flex: 1, backgroundColor: color.canvas }}>
       {/* Thẻ ca làm che nửa dưới: chừa lề đáy để vị trí của mình nằm giữa phần bản đồ còn thấy. */}
       <GoMap provider={MAP_PROVIDER} customMapStyle={MAP_STYLE} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-        fitKey={`${!!here}-${again}`} fitTo={here ? around(here, 0.011) : undefined} fitPad={{ top: 110, right: 20, bottom: 310, left: 20 }}
+        fitKey={`${!!here}-${again}-${picking && range ? range.radius_km : ""}`} fitTo={here ? around(here, picking && range ? range.radius_km / 111 : 0.011) : undefined} fitPad={{ top: 110, right: 20, bottom: 310, left: 20 }}
         initialRegion={{ latitude: here?.lat ?? DRIVER_DEMO_START.lat, longitude: here?.lng ?? DRIVER_DEMO_START.lng, latitudeDelta: 0.045, longitudeDelta: 0.045 }}>
         {zones.map((z) => (
           <Circle key={z.id} center={{ latitude: z.lat, longitude: z.lng }} radius={z.radius_m} fillColor="rgba(28,138,68,0.12)" strokeColor="rgba(22,115,58,0.45)" />
@@ -190,6 +209,7 @@ export default function Shift() {
           <ZoneMarker key={`l${z.id}`} at={{ latitude: z.lat, longitude: z.lng }} name={z.name} note={z.is_new_zone ? tr("Có trợ cấp đón xa") : tr("Nhiều khách")} />
         ))}
         {home?.home_lat != null && home.radius_km ? <Circle center={{ latitude: home.home_lat, longitude: home.home_lng! }} radius={home.radius_km * 1000} fillColor="rgba(19,56,107,0.08)" strokeColor="rgba(19,56,107,0.45)" /> : null}
+        {picking && here && range ? <Circle center={{ latitude: here.lat, longitude: here.lng }} radius={range.radius_km * 1000} fillColor="rgba(28,138,68,0.10)" strokeColor="rgba(22,115,58,0.75)" /> : null}
         {here ? <MeMarker at={here} active={online} /> : null}
       </GoMap>
 
@@ -209,6 +229,9 @@ export default function Shift() {
       </SafeAreaView>
 
       <View style={{ position: "absolute", left: 12, right: 12, bottom: 12, backgroundColor: color.paper, borderRadius: 26, padding: 16, gap: 14, ...elevation() }}>
+        {picking && range ? (
+          <RangePicker range={range} onPick={pickRange} onDone={() => setPicking(false)} error={error} />
+        ) : <>
         {online && qrToken ? (
           <Pressable accessibilityRole="button" accessibilityLabel={tr("Phóng to mã QR")} onPress={() => setQrOpen(true)} style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
             <QRCode value={qrToken} size={72} />
@@ -233,9 +256,20 @@ export default function Shift() {
             ))}
           </View>
         ) : null}
+        {range && !onTrip ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("Đổi phạm vi nhận chuyến, hiện {0} km", range.radius_km)} onPress={() => { tap(); setPicking(true); }} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44, opacity: pressed ? 0.6 : 1 })}>
+            <Icon name="range" size={24} />
+            <View style={{ flex: 1 }}>
+              <Text style={type.bodyStrong}>{tr("Phạm vi nhận chuyến")}</Text>
+              <Text style={type.caption}>{tr("Đón khách cách bạn tới {0} km", range.radius_km)}</Text>
+            </View>
+            <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.greenDeep }}>{tr("Đổi")}</Text>
+          </Pressable>
+        ) : null}
         {profile && profile.fraud_strikes > 0 ? <Note tone="warning">{tr("Bạn có")} {profile.fraud_strikes}{tr("/3 lần vi phạm đã xác nhận. Đủ 3 lần tài khoản sẽ bị khoá.")}</Note> : null}
         {error ? <Note tone="danger">{error}</Note> : null}
         {onTrip ? null : online ? <Button variant="secondary" title={tr("Tắt nhận chuyến")} loading={busy} onPress={goOffline} /> : <Button variant="go" title={tr("Bật nhận chuyến")} loading={busy} onPress={goOnline} />}
+        </>}
       </View>
 
       {/* Lời mời nằm trong Modal để phủ lên cả thanh menu. */}
@@ -296,5 +330,31 @@ export default function Shift() {
         </SafeAreaView>
       </Modal>
     </View>
+  );
+}
+
+/** Chọn phạm vi ngay trên bản đồ: vòng tròn đổi theo từng mức nên thấy được nó ôm tới đâu. */
+function RangePicker({ range, onPick, onDone, error }: { range: PickupRange; onPick: (km: number) => void; onDone: () => void; error: string | null }) {
+  return (
+    <>
+      <View style={{ gap: 4 }}>
+        <Text style={type.title}>{tr("Bạn đón khách xa tới đâu?")}</Text>
+        <Text style={type.caption}>{range.radius_km > 5 ? tr("Phạm vi rộng thì nhiều lời mời hơn. Điểm đón xa hơn 5 km được cộng 20.000đ, bạn nhận 100%.") : tr("Chỉ nhận khách ở gần. Phạm vi hẹp thì ít lời mời hơn.")}</Text>
+      </View>
+      <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: 6 }}>
+        {range.radii_km.map((km) => {
+          const on = km === range.radius_km;
+          return (
+            <Pressable key={km} accessibilityRole="radio" accessibilityLabel={`${km} km`} accessibilityState={{ checked: on }} onPress={() => onPick(km)}
+              style={{ flex: 1, height: 58, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.ink : color.field }}>
+              <Text style={{ fontFamily: font.bold, fontSize: 18, lineHeight: 22, color: on ? color.onInk : color.text }}>{km}</Text>
+              <Text style={{ fontFamily: font.regular, fontSize: 12, color: on ? color.onInk : color.muted }}>km</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {error ? <Note tone="danger">{error}</Note> : null}
+      <Button title={tr("Xong")} onPress={onDone} />
+    </>
   );
 }

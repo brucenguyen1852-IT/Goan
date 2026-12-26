@@ -74,6 +74,8 @@ class Settings(BaseSettings):
 
     # --- Tệp đính kèm trong chat (P2-12) ---
     # 5MB: đủ cho một ảnh chụp hiện trường bằng điện thoại, chặn trước khi ai đó gửi video.
+    # "local" = đĩa máy chủ (var/private/chat), "mock" = chỉ sinh URL, dùng cho test
+    STORAGE_PROVIDER: str = "local"
     ATTACHMENT_MAX_BYTES: int = 5 * 1024 * 1024
     # URL đọc ảnh chỉ sống 15 phút. Link rò ra thì cũng chỉ rò trong 15 phút.
     ATTACHMENT_URL_TTL_SECONDS: int = 900
@@ -85,6 +87,14 @@ class Settings(BaseSettings):
     PUSH_ON_MESSAGE_DELAY_SECONDS: int = 5
     # Tắt trong test: ở đó không có broker, và bài test về push gọi thẳng hàm xử lý.
     PUSH_ON_MESSAGE_ENABLED: bool = True
+
+    # --- Gọi thoại trong app (WebRTC) ---
+    CALL_RING_SECONDS: int = 45
+    CALL_MAX_PER_10_MINUTES: int = 12
+    # Khoá chung với coturn. Trống = chỉ nối thẳng (đủ khi hai máy cùng Wi-Fi, 4G thường không nối được).
+    TURN_SECRET: str = ""
+    TURN_HOST: str = ""  # trống = cùng địa chỉ mà app đang gọi API
+    TURN_PORT: int = 3478
 
     # --- Hạn lưu trữ hội thoại (phân định §7.6) — P2-20 ---
     # Chat chuyến giữ 12 tháng; chat hỗ trợ giữ 24 tháng vì nó là BẰNG CHỨNG khiếu nại và
@@ -109,7 +119,11 @@ class Settings(BaseSettings):
     ESCROW_REFUND_DELAY_DAYS: int = 45  # 45-60 ngày
 
     # --- Matching (SPEC 6) ---
-    MATCHING_RADIUS_STEPS_KM: list[int] = [5, 8, 12]
+    MATCHING_RADIUS_STEPS_KM: list[int] = [5, 8, 12, 20]
+    # Phạm vi tài xế tự chọn. Chưa chọn thì như trước: không bị gọi đi đón quá 12 km. Bước 20 km ở
+    # trên vì vậy chỉ tới được người đã tự mở rộng.
+    PICKUP_RANGE_CHOICES_KM: tuple[int, ...] = (3, 5, 8, 12, 15, 20)
+    PICKUP_RANGE_DEFAULT_KM: int = 12
     MATCHING_OFFER_FANOUT: int = 5  # số tài xế được broadcast đồng thời
     # Tìm theo từng đợt: mời nhóm gần nhất, sau MATCHING_OFFER_TTL_SECONDS chưa ai nhận (hoặc cả
     # nhóm bấm bỏ qua) thì mời nhóm kế tiếp, tới hết MATCHING_TIMEOUT_SECONDS mới báo không có xe.
@@ -128,6 +142,12 @@ class Settings(BaseSettings):
     # --- Chống gian lận (SPEC 7) ---
     MAPS_PROVIDER: str = "haversine"  # "osrm" = đường bộ thật qua OSRM
     OSRM_URL: str = "https://router.project-osrm.org"
+    # Thời tiết cho cảnh nền app. Bản miễn phí của Open-Meteo chỉ dành cho dùng phi thương mại: chạy
+    # kinh doanh thì mua khoá, đặt WEATHER_API_KEY và WEATHER_URL=https://customer-api.open-meteo.com
+    WEATHER_PROVIDER: str = "open_meteo"  # "off" = chỉ vẽ trời theo giờ
+    WEATHER_URL: str = "https://api.open-meteo.com"
+    WEATHER_API_KEY: str = ""
+    WEATHER_CACHE_SECONDS: int = 900
     ROUTE_DEVIATION_FACTOR: Decimal = Decimal("1.5")
     ROUTE_DEVIATION_PENALTY_MULTIPLIER: Decimal = Decimal("2")
     FRAUD_STRIKE_LOCK_THRESHOLD: int = 3

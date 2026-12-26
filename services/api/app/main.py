@@ -22,6 +22,8 @@ from app.core.observability import RequestIdMiddleware, setup_sentry, setup_trac
 from app.database import engine
 from app.domains.approvals.router import router as approvals_router
 from app.domains.auth.router import router as auth_router
+from app.domains.calls.router import router as calls_router
+from app.domains.chat.public_router import router as chat_file_router
 from app.domains.chat.router import router as chat_router
 from app.domains.contracts.router import router as contracts_router
 from app.domains.escrow.router import router as escrow_router
@@ -62,7 +64,9 @@ from app.domains.trips.router import ops_router as trips_ops_router
 from app.domains.trips.router import router as trips_router
 from app.domains.users.home_mode import router as home_mode_router
 from app.domains.users.ops_router import router as ops_users_router
+from app.domains.users.pickup_range import router as pickup_range_router
 from app.domains.users.router import router as users_router
+from app.domains.weather.router import router as weather_router
 from app.redis_client import close_redis, get_redis
 from app.websocket.connection_manager import manager
 from app.websocket.ops_fleet import broadcaster as fleet_broadcaster
@@ -153,6 +157,10 @@ for r in (
     public_safety_router,
     places_router,
     home_mode_router,
+    pickup_range_router,
+    calls_router,
+    weather_router,
+    chat_file_router,
     bank_router,
     bank_public_router,
     onboarding_router,
@@ -191,6 +199,9 @@ for audience_router in build_audience_routers(
         safety_router,
         places_router,
         home_mode_router,
+        pickup_range_router,
+        calls_router,
+        weather_router,
         bank_router,
         onboarding_router,
     ]

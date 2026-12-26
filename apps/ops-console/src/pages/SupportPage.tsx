@@ -41,6 +41,7 @@ interface Message {
   body: string;
   sender_user_id: string | null;
   sender_staff_id: string | null;
+  attachment_id?: string | null;
   created_at: string;
 }
 
@@ -66,6 +67,24 @@ function slaLabel(ticket: Ticket): { text: string; kind: "ok" | "warn" | "bad" }
   if (phut < 0) return { text: `quá hạn ${-phut} phút`, kind: "bad" };
   if (phut <= 5) return { text: `còn ${phut} phút`, kind: "warn" };
   return { text: `còn ${phut} phút`, kind: "ok" };
+}
+
+/** Ảnh khách gửi. URL chỉ sống 15 phút nên hỏi lúc bấm xem, không giữ sẵn. */
+function AnhChat({ id }: { id: string }) {
+  const [loi, setLoi] = useState("");
+  async function xem() {
+    try {
+      const a = await api.get<{ download_url: string | null }>(`/ops/chat/attachments/${id}`);
+      if (a.download_url) window.open(a.download_url, "_blank", "noopener");
+    } catch (err) {
+      setLoi(err instanceof Error ? err.message : "Không mở được ảnh");
+    }
+  }
+  return (
+    <span className="body">
+      <Button onClick={() => void xem()}>Xem ảnh</Button> {loi}
+    </span>
+  );
 }
 
 export function SupportPage() {
@@ -117,11 +136,20 @@ export function SupportPage() {
     return () => window.clearInterval(id);
   }, [loadQueue]);
 
+  // Hội thoại đang mở cũng tự làm mới: khách nhắn tiếp mà agent không thấy là trả lời lạc đề.
+  useEffect(() => {
+    if (!chon) return;
+    const id = window.setInterval(() => void loadMessages(chon), 5_000);
+    return () => window.clearInterval(id);
+  }, [chon, loadMessages]);
+
+  // Chỉ cuộn khi có tin mới, không phải mỗi lần làm mới: agent đang đọc lại tin cũ.
+  const tinCuoi = messages[messages.length - 1]?.id;
   useEffect(() => {
     // `?.` trên chính hàm: jsdom và một số WebView cũ không cài `scrollIntoView`, và một
     // tiện ích cuộn không được phép làm hỏng cả màn hình đang có người dùng.
     cuoiRef.current?.scrollIntoView?.({ block: "end" });
-  }, [messages]);
+  }, [tinCuoi]);
 
   async function mo(ticket: Ticket) {
     setChon(ticket);
@@ -283,7 +311,7 @@ export function SupportPage() {
                         ? "CSKH"
                         : "Khách/Tài xế"}
                   </span>
-                  <span className="body">{m.body}</span>
+                  {m.attachment_id ? <AnhChat id={m.attachment_id} /> : <span className="body">{m.body}</span>}
                 </div>
               ))
             )}

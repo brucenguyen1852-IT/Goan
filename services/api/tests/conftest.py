@@ -43,6 +43,9 @@ def khong_day_viec_vao_broker(monkeypatch):
 
     settings = get_settings()
     monkeypatch.setattr(settings, "PUSH_ON_MESSAGE_ENABLED", False)
+    # Không gọi mạng và không ghi ảnh ra đĩa; hai phần này có test riêng (test_weather, test_chat_photos).
+    monkeypatch.setattr(settings, "WEATHER_PROVIDER", "off")
+    monkeypatch.setattr(settings, "STORAGE_PROVIDER", "mock")
     # Bắt ký hợp đồng trước khi online có test riêng (test_contracts); các test cũ về online
     # không liên quan tới hợp đồng nên tắt yêu cầu này đi.
     monkeypatch.setattr(settings, "DRIVER_CONTRACT_REQUIRED", False)

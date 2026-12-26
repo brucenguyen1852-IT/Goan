@@ -71,7 +71,9 @@ async def find_nearby_drivers(
     dropoff_lng: float | None = None,
     exclude: Collection[str] = (),
 ) -> list[NearbyDriver]:
-    """Nới dần bán kính 5km -> 8km -> 12km cho tới khi có ứng viên hợp lệ.
+    """Nới dần bán kính 5 -> 8 -> 12 -> 20 km cho tới khi có ứng viên hợp lệ.
+
+    Ai cũng chỉ bị gọi trong phạm vi họ tự chọn (`pickup_radius_km`, chưa chọn = 12 km).
 
     `exclude`: tài xế đã được mời (hoặc đã từ chối) trong lượt tìm này.
     """
@@ -100,7 +102,9 @@ async def find_nearby_drivers(
         eligible = [
             NearbyDriver(driver_id=p.user_id, distance_km=candidates[p.user_id])
             for p in profiles
-            if _is_eligible(p) and fits_home_mode(p, dropoff_lat, dropoff_lng)
+            if _is_eligible(p)
+            and candidates[p.user_id] <= (p.pickup_radius_km or settings.PICKUP_RANGE_DEFAULT_KM)
+            and fits_home_mode(p, dropoff_lat, dropoff_lng)
         ]
         if eligible:
             eligible.sort(key=lambda d: d.distance_km)

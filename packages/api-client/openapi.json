@@ -1220,6 +1220,106 @@
         "title": "Body_upload_handover_photo_api_v1_trips__trip_id__handover_photos_post",
         "type": "object"
       },
+      "CallOut": {
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "end_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Reason"
+          },
+          "ice_servers": {
+            "items": {
+              "$ref": "#/components/schemas/IceServer"
+            },
+            "title": "Ice Servers",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer"
+          },
+          "peer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peer Name"
+          },
+          "ring_seconds": {
+            "title": "Ring Seconds",
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "caller",
+              "callee"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ringing",
+              "active",
+              "ended"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "trip_id",
+          "status",
+          "role",
+          "peer_name",
+          "offer",
+          "answer",
+          "end_reason",
+          "ring_seconds",
+          "ice_servers"
+        ],
+        "title": "CallOut",
+        "type": "object"
+      },
       "CancelTripRequest": {
         "properties": {
           "reason": {
@@ -1650,6 +1750,29 @@
               }
             ],
             "title": "Last Message At"
+          },
+          "peer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peer Name"
+          },
+          "peer_read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peer Read At"
           },
           "status": {
             "$ref": "#/components/schemas/ConversationStatus"
@@ -2160,6 +2283,18 @@
           "selfie_reference_url"
         ],
         "title": "EkycSubmit",
+        "type": "object"
+      },
+      "EndCallIn": {
+        "properties": {
+          "failed": {
+            "default": false,
+            "description": "Không nối được (mất mạng, chưa cho dùng micro)",
+            "title": "Failed",
+            "type": "boolean"
+          }
+        },
+        "title": "EndCallIn",
         "type": "object"
       },
       "EscrowStatus": {
@@ -3488,6 +3623,44 @@
           "radii_km"
         ],
         "title": "HomeModeOut",
+        "type": "object"
+      },
+      "IceServer": {
+        "properties": {
+          "credential": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential"
+          },
+          "urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Urls",
+            "type": "array"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "urls"
+        ],
+        "title": "IceServer",
         "type": "object"
       },
       "IncentivesOut": {
@@ -5139,6 +5312,46 @@
         "title": "PhotoUploadOut",
         "type": "object"
       },
+      "PickupRangeIn": {
+        "properties": {
+          "radius_km": {
+            "description": "Một trong các mức ở `radii_km`",
+            "title": "Radius Km",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "radius_km"
+        ],
+        "title": "PickupRangeIn",
+        "type": "object"
+      },
+      "PickupRangeOut": {
+        "properties": {
+          "default_km": {
+            "title": "Default Km",
+            "type": "integer"
+          },
+          "radii_km": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Radii Km",
+            "type": "array"
+          },
+          "radius_km": {
+            "title": "Radius Km",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "radius_km",
+          "default_km",
+          "radii_km"
+        ],
+        "title": "PickupRangeOut",
+        "type": "object"
+      },
       "PilotOtp": {
         "properties": {
           "code": {
@@ -6606,6 +6819,21 @@
         "title": "RolePermissionsRequest",
         "type": "object"
       },
+      "SdpIn": {
+        "properties": {
+          "sdp": {
+            "maxLength": 20000,
+            "minLength": 10,
+            "title": "Sdp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sdp"
+        ],
+        "title": "SdpIn",
+        "type": "object"
+      },
       "SelfieCheckResult": {
         "properties": {
           "account_status": {
@@ -7696,6 +7924,11 @@
       "TripContactOut": {
         "description": "Thẻ người ở đầu bên kia của chuyến.",
         "properties": {
+          "can_call_in_app": {
+            "default": false,
+            "title": "Can Call In App",
+            "type": "boolean"
+          },
           "name": {
             "anyOf": [
               {
@@ -9129,6 +9362,65 @@
         "title": "WalletTransactionType",
         "type": "string"
       },
+      "WeatherOut": {
+        "properties": {
+          "condition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "clear",
+                  "partly",
+                  "cloudy",
+                  "fog",
+                  "drizzle",
+                  "rain",
+                  "storm"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
+          },
+          "sunrise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sunrise"
+          },
+          "sunset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sunset"
+          },
+          "temp_c": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp C"
+          }
+        },
+        "title": "WeatherOut",
+        "type": "object"
+      },
       "WithdrawRequest": {
         "properties": {
           "amount": {
@@ -9555,6 +9847,294 @@
         ]
       }
     },
+    "/api/v1/calls/incoming": {
+      "get": {
+        "deprecated": true,
+        "operationId": "incoming_call_api_v1_calls_incoming_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CallOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Incoming Call Api V1 Calls Incoming Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Incoming Call",
+        "tags": [
+          "calls"
+        ]
+      }
+    },
+    "/api/v1/calls/trips/{trip_id}": {
+      "post": {
+        "deprecated": true,
+        "description": "Gọi người bên kia của chuyến. Bên kia cũng đang gọi mình thì trả về chính cuộc đó.",
+        "operationId": "start_call_api_v1_calls_trips__trip_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Call",
+        "tags": [
+          "calls"
+        ]
+      }
+    },
+    "/api/v1/calls/{call_id}": {
+      "get": {
+        "deprecated": true,
+        "operationId": "get_call_api_v1_calls__call_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Call",
+        "tags": [
+          "calls"
+        ]
+      }
+    },
+    "/api/v1/calls/{call_id}/answer": {
+      "post": {
+        "deprecated": true,
+        "operationId": "answer_call_api_v1_calls__call_id__answer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Answer Call",
+        "tags": [
+          "calls"
+        ]
+      }
+    },
+    "/api/v1/calls/{call_id}/end": {
+      "post": {
+        "deprecated": true,
+        "description": "Gác máy, từ chối, hoặc báo không nối được. Gọi lại nhiều lần vẫn an toàn.",
+        "operationId": "end_call_api_v1_calls__call_id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndCallIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "End Call",
+        "tags": [
+          "calls"
+        ]
+      }
+    },
+    "/api/v1/calls/{call_id}/sdp": {
+      "post": {
+        "deprecated": true,
+        "operationId": "send_call_sdp_api_v1_calls__call_id__sdp_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SdpIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Call Sdp",
+        "tags": [
+          "calls"
+        ]
+      }
+    },
     "/api/v1/chat/attachments": {
       "post": {
         "deprecated": true,
@@ -9679,6 +10259,55 @@
           }
         ],
         "summary": "List Conversations",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/chat/conversations/{conversation_id}": {
+      "get": {
+        "deprecated": true,
+        "operationId": "get_conversation_detail_api_v1_chat_conversations__conversation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Conversation Detail",
         "tags": [
           "chat"
         ]
@@ -9979,6 +10608,288 @@
         ]
       }
     },
+    "/api/v1/driver/calls/incoming": {
+      "get": {
+        "operationId": "incoming_call_api_v1_driver_calls_incoming_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CallOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Incoming Call Api V1 Driver Calls Incoming Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Incoming Call",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/calls/trips/{trip_id}": {
+      "post": {
+        "description": "Gọi người bên kia của chuyến. Bên kia cũng đang gọi mình thì trả về chính cuộc đó.",
+        "operationId": "start_call_api_v1_driver_calls_trips__trip_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Call",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/calls/{call_id}": {
+      "get": {
+        "operationId": "get_call_api_v1_driver_calls__call_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Call",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/calls/{call_id}/answer": {
+      "post": {
+        "operationId": "answer_call_api_v1_driver_calls__call_id__answer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Answer Call",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/calls/{call_id}/end": {
+      "post": {
+        "description": "Gác máy, từ chối, hoặc báo không nối được. Gọi lại nhiều lần vẫn an toàn.",
+        "operationId": "end_call_api_v1_driver_calls__call_id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndCallIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "End Call",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/calls/{call_id}/sdp": {
+      "post": {
+        "operationId": "send_call_sdp_api_v1_driver_calls__call_id__sdp_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SdpIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Call Sdp",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
     "/api/v1/driver/chat/attachments": {
       "post": {
         "description": "Xin URL tải ảnh lên, có hạn 15 phút.\n\nẢnh đi THẲNG lên kho, không qua backend: một ảnh 5MB đi qua tiến trình API là chiếm một\nworker suốt thời gian truyền, đúng lúc mạng của người gửi đang chậm nhất.",
@@ -10100,6 +11011,54 @@
           }
         ],
         "summary": "List Conversations",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/chat/conversations/{conversation_id}": {
+      "get": {
+        "operationId": "get_conversation_detail_api_v1_driver_chat_conversations__conversation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Conversation Detail",
         "tags": [
           "driver"
         ]
@@ -10934,6 +11893,77 @@
           }
         ],
         "summary": "Go Online",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/drivers/me/pickup-range": {
+      "get": {
+        "operationId": "get_pickup_range_api_v1_driver_drivers_me_pickup_range_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickupRangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Pickup Range",
+        "tags": [
+          "driver"
+        ]
+      },
+      "put": {
+        "description": "Có hiệu lực từ đợt mời kế tiếp. Lời mời đang hiện trên màn hình vẫn nhận được.",
+        "operationId": "set_pickup_range_api_v1_driver_drivers_me_pickup_range_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupRangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickupRangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Pickup Range",
         "tags": [
           "driver"
         ]
@@ -12566,6 +13596,66 @@
         ]
       }
     },
+    "/api/v1/driver/weather": {
+      "get": {
+        "operationId": "current_weather_api_v1_driver_weather_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "title": "Lat",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": true,
+            "schema": {
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "title": "Lng",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Current Weather",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
     "/api/v1/drivers/me": {
       "get": {
         "deprecated": true,
@@ -13119,6 +14209,79 @@
           }
         ],
         "summary": "Go Online",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/drivers/me/pickup-range": {
+      "get": {
+        "deprecated": true,
+        "operationId": "get_pickup_range_api_v1_drivers_me_pickup_range_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickupRangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Pickup Range",
+        "tags": [
+          "users"
+        ]
+      },
+      "put": {
+        "deprecated": true,
+        "description": "Có hiệu lực từ đợt mời kế tiếp. Lời mời đang hiện trên màn hình vẫn nhận được.",
+        "operationId": "set_pickup_range_api_v1_drivers_me_pickup_range_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupRangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickupRangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Pickup Range",
         "tags": [
           "users"
         ]
@@ -14322,6 +15485,55 @@
         "summary": "Refresh",
         "tags": [
           "ops-iam"
+        ]
+      }
+    },
+    "/api/v1/ops/chat/attachments/{attachment_id}": {
+      "get": {
+        "description": "Xem ảnh khách gửi: cùng ranh giới quyền với đọc tin, URL có hạn 15 phút.",
+        "operationId": "read_attachment_api_v1_ops_chat_attachments__attachment_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attachment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Attachment",
+        "tags": [
+          "ops-support"
         ]
       }
     },
@@ -19868,6 +21080,288 @@
         ]
       }
     },
+    "/api/v1/rider/calls/incoming": {
+      "get": {
+        "operationId": "incoming_call_api_v1_rider_calls_incoming_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CallOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Incoming Call Api V1 Rider Calls Incoming Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Incoming Call",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/calls/trips/{trip_id}": {
+      "post": {
+        "description": "Gọi người bên kia của chuyến. Bên kia cũng đang gọi mình thì trả về chính cuộc đó.",
+        "operationId": "start_call_api_v1_rider_calls_trips__trip_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Call",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/calls/{call_id}": {
+      "get": {
+        "operationId": "get_call_api_v1_rider_calls__call_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Call",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/calls/{call_id}/answer": {
+      "post": {
+        "operationId": "answer_call_api_v1_rider_calls__call_id__answer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Answer Call",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/calls/{call_id}/end": {
+      "post": {
+        "description": "Gác máy, từ chối, hoặc báo không nối được. Gọi lại nhiều lần vẫn an toàn.",
+        "operationId": "end_call_api_v1_rider_calls__call_id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndCallIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "End Call",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/calls/{call_id}/sdp": {
+      "post": {
+        "operationId": "send_call_sdp_api_v1_rider_calls__call_id__sdp_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SdpIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Call Sdp",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
     "/api/v1/rider/chat/attachments": {
       "post": {
         "description": "Xin URL tải ảnh lên, có hạn 15 phút.\n\nẢnh đi THẲNG lên kho, không qua backend: một ảnh 5MB đi qua tiến trình API là chiếm một\nworker suốt thời gian truyền, đúng lúc mạng của người gửi đang chậm nhất.",
@@ -19989,6 +21483,54 @@
           }
         ],
         "summary": "List Conversations",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/chat/conversations/{conversation_id}": {
+      "get": {
+        "operationId": "get_conversation_detail_api_v1_rider_chat_conversations__conversation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Conversation Detail",
         "tags": [
           "rider"
         ]
@@ -21749,6 +23291,66 @@
         ]
       }
     },
+    "/api/v1/rider/weather": {
+      "get": {
+        "operationId": "current_weather_api_v1_rider_weather_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "title": "Lat",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": true,
+            "schema": {
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "title": "Lng",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Current Weather",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
     "/api/v1/support/tickets": {
       "get": {
         "deprecated": true,
@@ -23410,6 +25012,67 @@
         "summary": "Transfer Voucher",
         "tags": [
           "vouchers"
+        ]
+      }
+    },
+    "/api/v1/weather": {
+      "get": {
+        "deprecated": true,
+        "operationId": "current_weather_api_v1_weather_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "title": "Lat",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": true,
+            "schema": {
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "title": "Lng",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Current Weather",
+        "tags": [
+          "weather"
         ]
       }
     },

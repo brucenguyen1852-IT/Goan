@@ -121,6 +121,9 @@ class DriverProfile(Base, TimestampMixin):
     )  # ngày (giờ VN) của lượt đếm
     home_mode_uses: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
+    # Phạm vi nhận chuyến (km tới điểm đón) tài xế tự chọn; NULL = mặc định của hệ thống.
+    pickup_radius_km: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
     # Mã nộp công nợ ghi trong nội dung chuyển khoản ("GOAN <mã>"), để tự khớp tiền về.
     debt_code: Mapped[str | None] = mapped_column(String(12), unique=True, nullable=True)
 

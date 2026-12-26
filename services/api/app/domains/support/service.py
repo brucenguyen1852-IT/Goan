@@ -452,6 +452,15 @@ async def reopen(db: AsyncSession, ticket: SupportTicket, *, reason: str) -> Sup
     return ticket
 
 
+async def on_customer_message(db: AsyncSession, conversation_id: uuid.UUID) -> None:
+    """Khách nhắn tiếp vào ticket đã kết luận thì mở lại, nếu không tin rơi vào chỗ không ai xem."""
+    ticket = await db.scalar(
+        select(SupportTicket).where(SupportTicket.conversation_id == conversation_id)
+    )
+    if ticket is not None and ticket.status in CLOSED_TICKET_STATUSES:
+        await reopen(db, ticket, reason="Khách nhắn tiếp sau khi kết luận")
+
+
 # --- Job nền --------------------------------------------------------------------------
 
 

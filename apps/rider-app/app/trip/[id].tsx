@@ -216,7 +216,7 @@ export default function TripScreen() {
         ) : null}
 
         {driver && (tracking || done) ? (
-          <PersonCard who={driver} role="driver" onChat={tracking ? openChat : undefined}>
+          <PersonCard who={driver} role="driver" tripId={trip.id} onChat={tracking ? openChat : undefined}>
             {tracking && car ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: color.line }}>
                 <Icon name="car" size={20} color={color.muted} />

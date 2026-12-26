@@ -60,7 +60,7 @@ Postgres/Redis (SQLite in-memory + `tests/fakes.FakeRedis`).
 không biết HTTP. Domain hiện có: `auth`, `users`, `pricing`, `trips`, `matching`, `fraud`,
 `escrow`, `payments`, `partners`, `notifications`, `audit`, `iam`, `approvals`, `ops`,
 `chat`, `support`, `safety` (biên bản xe, SOS, link theo dõi), `onboarding`, `contracts`,
-`promotions`, `incentives`, `places`.
+`promotions`, `incentives`, `places`, `calls` (gọi trong app), `weather`.
 
 **Bề mặt API chia theo đối tượng**: `/api/v1/{rider,driver,ops,partner,public}/...`, dựng tự động
 từ bảng `AUDIENCES` (tên hàm handler → nhóm) trong `app/api/__init__.py`; đường dẫn không tiền tố
@@ -134,6 +134,13 @@ thanh toán ngoài app bị **gắn cờ chứ không chặn**: chặn nhầm l�
 luôn dấu vết. SLA đo **phản hồi đầu tiên** và ghi đúng một lần; ghi đè mỗi lần trả lời sẽ biến
 nó thành "phản hồi cuối" — một con số luôn đẹp và vô nghĩa.
 
+**Gửi tin phải đi qua `chat/delivery.py`** (WebSocket + push). Console từng chỉ ghi DB nên người hỏi
+không bao giờ thấy câu trả lời. `list_messages` không có mốc thì trả trang **mới nhất**.
+
+**Gọi trong app** (`domains/calls` + `packages/mobile/src/Call*.tsx`): WebRTC chạy trong WebView ẩn,
+máy chủ chỉ chuyển lời chào nối qua HTTP, WebSocket chỉ báo "có thay đổi, hỏi lại". Trạng thái ở Redis,
+không ghi âm. Gọi qua 4G cần coturn (`turn` trong `deploy/`) và các cổng UDP mở ở nhà cung cấp máy chủ.
+
 **Ảnh và push đụng tới dữ liệu cá nhân sau khi cuộc trò chuyện kết thúc.** Ảnh không có URL cố
 định: mỗi lần xem sinh một URL ký hạn 15 phút (ảnh chat: `integrations/storage.py`; biên bản xe và giấy tờ tài xế nằm
 trên đĩa ở `var/private/`, xem `safety/service.py` và `onboarding/service.py`), khoá lưu trữ do
@@ -177,6 +184,9 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
 - Biểu tượng chỉ lấy từ `Icon.tsx` (vẽ riêng: nét 2, vòng hở như chữ G, một mảnh xanh lá ở chỗ hở),
   minh hoạ từ `illoArt.ts` (mảng phẳng, một mảng đậm cắt chéo, không chuyển màu hay bóng đổ), hình trên
   bản đồ từ `MapKit.tsx`. Không cài thêm bộ icon ngoài.
+- Nền trời trang chủ (`sky.ts` + `RoadScene.tsx`) vẽ theo giờ mọc/lặn thật và thời tiết từ `/weather`;
+  không có mạng thì chỉ theo giờ. Chữ trên nền lấy `sky.ink`, đừng đặt màu cứng.
+- Thư viện native mới phải `require` trễ có bắt lỗi: APK cũ nhận bản JS mới mà thiếu thư viện là sập.
 - Store dùng `create` của `@goan/mobile`, không dùng `zustand` (bản ESM làm app trắng trang trên web).
 - Bản đồ cứ import `react-native-maps`; `metro.config.js` của từng app tráo sang `maps.native.tsx`
   (MapLibre) hoặc `maps.web.tsx`. Hai file metro giống hệt nhau, sửa thì sửa cả hai.
@@ -184,7 +194,8 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
   `EXPO_PUBLIC_API_URL`; GPS nền của app tài xế cần development build, không chạy trong Expo Go.
 
 **Tích hợp ngoài chọn bằng biến môi trường, mặc định ở `config.py` là bản giả lập**: `MAPS_PROVIDER`
-(`haversine` | `osrm`), `SMS_PROVIDER` (`log` | `esms`), `PUSH_PROVIDER` (`mock` | `expo`). Vẫn chỉ có
+(`haversine` | `osrm`), `SMS_PROVIDER` (`log` | `esms`), `PUSH_PROVIDER` (`mock` | `expo`), `WEATHER_PROVIDER` (`open_meteo`, bản miễn phí chỉ cho phi thương
+mại | `off`). Vẫn chỉ có
 mock: cổng thanh toán (`domains/payments/gateway.py`), eKYC (`integrations/ekyc.py`) — vì thế bước
 duyệt tay và mã kích hoạt cấp tại văn phòng là lớp kiểm tra tài xế thật duy nhất — và hoá đơn VAT.
 `DEBUG=true` thì response trả `debug_otp`; `ENV` ngoài dev mà còn `DEBUG` hoặc khoá mặc định thì app
