@@ -41,7 +41,7 @@ export default function ReferralScreen() {
       {r ? (
         <>
           <View style={{ backgroundColor: color.brand, borderRadius: 16, padding: 20, gap: 8, alignItems: "center" }}>
-            <Text style={{ color: "#C9D6E8", fontFamily: font.regular, fontSize: 14.5 }}>{tr("Mã của bạn")}</Text>
+            <Text style={{ color: "#CFE3D6", fontFamily: font.regular, fontSize: 14.5 }}>{tr("Mã của bạn")}</Text>
             <Text selectable accessibilityLabel={tr("Mã giới thiệu {0}", r.code.split("").join(" "))} style={{ color: color.onColor, fontFamily: font.bold, fontSize: 34, letterSpacing: 4 }}>{r.code}</Text>
             <Text onPress={copy} style={{ color: "#CFE3D6", fontFamily: font.semibold, fontSize: 15, paddingVertical: 6 }}>{copied ? tr("Đã chép mã") : tr("Chạm để chép mã")}</Text>
           </View>

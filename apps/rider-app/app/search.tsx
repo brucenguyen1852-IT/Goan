@@ -67,7 +67,7 @@ export default function Search() {
           <Row key={`${p.lat},${p.lng},${i}`} title={p.name} subtitle={p.address} icon={<Icon name="map-pin" size={20} />}
             right={!forPickup && !saving ? <Text style={type.caption}>{formatKm(haversineKm(origin, p))}</Text> : null} onPress={() => pick(p)} last={i === list.length - 1} />
         ))}
-        {!list.length ? <Empty title={busy ? tr("Đang tìm…") : q.trim().length >= 3 ? tr("Không tìm thấy. Thử thêm tên quận hoặc thành phố.") : tr("Gõ ít nhất 3 ký tự, ví dụ: Landmark 81, Bùi Viện, 45 Lê Lợi.")} /> : null}
+        {!list.length ? <Empty illo="search" title={busy ? tr("Đang tìm…") : q.trim().length >= 3 ? tr("Không tìm thấy. Thử thêm tên quận hoặc thành phố.") : tr("Gõ ít nhất 3 ký tự, ví dụ: Landmark 81, Bùi Viện, 45 Lê Lợi.")} /> : null}
       </Section>
     </Screen>
   );

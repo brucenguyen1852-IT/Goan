@@ -1,22 +1,23 @@
 import { Link } from "expo-router";
 import { Image, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { LangButton, LOGO, color, font, tr, scheme } from "@goan/mobile";
+import { LangButton, SceneCard, LOGO, color, font, tr, scheme } from "@goan/mobile";
 
 export default function Welcome() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.paper, padding: 24, justifyContent: "space-between" }}>
       <LangButton />
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 28 }}>
-        <View style={scheme() === "dark" ? { backgroundColor: "#FFFFFF", borderRadius: 28, padding: 14 } : null}><Image source={LOGO.full} accessibilityLabel={tr("GoAn — Lái hộ an toàn, về nhà an tâm")} resizeMode="contain" style={{ width: 260, height: 274 }} /></View>
+        <View style={scheme() === "dark" ? { backgroundColor: "#FFFFFF", borderRadius: 28, padding: 14 } : null}><Image source={LOGO.full} accessibilityLabel={tr("GoAn — Lái hộ an toàn, về nhà an tâm")} resizeMode="contain" style={{ width: 200, height: 211 }} /></View>
       </View>
-      <View style={{ gap: 14 }}>
+      <SceneCard />
+      <View style={{ gap: 14, marginTop: 22 }}>
         <Text style={{ color: color.ink, fontFamily: font.semibold, fontSize: 20, lineHeight: 27, textAlign: "center", marginBottom: 6 }}>
           {tr("Đã uống thì để tài xế GoAn lái xe đưa bạn về.")}
         </Text>
         <Link href="/(auth)/phone" asChild>
-          <Pressable accessibilityRole="button" style={{ minHeight: 56, borderRadius: 14, backgroundColor: color.green, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 18, color: color.onColor }}>{tr("Tiếp tục bằng số điện thoại")}</Text>
+          <Pressable accessibilityRole="button" style={{ minHeight: 56, borderRadius: 16, borderWidth: 2, borderColor: color.outline, backgroundColor: color.green, alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ fontFamily: font.semibold, fontSize: 18, color: color.onGreen }}>{tr("Tiếp tục bằng số điện thoại")}</Text>
           </Pressable>
         </Link>
         <Text style={{ color: color.muted, fontFamily: font.regular, fontSize: 13.5, textAlign: "center" }}>

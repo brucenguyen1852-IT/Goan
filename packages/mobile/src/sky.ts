@@ -28,14 +28,14 @@ export interface Sky {
   lights: boolean;
 }
 
-const NAVY = "#13386B", WHITE = "#FFFFFF";
+const NAVY = "#273F36", WHITE = "#FFFFFF";
 const CLEAR: Record<DayPart, [bg: string, far: string]> = {
-  night: [NAVY, "#1C4884"],
-  dawn: ["#F6CDB0", "#D9A58B"],
-  morning: ["#C4E2F6", "#96BFDD"],
-  noon: ["#9AD0F2", "#6FAED6"],
-  afternoon: ["#F7DDA4", "#DDB56F"],
-  dusk: ["#EE9C6C", "#B96A52"],
+  night: ["#24475A", "#35647A"],
+  dawn: ["#FBDCC8", "#F0B79B"],
+  morning: ["#CBE6F0", "#A5D0E0"],
+  noon: ["#B5DFF0", "#8CC5D9"],
+  afternoon: ["#FCE8B5", "#F0CB78"],
+  dusk: ["#F7B79A", "#DE8B73"],
 };
 const DAY: Partial<Record<Condition, [string, string]>> = {
   cloudy: ["#C3CFDA", "#99AABB"],
@@ -45,11 +45,11 @@ const DAY: Partial<Record<Condition, [string, string]>> = {
   storm: ["#44566E", "#5A6E88"],
 };
 const NIGHT: Partial<Record<Condition, [string, string]>> = {
-  cloudy: ["#1C3A63", "#2A4E7F"],
+  cloudy: ["#2A4654", "#3C6071"],
   fog: ["#3C5270", "#4B6384"],
-  drizzle: ["#17335A", "#244973"],
-  rain: ["#122C50", "#204369"],
-  storm: ["#0D2140", "#1C395E"],
+  drizzle: ["#233F4C", "#355867"],
+  rain: ["#1D3742", "#2F505E"],
+  storm: ["#182E38", "#284550"],
 };
 
 export function dayPart(now: Date, w: WeatherNow | null): DayPart {

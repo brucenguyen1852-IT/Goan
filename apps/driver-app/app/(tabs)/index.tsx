@@ -5,7 +5,7 @@ import { AccessibilityInfo, Animated, Easing, Modal, Pressable, Text, View } fro
 import { Circle } from "react-native-maps";
 import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, MeMarker, ZoneMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type PickupRange, useWeatherAt, type Trip, tr, Icon, elevation } from "@goan/mobile";
+import { Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, MeMarker, ZoneMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type PickupRange, useWeatherAt, type Trip, tr, Icon, elevation, StopDot } from "@goan/mobile";
 import { api } from "@/api";
 import { primeOfferAlerts, startOfferAlert, stopOfferAlert } from "@/alert";
 import { declinedOffers, OFFER_TTL_MS, useShift } from "@/shift";
@@ -292,9 +292,9 @@ export default function Shift() {
               </View>
               <View style={{ flexDirection: "row", gap: 12, padding: 14, borderRadius: 18, backgroundColor: color.canvas }}>
                 <View style={{ alignItems: "center", paddingTop: 5 }}>
-                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color.ink }} />
+                  <StopDot kind="pickup" />
                   <View style={{ width: 2, flex: 1, backgroundColor: color.border, marginVertical: 3 }} />
-                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color.green }} />
+                  <StopDot kind="dropoff" />
                 </View>
                 <View style={{ flex: 1, gap: 10 }}>
                   <Text numberOfLines={2} style={type.bodyStrong}>{offer.pickup.address ?? tr("Điểm đón")}</Text>

@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Appear, Empty, Illo, Note, TAB_SPACE, TRIP_STATUS_LABEL, color, elevation, font, formatTime, formatVnd, paidAmount, parseServerDate, tap, type, type Trip, tr, parseTs } from "@goan/mobile";
+import { Appear, Empty, Illo, Note, TAB_SPACE, TRIP_STATUS_LABEL, color, elevation, font, formatTime, formatVnd, paidAmount, parseServerDate, tap, type, type Trip, tr, parseTs, StopDot } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider } from "@/store";
 
@@ -48,11 +48,11 @@ function TripCard({ t, onOpen, onRebook, onCancel }: { t: Trip; onOpen: () => vo
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <View style={{ flex: 1, gap: 10, minWidth: 0 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 4, borderColor: color.ink }} />
+            <StopDot kind="pickup" />
             <Text numberOfLines={1} style={[type.body, { flex: 1, fontSize: 16 }]}>{short(t.pickup_address)}</Text>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <View style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: color.green }} />
+            <StopDot kind="dropoff" />
             <Text numberOfLines={1} style={[type.body, { flex: 1, fontSize: 16 }]}>{short(t.dropoff_address)}</Text>
           </View>
         </View>

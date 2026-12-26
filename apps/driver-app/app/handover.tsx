@@ -90,7 +90,7 @@ export default function HandoverScreen() {
               ) : (
                 <>
                   <View style={{ position: "absolute", top: 8, right: 8, width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: state === "ok" ? color.green : state === "error" ? color.danger : "rgba(0,0,0,0.5)" }}>
-                    {state === "loading" ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Icon name={state === "ok" ? "check" : "rotate-ccw"} size={15} color="#FFFFFF" mono />}
+                    {state === "loading" ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Icon name={state === "ok" ? "check" : "rotate-ccw"} size={15} color={state === "ok" ? color.onGreen : color.onColor} mono />}
                   </View>
                   <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: "rgba(10,20,30,0.62)" }}>
                     <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 13, color: "#FFFFFF" }}>{state === "error" ? tr("{0} · chạm để chụp lại", label) : label}</Text>

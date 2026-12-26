@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Appear, Button, DEMO, DEMO_START, FareBreakdownView, Field, H1, MapButton, RoutePreview, Note, P, TIME_BAND_LABEL, color, font, formatKm, formatTime, formatVnd, parsePolyline, tap, type, uuid, reversePlace, type FareEstimate, type PromotionCheck, type TripCreateResponse, tr, Icon, Illo } from "@goan/mobile";
+import { Appear, Button, DEMO, DEMO_START, FareBreakdownView, Field, H1, MapButton, RoutePreview, Note, P, TIME_BAND_LABEL, color, font, formatKm, formatTime, formatVnd, parsePolyline, tap, type, uuid, reversePlace, type FareEstimate, type PromotionCheck, type TripCreateResponse, tr, Icon, Illo, StopDot } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider } from "@/store";
 
@@ -120,8 +120,8 @@ export default function Quote() {
       <View style={{ flex: 1, marginTop: -18, borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: color.canvas, overflow: "hidden" }}>
         <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 12 }}>
           <View style={{ backgroundColor: color.paper, borderRadius: 20, padding: 14, gap: 8 }}>
-            <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color.ink }} /><Text numberOfLines={1} style={[type.body, { flex: 1 }]}>{fullAddress(pickup)}</Text><Pressable accessibilityRole="button" accessibilityLabel={tr("Chỉnh điểm đón trên bản đồ")} hitSlop={12} onPress={() => router.push({ pathname: "/pick-point", params: { k: "pickup", from: "quote" } })}><Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.greenDeep }}>{tr("Chỉnh")}</Text></Pressable></View>
-            <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: color.green }} /><Text numberOfLines={1} style={[type.bodyStrong, { flex: 1 }]}>{fullAddress(dropoff)}</Text><Pressable accessibilityRole="button" accessibilityLabel={tr("Chỉnh điểm đến trên bản đồ")} hitSlop={12} onPress={() => router.push({ pathname: "/pick-point", params: { k: "dropoff", from: "quote" } })}><Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.greenDeep }}>{tr("Chỉnh")}</Text></Pressable></View>
+            <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><StopDot kind="pickup" /><Text numberOfLines={1} style={[type.body, { flex: 1 }]}>{fullAddress(pickup)}</Text><Pressable accessibilityRole="button" accessibilityLabel={tr("Chỉnh điểm đón trên bản đồ")} hitSlop={12} onPress={() => router.push({ pathname: "/pick-point", params: { k: "pickup", from: "quote" } })}><Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.greenDeep }}>{tr("Chỉnh")}</Text></Pressable></View>
+            <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><StopDot kind="dropoff" /><Text numberOfLines={1} style={[type.bodyStrong, { flex: 1 }]}>{fullAddress(dropoff)}</Text><Pressable accessibilityRole="button" accessibilityLabel={tr("Chỉnh điểm đến trên bản đồ")} hitSlop={12} onPress={() => router.push({ pathname: "/pick-point", params: { k: "dropoff", from: "quote" } })}><Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.greenDeep }}>{tr("Chỉnh")}</Text></Pressable></View>
           </View>
 
           <View style={{ flexDirection: "row", backgroundColor: color.border, borderRadius: 16, padding: 4 }}>

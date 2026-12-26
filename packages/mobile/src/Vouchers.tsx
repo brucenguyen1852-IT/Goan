@@ -134,7 +134,7 @@ export function VoucherCenter({ api, onUse }: { api: Api; onUse?: (code: string)
       ) : null}
       <Section title={tr("Voucher cá nhân của bạn")}>
         <View style={{ paddingVertical: 8, gap: 12 }}>
-          {mine && !mine.length ? <Empty title={tr("Bạn chưa có voucher cá nhân nào.")} /> : null}
+          {mine && !mine.length ? <Empty illo="ticket" title={tr("Bạn chưa có voucher cá nhân nào.")} /> : null}
           {mine?.map((p) => (
             <View key={p.code} style={{ gap: 6 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>

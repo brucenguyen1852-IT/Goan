@@ -39,3 +39,4 @@ export * from "./MapKit";
 export * from "./TripKit";
 export * from "./Call";
 export * from "./Vouchers";
+export * from "./Scenery";

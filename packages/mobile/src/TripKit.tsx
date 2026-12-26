@@ -17,7 +17,7 @@ import { CarMarker, GoMap, MapButton, PinMarker, RouteLine, pt, type LiveRoute }
 import { parsePolyline, toCoords, type LL } from "./route";
 import { color, font, type } from "./theme";
 import type { Trip, TripContact } from "./types";
-import { Button, H1, P, tap } from "./ui";
+import { Button, H1, P, tap, StopDot } from "./ui";
 
 /**
  * Bản đồ chuyến. Mặc định bám theo xe và phần đường còn lại; người dùng kéo xem chỗ khác thì thôi
@@ -120,7 +120,7 @@ function RoundButton({ icon, label, onPress, fill }: { icon: IconName; label: st
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }}
       style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: fill ? color.green : color.field, opacity: pressed ? 0.75 : 1 })}>
-      <Icon name={icon} size={20} color={fill ? "#FFFFFF" : color.text} mono={fill} />
+      <Icon name={icon} size={20} color={fill ? color.onGreen : color.text} mono={fill} />
     </Pressable>
   );
 }
@@ -145,9 +145,9 @@ export function RouteLines({ from, to }: { from: string; to: string }) {
   return (
     <View style={{ flexDirection: "row", gap: 12 }}>
       <View style={{ alignItems: "center", paddingTop: 6, paddingBottom: 6 }}>
-        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color.ink }} />
+        <StopDot kind="pickup" />
         <View style={{ width: 2, flex: 1, minHeight: 14, backgroundColor: color.border, marginVertical: 3 }} />
-        <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: color.green }} />
+        <StopDot kind="dropoff" />
       </View>
       <View style={{ flex: 1, gap: 12 }}>
         <Text numberOfLines={2} style={type.body}>{from}</Text>

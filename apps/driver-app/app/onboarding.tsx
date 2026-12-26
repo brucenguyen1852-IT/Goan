@@ -67,7 +67,7 @@ function Progress({ status }: { status: Status }) {
           <View key={s.key} style={{ flexDirection: "row", gap: 12, minHeight: 40 }}>
             <View style={{ alignItems: "center", width: 24 }}>
               <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: done ? color.green : now ? color.paper : color.field, borderWidth: now ? 2 : 0, borderColor: color.green }}>
-                {done ? <Icon name="check" size={14} color={color.onColor} mono /> : <Text style={{ fontFamily: font.semibold, fontSize: 12, color: now ? color.greenDeep : color.muted }}>{i + 1}</Text>}
+                {done ? <Icon name="check" size={14} color={color.onGreen} mono /> : <Text style={{ fontFamily: font.semibold, fontSize: 12, color: now ? color.greenDeep : color.muted }}>{i + 1}</Text>}
               </View>
               {i < STEPS.length - 1 ? <View style={{ flex: 1, width: 2, backgroundColor: done ? color.green : color.line }} /> : null}
             </View>

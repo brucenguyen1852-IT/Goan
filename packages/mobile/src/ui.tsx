@@ -2,8 +2,8 @@ import { Icon } from "./Icon";
 import { tr } from "./i18n";
 import { useRouter } from "expo-router";
 /**
- * Bộ thành phần giao diện dùng chung, kiểu app gọi xe phổ biến (nền xám nhạt, khối trắng bo 14):
- * - Nút chính nền navy GoAn, cao 54, bo 12, lún nhẹ khi bấm và rung nhẹ.
+ * Bộ thành phần giao diện dùng chung, kiểu app gọi xe phổ biến (nền bạc hà nhạt, khối trắng viền mảnh):
+ * - Nút chính nền xanh lá viền đậm, cao 54, bo 16, lún nhẹ khi bấm và rung nhẹ.
  * - Màn hình nền xám nhạt; nội dung nhóm trong các khối trắng (Section).
  */
 import * as Haptics from "expo-haptics";
@@ -82,7 +82,7 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
   const off = disabled || loading;
   const press = usePressScale();
   const light = variant === "primary" || variant === "go";
-  const fg = light ? color.onColor : variant === "danger" ? color.danger : color.text;
+  const fg = light ? color.onGreen : variant === "danger" ? color.danger : color.text;
   return (
     <Animated.View style={press.style}>
       <Pressable
@@ -186,6 +186,11 @@ export function Row({ title, subtitle, icon, right, onPress, last }: { title: st
   return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.6 }}>{content}</Pressable> : content;
 }
 
+/** Chấm đón (tròn vàng) và đến (vuông xanh), cùng màu với ghim trên bản đồ. */
+export function StopDot({ kind, size = 12 }: { kind: "pickup" | "dropoff"; size?: number }) {
+  return <View style={{ width: size, height: size, borderRadius: kind === "pickup" ? size / 2 : 4, borderWidth: 2, borderColor: color.ink, backgroundColor: kind === "pickup" ? color.sun : color.green }} />;
+}
+
 /** Biển số xe — chi tiết giúp tài xế tìm đúng xe của khách. */
 export function Plate({ value }: { value: string }) {
   return (
@@ -224,8 +229,13 @@ export function ChoiceList({ items, value, onChange }: { items: string[]; value:
   );
 }
 
-export function Empty({ title, action }: { title: string; action?: ReactNode }) {
-  return <View style={{ paddingVertical: 28, gap: 16 }}><Text style={[type.body, { color: color.muted, textAlign: "center" }]}>{title}</Text>{action}</View>;
+export function Empty({ title, action, illo }: { title: string; action?: ReactNode; illo?: IlloName }) {
+  return (
+    <View style={{ paddingVertical: illo ? 20 : 28, gap: illo ? 10 : 16 }}>
+      {illo ? <View style={{ alignItems: "center" }}><Illo name={illo} size={84} /></View> : null}
+      <Text style={[type.body, { color: color.muted, textAlign: "center" }]}>{title}</Text>{action}
+    </View>
+  );
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -234,14 +244,14 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 
 const makeStyles = () => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.paper },
-  raised: { backgroundColor: color.paper, borderRadius: radius.card, ...elevation() },
+  raised: { backgroundColor: color.paper, borderRadius: radius.card, borderWidth: 1.5, borderColor: color.line, ...elevation() },
   body: { padding: space.xl, gap: space.lg, paddingBottom: space.xxl },
   footer: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.lg, gap: space.sm, backgroundColor: color.canvas },
-  section: { backgroundColor: color.paper, borderRadius: radius.card, paddingHorizontal: space.lg, paddingVertical: 4, ...elevation() },
+  section: { backgroundColor: color.paper, borderRadius: radius.card, borderWidth: 1.5, borderColor: color.line, paddingHorizontal: space.lg, paddingVertical: 4, ...elevation() },
   btn: { minHeight: 54, borderRadius: radius.control, paddingHorizontal: space.lg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm },
-  primary: { backgroundColor: color.green },
-  go: { backgroundColor: color.green },
-  secondary: { backgroundColor: color.paper, borderWidth: 1, borderColor: color.border },
+  primary: { backgroundColor: color.green, borderWidth: 2, borderColor: color.outline },
+  go: { backgroundColor: color.green, borderWidth: 2, borderColor: color.outline },
+  secondary: { backgroundColor: color.paper, borderWidth: 2, borderColor: color.border },
   danger: { backgroundColor: "transparent", minHeight: HIT },
   btnOff: { backgroundColor: color.border, borderWidth: 0 },
   btnText: { fontFamily: font.semibold, fontSize: 16, letterSpacing: -0.1, color: color.text },
@@ -255,7 +265,7 @@ const makeStyles = () => StyleSheet.create({
   kv: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 3 },
   kvTotal: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, paddingTop: 12, marginTop: 4 },
   note: { borderRadius: 16, padding: 14 },
-  card: { borderRadius: radius.card, backgroundColor: color.paper, padding: space.lg, gap: space.sm, ...elevation() },
+  card: { borderRadius: radius.card, backgroundColor: color.paper, borderWidth: 1.5, borderColor: color.line, padding: space.lg, gap: space.sm, ...elevation() },
 });
 /** Bảng style dùng chung; dựng lại tại chỗ khi đổi sáng/tối. */
 export const s = makeStyles();

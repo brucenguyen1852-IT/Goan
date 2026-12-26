@@ -115,7 +115,7 @@ export default function Earnings() {
             <Text style={{ color: "#FFFFFF", fontFamily: font.bold, fontSize: 38, letterSpacing: -1 }}>{formatVnd(debt)}</Text>
             <Text style={{ color: "rgba(255,255,255,0.76)", fontFamily: font.regular, fontSize: 14, lineHeight: 20, paddingRight: 84 }}>{tr("Vượt 500.000đ sẽ tạm ngưng nhận chuyến.")}</Text>
             <Pressable accessibilityRole="button" onPress={() => router.push("/debt")} style={{ marginTop: 8, minHeight: 52, borderRadius: 16, backgroundColor: color.green, alignItems: "center", justifyContent: "center" }}>
-              <Text style={{ fontFamily: font.bold, fontSize: 16.5, color: color.onColor }}>{tr("Nộp bằng mã QR ngân hàng")}</Text>
+              <Text style={{ fontFamily: font.bold, fontSize: 16.5, color: color.onGreen }}>{tr("Nộp bằng mã QR ngân hàng")}</Text>
             </Pressable>
           </>
         ) : (
@@ -146,7 +146,7 @@ export default function Earnings() {
           <Row key={t.id} title={TX[t.type]} subtitle={`${formatDate(t.created_at)}, ${formatTime(t.created_at)}${t.released ? "" : t.type === "trip_payout" || t.type === "incentive" ? tr(". Đang chờ 24 giờ") : ""}`}
             right={<Text style={[type.bodyStrong, { color: OUT.includes(t.type) ? color.ink : color.positive }]}>{OUT.includes(t.type) ? "−" : "+"}{formatVnd(Math.abs(Number(t.amount)))}</Text>} last={i === txs.length - 1} />
         ))}
-        {!txs.length ? <Empty title={tr("Chưa có giao dịch. Thu nhập chuyến đầu tiên sẽ hiện ở đây.")} /> : null}
+        {!txs.length ? <Empty illo="coins" title={tr("Chưa có giao dịch. Thu nhập chuyến đầu tiên sẽ hiện ở đây.")} /> : null}
       </Section>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: color.scrim }} onPress={() => setOpen(false)} accessibilityLabel={tr("Đóng")} />

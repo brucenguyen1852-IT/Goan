@@ -77,7 +77,7 @@ export default function HomeModeScreen() {
           </View>
         )}
       </Section>
-      <Section title={tr("Điểm đến cách nhà không quá")} style={{ backgroundColor: "transparent", paddingHorizontal: 0, flexDirection: "row", gap: 8 }}>
+      <Section title={tr("Điểm đến cách nhà không quá")} style={{ backgroundColor: "transparent", borderWidth: 0, paddingHorizontal: 0, flexDirection: "row", gap: 8 }}>
         {(m?.radii_km ?? [2, 3, 5]).map((r) => (
           <Pressable key={r} accessibilityRole="button" accessibilityState={{ selected: pick === r }} onPress={() => { tap(); setPick(r); if (on) toggle(true, r); }}
             style={{ flex: 1, height: 48, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: pick === r ? color.ink : color.paper, borderWidth: pick === r ? 0 : 1, borderColor: color.border }}>

@@ -51,7 +51,7 @@ export default function ViolationsScreen() {
       </View>
       {notice ? <Note>{notice}</Note> : null}
       {error ? <Note tone="danger">{error}</Note> : null}
-      {data && !data.items.length ? <Empty title={tr("Bạn chưa có vi phạm nào. Giữ vững nhé.")} /> : null}
+      {data && !data.items.length ? <Empty illo="shield" title={tr("Bạn chưa có vi phạm nào. Giữ vững nhé.")} /> : null}
       {data?.items.map((v) => (
         <View key={v.id} style={{ borderRadius: 22, backgroundColor: color.paper, padding: 16, gap: 8 }}>
           <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>

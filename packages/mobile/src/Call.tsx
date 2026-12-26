@@ -24,7 +24,7 @@ import { tap } from "./ui";
 
 export { callSupported };
 
-const NAVY = "#13386B", DEEP = "#0C2749", GREEN = "#1C8A44", RED = "#D0342C";
+const NAVY = "#273F36", DEEP = "#1B3128", GREEN = "#1C7547", RED = "#C93B33";
 const KEEP = "goan-call";
 /** Nghe máy rồi mà quá chừng này vẫn chưa thông tiếng thì coi như không nối được. */
 const CONNECT_MS = 25_000;

@@ -5,13 +5,10 @@
  */
 import { useState, type ReactNode } from "react";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
-import Svg, { Path } from "react-native-svg";
 import { Icon, type IconName } from "./Icon";
+import { Hills } from "./Scenery";
 import { color, elevation, font, type } from "./theme";
 import { tap } from "./ui";
-
-const ROAD = "M 295 185 L 308 185 C 322 185, 331 190, 336 200 L 372 300 L 236 300 A 94 94 0 0 0 329.6 214 C 329.6 196, 316 185, 295 185 Z";
-const LANE = "M 308 187 C 327 189, 336 199, 336 218 C 336 248, 322 278, 291 297";
 
 /** "0901000111" → "0901 ••• 111": đủ để nhận ra số của mình, không lộ hết khi người khác nhìn. */
 export const maskPhone = (p?: string | null) => {
@@ -26,15 +23,8 @@ export function MemberCard({ name, phone, tier, stats, onPress }: { name: string
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)}>
     <Pressable accessibilityRole={onPress ? "button" : undefined} disabled={!onPress} onPress={() => { tap(); onPress?.(); }}
-      style={({ pressed }) => [{ width: w, height: h, borderRadius: 22, overflow: "hidden", backgroundColor: "#13386B" }, elevation(), pressed && { opacity: 0.92 }]}>
-      <Svg width={w} height={h} style={{ position: "absolute" }}>
-        <Path d={`M0 0H${w}V${h}H0z`} fill="#13386B" />
-      </Svg>
-      {/* Con đường của logo, phóng to và cắt ở góc phải dưới. */}
-      <Svg width={h * 0.86} height={h * 0.72} viewBox="232 182 142 120" style={{ position: "absolute", right: -h * 0.1, bottom: 0 }}>
-        <Path d={ROAD} fill="#1C8A44" />
-        <Path d={LANE} fill="none" stroke="#FFFFFF" strokeOpacity={0.7} strokeWidth={3} strokeDasharray="10 7" />
-      </Svg>
+      style={({ pressed }) => [{ width: w, height: h, borderRadius: 22, overflow: "hidden", backgroundColor: color.brand }, elevation(), pressed && { opacity: 0.92 }]}>
+      <View pointerEvents="none" style={{ position: "absolute", right: 0, bottom: 0 }}><Hills width={h * 0.74} height={h * 0.61} /></View>
       <View style={{ flex: 1, padding: 20, justifyContent: "space-between" }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <Text allowFontScaling={false} style={{ fontFamily: "Montserrat_800ExtraBold", fontSize: 22, letterSpacing: -0.4, color: "#FFFFFF" }}>Go<Text style={{ color: "#6CCB90" }}>An</Text></Text>
@@ -46,7 +36,7 @@ export function MemberCard({ name, phone, tier, stats, onPress }: { name: string
           <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 21, letterSpacing: -0.3, color: "#FFFFFF", maxWidth: w * 0.62 }}>{name}</Text>
           <Text style={{ fontFamily: font.medium, fontSize: 14.5, letterSpacing: 1, color: "rgba(255,255,255,0.72)" }}>{maskPhone(phone)}</Text>
         </View>
-        <View style={{ flexDirection: "row", gap: 22 }}>
+        <View style={{ flexDirection: "row", gap: 18 }}>
           {stats.map(([label, value]) => (
             <View key={label}>
               <Text style={{ fontFamily: font.bold, fontSize: 17, color: "#FFFFFF" }}>{value}</Text>

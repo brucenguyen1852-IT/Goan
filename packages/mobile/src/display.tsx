@@ -101,7 +101,7 @@ function ButtonRow<T extends string>({ label, value, options, onChange }: { labe
               style={({ pressed }) => ({ flex: 1, minHeight: 82, borderRadius: 16, borderWidth: 2, borderColor: on ? color.green : color.border, backgroundColor: on ? color.greenSoft : color.paper, alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 4, opacity: pressed ? 0.7 : 1 })}>
               <View style={{ height: 26, justifyContent: "center" }}>{o.art}</View>
               <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 13.5, color: on ? color.greenDeep : color.text }}>{o.label}</Text>
-              {on ? <View style={{ position: "absolute", top: 6, right: 6, width: 18, height: 18, borderRadius: 9, backgroundColor: color.green, alignItems: "center", justifyContent: "center" }}><Icon name="check" size={11} color="#FFFFFF" /></View> : null}
+              {on ? <View style={{ position: "absolute", top: 6, right: 6, width: 18, height: 18, borderRadius: 9, backgroundColor: color.green, alignItems: "center", justifyContent: "center" }}><Icon name="check" size={11} mono color={color.onGreen} /></View> : null}
             </Pressable>
           );
         })}

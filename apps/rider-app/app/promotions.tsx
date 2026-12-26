@@ -36,7 +36,7 @@ export default function Promotions() {
       {!picking && promoCode ? <Note>{tr("Chuyến tới sẽ dùng mã {0}.", promoCode)}</Note> : null}
       {error ? <Note tone="danger">{error}</Note> : null}
       <Text accessibilityRole="header" style={type.title}>{tr("Mã đang chạy")}</Text>
-      {items && !items.length ? <Card><Empty title={tr("Hiện chưa có ưu đãi nào. Giới thiệu bạn bè để nhận voucher.")} /></Card> : null}
+      {items && !items.length ? <Card><Empty illo="ticket" title={tr("Hiện chưa có ưu đãi nào. Giới thiệu bạn bè để nhận voucher.")} /></Card> : null}
       {items?.map((p) => {
         const selected = promoCode === p.code;
         return (

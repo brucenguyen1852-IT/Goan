@@ -43,7 +43,7 @@ export default function IncentivesScreen() {
       })}
       <Text style={[type.title, { marginTop: 8 }]}>{tr("Đã nhận")}</Text>
       <Section>
-        {data && !data.history.length ? <Empty title={tr("Chưa có khoản thưởng nào. Hoàn thành mốc đầu tiên để nhận.")} /> : null}
+        {data && !data.history.length ? <Empty illo="medal" title={tr("Chưa có khoản thưởng nào. Hoàn thành mốc đầu tiên để nhận.")} /> : null}
         {data?.history.map((h) => (
           <View key={`${h.program_code}-${h.period_key}`} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line }}>
             <View><Text style={type.bodyStrong}>{h.title}</Text><Text style={type.caption}>{formatDate(h.created_at)}, {formatTime(h.created_at)}</Text></View>

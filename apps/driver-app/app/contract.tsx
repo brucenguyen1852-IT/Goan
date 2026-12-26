@@ -40,7 +40,7 @@ export default function ContractScreen() {
     <View style={{ gap: 10 }}>
       <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agree }} onPress={() => setAgree(!agree)} style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
         <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: agree ? color.green : color.disabled, backgroundColor: agree ? color.green : "transparent", alignItems: "center", justifyContent: "center", marginTop: 1 }}>
-          {agree ? <Icon name="check" size={16} color={color.onColor} mono /> : null}
+          {agree ? <Icon name="check" size={16} color={color.onGreen} mono /> : null}
         </View>
         <Text style={[type.body, { flex: 1, fontSize: 15 }]}>{tr("Tôi đã đọc, hiểu và đồng ý toàn bộ điều khoản của hợp đồng này.")}</Text>
       </Pressable>

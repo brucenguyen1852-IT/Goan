@@ -1,10 +1,9 @@
 /**
  * Token giao diện dùng chung cho app khách và app tài xế.
  *
- * Hướng thiết kế: tối giản, chữ to, bản đồ chiếm phần lớn màn hình — tông theo logo GoAn.
- * Navy (chữ "Go", vòng chữ G) là màu chính: nút chính, tiêu đề, điểm đón.
- * Xanh lá (chữ "An", con đường, ghim vị trí) là màu đường đi và trạng thái tốt: tuyến đường,
- * điểm đến, đang nhận chuyến, tiền đã vào ví. Đỏ chỉ dành cho huỷ hoặc nguy hiểm.
+ * Hướng thiết kế: màu và nét lấy từ chính bộ biểu tượng — viền xanh rêu, xanh lá tươi, vàng nắng, kem,
+ * xanh trời. Hình vẽ được phép vui; bề mặt thì yên: thẻ trắng viền mảnh, chữ to, bản đồ chiếm chỗ.
+ * Đỏ chỉ dành cho huỷ hoặc nguy hiểm. Logo giữ màu navy gốc, không đổi theo bảng này.
  */
 import { Appearance } from "react-native";
 import { readThemePref } from "./prefs";
@@ -12,61 +11,67 @@ import { readThemePref } from "./prefs";
 export type Scheme = "light" | "dark";
 
 const LIGHT = {
-  ink: "#13386B", // navy GoAn — tiêu đề thương hiệu, điểm đón, thẻ thương hiệu
-  green: "#1C8A44", // xanh lá GoAn (đậm, đúng màu con đường trong logo — không dùng xanh chói) — nút hành động chính, tuyến đường, trạng thái bật
-  greenDeep: "#16733A", // xanh lá đậm cho chữ trên nền trắng (đủ tương phản)
-  navySoft: "#EBF0F7",
-  greenSoft: "#EAF5ED",
-  amberSoft: "#FBF2E2",
-  roseSoft: "#FBECEC",
-  text: "#111418",
+  ink: "#273F36", // xanh rêu đậm: nét viền của bộ biểu tượng, tiêu đề, mục đang chọn, điểm đón
+  green: "#4EC37F", // xanh lá của bộ biểu tượng: nút chính, trạng thái bật, điểm đến. Chữ đặt lên phải là `onGreen`
+  greenDeep: "#1C7547", // xanh đậm cho chữ trên nền sáng (đủ tương phản)
+  navySoft: "#E4F1F6",
+  greenSoft: "#E3F5EA",
+  amberSoft: "#FDF1CF",
+  roseSoft: "#FDE9E7",
+  text: "#1D2F28",
   paper: "#FFFFFF", // bề mặt khối/thẻ
-  canvas: "#F1F4F2", // nền sau các khối trắng (xám ngả xanh rất nhẹ, theo màu đường của logo)
-  field: "#F1F3F2",
-  fog: "#F7F8F7",
-  line: "#E6E9E8",
-  border: "#D4D9D7",
-  muted: "#5E6875",
-  disabled: "#A3ABB4",
-  danger: "#D0342C",
-  positive: "#17803A",
-  warning: "#9A5B00",
-  water: "#C6DDF0",
+  canvas: "#F0F7F2", // nền sau các khối trắng: xanh bạc hà rất nhạt
+  field: "#EEF5F0",
+  fog: "#F6FAF7",
+  line: "#E0EAE4",
+  border: "#C8D6CD",
+  muted: "#566A60",
+  disabled: "#A0AEA6",
+  danger: "#C93B33",
+  positive: "#1C7547",
+  warning: "#8A5A00",
+  water: "#CBE6F0",
   map: "#EEF0EF",
-  scrim: "rgba(10,16,24,0.45)",
-  onColor: "#FFFFFF", // chữ/biểu tượng đặt trên nền màu (nút xanh, thẻ thương hiệu, huy hiệu)
+  scrim: "rgba(20,34,28,0.45)",
+  onColor: "#FFFFFF", // chữ/biểu tượng trên nền đậm (thẻ thương hiệu, đỏ)
+  onGreen: "#1B3128", // chữ/biểu tượng trên nền `green`: trắng trên xanh tươi không đủ tương phản
   onInk: "#FFFFFF", // chữ trên nền `ink`
-  brand: "#13386B", // nền thẻ thương hiệu
+  brand: "#24664A", // nền thẻ thương hiệu
+  sun: "#F7CE65", // vàng nắng của bộ biểu tượng
+  outline: "#273F36", // viền nút chính và hình vẽ
   shadow: "rgba(16,24,40,0.10)",
 };
 
-/** Tối: nền gần đen hơi xanh, bề mặt nâng nhẹ; navy GoAn sáng lên để còn đọc được trên nền tối. */
+/** Tối: nền xanh rêu gần đen, bề mặt nâng nhẹ; xanh lá giữ nguyên vì hình vẽ dùng đúng màu đó. */
 const DARK: typeof LIGHT = {
-  ink: "#9DB6D8",
-  green: "#25864A",
-  greenDeep: "#7FB894",
-  navySoft: "#172437",
-  greenSoft: "#132A1C",
-  amberSoft: "#30240F",
-  roseSoft: "#351A1C",
-  text: "#EEF1F4",
-  paper: "#15181C",
-  canvas: "#0C0E11",
-  field: "#1F2328",
-  fog: "#191C20",
-  line: "#272B31",
-  border: "#373C44",
-  muted: "#99A2AD",
-  disabled: "#5D646E",
-  danger: "#FF6B60",
-  positive: "#7FB894",
-  warning: "#EBA445",
-  water: "#1E3347",
+  ink: "#BFDCCB",
+  green: "#4EC37F",
+  greenDeep: "#88D6A4",
+  navySoft: "#1B333C",
+  greenSoft: "#1C3A2A",
+  amberSoft: "#3A3018",
+  roseSoft: "#40211F",
+  text: "#EDF4F0",
+  paper: "#1A2520",
+  canvas: "#101814",
+  field: "#24322B",
+  fog: "#1E2A24",
+  line: "#2B3A32",
+  border: "#40534A",
+  muted: "#9FB2A8",
+  disabled: "#64766C",
+  danger: "#FF7D73",
+  positive: "#88D6A4",
+  warning: "#F7CE65",
+  water: "#1E3A44",
   map: "#1A1C20",
   scrim: "rgba(0,0,0,0.6)",
   onColor: "#FFFFFF",
-  onInk: "#0B1626",
-  brand: "#14335A",
+  onGreen: "#12241B",
+  onInk: "#14201A",
+  brand: "#1F5A41",
+  sun: "#F7CE65",
+  outline: "#0B120E",
   shadow: "rgba(0,0,0,0.5)",
 };
 
@@ -88,12 +93,12 @@ export const radius = { control: 16, card: 22, sheet: 26, pill: 999 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 } as const;
 
-/** Inter — cùng gốc với font các app gọi xe lớn trong khu vực dùng, đủ dấu tiếng Việt. */
+/** Nunito: nét đầu tròn như bộ biểu tượng, đủ dấu tiếng Việt. */
 export const font = {
-  regular: "Inter_400Regular",
-  medium: "Inter_500Medium",
-  semibold: "Inter_600SemiBold",
-  bold: "Inter_700Bold",
+  regular: "Nunito_500Medium",
+  medium: "Nunito_600SemiBold",
+  semibold: "Nunito_700Bold",
+  bold: "Nunito_800ExtraBold",
 } as const;
 
 const makeType = () => ({
@@ -123,7 +128,7 @@ export { resolveScheme };
 /** Bóng đổ mềm của thẻ nổi trên nền — rộng và nhạt, không viền. */
 export const elevation = () => (current === "dark"
   ? { shadowColor: "#000000", shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 3 }
-  : { shadowColor: "#16382A", shadowOpacity: 0.07, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 2 });
+  : { shadowColor: "#16382A", shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 });
 
 /** Vùng chạm tối thiểu 44pt theo HIG/Material. */
 export const HIT = 44;

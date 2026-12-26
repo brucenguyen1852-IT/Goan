@@ -16,7 +16,7 @@ export default function History() {
           <Row key={t.id} title={t.dropoff_address ?? tr("Chuyến lái hộ")} subtitle={`${formatDate(t.requested_at)}, ${formatTime(t.requested_at)}. ${TRIP_STATUS_LABEL[t.status]}`} icon={<Icon name="truck" size={20} />}
             right={<Text style={type.bodyStrong}>{t.driver_payout ? formatVnd(t.driver_payout) : ""}</Text>} last={i === trips.length - 1} />
         ))}
-        {trips && !trips.length ? <Empty title={tr("Chưa có chuyến nào. Bật nhận chuyến ở tab Ca làm.")} /> : null}
+        {trips && !trips.length ? <Empty illo="steering" title={tr("Chưa có chuyến nào. Bật nhận chuyến ở tab Ca làm.")} /> : null}
       </Section>
     </Screen>
   );

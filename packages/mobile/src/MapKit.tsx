@@ -6,13 +6,14 @@ import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNod
 import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import MapView, { Marker as BaseMarker, Polyline } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle as Dot, Ellipse, Path } from "react-native-svg";
+import Svg, { Ellipse, Path } from "react-native-svg";
 import { Icon, type IconName } from "./Icon";
 import { haversineKm } from "./format";
 import { tr } from "./i18n";
 import { preciseFix } from "./location";
 import { MAP_PROVIDER, MAP_STYLE } from "./mapStyle";
 import { addressAt, type FoundPlace } from "./places";
+import { ART, Face, House, PinBody } from "./Scenery";
 import { fetchRouteInfo, splitRoute, toCoords, type LL, type RouteInfo } from "./route";
 import { color, elevation, font, scheme, type } from "./theme";
 import { Button, tap } from "./ui";
@@ -39,32 +40,19 @@ export const around = (p: LL, half = 0.004): Pt[] => [{ latitude: p.lat - half, 
 
 /* ---------- Ghim ---------- */
 
-const PIN = { width: 44, height: 54 };
+const PIN = { width: 48, height: 58 };
 
 /**
- * Hai ghim khác nhau ngay ở dáng, không chỉ ở màu: điểm đón là ghim tròn navy có người đang vẫy xe,
- * điểm đến là ghim hình ngôi nhà xanh sáng cửa. Người mù màu hay nhìn lướt lúc lái vẫn phân biệt được.
+ * Hai ghim khác nhau ở cả màu lẫn hình bên trong: điểm đón là ghim vàng có mặt khách, điểm đến là ghim
+ * xanh có ngôi nhà. Người mù màu hay nhìn lướt lúc lái vẫn phân biệt được.
  */
 export function PinShape({ kind }: { kind: "pickup" | "dropoff" }) {
   return (
-    <Svg width={PIN.width} height={PIN.height} viewBox="0 0 44 54">
-      <Ellipse cx={22} cy={51} rx={7} ry={2.4} fill="#0A1018" opacity={0.22} />
-      {kind === "pickup" ? (
-        <>
-          <Path d="M22 51 15.6 37.7a18 18 0 1 1 12.8 0z" fill="#13386B" stroke="#FFFFFF" strokeWidth={2.6} strokeLinejoin="round" />
-          <Dot cx={20} cy={13.5} r={4} fill="#FFFFFF" />
-          <Path d="M12.8 32v-4.5c0-4.6 2.8-7.5 7.200-7.5 2.300 0 4.200.8 5.5 2.300V32z" fill="#FFFFFF" />
-          <Path d="M23.5 24.5 29.8 12.5" stroke="#FFFFFF" strokeWidth={3.4} strokeLinecap="round" />
-          <Path d="M32.7 15.5l2.300.9M31.8 9l1.900-1.6" stroke="#FFB81C" strokeWidth={2} strokeLinecap="round" />
-        </>
-      ) : (
-        <>
-          <Path d="M22 3 40.5 17.5V35a3.5 3.5 0 0 1-3.5 3.5h-8.6L22 51l-6.4-12.5H7A3.5 3.5 0 0 1 3.5 35V17.5z" fill="#1C8A44" stroke="#FFFFFF" strokeWidth={2.6} strokeLinejoin="round" />
-          <Path d="M10 19.6 22 10.2l12 9.4" fill="none" stroke="#FFFFFF" strokeWidth={3.2} strokeLinejoin="round" />
-          <Path d="M13.5 21.5 22 15l8.5 6.5V33h-17z" fill="#FFFFFF" />
-          <Path d="M19 23.5h6V33h-6z" fill="#FFB81C" />
-        </>
-      )}
+    <Svg width={PIN.width} height={PIN.height} viewBox="0 0 48 58">
+      <Ellipse cx={24} cy={54.5} rx={7} ry={2.4} fill="#0A1018" opacity={0.22} />
+      <PinBody x={24} y={54} s={0.92} fill={kind === "pickup" ? ART.sun : ART.green}>
+        {kind === "pickup" ? <Face x={32} y={28} s={0.74} /> : <House x={32} y={38.5} s={0.45} />}
+      </PinBody>
     </Svg>
   );
 }
@@ -83,19 +71,22 @@ const CAR = 76;
 
 /**
  * Xe nhìn từ trên xuống, đầu xe hướng lên (0 độ = hướng bắc). Chùm đèn pha cho biết xe đang quay về
- * đâu ngay cả khi bản đồ thu nhỏ; sọc xanh trên nóc là dấu nhận xe GoAn.
+ * đâu ngay cả khi bản đồ thu nhỏ; cùng màu thân, kính, đèn với xe trong bộ biểu tượng.
  */
 function CarShape() {
+  const body = "M38 14C45.5 14 49.500 17 50.300 22C51 26.500 51.300 33 51.300 39S51 51 50.300 55C49.500 60 45.500 62.500 38 62.500S26.500 60 25.700 55C25 51 24.700 45 24.700 39S25 26.500 25.700 22C26.500 17 30.500 14 38 14Z";
+  const o = { stroke: ART.line, strokeWidth: 2.2, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
   return (
     <Svg width={CAR} height={CAR} viewBox="0 0 76 76">
-      <Path d="M31 22 19 2h38L45 22z" fill="#FFB81C" opacity={0.3} /><Path d="M32.5 22 26 8h24l-6.5 14z" fill="#FFB81C" opacity={0.38} />
-      <Ellipse cx={38} cy={40} rx={13.5} ry={22} fill="#0A1018" opacity={0.18} />
-      <Path d="M23.5 31h4v5h-4a1.5 1.5 0 0 1-1.5-1.5v-2a1.5 1.5 0 0 1 1.5-1.5zM52.5 31h-4v5h4a1.5 1.5 0 0 0 1.5-1.5v-2a1.5 1.5 0 0 0-1.5-1.5z" fill="#13386B" stroke="#FFFFFF" strokeWidth={1.2} />
-      <Path d="M38 17c6.5 0 10 2.3 10.8 7 .5 3.6.7 8.6.7 14s-.2 10.8-.7 14.4C48 57 44.5 59 38 59s-10-2-10.8-6.6c-.5-3.6-.7-9-.7-14.4s.2-10.4.7-14C28 19.3 31.5 17 38 17z" fill="#13386B" stroke="#FFFFFF" strokeWidth={2.2} />
-      <Path d="M29.8 32.5c2.2-2.5 4.9-3.5 8.2-3.5s6 1 8.2 3.5L44.5 38c-1.9-.8-4-1.2-6.5-1.2s-4.6.4-6.5 1.2z" fill="#D9E8F8" />
-      <Path d="M32 48.8c1.7.6 3.7.9 6 .9s4.3-.3 6-.9l1.4 4.2c-1.9 1.3-4.3 1.9-7.4 1.9s-5.5-.6-7.4-1.9z" fill="#A9C3E2" />
-      <Path d="M35.4 37.8h5.2v10.5h-5.2z" fill="#3DB168" />
-      <Path d="M29.5 22.2l4-2.2M46.5 22.2l-4-2.2" stroke="#FFD675" strokeWidth={2.6} /><Path d="M30 56.2l3 1M46 56.2l-3 1" stroke="#FF6B57" strokeWidth={2} />
+      <Path d="M30 20 17 0h42L46 20z" fill={ART.sun} opacity={0.45} />
+      <Path d={body} fill="#FFFFFF" stroke="#FFFFFF" strokeWidth={6} />
+      <Path d="M25 29h-3.500a2 2 0 0 0-2 2v2.500a1.500 1.500 0 0 0 1.500 1.500h4zM51 29h3.500a2 2 0 0 1 2 2v2.500a1.500 1.500 0 0 1-1.500 1.500h-4z" fill={ART.green} {...o} />
+      <Path d={body} fill={ART.green} {...o} />
+      <Path d="M29.500 32c2.500-2.600 5.200-3.600 8.500-3.600s6 1 8.500 3.600l-1.800 6.500c-2-.8-4.200-1.200-6.700-1.200s-4.700.4-6.700 1.200z" fill={ART.glass} {...o} />
+      <Path d="M31.300 38.500c2-.8 4.200-1.200 6.700-1.200s4.700.4 6.700 1.200v11c-2 .7-4.200 1-6.700 1s-4.700-.3-6.700-1z" fill={ART.leaf} {...o} />
+      <Path d="M31.300 49.500c2 .7 4.200 1 6.700 1s4.700-.3 6.700-1l1.300 4.700c-2.200 1.300-4.800 1.900-8 1.900s-5.800-.6-8-1.900z" fill={ART.glass} {...o} />
+      <Path d="M29.500 20.800l3.600-2M46.500 20.800l-3.600-2" stroke={ART.glow} strokeWidth={3.2} strokeLinecap="round" />
+      <Path d="M29.800 58.600l3 .9M46.200 58.600l-3 .9" stroke={ART.coral} strokeWidth={2.6} strokeLinecap="round" />
     </Svg>
   );
 }
@@ -147,19 +138,12 @@ export function CarMarker({ at, title }: { at: LL; title?: string }) {
   );
 }
 
-/** Tài xế đang rảnh: vô lăng, không phải chấm tròn vô danh. Xanh khi đang nhận chuyến, xám khi nghỉ. */
+/** Tài xế đang rảnh: vô lăng của bộ biểu tượng. Xanh khi đang nhận chuyến, xám khi nghỉ. */
 export function MeMarker({ at, active }: { at: LL; active: boolean }) {
-  const fill = active ? "#1C8A44" : "#5E6875";
   return (
     <GoMarker coordinate={pt(at)} title={tr("Bạn")} zIndex={3}>
-      <View style={{ width: 60, height: 60 }}>
-        <Svg width={60} height={60} viewBox="0 0 60 60">
-          <Dot cx={30} cy={30} r={29} fill={fill} opacity={0.16} />
-          <Dot cx={30} cy={30} r={19.5} fill={fill} stroke="#FFFFFF" strokeWidth={3} />
-          <Dot cx={30} cy={30} r={10.5} fill="none" stroke="#FFFFFF" strokeWidth={3.2} />
-          <Path d="M19.8 28.8c6.6-2 13.8-2 20.4 0M30 32v8.5" fill="none" stroke="#FFFFFF" strokeWidth={3} />
-          <Dot cx={30} cy={30.5} r={3.2} fill="#FFFFFF" />
-        </Svg>
+      <View style={{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: active ? "rgba(78,195,127,0.28)" : "rgba(110,133,142,0.24)" }}>
+        <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" }}><Icon name="steering" size={34} solid={active} /></View>
       </View>
     </GoMarker>
   );
@@ -170,7 +154,7 @@ export function ZoneMarker({ at, name, note }: { at: Pt; name: string; note: str
   return (
     <GoMarker coordinate={at} title={name}>
       <View style={{ maxWidth: 190, flexDirection: "row", alignItems: "center", gap: 7, backgroundColor: color.paper, borderRadius: 10, paddingLeft: 6, paddingRight: 10, paddingVertical: 5, borderWidth: 1, borderColor: color.border }}>
-        <View style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: "#1C8A44", alignItems: "center", justifyContent: "center" }}><Icon name="demand" size={16} color="#FFFFFF" /></View>
+        <Icon name="demand" size={23} />
         <View style={{ flexShrink: 1 }}>
           <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 12.5, color: color.text }}>{name}</Text>
           <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: font.medium, fontSize: 11.5, color: color.greenDeep }}>{note}</Text>
@@ -182,16 +166,17 @@ export function ZoneMarker({ at, name, note }: { at: Pt; name: string; note: str
 
 /* ---------- Đường đi ---------- */
 
-/** Đường có viền, tuyến chính có vạch kẻ trắng như con đường trong logo. */
+/** Đường viền xanh rêu như nét của bộ biểu tượng, tuyến chính có vạch kẻ trắng như con đường trong logo. */
 export function RouteLine({ points, tone = "main" }: { points: Pt[]; tone?: "main" | "approach" | "done" | "next" }) {
   if (points.length < 2) return null;
   const dark = scheme() === "dark";
-  const fill = tone === "main" ? (dark ? "#3E9C63" : "#1C8A44") : tone === "approach" ? (dark ? "#7E9CC8" : "#13386B") : tone === "done" ? (dark ? "#4A525C" : "#B4BDC4") : dark ? "#2F5A41" : "#9CCBAC";
+  const loud = tone === "main" || tone === "approach";
+  const fill = tone === "main" ? ART.green : tone === "approach" ? ART.sun : tone === "done" ? (dark ? "#4A525C" : "#B4BDC4") : dark ? "#2F5A41" : ART.leaf;
   return (
     <>
-      <Polyline coordinates={points} strokeColor={dark ? "#0C0E11" : "#FFFFFF"} strokeWidth={tone === "main" ? 10 : 9} />
+      <Polyline coordinates={points} strokeColor={loud ? (dark ? "#0B120E" : ART.line) : dark ? "#0C0E11" : "#FFFFFF"} strokeWidth={tone === "main" ? 11 : 9} />
       <Polyline coordinates={points} strokeColor={fill} strokeWidth={tone === "done" ? 4.5 : tone === "main" ? 7 : 5.5} />
-      {tone === "main" ? <Lane coordinates={points} strokeColor="rgba(255,255,255,0.9)" strokeWidth={1.6} dash={[7, 8]} /> : null}
+      {tone === "main" ? <Lane coordinates={points} strokeColor="rgba(255,255,255,0.95)" strokeWidth={1.8} dash={[7, 8]} /> : null}
     </>
   );
 }

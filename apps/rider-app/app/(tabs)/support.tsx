@@ -25,7 +25,7 @@ export default function Support() {
           <Row key={t.id} title={t.subject} subtitle={`${t.code}, ${formatDate(t.created_at)}. ${chats.find((c) => c.id === t.conversation_id)?.unread_count ? tr("Có tin mới") : STATUS[t.status] ?? t.status}`} icon={<Icon name="file-text" size={20} />}
             onPress={t.conversation_id ? () => router.push(`/chat/${t.conversation_id}`) : undefined} last={i === tickets.length - 1} />
         ))}
-        {tickets && !tickets.length ? <Empty title={tr("Bạn chưa gửi yêu cầu hỗ trợ nào.")} /> : null}
+        {tickets && !tickets.length ? <Empty illo="chat" title={tr("Bạn chưa gửi yêu cầu hỗ trợ nào.")} /> : null}
       </Section>
     </Screen>
   );

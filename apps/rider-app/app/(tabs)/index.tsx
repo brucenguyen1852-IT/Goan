@@ -68,7 +68,7 @@ function TodayVoucher({ p, onUse }: { p: Promotion; onUse: () => void }) {
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <Text style={{ fontFamily: font.semibold, fontSize: 12.5, letterSpacing: 0.6, color: color.text }}>{p.code}</Text>
           {p.usable
-            ? <View style={{ height: 28, paddingHorizontal: 12, borderRadius: 14, backgroundColor: color.green, justifyContent: "center" }}><Text style={{ fontFamily: font.bold, fontSize: 13, color: color.onColor }}>{tr("Dùng")}</Text></View>
+            ? <View style={{ height: 28, paddingHorizontal: 12, borderRadius: 14, backgroundColor: color.green, justifyContent: "center" }}><Text style={{ fontFamily: font.bold, fontSize: 13, color: color.onGreen }}>{tr("Dùng")}</Text></View>
             : <Text numberOfLines={1} style={{ flexShrink: 1, marginLeft: 8, fontFamily: font.medium, fontSize: 11.5, color: color.muted }}>{p.reason}</Text>}
         </View>
       </View>
@@ -253,8 +253,8 @@ export default function Home() {
             <Text style={{ fontFamily: font.bold, fontSize: 18, lineHeight: 23, letterSpacing: -0.3, color: "#FFFFFF" }}>{tr("Tiệc tối nay? Hẹn tài xế từ bây giờ")}</Text>
             <Text style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: "rgba(255,255,255,0.78)" }}>{tr("Tài xế tới đúng giờ bạn chọn. Huỷ miễn phí trước 30 phút.")}</Text>
             <View style={{ alignSelf: "flex-start", marginTop: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: "#FFFFFF", flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Icon name="calendar" size={15} color="#13386B" />
-              <Text style={{ fontFamily: font.semibold, fontSize: 13.5, color: "#13386B" }}>{tr("Hẹn ngay")}</Text>
+              <Icon name="calendar" size={15} color="#273F36" />
+              <Text style={{ fontFamily: font.semibold, fontSize: 13.5, color: "#273F36" }}>{tr("Hẹn ngay")}</Text>
             </View>
           </BrandBanner>
         )}

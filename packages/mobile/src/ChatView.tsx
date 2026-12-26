@@ -304,7 +304,7 @@ export function ChatView({ api, id: given, role, onBack }: { api: Api; id: strin
           </View>
           {contact?.phone || inApp ? (
             <Pressable accessibilityRole="button" accessibilityLabel={tr("Gọi {0}", title)} onPress={() => { tap(); call(); }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: color.green, alignItems: "center", justifyContent: "center" }}>
-              <Icon name="phone" size={20} color="#FFFFFF" mono />
+              <Icon name="phone" size={20} color={color.onGreen} mono />
             </Pressable>
           ) : null}
         </View>
@@ -352,7 +352,7 @@ export function ChatView({ api, id: given, role, onBack }: { api: Api; id: strin
                 style={{ flex: 1, minHeight: 46, maxHeight: 120, borderRadius: 23, backgroundColor: color.field, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, fontFamily: font.regular, fontSize: 16, color: color.text }} />
               <Pressable accessibilityRole="button" accessibilityLabel={tr("Gửi")} accessibilityState={{ disabled: !text.trim() }} disabled={!text.trim()} onPress={() => send()}
                 style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: text.trim() ? color.green : color.field, alignItems: "center", justifyContent: "center" }}>
-                <Icon name="send" size={21} color={text.trim() ? "#FFFFFF" : color.disabled} mono />
+                <Icon name="send" size={21} color={text.trim() ? color.onGreen : color.disabled} mono />
               </Pressable>
             </View>
           </View>
