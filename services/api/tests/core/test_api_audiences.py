@@ -10,16 +10,25 @@ import pytest
 from app.api import AUDIENCE_NAMES, AUDIENCES, unassigned_routes
 from app.domains.auth.router import router as auth_router
 from app.domains.chat.router import router as chat_router
+from app.domains.contracts.router import router as contracts_router
 from app.domains.escrow.router import router as escrow_router
+from app.domains.fraud.driver_router import router as violations_router
 from app.domains.fraud.router import router as fraud_router
+from app.domains.incentives.router import router as incentives_router
 from app.domains.matching.router import router as matching_router
 from app.domains.notifications.router import router as notifications_router
+from app.domains.onboarding.router import router as onboarding_router
 from app.domains.partners.router import router as partners_router
+from app.domains.payments.bank import router as bank_router
 from app.domains.payments.router import router as payments_router
+from app.domains.places.router import router as places_router
 from app.domains.pricing.router import router as pricing_router
+from app.domains.promotions.router import router as promotions_router
+from app.domains.promotions.router import vouchers_router
 from app.domains.safety.router import router as safety_router
 from app.domains.support.router import router as support_router
 from app.domains.trips.router import router as trips_router
+from app.domains.users.home_mode import router as home_mode_router
 from app.domains.users.router import router as users_router
 
 DOMAIN_ROUTERS = [
@@ -36,6 +45,15 @@ DOMAIN_ROUTERS = [
     support_router,
     notifications_router,
     safety_router,
+    contracts_router,
+    incentives_router,
+    violations_router,
+    promotions_router,
+    vouchers_router,
+    places_router,
+    home_mode_router,
+    bank_router,
+    onboarding_router,
 ]
 
 

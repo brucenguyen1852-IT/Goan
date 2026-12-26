@@ -5,17 +5,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ---
 
 GoAn — nền tảng lái hộ (marketplace 2 phía: khách có xe, tài xế lái hộ về nhà). Monorepo
-pnpm + turbo: **một** backend duy nhất phục vụ 5 sản phẩm frontend (mới có app khách).
+pnpm + turbo: **một** backend duy nhất phục vụ mọi frontend. Partner Portal và website chưa có.
 
 | Thư mục | Vai trò |
 |---|---|
 | `services/api` | Backend FastAPI — **nguồn sự thật** của toàn hệ thống |
 | `apps/customer-web` | Web MVP cho khách (React + Vite + Zustand + axios) |
+| `apps/rider-app` · `apps/driver-app` | App khách và app tài xế (Expo + expo-router) |
 | `apps/ops-console` | Console vận hành nội bộ (React + Vite, đăng nhập 2FA, RBAC) |
 | `packages/api-client` | Client TS sinh từ OpenAPI — contract giữa backend và mọi frontend |
+| `packages/mobile` | Phần chung của hai app Expo: gọi API, phiên, i18n, sáng/tối, bản đồ, UI |
 | `packages/realtime-client` | Client WebSocket dùng chung (nối lại lùi dần, xếp hàng khi đứt, chờ ack) |
 | `packages/ui` | Thành phần web dùng chung + Storybook |
-| `docs/` | PRD: kiến trúc, luồng thanh toán, phân định hệ thống + `docs/QA/` |
+| `deploy/` | Docker Compose production, Caddy, sao lưu/khôi phục (đọc `deploy/README.md`) |
+| `docs/` | PRD: kiến trúc, luồng thanh toán, phân định hệ thống + `docs/QA/`. Hiện trạng và quyết định đã chốt mới nhất: `docs/GoAn_Hien_Trang_2026-12-14.md` |
 
 ## Lệnh
 
@@ -33,12 +36,21 @@ Backend chạy trong `services/api` với venv đã kích hoạt (`source .venv/
 | Sinh lại contract API | `make -C services/api openapi` rồi `pnpm --filter @goan/api-client generate` (gộp: `pnpm api:client`) |
 | Smoke E2E (server thật) | `make -C services/api smoke` — 33 bước, một luồng nghiệp vụ |
 | Rà soát ngang API | `make -C services/api audit` — mọi endpoint, mọi vai trò, cả trường hợp phải bị từ chối |
-| Frontend | `pnpm dev` · `pnpm build` · `pnpm typecheck` (turbo, từ thư mục gốc) |
+| Frontend | `pnpm build` · `pnpm typecheck` · `pnpm test` (turbo, từ thư mục gốc). `src/generated/` không commit nên clone mới phải chạy `pnpm --filter @goan/api-client generate` trước |
+| Một app | `pnpm --filter @goan/ops-console dev` (tương tự `customer-web`, `rider-app`, `driver-app`) |
+| Một file test frontend | `pnpm --filter @goan/ops-console exec vitest run src/test/console.test.tsx` (vitest chỉ có ở `ops-console` và `realtime-client`) |
+| Secret (SOPS + age) | `make -C services/api secrets-edit ENV=staging` · `secrets-decrypt` ghi ra `.env` |
 
 Dev nhanh không cần Postgres: đặt `DATABASE_URL=sqlite+aiosqlite:///./goan_dev.db` trong `.env`,
 `redis-server --daemonize yes`, rồi `python -m scripts.init_db && python -m scripts.seed`.
+Tài khoản khách + tài xế đã kích hoạt để thử trọn vòng: `python -m scripts.seed_test_accounts`;
+tài khoản Console: `python -m scripts.seed_iam email@goan.vn "Tên"` (in mật khẩu và URI TOTP đúng
+một lần). `init_db` không thêm cột vào bảng đã có, và `scripts/upgrade_dev_db.py` chỉ biết vài cột
+liệt kê tay trong `NEW_COLUMNS`: SQLite dev cũ báo thiếu cột thì thêm vào đó hoặc dựng lại DB.
 `smoke`/`audit` cần server đang chạy ở cửa sổ khác; `audit` cần thêm
-`python -m scripts.create_admin 0900000000 "Quản trị viên"` lần đầu. `pytest` **không** cần
+`python -m scripts.create_admin 0900000000 "Quản trị viên"` lần đầu.
+`pnpm typecheck` bỏ qua `customer-web` (không có script này, lỗi kiểu chỉ lộ khi `build`), và
+`pnpm lint` hiện không phải cổng chất lượng: CI không chạy, repo chưa có cấu hình ESLint. `pytest` **không** cần
 Postgres/Redis (SQLite in-memory + `tests/fakes.FakeRedis`).
 
 ## Kiến trúc
@@ -47,23 +59,46 @@ Postgres/Redis (SQLite in-memory + `tests/fakes.FakeRedis`).
 (nghiệp vụ) → `models.py` (ORM) + `schemas.py` (Pydantic). Router không chứa logic; service
 không biết HTTP. Domain hiện có: `auth`, `users`, `pricing`, `trips`, `matching`, `fraud`,
 `escrow`, `payments`, `partners`, `notifications`, `audit`, `iam`, `approvals`, `ops`,
-`chat`, `support`.
+`chat`, `support`, `safety` (biên bản xe, SOS, link theo dõi), `onboarding`, `contracts`,
+`promotions`, `incentives`, `places`.
+
+**Bề mặt API chia theo đối tượng**: `/api/v1/{rider,driver,ops,partner,public}/...`, dựng tự động
+từ bảng `AUDIENCES` (tên hàm handler → nhóm) trong `app/api/__init__.py`; đường dẫn không tiền tố
+vẫn chạy nhưng đã `deprecated`. Endpoint mới của khách/tài xế phải khai trong `AUDIENCES`; router
+mới phải thêm vào **ba** chỗ: danh sách `api` và danh sách `build_audience_routers` trong
+`app/main.py`, cùng `DOMAIN_ROUTERS` ở `tests/core/test_api_audiences.py`. Quên chỗ thứ ba thì test
+"mọi endpoint đều thuộc một nhóm" không soi tới router đó. Router
+Console (`/ops/...`) chỉ cần danh sách `api`.
 
 **Thứ tự middleware trong `app/main.py` là ràng buộc, không phải sở thích.** Starlette chạy
 ngược thứ tự `add_middleware`, nên chuỗi thực thi là
-`RequestId → RateLimit → Idempotency → Audit → router`. Đổi thứ tự add sẽ làm audit log mất
+`Metrics → RequestId → RateLimit → Idempotency → Audit → router`. Đổi thứ tự add sẽ làm audit log mất
 status code cuối hoặc rate-limit log mất `request_id`.
 
 **Khử trùng request là hạ tầng, không phải việc của endpoint.** `core/idempotency.py` chặn ở
 middleware theo danh sách `PROTECTED_SUFFIXES` / `PROTECTED_EXACT`. Thêm endpoint tạo tiền
 hoặc bản ghi không hoàn tác được thì **phải** thêm vào danh sách đó, không tự viết lại cơ chế.
+Khai bằng đường dẫn gốc (`/api/v1/trips`): `canonical_path()` đã quy bản có tiền tố nhóm
+(`/api/v1/rider/trips`) về đó trước khi so.
 
 **Mọi con số nghiệp vụ nằm ở `app/config.py`** (take-rate, tỷ lệ ký quỹ, ngưỡng gian lận,
-phụ thu) và `app/domains/pricing/constants.py` (biểu giá). Không hardcode rải rác.
+phụ thu) và `app/domains/pricing/constants.py` (biểu giá mặc định). Không hardcode rải rác. Bảng giá
+hai phần do Console xuất bản nằm ở DB (`pricing/tables.py`); sửa giá cần quyền `pricing:rule:write`
+**và** có tên trong `pricing_editors`.
 
 **Tiền luôn là `Decimal`, đi qua `core/money.vnd()`** (ROUND_HALF_UP về đồng nguyên). Không
 dùng `float` ở bất kỳ đâu chạm tiền — có test riêng chặn việc này. Ra JSON, `Decimal` thành
 **chuỗi**; frontend hiển thị bằng `formatVnd()`, không ép về `number`.
+
+**Tiền đang chạy theo `PAYMENT_MODE=cash_to_driver`**: khách trả thẳng tài xế, ví tài xế ghi
+`cash_collected` (trừ) và `trip_payout` (cộng), số âm là hoa hồng còn nợ GoAn; nợ quá
+`DRIVER_CASH_DEBT_LIMIT` thì không bật nhận chuyến được. Nộp nợ qua VietQR, webhook ngân hàng tự
+khớp (`payments/bank.py`). Nhánh `in_app` chờ cổng thanh toán thật. Đụng tới chốt cước, huỷ chuyến
+hay ví thì phải xét cả hai nhánh.
+
+**Tín hiệu gian lận không tự phạt.** Toạ độ và thời gian do app gửi là dữ liệu không đáng tin, phải
+đối chiếu với dấu vết máy chủ; nghi ngờ thì vào `FraudReviewQueue` chờ người xác nhận, trong lúc đó
+giữ thưởng/rút tiền (`fraud/guards.py`).
 
 **Vòng đời chuyến là bảng transition** (`domains/trips/state_machine.py`), không phải if-else.
 Ràng buộc chống đơn ma: `in_progress` chỉ đến được từ `qr_verified`. Thêm trạng thái thì sửa
@@ -84,7 +119,10 @@ handler chuyển thành `{"error": {"code", "message", "details"}}` với thông
 **Real-time**: `app/websocket/` — một endpoint `/ws?token=`, `connection_manager` fan-out qua
 Redis pub/sub (nhiều instance). Vị trí tài xế nằm ở Redis GEO nên matching chạy được cả khi
 DB là SQLite (dev). Job nền ở `app/workers/tasks.py` (Celery beat: nhả ví, hết hạn matching,
-đối soát ngày, quét tín hiệu ngoài app, chi hoàn ký quỹ).
+đối soát ngày, quét tín hiệu ngoài app, chi hoàn ký quỹ, phát chuyến hẹn giờ, leo thang ticket).
+Tìm tài xế theo đợt không nằm ở Celery mà ở vòng quét vài giây trong tiến trình API
+(`matching/sweeper.py`, khoá Redis để nhiều bản không quét trùng); Celery chỉ là lưới đỡ.
+Beat chỉ được chạy **một** bản, tách khỏi worker: hai bản là tiền hoàn ký quỹ bị chi hai lần.
 
 **Chat và hỗ trợ có bốn ràng buộc không được đụng vào.** (1) Khử trùng theo
 `(conversation_id, client_msg_id)` — ràng buộc UNIQUE ở DB, kèm nhánh bắt `IntegrityError`;
@@ -97,7 +135,8 @@ luôn dấu vết. SLA đo **phản hồi đầu tiên** và ghi đúng một l�
 nó thành "phản hồi cuối" — một con số luôn đẹp và vô nghĩa.
 
 **Ảnh và push đụng tới dữ liệu cá nhân sau khi cuộc trò chuyện kết thúc.** Ảnh không có URL cố
-định: mỗi lần xem sinh một URL ký hạn 15 phút (`integrations/storage.py`), khoá lưu trữ do
+định: mỗi lần xem sinh một URL ký hạn 15 phút (ảnh chat: `integrations/storage.py`; biên bản xe và giấy tờ tài xế nằm
+trên đĩa ở `var/private/`, xem `safety/service.py` và `onboarding/service.py`), khoá lưu trữ do
 server sinh chứ không nhận từ client. Nội dung tin **không** đi vào payload push — thông báo
 hiện trên màn hình khoá. Hạn lưu trữ 12 tháng (chat chuyến) / 24 tháng (chat hỗ trợ), quá hạn
 thì **ẩn danh hoá chứ không xoá dòng**: xoá là mất luôn khả năng trả lời "hai người này có từng
@@ -127,9 +166,26 @@ thì đừng thêm đường dẫn viết tay.
 hồi cả phiên. Client chỉ được có đúng một lần refresh chạy tại một thời điểm — xem biến
 `refreshing` trong `apps/customer-web/src/api/client.ts`, đừng bỏ.
 
-**Phần mock chưa thay**: cổng thanh toán (`domains/payments/gateway.py`), eKYC
-(`integrations/ekyc.py`), Maps (`integrations/maps.py`, Haversine × 1.3), hoá đơn VAT, SMS OTP
-(in ra log khi `DEBUG=true`, response trả `debug_otp`).
+**Hai app Expo dùng chung `packages/mobile`, và nó có vài luật riêng:**
+
+- Gọi API qua `createApi(audience)` với đường dẫn không tiền tố; hàm này tự gắn `/rider` hoặc
+  `/driver` và lo refresh token. Kiểu dữ liệu ở `src/types.ts` **chép tay** theo `openapi.json`,
+  nên backend đổi schema thì phải sửa file này, `api:client` không làm giúp.
+- Chữ trên giao diện bọc `tr("câu tiếng Việt")`, câu gốc là khoá; bản dịch thêm vào `i18n.en.ts`,
+  thiếu thì app hiện tiếng Việt chứ không báo lỗi. Hằng số cấp module chứa chữ hoặc màu phải bọc
+  `lz(() => …)`, không thì không đổi theo ngôn ngữ và sáng/tối.
+- Store dùng `create` của `@goan/mobile`, không dùng `zustand` (bản ESM làm app trắng trang trên web).
+- Bản đồ cứ import `react-native-maps`; `metro.config.js` của từng app tráo sang `maps.native.tsx`
+  (MapLibre) hoặc `maps.web.tsx`. Hai file metro giống hệt nhau, sửa thì sửa cả hai.
+- Chạy web: Metro chuyển tiếp `/api/` sang cổng 8000 vì backend chưa bật CORS. Máy thật cần
+  `EXPO_PUBLIC_API_URL`; GPS nền của app tài xế cần development build, không chạy trong Expo Go.
+
+**Tích hợp ngoài chọn bằng biến môi trường, mặc định ở `config.py` là bản giả lập**: `MAPS_PROVIDER`
+(`haversine` | `osrm`), `SMS_PROVIDER` (`log` | `esms`), `PUSH_PROVIDER` (`mock` | `expo`). Vẫn chỉ có
+mock: cổng thanh toán (`domains/payments/gateway.py`), eKYC (`integrations/ekyc.py`) — vì thế bước
+duyệt tay và mã kích hoạt cấp tại văn phòng là lớp kiểm tra tài xế thật duy nhất — và hoá đơn VAT.
+`DEBUG=true` thì response trả `debug_otp`; `ENV` ngoài dev mà còn `DEBUG` hoặc khoá mặc định thì app
+từ chối khởi động (`assert_production_safe`).
 
 ## Kiểm thử
 
@@ -137,6 +193,14 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
 service, và fixture `api_client` chạy qua **đúng chuỗi middleware thật** để bắt lỗi tầng
 middleware mà test gọi thẳng hàm không thấy. Factory sẵn: `create_rider`, `create_driver`,
 `create_trip`.
+
+Fixture autouse trong `conftest.py` **tắt** nhiều ràng buộc đang bật ở production:
+`PAYMENT_MODE="in_app"`, `DRIVER_APPROVAL_REQUIRED`, `DRIVER_ACTIVATION_REQUIRED`,
+`DRIVER_CONTRACT_REQUIRED`, `HANDOVER_REQUIRED`, `TRIP_COMPLETE_REQUIRE_POSITION`. Test cho hành vi
+thật phải tự bật lại bằng `monkeypatch`, nếu không test xanh mà chưa chạm tới luồng đang chạy.
+
+SQLite bỏ qua `FOR UPDATE`, nên gỡ nhầm khoá dòng thì chỉ `tests/postgres/` mới đỏ. Nhóm này tự bỏ
+qua nếu không đặt `TEST_POSTGRES_URL` (Postgres đã chạy migration); CI luôn chạy.
 
 `--strict-markers` đang bật. Marker: `unit`, `integration`, `api`, `security`, `money`, `prd`.
 Nhóm `money` **không bao giờ được đỏ** — đỏ là chặn merge ngay.
@@ -154,6 +218,8 @@ Quy ước viết test (đầy đủ ở `docs/QA/TEST_STRATEGY.md`):
 - **Làm thẳng trên `main`.** Chủ dự án yêu cầu commit xong là push luôn, không mở nhánh phụ và
   không chờ merge request (03/09/2026). Ngoại lệ: khi phiên làm việc được chỉ định một nhánh cụ
   thể thì theo nhánh đó.
+- **Push lên `main` là triển khai production**: CI xanh thì `deploy.yml` tự cập nhật máy chủ, và
+  `api` tự chạy `alembic upgrade head` khi khởi động. App Expo không đi theo: chạy tay workflow Mobile.
 - Trước mỗi commit: `make -C services/api check` phải xanh.
 - Đổi schema DB → có migration trong `services/api/alembic/versions/`, và `downgrade` chạy được.
 - Đổi API → chạy lại `openapi` và commit `openapi.json`.
