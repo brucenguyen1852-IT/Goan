@@ -37,20 +37,20 @@ export default function Account() {
       />
 
       <Section title={tr("Xe và địa chỉ")}>
-        <MenuRow illo="car" title={tr("Xe của tôi")} subtitle={vehicle ? `${vehicle.model} · ${vehicle.plate}` : tr("Thêm xe để tài xế nhận đúng xe")} onPress={() => router.push("/vehicle")} />
-        <MenuRow illo="home" title={tr("Địa chỉ quen")} subtitle={places || tr("Lưu nhà, công ty để đặt một chạm")} onPress={() => router.push({ pathname: "/search", params: { k: home ? "work" : "home" } })} />
-        <MenuRow illo="phone" title={tr("Liên hệ khẩn cấp")} subtitle={emergency ? `${emergency.name} · ${emergency.phone}` : tr("Người được báo khi bạn bấm SOS")} onPress={() => router.push("/vehicle")} last />
+        <MenuRow icon="car" title={tr("Xe của tôi")} subtitle={vehicle ? `${vehicle.model} · ${vehicle.plate}` : tr("Thêm xe để tài xế nhận đúng xe")} onPress={() => router.push("/vehicle")} />
+        <MenuRow icon="home" title={tr("Địa chỉ quen")} subtitle={places || tr("Lưu nhà, công ty để đặt một chạm")} onPress={() => router.push({ pathname: "/search", params: { k: home ? "work" : "home" } })} />
+        <MenuRow icon="phone" title={tr("Liên hệ khẩn cấp")} subtitle={emergency ? `${emergency.name} · ${emergency.phone}` : tr("Người được báo khi bạn bấm SOS")} onPress={() => router.push("/vehicle")} last />
       </Section>
 
       <Section title={tr("Thanh toán và ưu đãi")}>
-        <MenuRow illo="card" title={tr("Thanh toán")} subtitle={tr("Tiền mặt hoặc chuyển khoản")} onPress={() => Alert.alert(tr("Thanh toán"), tr("Trả tài xế bằng tiền mặt hoặc chuyển khoản khi tới nơi. Chỉ trả đúng số tiền hiện trên app."))} />
-        <MenuRow illo="ticket" title={tr("Mã khuyến mãi")} onPress={() => router.push("/promotions")} />
-        <MenuRow illo="gift" title={tr("Giới thiệu bạn bè")} onPress={() => router.push("/referral")} last />
+        <MenuRow icon="credit-card" title={tr("Thanh toán")} subtitle={tr("Tiền mặt hoặc chuyển khoản")} onPress={() => Alert.alert(tr("Thanh toán"), tr("Trả tài xế bằng tiền mặt hoặc chuyển khoản khi tới nơi. Chỉ trả đúng số tiền hiện trên app."))} />
+        <MenuRow icon="ticket" title={tr("Mã khuyến mãi")} onPress={() => router.push("/promotions")} />
+        <MenuRow icon="gift" title={tr("Giới thiệu bạn bè")} onPress={() => router.push("/referral")} last />
       </Section>
 
       <Section title={tr("Hỗ trợ")}>
-        <MenuRow illo="chat" title={tr("Nhắn CSKH")} subtitle={tr("Mở 24/7, phản hồi trong khoảng 5 phút")} onPress={() => router.push({ pathname: "/ticket-new", params: { chat: "1" } })} />
-        <MenuRow illo="headset" title={tr("Trung tâm hỗ trợ")} subtitle={tr("Khiếu nại và yêu cầu đã gửi")} onPress={() => router.push("/(tabs)/support")} last />
+        <MenuRow icon="message-circle" title={tr("Nhắn CSKH")} subtitle={tr("Mở 24/7, phản hồi trong khoảng 5 phút")} onPress={() => router.push({ pathname: "/ticket-new", params: { chat: "1" } })} />
+        <MenuRow icon="headset" title={tr("Trung tâm hỗ trợ")} subtitle={tr("Khiếu nại và yêu cầu đã gửi")} onPress={() => router.push("/(tabs)/support")} last />
       </Section>
 
       <Section title={tr("Cài đặt")}>
@@ -58,7 +58,7 @@ export default function Account() {
       </Section>
 
       <Section>
-        <MenuRow illo="logout" title={tr("Đăng xuất")} danger onPress={logout} last />
+        <MenuRow icon="log-out" title={tr("Đăng xuất")} danger onPress={logout} last />
       </Section>
       <Text style={[type.caption, { textAlign: "center" }]}>{tr("GoAn — Lái hộ an toàn, về nhà an tâm. Phiên bản 0.1.0")}</Text>
     </Screen>

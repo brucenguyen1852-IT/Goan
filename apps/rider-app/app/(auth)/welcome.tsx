@@ -1,11 +1,12 @@
 import { Link } from "expo-router";
 import { Image, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { LOGO, color, font, tr, scheme } from "@goan/mobile";
+import { LangButton, LOGO, color, font, tr, scheme } from "@goan/mobile";
 
 export default function Welcome() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.paper, padding: 24, justifyContent: "space-between" }}>
+      <LangButton />
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 28 }}>
         <View style={scheme() === "dark" ? { backgroundColor: "#FFFFFF", borderRadius: 28, padding: 14 } : null}><Image source={LOGO.full} accessibilityLabel={tr("GoAn — Lái hộ an toàn, về nhà an tâm")} resizeMode="contain" style={{ width: 260, height: 274 }} /></View>
       </View>

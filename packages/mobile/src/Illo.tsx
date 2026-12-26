@@ -1,15 +1,14 @@
-/**
- * Minh hoạ có khối của GoAn. Hình vẽ nằm ở `illoArt.ts` (SVG thuần, xem trước được trong trình
- * duyệt); ở đây chỉ gắn id riêng cho từng hình rồi vẽ bằng react-native-svg.
- */
-import { useId, useMemo } from "react";
+/** Minh hoạ GoAn. Hình vẽ nằm ở `illoArt.ts`; ở đây chọn bảng màu theo sáng/tối rồi vẽ. */
+import { useMemo } from "react";
 import { SvgXml } from "react-native-svg";
-import { illoXml, type IlloName } from "./illoArt";
+import { illoPalette, illoXml, type IlloName } from "./illoArt";
+import { color, scheme } from "./theme";
 
 export type { IlloName };
 
-export function Illo({ name, size = 48 }: { name: IlloName; size?: number }) {
-  const id = "i" + useId().replace(/[^a-zA-Z0-9]/g, "");
-  const xml = useMemo(() => illoXml(name, id), [name, id]);
+/** `on`: màu nền phía sau hình (mặc định nền thẻ), để khe tách giữa các vật liền với nền. */
+export function Illo({ name, size = 48, on = color.paper }: { name: IlloName; size?: number; on?: string }) {
+  const dark = scheme() === "dark";
+  const xml = useMemo(() => illoXml(name, illoPalette(dark, on)), [name, dark, on]);
   return <SvgXml xml={xml} width={size} height={size} accessible={false} />;
 }

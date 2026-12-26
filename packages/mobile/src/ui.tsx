@@ -5,7 +5,6 @@ import { useRouter } from "expo-router";
  * Bộ thành phần giao diện dùng chung, kiểu app gọi xe phổ biến (nền xám nhạt, khối trắng bo 14):
  * - Nút chính nền navy GoAn, cao 54, bo 12, lún nhẹ khi bấm và rung nhẹ.
  * - Màn hình nền xám nhạt; nội dung nhóm trong các khối trắng (Section).
- * - Lối tắt là ô biểu tượng nền màu nhạt (Tile).
  */
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -14,29 +13,8 @@ import {
   type PressableProps, type StyleProp, type TextInputProps, type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { Illo, type IlloName } from "./Illo";
 import { HIT, color, elevation, font, onSchemeChange, radius, space, type } from "./theme";
-
-/**
- * Vệt màu nhạt ở đầu màn hình: xanh lá logo loãng dần xuống nền.
- * Đặt tuyệt đối phía sau nội dung; không nhận chạm.
- */
-export function Backdrop({ height = 360 }: { height?: number }) {
-  return (
-    <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height }}>
-      <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
-        <Defs>
-          <LinearGradient id="bdv" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={color.wash} stopOpacity={1} />
-            <Stop offset="1" stopColor={color.canvas} stopOpacity={1} />
-          </LinearGradient>
-        </Defs>
-        <Rect x={0} y={0} width={100} height={100} fill="url(#bdv)" />
-      </Svg>
-    </View>
-  );
-}
 
 /**
  * Màn phụ (mở từ màn khác) phải có nút quay lại: khi app được thêm ra màn hình chính,
@@ -46,7 +24,6 @@ export function Screen({ children, scroll = true, footer, edges, back, canvas, t
   const router = useRouter();
   return (
     <SafeAreaView style={[s.screen, canvas !== false && { backgroundColor: color.canvas }]} edges={edges ?? ["top"]}>
-      {canvas !== false ? <Backdrop /> : null}
       {back ? (
         <View style={{ height: 54, justifyContent: "center", paddingHorizontal: 8 }}>
           <Pressable accessibilityRole="button" accessibilityLabel={tr("Quay lại")} hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={{ width: 44, height: 44, marginLeft: 6, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: color.paper }}>
@@ -136,52 +113,31 @@ export function Section({ children, title, action, style }: { children: ReactNod
   );
 }
 
-/** Khoảng trống cuối trang để nội dung không nằm dưới thanh menu nổi. */
-export const TAB_SPACE = 116;
+/** Lề cuối trang ở các tab (thanh menu nằm ngoài nội dung, không cần chừa chỗ cho nó). */
+export const TAB_SPACE = 28;
 
-/**
- * Thẻ lớn có minh hoạ: nhãn góc trên trái, hình khối góc dưới phải (Lái hộ, Hẹn giờ…).
- * `wide` = chiếm cả hàng, có thêm dòng mô tả.
- */
-export function IlloCard({ title, subtitle, illo, onPress, wide, style }: { title: string; subtitle?: string; illo: IlloName; onPress: () => void; wide?: boolean; style?: StyleProp<ViewStyle> }) {
-  const press = usePressScale();
+/** Thẻ ngang có minh hoạ bên phải (Nhắn CSKH, Gửi khiếu nại…). */
+export function IlloCard({ title, subtitle, illo, onPress }: { title: string; subtitle?: string; illo: IlloName; onPress: () => void }) {
   return (
-    <Animated.View style={[wide ? null : { flex: 1 }, press.style, style]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={() => { tap(); onPress(); }} onPressIn={press.onPressIn} onPressOut={press.onPressOut}
-        style={[s.raised, { minHeight: wide ? 104 : 136, padding: 16, overflow: "hidden", flexDirection: wide ? "row" : "column", alignItems: wide ? "center" : "stretch", gap: 10 }]}>
-        <View style={{ flex: wide ? 1 : 0, gap: 3 }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: wide ? 17 : 16, letterSpacing: -0.2, color: color.text }}>{title}</Text>
-          {subtitle ? <Text style={[type.caption, { fontSize: 13 }]}>{subtitle}</Text> : null}
-        </View>
-        <View style={wide ? null : { position: "absolute", right: 10, bottom: 8 }}><Illo name={illo} size={wide ? 64 : 74} /></View>
-      </Pressable>
-    </Animated.View>
+    <Pressy accessibilityLabel={title} onPress={onPress} style={[s.raised, { minHeight: 96, padding: 16, flexDirection: "row", alignItems: "center", gap: 12 }]}>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text style={type.title}>{title}</Text>
+        {subtitle ? <Text style={type.caption}>{subtitle}</Text> : null}
+      </View>
+      <Illo name={illo} size={60} />
+    </Pressy>
   );
 }
 
-/** Ô tác vụ nửa hàng: minh hoạ nhỏ bên trái, nhãn bên phải (Thanh toán, Mã khuyến mãi…). */
-export function ActionTile({ title, illo, onPress, badge }: { title: string; illo: IlloName; onPress: () => void; badge?: string }) {
-  const press = usePressScale();
+/** Ô dịch vụ ở trang chủ: bốn ô một hàng, hình trên, tên dưới. */
+export function ServiceTile({ title, illo, onPress }: { title: string; illo: IlloName; onPress: () => void }) {
   return (
-    <Animated.View style={[{ flexBasis: "47%", flexGrow: 1 }, press.style]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={() => { tap(); onPress(); }} onPressIn={press.onPressIn} onPressOut={press.onPressOut}
-        style={[s.raised, { minHeight: 72, paddingHorizontal: 14, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12 }]}>
-        <Illo name={illo} size={40} />
-        <Text numberOfLines={2} style={{ flex: 1, fontFamily: font.medium, fontSize: 15, lineHeight: 19, color: color.text }}>{title}</Text>
-        {badge ? <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: color.danger, alignItems: "center", justifyContent: "center" }}><Text style={{ fontFamily: font.bold, fontSize: 11.5, color: "#FFFFFF" }}>{badge}</Text></View> : null}
-      </Pressable>
-    </Animated.View>
-  );
-}
-
-/** Ô lối tắt: biểu tượng màu logo trên nền trung tính + nhãn ngắn. Không dùng nền màu pastel. */
-export function Tile({ label, icon, onPress }: { label: string; icon: ReactNode; tint?: string; onPress: () => void }) {
-  const press = usePressScale();
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }} onPressIn={press.onPressIn} onPressOut={press.onPressOut} style={{ flex: 1, alignItems: "center", gap: 8 }}>
-      <Animated.View style={[{ width: 56, height: 56, borderRadius: 18, backgroundColor: color.field, alignItems: "center", justifyContent: "center" }, press.style]}>{icon}</Animated.View>
-      <Text numberOfLines={1} style={{ fontFamily: font.medium, fontSize: 13, color: color.text }}>{label}</Text>
-    </Pressable>
+    <View style={{ flex: 1 }}>
+      <Pressy accessibilityLabel={title} onPress={onPress} style={[s.raised, { borderRadius: 18, paddingTop: 12, paddingBottom: 11, alignItems: "center", gap: 8 }]}>
+        <Illo name={illo} size={52} />
+        <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 13.5, color: color.text }}>{title}</Text>
+      </Pressy>
+    </View>
   );
 }
 

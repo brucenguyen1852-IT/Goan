@@ -15,8 +15,8 @@ export default function Support() {
   return (
     <Screen tabs>
       <H1>{tr("Hỗ trợ")}</H1>
-      <IlloCard wide title={tr("Nhắn CSKH")} subtitle={tr("Mở 24/7, phản hồi trong khoảng 5 phút")} illo="chat" onPress={() => router.push({ pathname: "/ticket-new", params: { chat: "1" } })} />
-      <IlloCard wide title={tr("Gửi khiếu nại")} subtitle={tr("Cước, an toàn, hư hại xe, quên đồ")} illo="doc" onPress={() => router.push("/ticket-new")} />
+      <IlloCard title={tr("Nhắn CSKH")} subtitle={tr("Mở 24/7, phản hồi trong khoảng 5 phút")} illo="chat" onPress={() => router.push({ pathname: "/ticket-new", params: { chat: "1" } })} />
+      <IlloCard title={tr("Gửi khiếu nại")} subtitle={tr("Cước, an toàn, hư hại xe, quên đồ")} illo="doc" onPress={() => router.push("/ticket-new")} />
       <Note tone="danger">{tr("Khẩn cấp gọi 113 (công an) hoặc 115 (cấp cứu). Trong chuyến, dùng nút SOS để báo cùng lúc CSKH và người thân.")}</Note>
       {error ? <Note tone="danger">{error}</Note> : null}
       <Section title={tr("Yêu cầu của bạn")}>

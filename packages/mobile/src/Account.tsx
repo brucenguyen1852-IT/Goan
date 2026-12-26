@@ -1,13 +1,12 @@
 /**
  * Khối dùng chung cho trang Tài khoản của hai app: thẻ thành viên (kiểu thẻ ngân hàng) và
- * dòng mục có minh hoạ nhỏ. Thẻ chỉ có một hình trang trí là con đường trong logo — không
+ * dòng mục có biểu tượng. Thẻ chỉ có một hình trang trí là con đường trong logo — không
  * quầng sáng, không đốm màu.
  */
 import { useState, type ReactNode } from "react";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
-import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
-import { Icon } from "./Icon";
-import { Illo, type IlloName } from "./Illo";
+import Svg, { Path } from "react-native-svg";
+import { Icon, type IconName } from "./Icon";
 import { color, elevation, font, type } from "./theme";
 import { tap } from "./ui";
 
@@ -29,21 +28,11 @@ export function MemberCard({ name, phone, tier, stats, onPress }: { name: string
     <Pressable accessibilityRole={onPress ? "button" : undefined} disabled={!onPress} onPress={() => { tap(); onPress?.(); }}
       style={({ pressed }) => [{ width: w, height: h, borderRadius: 22, overflow: "hidden", backgroundColor: "#13386B" }, elevation(), pressed && { opacity: 0.92 }]}>
       <Svg width={w} height={h} style={{ position: "absolute" }}>
-        <Defs>
-          <LinearGradient id="mcBg" x1="0" y1="0" x2="0.4" y2="1">
-            <Stop offset="0" stopColor="#1A4682" />
-            <Stop offset="1" stopColor="#0E2B52" />
-          </LinearGradient>
-          <LinearGradient id="mcRoad" x1="0.1" y1="0" x2="0.3" y2="1">
-            <Stop offset="0" stopColor="#3BB54A" />
-            <Stop offset="1" stopColor="#0E893D" />
-          </LinearGradient>
-        </Defs>
-        <Path d={`M0 0H${w}V${h}H0z`} fill="url(#mcBg)" />
+        <Path d={`M0 0H${w}V${h}H0z`} fill="#13386B" />
       </Svg>
       {/* Con đường của logo, phóng to và cắt ở góc phải dưới. */}
-      <Svg width={h * 0.86} height={h * 0.72} viewBox="232 182 142 120" style={{ position: "absolute", right: -h * 0.1, bottom: 0, opacity: 0.9 }}>
-        <Path d={ROAD} fill="url(#mcRoad)" />
+      <Svg width={h * 0.86} height={h * 0.72} viewBox="232 182 142 120" style={{ position: "absolute", right: -h * 0.1, bottom: 0 }}>
+        <Path d={ROAD} fill="#1C8A44" />
         <Path d={LANE} fill="none" stroke="#FFFFFF" strokeOpacity={0.7} strokeWidth={3} strokeDasharray="10 7" />
       </Svg>
       <View style={{ flex: 1, padding: 20, justifyContent: "space-between" }}>
@@ -71,12 +60,12 @@ export function MemberCard({ name, phone, tier, stats, onPress }: { name: string
   );
 }
 
-/** Một dòng mục: minh hoạ nhỏ, tên, mô tả ngắn hoặc giá trị bên phải, mũi tên. */
-export function MenuRow({ illo, title, subtitle, value, onPress, last, danger }: { illo: IlloName; title: string; subtitle?: string; value?: ReactNode; onPress: () => void; last?: boolean; danger?: boolean }) {
+/** Một dòng mục: biểu tượng, tên, mô tả ngắn hoặc giá trị bên phải, mũi tên. */
+export function MenuRow({ icon, title, subtitle, value, onPress, last, danger }: { icon: IconName; title: string; subtitle?: string; value?: ReactNode; onPress: () => void; last?: boolean; danger?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={() => { tap(); onPress(); }}
-      style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 12, minHeight: 64 }, pressed && { opacity: 0.6 }]}>
-      <Illo name={illo} size={40} />
+      style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 12, minHeight: 60 }, pressed && { opacity: 0.6 }]}>
+      <Icon name={icon} size={25} color={danger ? color.danger : color.text} />
       <View style={{ flex: 1, minWidth: 0, borderBottomWidth: last ? 0 : 1, borderBottomColor: color.line, alignSelf: "stretch", justifyContent: "center", paddingVertical: 4, marginVertical: -12, flexDirection: "row", alignItems: "center", gap: 8 }}>
         <View style={{ flex: 1, minWidth: 0, paddingVertical: 12 }}>
           <Text style={[type.bodyStrong, danger && { color: color.danger }]}>{title}</Text>

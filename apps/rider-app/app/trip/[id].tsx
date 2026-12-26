@@ -249,7 +249,7 @@ export default function TripScreen() {
         {tracking ? (
           <QuickActions items={[
             { icon: "share-2", label: tr("Chia sẻ chuyến"), onPress: shareTrip },
-            ...(arrived || riding ? [{ icon: "alert-octagon" as const, label: "SOS", danger: true, onPress: () => router.push({ pathname: "/sos", params: { trip: trip.id, contact: emergency?.phone ?? "" } }) }] : []),
+            ...(arrived || riding ? [{ icon: "sos" as const, label: "SOS", danger: true, onPress: () => router.push({ pathname: "/sos", params: { trip: trip.id, contact: emergency?.phone ?? "" } }) }] : []),
           ]} />
         ) : null}
 
@@ -262,7 +262,7 @@ export default function TripScreen() {
             <View accessibilityRole="radiogroup" style={{ flexDirection: "row", justifyContent: "space-between" }}>
               {[1, 2, 3, 4, 5].map((n) => (
                 <Pressable key={n} accessibilityRole="radio" accessibilityLabel={tr("{0} sao", n)} accessibilityState={{ checked: stars === n }} onPress={() => { tap(); setStars(n); }} style={{ width: 52, height: 48, alignItems: "center", justifyContent: "center" }}>
-                  <Icon name={n <= stars ? "star-solid" : "star"} size={36} color={n <= stars ? "#E09A1A" : color.disabled} accent="#E09A1A" />
+                  <Icon name={n <= stars ? "star-solid" : "star"} size={36} color={n <= stars ? "#E09A1A" : color.disabled} />
                 </Pressable>
               ))}
             </View>

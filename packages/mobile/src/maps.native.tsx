@@ -182,11 +182,11 @@ function LibreMarker(props: MarkerProps) {
   );
 }
 
-interface LineProps { coordinates: LatLng[]; strokeColor?: string; strokeWidth?: number }
+interface LineProps { coordinates: LatLng[]; strokeColor?: string; strokeWidth?: number; dash?: [number, number] }
 
 export function Polyline(props: LineProps) {
   if (props.coordinates.length < 2) return null;
-  return IN_EXPO_GO ? <ORIGINAL.Polyline lineCap="round" lineJoin="round" {...props} /> : <LibreLine {...props} />;
+  return IN_EXPO_GO ? <ORIGINAL.Polyline lineCap={props.dash ? "butt" : "round"} lineJoin="round" lineDashPattern={props.dash} {...props} /> : <LibreLine {...props} />;
 }
 
 function LibreLine(props: LineProps) {
@@ -197,8 +197,8 @@ function LibreLine(props: LineProps) {
       <ML.Layer
         id={`ll${id}`}
         type="line"
-        layout={{ "line-cap": "round", "line-join": "round" }}
-        paint={{ "line-color": props.strokeColor ?? "#1C8A44", "line-width": props.strokeWidth ?? 4 }}
+        layout={{ "line-cap": props.dash ? "butt" : "round", "line-join": "round" }}
+        paint={{ "line-color": props.strokeColor ?? "#1C8A44", "line-width": props.strokeWidth ?? 4, ...(props.dash ? { "line-dasharray": props.dash.map((d) => d / (props.strokeWidth ?? 4)) } : null) }}
       />
     </ML.GeoJSONSource>
   );

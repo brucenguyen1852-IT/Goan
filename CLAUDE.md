@@ -174,6 +174,9 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
 - Chữ trên giao diện bọc `tr("câu tiếng Việt")`, câu gốc là khoá; bản dịch thêm vào `i18n.en.ts`,
   thiếu thì app hiện tiếng Việt chứ không báo lỗi. Hằng số cấp module chứa chữ hoặc màu phải bọc
   `lz(() => …)`, không thì không đổi theo ngôn ngữ và sáng/tối.
+- Biểu tượng chỉ lấy từ `Icon.tsx` (vẽ riêng: nét 2, vòng hở như chữ G, một mảnh xanh lá ở chỗ hở),
+  minh hoạ từ `illoArt.ts` (mảng phẳng, một mảng đậm cắt chéo, không chuyển màu hay bóng đổ), hình trên
+  bản đồ từ `MapKit.tsx`. Không cài thêm bộ icon ngoài.
 - Store dùng `create` của `@goan/mobile`, không dùng `zustand` (bản ESM làm app trắng trang trên web).
 - Bản đồ cứ import `react-native-maps`; `metro.config.js` của từng app tráo sang `maps.native.tsx`
   (MapLibre) hoặc `maps.web.tsx`. Hai file metro giống hệt nhau, sửa thì sửa cả hai.

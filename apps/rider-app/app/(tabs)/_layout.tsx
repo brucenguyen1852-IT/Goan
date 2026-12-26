@@ -1,5 +1,5 @@
 import { Tabs, useRouter } from "expo-router";
-import { FloatingTabBar, Illo, color, tr } from "@goan/mobile";
+import { AppTabBar, color, tr } from "@goan/mobile";
 
 export default function TabsLayout() {
   const router = useRouter();
@@ -7,10 +7,10 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.canvas } }}
       tabBar={(props) => (
-        <FloatingTabBar
-          {...(props as unknown as Parameters<typeof FloatingTabBar>[0])}
+        <AppTabBar
+          {...(props as unknown as Parameters<typeof AppTabBar>[0])}
           icons={{ index: "home", trips: "clock", support: "message-circle", account: "user" }}
-          action={{ label: tr("Đặt lái hộ"), render: <Illo name="steering" size={40} />, onPress: () => router.push("/search") }}
+          action={{ label: tr("Đặt lái hộ"), icon: "steering", onPress: () => router.push("/search") }}
         />
       )}
     >

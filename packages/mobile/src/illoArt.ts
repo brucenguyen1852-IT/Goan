@@ -1,212 +1,91 @@
 /**
- * Bộ minh hoạ có khối của GoAn, vẽ tay bằng SVG (khung 100×100).
- *
- * Quy tắc chung để cả bộ nhất quán:
- *  - Ánh sáng từ trên-trái. Mỗi vật có mặt trên (chuyển sáng→đậm) và mặt bên dày 4–5 đơn vị
- *    (cùng hình, dịch xuống, màu tối hơn) — đó là thứ tạo cảm giác khối, không dùng hiệu ứng mờ.
- *  - Một vệt phản sáng mảnh ở mép trên-trái, một bóng tiếp đất mềm dưới chân.
- *  - Chỉ ba chất liệu: navy và xanh lá của logo, trắng ngà cho bề mặt sáng. Không màu thứ tư.
- *
- * Chuỗi dùng `$` làm tiền tố id gradient; khi vẽ, `$` được thay bằng id riêng của từng hình để
- * nhiều hình trên cùng màn không dùng nhầm gradient của nhau.
+ * Bộ minh hoạ GoAn, vẽ bằng SVG (khung 100×100). Cả bộ theo một luật:
+ *  - Mảng phẳng, không chuyển màu, không bóng đổ, không vệt sáng. Khối được tạo bằng MỘT mảng đậm
+ *    cắt chéo cùng góc với đầu chữ G trong logo.
+ *  - Navy và xanh lá của logo làm thân; vàng "đèn pha" chỉ dùng cho thứ phát sáng hoặc cần gọi mắt.
+ *  - Nét chỉ đường đứt đoạn (vạch kẻ đường) là hoạ tiết duy nhất.
+ * Chuỗi SVG thuần để xem trước được trong trình duyệt.
  */
+export interface IlloPalette { navy: string; navyDark: string; green: string; greenDark: string; mint: string; pale: string; white: string; lamp: string; lampDark: string; skin: string; gap: string }
 
-export const ILLO_DEFS = `
-<linearGradient id="$nv" x1="0.2" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#4B78B4"/><stop offset="1" stop-color="#1B4380"/></linearGradient>
-<linearGradient id="$nvs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#173B6E"/><stop offset="1" stop-color="#0C2547"/></linearGradient>
-<linearGradient id="$gn" x1="0.2" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#6CCB90"/><stop offset="1" stop-color="#1F9350"/></linearGradient>
-<linearGradient id="$gns" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#187A40"/><stop offset="1" stop-color="#0E582D"/></linearGradient>
-<linearGradient id="$pl" x1="0.2" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E2E9E5"/></linearGradient>
-<linearGradient id="$pls" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9D4CE"/><stop offset="1" stop-color="#A9B8B0"/></linearGradient>
-<linearGradient id="$gl" x1="0.1" y1="0" x2="0.7" y2="1"><stop offset="0" stop-color="#E4EEF8"/><stop offset="1" stop-color="#9EB8D6"/></linearGradient>
-<radialGradient id="$sh" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#10281E" stop-opacity="0.26"/><stop offset="1" stop-color="#10281E" stop-opacity="0"/></radialGradient>
-<radialGradient id="$sp" cx="0.35" cy="0.3" r="0.65"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.75"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>`;
+/** `gap` là màu nền phía sau, dùng làm khe tách hai vật chồng nhau. */
+export const illoPalette = (dark: boolean, gap: string): IlloPalette => ({
+  navy: dark ? "#4F7DBA" : "#13386B", navyDark: dark ? "#35609A" : "#0C2749",
+  green: "#23A052", greenDark: "#16733A", mint: "#BCE3CA", pale: "#DDE7F1", white: "#FFFFFF",
+  lamp: "#FFB81C", lampDark: "#E0930A", skin: "#F3C7A0", gap,
+});
 
-const shadow = (cx = 50, cy = 88, rx = 34, ry = 6) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#$sh)"/>`;
-/** Hình có độ dày: mặt bên (dịch xuống `d`) rồi mặt trên. */
-const solid = (shape: (fill: string, extra?: string) => string, top: string, side: string, d = 4.5) =>
-  `<g transform="translate(0 ${d})">${shape(`url(#$${side})`)}</g>${shape(`url(#$${top})`)}`;
-const shine = (d: string, w = 3, o = 0.6) => `<path d="${d}" fill="none" stroke="#FFFFFF" stroke-opacity="${o}" stroke-width="${w}" stroke-linecap="round"/>`;
+const ART = {
+  /** Đầu xe nhìn thẳng, tài xế GoAn áo xanh ngồi sau vô lăng, đèn pha sáng. */
+  car: (p) => `
+<rect x="17" y="70" width="14" height="17" rx="5" fill="${p.navyDark}"/><rect x="69" y="70" width="14" height="17" rx="5" fill="${p.navyDark}"/>
+<path d="M25 47 32.5 23.5C34 19 37 17 41.5 17h17C63 17 66 19 67.5 23.5L75 47z" fill="${p.navy}"/>
+<path d="M31.5 47 37.8 26.5C38.5 24 40 23 42.5 23h15c2.5 0 4 1 4.7 3.5L68.5 47z" fill="${p.pale}"/>
+<path d="M46 47c.6-5.2 4-8 9-8s8.4 2.8 9 8z" fill="${p.green}"/><circle cx="55" cy="33.5" r="5.6" fill="${p.skin}"/><path d="M48.8 32.5a6.3 6.3 0 0 1 12.4 0z" fill="${p.greenDark}"/>
+<path d="M12 41h9v7h-9a3.5 3.5 0 0 1 0-7zM88 41h-9v7h9a3.5 3.5 0 0 0 0-7z" fill="${p.navy}"/>
+<rect x="11" y="46" width="78" height="33" rx="10" fill="${p.navy}"/>
+<path d="M89 56v13a10 10 0 0 1-10 10H52L85 47.5c2.5 1.8 4 4.9 4 8.5z" fill="${p.navyDark}"/>
+<path d="M17 54h16l-4.5 9H21a4 4 0 0 1-4-4zM83 54H67l4.5 9H79a4 4 0 0 0 4-4z" fill="${p.lamp}"/>
+<rect x="37" y="65" width="26" height="8.5" rx="2" fill="${p.white}"/><path d="M41 69.3h5M49 69.3h10" stroke="${p.navy}" stroke-width="2.6"/>`,
 
-export const ILLO_ART = {
-  steering: () => `
-${shadow(50, 88, 33, 6)}
-${solid((f) => `<path fill-rule="evenodd" d="M50 12a34 34 0 1 0 0.01 0zM50 22a24 24 0 1 1 -0.01 0z" fill="${f}"/>`, "nv", "nvs", 5)}
-${solid((f) => `<path d="M17 46.5c9-5.5 21-8.5 33-8.5s24 3 33 8.5v8.5c-8.5-3-16.5-3.2-22 0-4.2 2.4-6.2 8-6.6 17.5h-8.8c-.4-9.5-2.4-15.1-6.6-17.5-5.5-3.2-13.5-3-22 0z" fill="${f}"/>`, "nv", "nvs", 4)}
-${solid((f) => `<circle cx="50" cy="49" r="10.5" fill="${f}"/>`, "pl", "pls", 3)}
-<circle cx="50" cy="49" r="5" fill="url(#$gn)"/>
-<circle cx="47.5" cy="46.5" r="3" fill="#FFFFFF" opacity="0.55"/>
-${shine("M22 36a30 30 0 0 1 20-20")}`,
+  steering: (p) => `
+<circle cx="50" cy="50" r="35" fill="none" stroke="${p.navy}" stroke-width="13"/>
+<path d="M74.7 25.3A35 35 0 0 1 25.3 74.7" fill="none" stroke="${p.navyDark}" stroke-width="13"/>
+<path d="M40.9 16.2a35 35 0 0 1 18.2 0" fill="none" stroke="${p.gap}" stroke-width="13.5"/>
+<path d="M43 15.7a35 35 0 0 1 14 0" fill="none" stroke="${p.green}" stroke-width="13"/>
+<path d="M19 47c10-4 20.5-6 31-6s21 2 31 6v10c-6-1.5-11.5-1.3-15.5.8-5 2.6-8 7.2-8.5 13.2l-1 10H44l-1-10c-.5-6-3.5-10.6-8.5-13.2-4-2.1-9.5-2.3-15.5-.8z" fill="${p.navy}"/>
+<circle cx="50" cy="52.5" r="7.5" fill="${p.lamp}"/>`,
 
-  car: () => `
-${shadow(50, 89, 38, 6)}
-${solid((f) => `<rect x="17" y="68" width="15" height="15" rx="5" fill="${f}"/><rect x="68" y="68" width="15" height="15" rx="5" fill="${f}"/>`, "nv", "nvs", 2)}
-${solid((f) => `<path d="M26 47l7-19c1.2-3.2 3.6-5 7-5h20c3.4 0 5.8 1.8 7 5l7 19z" fill="${f}"/>`, "gn", "gns", 3)}
-${solid((f) => `<rect x="11" y="44" width="78" height="30" rx="12" fill="${f}"/>`, "gn", "gns", 5)}
-<path d="M32.5 45l5.4-14.4c.6-1.8 2-2.8 3.9-2.8h16.4c1.9 0 3.3 1 3.9 2.8L67.5 45z" fill="url(#$gl)"/>
-<path d="M38 43l4.4-11.5" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="2.4" stroke-linecap="round"/>
-${solid((f) => `<ellipse cx="24" cy="56" rx="7" ry="5" fill="${f}"/><ellipse cx="76" cy="56" rx="7" ry="5" fill="${f}"/>`, "pl", "pls", 1.5)}
-<rect x="37" y="56" width="26" height="8" rx="4" fill="url(#$gns)"/>
-<rect x="40" y="67" width="20" height="5" rx="1.6" fill="url(#$pl)"/>
-${shine("M17 50c3-3 7-4.5 12-4.5", 2.6, 0.55)}`,
+  calendar: (p) => `
+<path d="M12 36h62v36a9 9 0 0 1-9 9H21a9 9 0 0 1-9-9z" fill="${p.pale}"/>
+<path d="M21 18h44a9 9 0 0 1 9 9v11H12V27a9 9 0 0 1 9-9z" fill="${p.green}"/><path d="M65 18a9 9 0 0 1 9 9v11H46l20-20z" fill="${p.greenDark}"/>
+<rect x="24" y="10" width="8" height="17" rx="4" fill="${p.navy}"/><rect x="54" y="10" width="8" height="17" rx="4" fill="${p.navy}"/>
+<path d="M21 46h10v9H21zM37 46h10v9H37zM21 62h10v9H21z" fill="${p.navy}" opacity="0.28"/>
+<circle cx="67" cy="67" r="25" fill="${p.gap}"/><circle cx="67" cy="67" r="20.5" fill="${p.navy}"/><path d="M81.5 52.5A20.5 20.5 0 0 1 52.5 81.5z" fill="${p.navyDark}"/>
+<path d="M67 54v13.5l9 6" fill="none" stroke="${p.white}" stroke-width="5" stroke-linejoin="round"/><circle cx="67" cy="67" r="3.8" fill="${p.lamp}"/>`,
 
-  calendar: () => `
-${shadow(50, 89, 34, 6)}
-${solid((f) => `<rect x="14" y="20" width="72" height="62" rx="13" fill="${f}"/>`, "pl", "pls", 5)}
-<path d="M14 33c0-7.2 5.8-13 13-13h46c7.2 0 13 5.8 13 13v5H14z" fill="url(#$gn)"/>
-${solid((f) => `<rect x="29" y="12" width="8" height="17" rx="4" fill="${f}"/><rect x="63" y="12" width="8" height="17" rx="4" fill="${f}"/>`, "nv", "nvs", 2)}
-${[0, 1, 2].map((r) => [0, 1, 2, 3].map((c) => `<rect x="${24 + c * 14}" y="${46 + r * 10}" width="9" height="6" rx="2" fill="#1B4380" opacity="${r === 2 && c === 3 ? 0 : 0.16}"/>`).join("")).join("")}
-${solid((f) => `<circle cx="72" cy="72" r="13" fill="${f}"/>`, "nv", "nvs", 3.5)}
-<path d="M66.5 72.2l3.8 3.8 7.2-7.4" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-${shine("M20 28c2-3 5-4.5 8.5-4.5", 2.6, 0.7)}`,
+  /** Đặt hộ: người con đặt xe cho bố mẹ. */
+  people: (p) => `
+<path d="M45 85c.8-15 9-24 22-24s21.2 9 22 24z" fill="${p.green}"/><path d="M89 85H68l13-19.5c4.7 4 7.6 10.7 8 19.5z" fill="${p.greenDark}"/>
+<circle cx="67" cy="42" r="13.5" fill="${p.skin}"/><path d="M53 42a14 14 0 0 1 28 0c-7 1-10-2-12-5-3 3.5-8 5.5-16 5z" fill="${p.pale}"/>
+<path d="M4 90c.8-20 11-31 28-31s27.2 11 28 31z" fill="${p.gap}"/>
+<path d="M9 85c.8-16 9.5-25 23-25s22.2 9 23 25z" fill="${p.navy}"/><path d="M55 85H33l14-20c4.8 4.2 7.6 11 8 20z" fill="${p.navyDark}"/>
+<circle cx="32" cy="38" r="15" fill="${p.skin}"/><path d="M16.5 39C15 28 22 21.5 32 21.5S49 28 47.5 39C44 35 42 32 41 29c-6 4-14 5-20 4.5-2 1.5-3.5 3-4.5 5.5z" fill="${p.navyDark}"/>
+<path d="M50.5 24.5c-6.5-4.7-9-7.7-9-11.3 0-3 2.2-5 4.8-5 1.8 0 3.3.9 4.2 2.4.9-1.5 2.4-2.4 4.2-2.4 2.6 0 4.8 2 4.8 5 0 3.6-2.5 6.6-9 11.3z" fill="${p.lamp}"/>`,
 
-  people: () => `
-${shadow(48, 89, 36, 6)}
-${solid((f) => `<path d="M46 80c0-13 8-22 19-22s19 9 19 22c0 3-2 4.5-4.5 4.5h-29C48 84.5 46 83 46 80z" fill="${f}"/>`, "gn", "gns", 3)}
-${solid((f) => `<circle cx="65" cy="42" r="11" fill="${f}"/>`, "gn", "gns", 2.5)}
-${solid((f) => `<path d="M14 82c0-15 9.5-25 22-25s22 10 22 25c0 3.2-2.2 5-5 5H19c-2.8 0-5-1.8-5-5z" fill="${f}"/>`, "nv", "nvs", 3.5)}
-${solid((f) => `<circle cx="36" cy="38" r="13" fill="${f}"/>`, "nv", "nvs", 3)}
-<circle cx="31.5" cy="33" r="7" fill="url(#$sp)"/>
-<circle cx="61.5" cy="38" r="5.5" fill="url(#$sp)"/>
-${solid((f) => `<circle cx="78" cy="24" r="11" fill="${f}"/>`, "pl", "pls", 3)}
-<path d="M78 18.5v11M72.5 24h11" stroke="#1B4380" stroke-width="3.2" stroke-linecap="round"/>
-${shine("M21 72c1.5-5 4.5-8.5 8-10.5", 2.6, 0.45)}`,
-
-  ticket: () => `
-${shadow(50, 88, 36, 6)}
-<g transform="rotate(-12 50 50)">
-${solid((f) => `<path d="M14 30c0-3.3 2.7-6 6-6h60c3.3 0 6 2.7 6 6v9a8 8 0 0 0 0 16v9c0 3.3-2.7 6-6 6H20c-3.3 0-6-2.7-6-6v-9a8 8 0 0 0 0-16z" fill="${f}"/>`, "gn", "gns", 5)}
-<path d="M62 27v40" stroke="#FFFFFF" stroke-opacity="0.75" stroke-width="2.4" stroke-dasharray="4 4"/>
-<circle cx="31" cy="38" r="5" fill="url(#$pl)"/><circle cx="45" cy="56" r="5" fill="url(#$pl)"/>
-<path d="M45 35L30 59" stroke="url(#$pl)" stroke-width="4.4" stroke-linecap="round"/>
-<rect x="68" y="38" width="10" height="4" rx="2" fill="#0E582D" opacity="0.45"/><rect x="68" y="46" width="10" height="4" rx="2" fill="#0E582D" opacity="0.45"/><rect x="68" y="54" width="10" height="4" rx="2" fill="#0E582D" opacity="0.45"/>
-${shine("M19 33c1-3 3-4.5 6-4.5", 2.4, 0.65)}
+  ticket: (p) => `
+<g transform="rotate(-14 50 50)">
+<path d="M14 26h46v48H14a7 7 0 0 1-7-7v-7.5a9.5 9.5 0 0 0 0-19V33a7 7 0 0 1 7-7z" fill="${p.green}"/><path d="M60 26v48H18z" fill="${p.greenDark}"/>
+<path d="M65 26h21a7 7 0 0 1 7 7v7.5a9.5 9.5 0 0 0 0 19V67a7 7 0 0 1-7 7H65z" fill="${p.lamp}"/>
+<path d="M62.5 29v42" stroke="${p.gap}" stroke-width="5" stroke-dasharray="7 5"/>
+<circle cx="29" cy="42" r="5.5" fill="none" stroke="${p.white}" stroke-width="4.5"/><circle cx="45" cy="58" r="5.5" fill="none" stroke="${p.white}" stroke-width="4.5"/><path d="M47.5 36.5 26.5 63.5" stroke="${p.white}" stroke-width="4.5"/>
 </g>`,
 
-  card: () => `
-${shadow(50, 88, 37, 6)}
-<g transform="rotate(-8 50 50)">
-${solid((f) => `<rect x="10" y="22" width="76" height="50" rx="10" fill="${f}"/>`, "nv", "nvs", 5)}
-<rect x="10" y="33" width="76" height="9" fill="#0C2547" opacity="0.55"/>
-<rect x="18" y="49" width="14" height="10" rx="2.5" fill="url(#$pl)"/>
-<rect x="18" y="63" width="26" height="3.6" rx="1.8" fill="#FFFFFF" opacity="0.45"/>
-${shine("M16 27c2-1.6 4.5-2.2 7.5-2.2", 2.4, 0.55)}
-</g>
-${solid((f) => `<circle cx="74" cy="70" r="14" fill="${f}"/>`, "gn", "gns", 4)}
-<path d="M68 70.3l4.2 4.2 8-8.2" fill="none" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="69" cy="64" r="4.5" fill="url(#$sp)"/>`,
+  gift: (p) => `
+<path d="M18 48h64v31a7 7 0 0 1-7 7H25a7 7 0 0 1-7-7z" fill="${p.navy}"/><path d="M82 48v31a7 7 0 0 1-7 7H41z" fill="${p.navyDark}"/>
+<rect x="11" y="32" width="78" height="19" rx="6" fill="${p.green}"/><path d="M83 32a6 6 0 0 1 6 6v7a6 6 0 0 1-6 6H62z" fill="${p.greenDark}"/>
+<path d="M43 32h14v54H43z" fill="${p.lamp}"/>
+<path d="M50 32C34 33 24 28 25 20c1-9 17-10 25 12zM50 32c16 1 26-4 25-12-1-9-17-10-25 12z" fill="none" stroke="${p.lamp}" stroke-width="7" stroke-linejoin="round"/>`,
 
-  headset: () => `
-${shadow(50, 89, 32, 6)}
-${solid((f) => `<path d="M20 56v-8c0-16.6 13.4-30 30-30s30 13.4 30 30v8" fill="none" stroke="${f}" stroke-width="7" stroke-linecap="round"/>`, "nv", "nvs", 2.5)}
-${solid((f) => `<rect x="12" y="48" width="19" height="30" rx="9.5" fill="${f}"/><rect x="69" y="48" width="19" height="30" rx="9.5" fill="${f}"/>`, "gn", "gns", 4)}
-<path d="M78.5 78c0 6-5 9.5-12 9.5h-6" fill="none" stroke="url(#$nvs)" stroke-width="4" stroke-linecap="round"/>
-${solid((f) => `<rect x="46" y="83" width="15" height="8" rx="4" fill="${f}"/>`, "nv", "nvs", 2)}
-${shine("M17 53v12", 3, 0.6)}${shine("M74 53v12", 3, 0.45)}
-${shine("M27 34a26 26 0 0 1 13-11", 2.4, 0.5)}`,
+  chat: (p) => `
+<path d="M44 14h40a9 9 0 0 1 9 9v26a9 9 0 0 1-9 9h-2v12L69 58H44a9 9 0 0 1-9-9V23a9 9 0 0 1 9-9z" fill="${p.green}"/>
+<path d="M16 32h43a13 13 0 0 1 13 13v21a13 13 0 0 1-13 13H42L23 95V79h-7A13 13 0 0 1 3 66V45a13 13 0 0 1 13-13z" fill="${p.gap}"/>
+<path d="M16 37h43a8 8 0 0 1 8 8v21a8 8 0 0 1-8 8H40L28 85V74H16a8 8 0 0 1-8-8V45a8 8 0 0 1 8-8z" fill="${p.navy}"/><path d="M67 45v21a8 8 0 0 1-8 8H35l31.5-31.8c.3.9.5 1.8.5 2.8z" fill="${p.navyDark}"/>
+<path d="M18 55.5h10M33 55.5h10" stroke="${p.white}" stroke-width="6"/><path d="M48 55.5h9" stroke="${p.lamp}" stroke-width="6"/>`,
 
-  home: () => `
-${shadow(50, 89, 35, 6)}
-${solid((f) => `<path d="M21 46L50 22l29 24v32c0 3.3-2.7 6-6 6H27c-3.3 0-6-2.7-6-6z" fill="${f}"/>`, "pl", "pls", 4)}
-${solid((f) => `<path d="M13.5 47.5L46 19.4a6 6 0 0 1 8 0l32.5 28.1c2 1.7.8 5-1.9 5h-5.2L50 27.2 20.6 52.5h-5.2c-2.7 0-3.9-3.3-1.9-5z" fill="${f}"/>`, "gn", "gns", 4.5)}
-${solid((f) => `<rect x="43" y="58" width="15" height="26" rx="4" fill="${f}"/>`, "nv", "nvs", 0.01)}
-<circle cx="54" cy="72" r="1.6" fill="#FFFFFF"/>
-<rect x="27" y="58" width="11" height="10" rx="2.5" fill="url(#$gl)"/>
-${solid((f) => `<rect x="65" y="27" width="8" height="14" rx="2" fill="${f}"/>`, "nv", "nvs", 2)}
-${shine("M19 45L44 23.5", 2.4, 0.6)}`,
+  doc: (p) => `
+<path d="M24 10h33l21 21v50a8 8 0 0 1-8 8H24a8 8 0 0 1-8-8V18a8 8 0 0 1 8-8z" fill="${p.pale}"/><path d="M57 10v13a8 8 0 0 0 8 8h13z" fill="${p.navy}"/>
+<path d="M27 34h20M27 47h34M27 60h20" stroke="${p.navy}" stroke-width="6" opacity="0.75"/>
+<circle cx="68" cy="70" r="24" fill="${p.gap}"/><circle cx="68" cy="70" r="19.5" fill="${p.green}"/><path d="M81.8 56.2a19.5 19.5 0 0 1-27.6 27.6z" fill="${p.greenDark}"/>
+<path d="M59 70.5l6.5 6.5 12-13" fill="none" stroke="${p.white}" stroke-width="5.5"/>`,
 
-  shield: () => `
-${shadow(50, 89, 30, 6)}
-${solid((f) => `<path d="M50 12l29 10.5v20C79 63 66.6 78 50 85 33.4 78 21 63 21 42.5v-20z" fill="${f}"/>`, "gn", "gns", 5)}
-<path d="M50 20l22 8v15c0 15.6-9.4 27-22 32.6C37.4 70 28 58.6 28 43V28z" fill="#FFFFFF" opacity="0.14"/>
-<path d="M50 12l29 10.5v20C79 63 66.6 78 50 85z" fill="#0E582D" opacity="0.16"/>
-${solid((f) => `<path d="M36 47l9.5 9.5 18.5-19" fill="none" stroke="${f}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`, "pl", "pls", 2.5)}
-${shine("M27 27l15-5.5", 2.6, 0.65)}`,
+  coins: (p) => `
+<path d="M14 24h66a5 5 0 0 1 5 5v31H9V29a5 5 0 0 1 5-5z" fill="${p.green}"/><path d="M85 29v31H40l38-36h2a5 5 0 0 1 5 5z" fill="${p.greenDark}"/><circle cx="42" cy="42" r="9" fill="${p.mint}"/>
+<path d="M50 60h42v21c0 4-9 7-21 7s-21-3-21-7z" fill="${p.lampDark}"/><ellipse cx="71" cy="60" rx="21" ry="8" fill="${p.lamp}"/>
+<path d="M50 70c1 4 10 6.5 21 6.5S91 74 92 70" fill="none" stroke="${p.lamp}" stroke-width="3.5"/>
+<path d="M14 70h34v11c0 3.5-7.5 6-17 6s-17-2.5-17-6z" fill="${p.lampDark}"/><ellipse cx="31" cy="70" rx="17" ry="6.5" fill="${p.lamp}"/>`,
+} satisfies Record<string, (p: IlloPalette) => string>;
 
-  gift: () => `
-${shadow(50, 89, 34, 6)}
-${solid((f) => `<rect x="19" y="46" width="62" height="38" rx="8" fill="${f}"/>`, "gn", "gns", 4)}
-${solid((f) => `<rect x="14" y="34" width="72" height="16" rx="7" fill="${f}"/>`, "gn", "gns", 3.5)}
-<rect x="14" y="34" width="72" height="8" rx="7" fill="#FFFFFF" opacity="0.18"/>
-<rect x="44" y="34" width="12" height="54" fill="url(#$nv)"/>
-${solid((f) => `<path d="M50 34c-4-11-18-14-18-5 0 5 6.5 5.6 18 5zM50 34c4-11 18-14 18-5 0 5-6.5 5.6-18 5z" fill="${f}"/>`, "nv", "nvs", 2.5)}
-${shine("M25 56v16", 2.8, 0.5)}`,
-
-  medal: () => `
-${shadow(50, 90, 26, 5)}
-${solid((f) => `<path d="M33 10h12l6 22H39zM67 10H55l-6 22h12z" fill="${f}"/>`, "nv", "nvs", 1.5)}
-${solid((f) => `<circle cx="50" cy="56" r="26" fill="${f}"/>`, "gn", "gns", 6)}
-<circle cx="50" cy="56" r="19" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="2"/>
-${solid((f) => `<path d="M50 41.5l4.3 8.8 9.7 1.4-7 6.8 1.6 9.6L50 63.6l-8.6 4.5 1.6-9.6-7-6.8 9.7-1.4z" fill="${f}"/>`, "pl", "pls", 2)}
-<circle cx="40" cy="44" r="9" fill="url(#$sp)"/>`,
-
-  chat: () => `
-${shadow(50, 89, 34, 6)}
-${solid((f) => `<path d="M38 16h36c8.3 0 15 6.7 15 15v13c0 8.3-6.7 15-15 15h-3l-9 9v-9H38c-8.3 0-15-6.7-15-15V31c0-8.3 6.7-15 15-15z" fill="${f}"/>`, "gn", "gns", 4)}
-${solid((f) => `<path d="M12 48c0-6.6 5.4-12 12-12h24c6.6 0 12 5.4 12 12v12c0 6.6-5.4 12-12 12H29l-9 8v-8.6C15.2 70 12 65.4 12 60z" fill="${f}"/>`, "pl", "pls", 4)}
-<circle cx="26" cy="54" r="3.4" fill="url(#$nv)"/><circle cx="36" cy="54" r="3.4" fill="url(#$nv)"/><circle cx="46" cy="54" r="3.4" fill="url(#$nv)"/>
-${shine("M30 22c2-2 4.6-3 7.5-3", 2.4, 0.6)}`,
-
-  doc: () => `
-${shadow(50, 89, 30, 6)}
-${solid((f) => `<path d="M24 16c0-3.3 2.7-6 6-6h27l19 19v52c0 3.3-2.7 6-6 6H30c-3.3 0-6-2.7-6-6z" fill="${f}"/>`, "pl", "pls", 4.5)}
-<path d="M57 10l19 19H63c-3.3 0-6-2.7-6-6z" fill="url(#$gn)"/>
-<rect x="33" y="40" width="32" height="4.4" rx="2.2" fill="#1B4380" opacity="0.22"/>
-<rect x="33" y="50" width="25" height="4.4" rx="2.2" fill="#1B4380" opacity="0.22"/>
-<path d="M33 70c5-5 8-5 9.5 0s5 5 10-1.4" fill="none" stroke="url(#$nv)" stroke-width="3.4" stroke-linecap="round"/>
-${shine("M29.5 17v20", 2.4, 0.7)}`,
-
-  clock: () => `
-${shadow(50, 89, 31, 6)}
-${solid((f) => `<circle cx="50" cy="48" r="34" fill="${f}"/>`, "gn", "gns", 5)}
-${solid((f) => `<circle cx="50" cy="48" r="25" fill="${f}"/>`, "pl", "pls", -2.5)}
-<path d="M50 32v16l11 6.5" fill="none" stroke="url(#$nv)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="50" cy="48" r="3.4" fill="#1B4380"/>
-${shine("M24 34a30 30 0 0 1 15-15", 2.8, 0.6)}`,
-
-  coins: () => `
-${shadow(48, 89, 36, 6)}
-${solid((f) => `<ellipse cx="38" cy="72" rx="23" ry="9" fill="${f}"/>`, "nv", "nvs", 8)}
-${solid((f) => `<ellipse cx="38" cy="62" rx="23" ry="9" fill="${f}"/>`, "nv", "nvs", 8)}
-<ellipse cx="38" cy="62" rx="15" ry="5.4" fill="none" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="1.6"/>
-${solid((f) => `<circle cx="64" cy="40" r="22" fill="${f}"/>`, "gn", "gns", 6)}
-<circle cx="64" cy="40" r="15.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="2"/>
-<circle cx="61.5" cy="44" r="6" fill="none" stroke="#FFFFFF" stroke-width="3.2"/>
-<path d="M67.5 29v21M63 32.5h9" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
-<circle cx="56" cy="31" r="7" fill="url(#$sp)"/>`,
-
-  pin: () => `
-${shadow(50, 89, 20, 4.5)}
-${solid((f) => `<path d="M50 86S24 63 24 40a26 26 0 0 1 52 0c0 23-26 46-26 46z" fill="${f}"/>`, "gn", "gns", 4)}
-${solid((f) => `<circle cx="50" cy="40" r="10" fill="${f}"/>`, "pl", "pls", -2)}
-${shine("M32 30c2-5 6-8.5 11-10", 2.8, 0.6)}`,
-
-  gear: () => `
-${shadow(50, 89, 31, 6)}
-${solid((f) => `<path d="M44.6 12h10.8l1.8 9a28 28 0 0 1 7.1 4.1l8.7-3 5.4 9.4-6.9 6a28 28 0 0 1 0 8.2l6.9 6-5.4 9.4-8.7-3a28 28 0 0 1-7.1 4.1l-1.8 9H44.6l-1.8-9a28 28 0 0 1-7.1-4.1l-8.7 3-5.4-9.4 6.9-6a28 28 0 0 1 0-8.2l-6.9-6 5.4-9.4 8.7 3a28 28 0 0 1 7.1-4.1z" fill="${f}"/>`, "nv", "nvs", 5)}
-${solid((f) => `<circle cx="50" cy="45.5" r="11" fill="${f}"/>`, "pl", "pls", -2)}
-<circle cx="50" cy="45.5" r="5" fill="url(#$gn)"/>
-${shine("M30 30l5 3", 2.4, 0.5)}`,
-
-  phone: () => `
-${shadow(50, 89, 30, 6)}
-${solid((f) => `<rect x="27" y="8" width="46" height="76" rx="10" fill="${f}"/>`, "nv", "nvs", 5)}
-<rect x="31.5" y="15" width="37" height="58" rx="5" fill="url(#$gl)"/>
-<rect x="44" y="77" width="12" height="3" rx="1.5" fill="#FFFFFF" opacity="0.5"/>
-${solid((f) => `<circle cx="70" cy="66" r="13" fill="${f}"/>`, "gn", "gns", 3.5)}
-<path d="M70 59.5v8.5M70 72v.4" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round"/>
-${shine("M35 20v20", 2.4, 0.6)}`,
-
-  logout: () => `
-${shadow(50, 89, 28, 5.5)}
-${solid((f) => `<path d="M22 18c0-3.3 2.7-6 6-6h28c3.3 0 6 2.7 6 6v62c0 3.3-2.7 6-6 6H28c-3.3 0-6-2.7-6-6z" fill="${f}"/>`, "pl", "pls", 4)}
-<rect x="29" y="19" width="26" height="60" rx="3" fill="url(#$gl)" opacity="0.6"/>
-${solid((f) => `<path d="M48 49h30M68 38l11 11-11 11" fill="none" stroke="${f}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`, "nv", "nvs", 2.5)}
-<circle cx="47" cy="52" r="2.6" fill="#1B4380"/>`,
-} as const;
-
-export type IlloName = keyof typeof ILLO_ART;
-
-export function illoXml(name: IlloName, id: string): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>${ILLO_DEFS}</defs>${ILLO_ART[name]()}</svg>`.replace(/\$/g, id);
-}
+export type IlloName = keyof typeof ART;
+export const ILLO_NAMES = Object.keys(ART) as IlloName[];
+export const illoXml = (name: IlloName, p: IlloPalette) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${ART[name](p)}</svg>`;

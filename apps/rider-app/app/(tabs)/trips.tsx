@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Appear, Backdrop, Empty, Illo, Note, TAB_SPACE, TRIP_STATUS_LABEL, color, elevation, font, formatTime, formatVnd, paidAmount, parseServerDate, tap, type, type Trip, tr, parseTs } from "@goan/mobile";
+import { Appear, Empty, Illo, Note, TAB_SPACE, TRIP_STATUS_LABEL, color, elevation, font, formatTime, formatVnd, paidAmount, parseServerDate, tap, type, type Trip, tr, parseTs } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider } from "@/store";
 
@@ -57,7 +57,7 @@ function TripCard({ t, onOpen, onRebook, onCancel }: { t: Trip; onOpen: () => vo
           </View>
         </View>
         <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: color.greenSoft, alignItems: "center", justifyContent: "center" }}>
-          <Illo name={isCancelled(t) ? "car" : sched ? "calendar" : "steering"} size={42} />
+          <Illo name={isCancelled(t) ? "car" : sched ? "calendar" : "steering"} size={42} on={color.greenSoft} />
         </View>
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -118,7 +118,6 @@ export default function Trips() {
   const FILTERS: [Filter, string][] = [["all", tr("Tất cả")], ["scheduled", tr("Đã hẹn")], ["done", tr("Hoàn thành")], ["cancelled", tr("Đã huỷ")]];
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.canvas }} edges={["top"]}>
-      <Backdrop />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, gap: 14, paddingBottom: TAB_SPACE }}>
         <Text accessibilityRole="header" style={[type.display, { fontSize: 30, lineHeight: 36, paddingHorizontal: 4 }]}>{tr("Hoạt động")}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>

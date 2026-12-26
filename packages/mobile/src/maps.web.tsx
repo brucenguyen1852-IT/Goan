@@ -98,11 +98,11 @@ export function Marker(props: { coordinate: LatLng; title?: string; children?: R
   return host ? createPortal(props.children, host) : null;
 }
 
-export function Polyline(props: { coordinates: LatLng[]; strokeColor?: string; strokeWidth?: number }) {
+export function Polyline(props: { coordinates: LatLng[]; strokeColor?: string; strokeWidth?: number; dash?: [number, number] }) {
   const c = useContext(Ctx);
   useEffect(() => {
     if (!c || props.coordinates.length < 2) return;
-    const line = c.L.polyline(props.coordinates.map(ll), { color: props.strokeColor ?? "#1C8A44", weight: props.strokeWidth ?? 4 }).addTo(c.map);
+    const line = c.L.polyline(props.coordinates.map(ll), { color: props.strokeColor ?? "#1C8A44", weight: props.strokeWidth ?? 4, ...(props.dash ? { dashArray: props.dash.join(" "), lineCap: "butt" } : null) }).addTo(c.map);
     if (!c.fit) c.map.fitBounds(line.getBounds(), { padding: [40, 40] });
     return () => line.remove();
   }, [c?.map, JSON.stringify(props.coordinates), props.strokeColor]);

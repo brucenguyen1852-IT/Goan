@@ -45,24 +45,24 @@ export default function Account() {
       {error ? <Note tone="danger">{error}</Note> : null}
 
       <Section title={tr("Công việc")}>
-        <MenuRow illo="doc" title={tr("Hợp đồng hợp tác")} subtitle={contract && !contract.signed ? tr("Chưa ký — cần ký để nhận chuyến") : tr("Đã ký")} onPress={() => router.push("/contract")} />
-        <MenuRow illo="clock" title={tr("Chuyến đã chạy")} subtitle={tr("Cước và thu nhập từng chuyến")} onPress={() => router.push("/history")} />
-        <MenuRow illo="medal" title={tr("Thưởng")} onPress={() => router.push("/incentives")} />
-        <MenuRow illo="ticket" title={tr("Voucher")} subtitle={tr("Tra mã, chuyển voucher cho khách")} onPress={() => router.push("/vouchers")} />
-        <MenuRow illo="home" title={tr("Chế độ về nhà")} subtitle={tr("Chỉ nhận chuyến cùng hướng về nhà")} onPress={() => router.push("/home-mode")} />
-        <MenuRow illo="shield" title={tr("Vi phạm")} onPress={() => router.push("/violations")} last={!pending} />
-        {pending ? <MenuRow illo="people" title={tr("Hồ sơ đăng ký")} onPress={() => router.push("/onboarding")} last /> : null}
+        <MenuRow icon="file-text" title={tr("Hợp đồng hợp tác")} subtitle={contract && !contract.signed ? tr("Chưa ký — cần ký để nhận chuyến") : tr("Đã ký")} onPress={() => router.push("/contract")} />
+        <MenuRow icon="clock" title={tr("Chuyến đã chạy")} subtitle={tr("Cước và thu nhập từng chuyến")} onPress={() => router.push("/history")} />
+        <MenuRow icon="medal" title={tr("Thưởng")} onPress={() => router.push("/incentives")} />
+        <MenuRow icon="ticket" title={tr("Voucher")} subtitle={tr("Tra mã, chuyển voucher cho khách")} onPress={() => router.push("/vouchers")} />
+        <MenuRow icon="home" title={tr("Chế độ về nhà")} subtitle={tr("Chỉ nhận chuyến cùng hướng về nhà")} onPress={() => router.push("/home-mode")} />
+        <MenuRow icon="shield" title={tr("Vi phạm")} onPress={() => router.push("/violations")} last={!pending} />
+        {pending ? <MenuRow icon="users" title={tr("Hồ sơ đăng ký")} onPress={() => router.push("/onboarding")} last /> : null}
       </Section>
 
       <Section title={tr("Hỗ trợ")}>
-        <MenuRow illo="headset" title={tr("Hỏi CSKH")} subtitle={tr("Mở 24/7")} onPress={() => router.push("/ticket-new")} last={!tickets.length} />
+        <MenuRow icon="headset" title={tr("Hỏi CSKH")} subtitle={tr("Mở 24/7")} onPress={() => router.push("/ticket-new")} last={!tickets.length} />
         {tickets.map((t, i) => (
-          <MenuRow key={t.id} illo="chat" title={t.subject} subtitle={`${t.code} · ${formatDate(t.created_at)} · ${STATUS[t.status] ?? t.status}`} onPress={() => (t.conversation_id ? router.push(`/chat/${t.conversation_id}`) : undefined)} last={i === tickets.length - 1} />
+          <MenuRow key={t.id} icon="message-circle" title={t.subject} subtitle={`${t.code} · ${formatDate(t.created_at)} · ${STATUS[t.status] ?? t.status}`} onPress={() => (t.conversation_id ? router.push(`/chat/${t.conversation_id}`) : undefined)} last={i === tickets.length - 1} />
         ))}
       </Section>
 
       <Section title={tr("Cài đặt")}><DisplaySettings /></Section>
-      <Section><MenuRow illo="logout" title={tr("Đăng xuất")} danger onPress={logout} last /></Section>
+      <Section><MenuRow icon="log-out" title={tr("Đăng xuất")} danger onPress={logout} last /></Section>
     </Screen>
   );
 }

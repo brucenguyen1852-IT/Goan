@@ -29,6 +29,7 @@ export * from "./LogoIntro";
 export * from "./BrandBanner";
 export * from "./location";
 export * from "./Illo";
+export * from "./RoadScene";
 export * from "./TabBar";
 export * from "./Account";
 export * from "./MapKit";

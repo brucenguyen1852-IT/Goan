@@ -1,103 +1,138 @@
 /**
- * Bộ biểu tượng GoAn — vẽ riêng, lấy chất liệu từ chính logo:
- * - Màu chuyển chéo từ xanh navy (chữ G) sang xanh lá (con đường), cùng hướng như logo.
- * - Vạch kẻ đường nét đứt màu trắng khoét trên hình (con đường, voucher, tin nhắn).
- * - Ghim định vị khoét tròn như ghim trên chữ G.
- * Hình đặc, góc bo mềm; mũi tên và dấu tích giữ nét cho gọn.
+ * Bộ biểu tượng GoAn, vẽ riêng theo cấu tạo của chính logo:
+ *  - Chữ G là một vòng HỞ, chỗ hở là con đường xanh. Biểu tượng nào cũng vậy: viền navy ngắt một
+ *    đoạn, đoạn đó (hoặc chi tiết mang nghĩa: kim, dấu tích, nút bấm) là mảnh xanh lá.
+ *  - Nét 2 trên khung 24, đầu nét cắt phẳng như đầu chữ G, góc nối bo nhẹ.
+ *  - `solid`: bản đặc cho mục đang chọn và chỗ cần nhìn thấy từ xa.
  *
- * `brand`: tô màu chuyển của logo (ô lối tắt, tab đang chọn, chỗ nhận diện thương hiệu).
- * Không `brand`: một màu `color` (mặc định màu chữ) — dùng trong danh sách, nút, nền tối.
+ * Mảnh xanh chỉ hiện khi biểu tượng mang màu chữ. Truyền `color` khác (trắng trên nút, đỏ cảnh báo,
+ * xám mờ) hoặc `mono` thì cả hình một màu: hai màu trên nền màu chỉ làm rối.
  */
 import { useId } from "react";
-import Svg, { Defs, LinearGradient, Mask, Path, Rect, Stop } from "react-native-svg";
+import Svg, { Defs, Mask, Path, Rect } from "react-native-svg";
 import { color as palette, scheme } from "./theme";
 
-type Glyph = { s?: string; c?: string; k?: string; dash?: string; t?: string; t2?: string; eo?: boolean };
+/** Cung tròn theo chiều kim đồng hồ, góc 0 ở hướng 12 giờ. */
+const arc = (cx: number, cy: number, r: number, from: number, to: number) => {
+  const at = (a: number) => `${(cx + r * Math.sin((a * Math.PI) / 180)).toFixed(2)} ${(cy - r * Math.cos((a * Math.PI) / 180)).toFixed(2)}`;
+  return `M${at(from)}A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${at(to)}`;
+};
+const ring = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0z`;
+
+/** l/f: nét/mảng chính. a/af: nét/mảng xanh. */
+type Line = { l?: string; f?: string; a?: string; af?: string };
+/** s: mảng đặc. k: nét khoét. g/gs: mảng/nét xanh, tự chừa khe quanh nó. */
+type Solid = { s: string; k?: string; g?: string; gs?: string; eo?: boolean };
+
+const CAR: Line = { l: "M4 16.8v-4.3c0-1 .5-1.7 1.4-2L7 6.2C7.4 5.2 8.2 4.6 9.3 4.6h5.4c1.1 0 1.9.6 2.3 1.6l1.6 4.3c.9.3 1.4 1 1.4 2v4.3zM6 10.5h12M6 17v3M18 17v3", a: "M6.6 13.7h2.9M14.5 13.7h2.9" };
 
 const GLYPHS = {
-  "home": { s: "M3.4 10.4 12 3.5l8.6 6.9V19a2.4 2.4 0 0 1-2.4 2.4H5.8A2.4 2.4 0 0 1 3.4 19z", c: "M9.8 21.4v-4.2a2.2 2.2 0 0 1 4.4 0v4.2z" },
-  "search": { s: "M10.5 3a7.5 7.5 0 0 1 6.2 11.7l3.9 3.9a1.6 1.6 0 0 1-2.3 2.3l-3.9-3.9A7.5 7.5 0 1 1 10.5 3z", c: "M10.5 6.6a3.9 3.9 0 1 0 0 7.8 3.9 3.9 0 0 0 0-7.8z" },
-  "map-pin": { s: "M12 22s-7.3-6.1-7.3-12a7.3 7.3 0 0 1 14.6 0c0 5.9-7.3 12-7.3 12z", c: "M12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" },
-  "navigation": { s: "M9.2 2.5h5.6l6.2 19H3z", dash: "M12 4.5v15.5" },
-  "crosshair": { s: "M12 4.5a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 9.6a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8z", eo: true, t: "M12 1.8v2.4M12 19.8v2.4M1.8 12h2.4M19.8 12h2.4" },
-  "arrow-left": { t: "M10 5.5 3.5 12l6.5 6.5M4 12h16.5" },
-  "chevron-right": { t: "M9.5 5.5 16 12l-6.5 6.5" },
-  "chevron-up": { t: "M5.5 15 12 8.5l6.5 6.5" },
-  "chevron-down": { t: "M5.5 9 12 15.5 18.5 9" },
-  "x": { t: "M6 6l12 12M18 6 6 18" },
-  "check": { t: "M4.5 12.5l5 5 10-11" },
-  "check-circle": { s: "M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19z", k: "M7.8 12.3l2.9 2.9 5.5-5.9" },
-  "clock": { s: "M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19z", k: "M12 7v5.2l3.3 2.1" },
-  "calendar": { s: "M7 2.5a1.2 1.2 0 0 1 1.2 1.2v.8h7.6v-.8a1.2 1.2 0 0 1 2.4 0v.8h.3A3.5 3.5 0 0 1 22 8v10a3.5 3.5 0 0 1-3.5 3.5h-13A3.5 3.5 0 0 1 2 18V8a3.5 3.5 0 0 1 3.5-3.5h.3v-.8A1.2 1.2 0 0 1 7 2.5z", c: "M5 10h14v7.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z", t2: "M13.6 13.1h2.8v2.8h-2.8z" },
-  "user": { s: "M12 3a4.2 4.2 0 1 1 0 8.4A4.2 4.2 0 0 1 12 3zM4 21c0-4.4 3.6-7.6 8-7.6s8 3.2 8 7.6z" },
-  "users": { s: "M9 3.5a3.8 3.8 0 1 1 0 7.6 3.8 3.8 0 0 1 0-7.6zM1.8 20.5c0-3.9 3.2-6.8 7.2-6.8s7.2 2.9 7.2 6.8zM16.5 4.2a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8zM17.8 13.9c2.6.5 4.4 2.9 4.4 6.6h-4.4c0-2.6-.9-4.9-2.6-6.4.8-.2 1.7-.3 2.6-.2z" },
-  "user-plus": { s: "M9 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM2 21c0-4.1 3.1-7 7-7 1.9 0 3.6.7 4.9 1.8A5.5 5.5 0 0 0 13 21zM18.5 13a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z", k: "M18.5 15.3v4.4M16.3 17.5h4.4" },
-  "user-check": { s: "M9 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM2 21c0-4.1 3.1-7 7-7 1.9 0 3.6.7 4.9 1.8A5.5 5.5 0 0 0 13 21zM18.5 13a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z", k: "M16.6 17.6l1.4 1.4 2.6-2.8" },
-  "message-circle": { s: "M5.5 3.5h13a3.5 3.5 0 0 1 3.5 3.5v7.5a3.5 3.5 0 0 1-3.5 3.5h-6.7L6.5 22v-4h-1A3.5 3.5 0 0 1 2 14.5V7a3.5 3.5 0 0 1 3.5-3.5z", dash: "M7.5 10.8h9" },
-  "phone": { s: "M6.6 3.2h2.6c.5 0 .9.3 1 .8l1.1 3.6c.1.4 0 .9-.4 1.2L9 10a11.5 11.5 0 0 0 5 5l1.2-1.9c.3-.4.8-.5 1.2-.4l3.6 1.1c.5.1.8.5.8 1v2.6a2.4 2.4 0 0 1-2.6 2.4C10.3 19.2 4.8 13.7 4.2 5.8a2.4 2.4 0 0 1 2.4-2.6z" },
-  "send": { s: "M21.3 2.7 2.9 10.2a.8.8 0 0 0 0 1.5l7 2.6 2.6 7a.8.8 0 0 0 1.5 0z", k: "M10.3 13.7 15.8 8.2" },
-  "share-2": { s: "M5 9.5h3v2H6v8h12v-8h-2v-2h3A1.5 1.5 0 0 1 20.5 11v9.5A1.5 1.5 0 0 1 19 22H5a1.5 1.5 0 0 1-1.5-1.5V11A1.5 1.5 0 0 1 5 9.5zM12 2.2l4.2 4.2-1.4 1.4L13 6v9h-2V6L9.2 7.8 7.8 6.4z" },
-  "camera": { s: "M9 3.8h6l1.6 2.5H19a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V9.3a3 3 0 0 1 3-3h2.4z", c: "M12 9.3a4.2 4.2 0 1 0 0 8.4 4.2 4.2 0 0 0 0-8.4z", t2: "M12 11.3a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z" },
-  "file-text": { s: "M7 2h7.2L20 7.8v11.7a2.5 2.5 0 0 1-2.5 2.5h-10.5a2.5 2.5 0 0 1-2.5-2.5v-15A2.5 2.5 0 0 1 7 2z", k: "M14 2.5v3.8a1.5 1.5 0 0 0 1.5 1.5h4M8.3 13h7.4M8.3 16.5h4.5" },
-  "list": { t: "M9 6.5h11M9 12h11M9 17.5h11", s: "M4.5 5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM4.5 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM4.5 16a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z" },
-  "tag": { s: "M3 4.5A1.5 1.5 0 0 1 4.5 3h6.4c.6 0 1.2.2 1.6.7l8.6 8.6a1.8 1.8 0 0 1 0 2.5l-6 6a1.8 1.8 0 0 1-2.5 0l-8.9-8.6A2.2 2.2 0 0 1 3 10.6z", c: "M8.2 6.4a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z" },
-  "gift": { s: "M3 8.5A1.5 1.5 0 0 1 4.5 7h15A1.5 1.5 0 0 1 21 8.5V11H3zM4.5 12.5h15v7A2.5 2.5 0 0 1 17 22H7a2.5 2.5 0 0 1-2.5-2.5zM12 7C10.6 3.5 6.6 3.2 6.9 5.6 7.1 7 9.5 7 12 7zM12 7c1.4-3.5 5.4-3.8 5.1-1.4-.2 1.4-2.6 1.4-5.1 1.4z", k: "M12 7v15" },
-  "ticket": { s: "M4.5 5h15A2.5 2.5 0 0 1 22 7.5v2.1a2.4 2.4 0 0 0 0 4.8v2.1a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 16.5v-2.1a2.4 2.4 0 0 0 0-4.8V7.5A2.5 2.5 0 0 1 4.5 5z", dash: "M15 7v10" },
-  "star": { s: "M12 2.8l2.8 5.7 6.3.9-4.6 4.4 1.1 6.3L12 17.1l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z" },
-  "star-solid": { s: "M12 2.8l2.8 5.7 6.3.9-4.6 4.4 1.1 6.3L12 17.1l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z" },
-  "heart": { s: "M12 21S2.8 15.5 2.8 8.9A4.9 4.9 0 0 1 12 6.4a4.9 4.9 0 0 1 9.2 2.5C21.2 15.5 12 21 12 21z" },
-  "shield": { s: "M12 2.3 20.5 5.3v6.2c0 5-3.6 8.9-8.5 10.5-4.9-1.6-8.5-5.5-8.5-10.5V5.3z", k: "M8.4 12.1l2.5 2.5 4.8-5" },
-  "flag": { s: "M5 2.5a1.2 1.2 0 0 1 1.2 1.2v.8h11.3c.9 0 1.4 1 .9 1.7l-2.2 3.3 2.2 3.3c.5.7 0 1.7-.9 1.7H6.2v6.8a1.2 1.2 0 0 1-2.4 0V3.7A1.2 1.2 0 0 1 5 2.5z" },
-  "alert-triangle": { s: "M10.3 3.6a2 2 0 0 1 3.4 0l8.3 14.4a2 2 0 0 1-1.7 3H3.7A2 2 0 0 1 2 18z", k: "M12 9v4.3", c: "M12 15.8a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z" },
-  "alert-octagon": { s: "M8.1 2.5h7.8l5.6 5.6v7.8l-5.6 5.6H8.1l-5.6-5.6V8.1z", k: "M12 7.3v5.2", c: "M12 15a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z" },
-  "sos": { s: "M12 1.8 22.2 12 12 22.2 1.8 12z", k: "M12 7.6v5", c: "M12 15a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z" },
-  "credit-card": { s: "M5 4.5h14A3 3 0 0 1 22 7.5v9a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3z", c: "M2 8.5h20v2.5H2zM5.5 14.5h5v2h-5z" },
-  "briefcase": { s: "M9.5 3h5A2 2 0 0 1 16.5 5v1.5H19a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V9.5a3 3 0 0 1 3-3h2.5V5a2 2 0 0 1 2-2z", c: "M9.5 5h5v1.5h-5z", k: "M2.5 12.5h19" },
-  "car": { s: "M8.9 4.5h6.2a2.6 2.6 0 0 1 2.4 1.6l1.6 4h.4A2.5 2.5 0 0 1 22 12.6V17a1.5 1.5 0 0 1-1.5 1.5H20V20a1.5 1.5 0 0 1-3 0v-1.5H7V20a1.5 1.5 0 0 1-3 0v-1.5h-.5A1.5 1.5 0 0 1 2 17v-4.4a2.5 2.5 0 0 1 2.5-2.5h.4l1.6-4a2.6 2.6 0 0 1 2.4-1.6z", c: "M7.7 10.1 8.9 7h6.2l1.2 3.1zM5.5 13.2h2.6v2H5.5zM15.9 13.2h2.6v2h-2.6z" },
-  "steering": { s: "M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19z", c: "M12 6.2a5.8 5.8 0 0 0-5.7 4.7c1.8-.4 3.7-.6 5.7-.6s3.9.2 5.7.6A5.8 5.8 0 0 0 12 6.2zM6.5 13.4a5.8 5.8 0 0 0 4 4.2v-2.4a2.2 2.2 0 0 1-1.2-1.4zM17.5 13.4a5.8 5.8 0 0 1-4 4.2v-2.4a2.2 2.2 0 0 0 1.2-1.4z" },
-  "power": { t: "M7 6.3a7.5 7.5 0 1 0 10 0M12 2.8v8.4" },
-  "rotate-ccw": { t: "M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9M4.5 4.5V9H9" },
-  "image": { s: "M5 3.5h14A2.5 2.5 0 0 1 21.5 6v12a2.5 2.5 0 0 1-2.5 2.5H5A2.5 2.5 0 0 1 2.5 18V6A2.5 2.5 0 0 1 5 3.5z", c: "M4.5 18.5l5-5.5 3.5 3.8 2.5-2.6 4 4.3zM16.5 6.7a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z" },
-  "bell": { s: "M12 2.5a6.3 6.3 0 0 1 6.3 6.3v4.4l1.6 2.6c.4.7-.1 1.6-.9 1.6H5c-.8 0-1.3-.9-.9-1.6l1.6-2.6V8.8A6.3 6.3 0 0 1 12 2.5zM9.5 19h5a2.5 2.5 0 0 1-5 0z" },
-  "truck": { s: "M8.9 4.5h6.2a2.6 2.6 0 0 1 2.4 1.6l1.6 4h.4A2.5 2.5 0 0 1 22 12.6V17a1.5 1.5 0 0 1-1.5 1.5H20V20a1.5 1.5 0 0 1-3 0v-1.5H7V20a1.5 1.5 0 0 1-3 0v-1.5h-.5A1.5 1.5 0 0 1 2 17v-4.4a2.5 2.5 0 0 1 2.5-2.5h.4l1.6-4a2.6 2.6 0 0 1 2.4-1.6z", c: "M7.7 10.1 8.9 7h6.2l1.2 3.1zM5.5 13.2h2.6v2H5.5zM15.9 13.2h2.6v2h-2.6z" },
-} satisfies Record<string, Glyph>;
+  "home": { l: "M20 12.6V10.5L12 4 4 10.5V18.5A1.5 1.5 0 0 0 5.5 20H9.3", af: "M11.5 12.8h3.1L20.6 21h-9.1z" },
+  "search": { l: `${arc(10.5, 10.5, 6.5, 82, 368)}M15.2 15.2 21 21`, a: arc(10.5, 10.5, 6.5, 24, 66) },
+  "map-pin": { l: "M12 21.2C9.5 18.8 5 14.6 5 10a7 7 0 0 1 14 0c0 4.6-4.5 8.8-7 11.2z", af: ring(12, 10, 2.5) },
+  "navigation": { l: "M11 5.2 4.8 19.4 11 16.6", af: "M13 2.6 20.8 20.6 13 17.1z" },
+  "crosshair": { l: `${ring(12, 12, 6.5)}M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22`, af: ring(12, 12, 2.4) },
+  "arrow-left": { l: "M10.5 5 3.8 12l6.7 7M4.2 12H21" },
+  "chevron-right": { l: "M9 5l7 7-7 7" },
+  "chevron-up": { l: "M5 15.5l7-7 7 7" },
+  "chevron-down": { l: "M5 8.5l7 7 7-7" },
+  "x": { l: "M5.5 5.5l13 13M18.5 5.5l-13 13" },
+  "check": { l: "M4 12.5l5.5 5.5L20.5 6" },
+  "check-circle": { l: arc(12, 12, 9, 72, 372), a: "M7.8 11.6l3.7 3.7L20.6 5.2" },
+  "clock": { l: `${arc(12, 12, 9, 78, 372)}M12 6.8V12l3.8 2.5`, a: arc(12, 12, 9, 26, 64) },
+  "calendar": { l: "M20 11V7.5A1.5 1.5 0 0 0 18.5 6h-13A1.5 1.5 0 0 0 4 7.5v11A1.5 1.5 0 0 0 5.5 20H11M4 10.5h16M8 3v5M16 3v5", a: "M13.3 17l2.7 2.7 5.2-5.7" },
+  "user": { l: `${ring(12, 7.8, 3.9)}M4.4 20.6c.4-3.9 3.3-6.1 6.8-6.2`, a: "M14 14.7c3 .6 5.2 2.7 5.6 5.9" },
+  "users": { l: `${ring(9, 8, 3.6)}M2.3 20c.4-3.7 3.1-5.9 6.7-5.9s6.3 2.2 6.7 5.9`, a: "M15.4 4.7a3.6 3.6 0 0 1 0 6.6M17.3 14.5c2.5.8 4.1 2.7 4.4 5.5" },
+  "user-plus": { l: `${ring(10, 7.8, 3.8)}M2.8 20.5c.4-3.9 3.3-6.3 7.2-6.3 1 0 1.9.1 2.7.4`, a: "M18 13.5v7.5M14.2 17.3h7.6" },
+  "user-check": { l: `${ring(10, 7.8, 3.8)}M2.8 20.5c.4-3.9 3.3-6.3 7.2-6.3 1 0 1.9.1 2.7.4`, a: "M14 17.7l2.8 2.8 5-5.5" },
+  "message-circle": { l: "M20.5 9.5V6A1.5 1.5 0 0 0 19 4.5H5A1.5 1.5 0 0 0 3.5 6v9.5A1.5 1.5 0 0 0 5 17h2.5v4l4.7-4H19a1.5 1.5 0 0 0 1.5-1.5v-1.8", a: "M7.5 10.8h3.3M13.2 10.8h3.3" },
+  "phone": { l: "M8.3 4H5.4A1.4 1.4 0 0 0 4 5.5C4.5 13.6 10.4 19.5 18.5 20a1.4 1.4 0 0 0 1.5-1.4v-2.9l-4.3-1.6-2 2c-2.6-1.2-4.6-3.2-5.8-5.8l2-2z", a: "M13.5 3.8a6.7 6.7 0 0 1 6.7 6.7M13.5 7.5a3 3 0 0 1 3 3" },
+  "send": { l: "M9.6 13.2 3 10.4 21 3.3 14 21l-2.6-6.1", a: "M10 14.2 16 8.2" },
+  "share-2": { l: "M8.5 9.5H5V20.5h14V9.5h-3.5", a: "M12 15.5V4M7.7 7.8 12 3.5l4.3 4.3" },
+  "camera": { l: "M8.3 6.5 9.7 4h4.6l1.4 2.5h3.8A1.5 1.5 0 0 1 21 8v10.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5V8a1.5 1.5 0 0 1 1.5-1.5z", a: ring(12, 13, 3.4) },
+  "file-text": { l: "M13.5 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8.5zM13.5 3.3v5.4H19", a: "M8.5 13h7M8.5 16.8h4.2" },
+  "list": { l: "M9.5 6H21M9.5 12H21M9.5 18H21", af: "M3 4.4h3.2v3.2H3zM3 10.4h3.2v3.2H3zM3 16.4h3.2v3.2H3z" },
+  "tag": { l: "M3.5 4.5a1 1 0 0 1 1-1h7.2L20.5 12.3a1.4 1.4 0 0 1 0 2l-6.2 6.2a1.4 1.4 0 0 1-2 0L3.5 11.7z", af: ring(8.3, 8.3, 1.9) },
+  "gift": { l: "M3.5 8h17v4h-17zM5 12v8.5h14V12", a: "M12 8v12.5M12 7.7C8 7.7 6.9 6.4 7.2 4.9 7.7 3 11 3 12 7.7M12 7.7c4 0 5.1-1.3 4.8-2.8C16.3 3 13 3 12 7.7" },
+  "ticket": { l: "M4.5 5.5h15A1.5 1.5 0 0 1 21 7v2.7a2.3 2.3 0 0 0 0 4.6V17a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17v-2.7a2.3 2.3 0 0 0 0-4.6V7a1.5 1.5 0 0 1 1.5-1.5z", a: "M14 7.3v2.4M14 10.8v2.4M14 14.3v2.4" },
+  "star": { l: "M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1.1 5.8L12 16.9l-5.3 2.8 1.1-5.8-4.3-4.1 5.9-.8z" },
+  "star-solid": { f: "M12 2.2l3.1 6.2 6.8 1-4.9 4.8 1.2 6.8L12 17.8 5.8 21 7 14.2 2.1 9.4l6.8-1z" },
+  "heart": { l: "M20.7 8.2c.8 4.8-4 8.9-8.7 12.3C7 17 3 13.3 3 9a4.7 4.7 0 0 1 9-2", a: "M13.7 5.3a4.7 4.7 0 0 1 5.7.4" },
+  "shield": { l: "M19.5 10V6L12 3.2 4.5 6v5.5c0 4.4 3 7.7 7.5 9.5 3.6-1.4 6.2-3.9 7.1-7.2", a: "M8.2 11.4l3 3 6.3-6.3" },
+  "flag": { l: "M5 2.8V21.5", a: "M5.5 4.3H19L15.8 9 19 13.7H5.5" },
+  "alert-triangle": { l: "M10.9 4.2 2.9 18.3A1.3 1.3 0 0 0 4 20.2h16a1.3 1.3 0 0 0 1.1-1.9l-8-14.1a1.3 1.3 0 0 0-2.2 0zM12 9v5", f: "M10.8 15.7h2.4v2.3h-2.4z" },
+  "alert-octagon": { l: "M8.3 3h7.4L21 8.3v7.4L15.7 21H8.3L3 15.7V8.3zM12 7.2v6", f: "M10.8 14.9h2.4v2.3h-2.4z" },
+  "sos": { l: "M6.5 17.5V14a5.5 5.5 0 0 1 11 0v3.5M3.5 20h17V17.5h-17zM12 14v3", a: "M12 2.5v3.3M4 6l2.3 2.3M20 6l-2.3 2.3" },
+  "credit-card": { l: "M4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-11A1.5 1.5 0 0 1 4.5 5zM3 9.8h18", a: "M6.5 15h4.5" },
+  "wallet": { l: "M18.5 7.5V5.5A1.5 1.5 0 0 0 17 4H5.5a2 2 0 0 0 0 4H19.5A1.5 1.5 0 0 1 21 9.5v1.3M21 17.2v1.3a1.5 1.5 0 0 1-1.5 1.5H5.5A2 2 0 0 1 3.5 18V6", af: "M15.8 11.5H22v5h-6.2a2.5 2.5 0 0 1 0-5z" },
+  "briefcase": { l: "M4.5 7.5h15A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5V9a1.5 1.5 0 0 1 1.5-1.5zM8.5 7.3V4h7v3.3M3 13h6.5M14.5 13H21", af: "M10.5 11.3h3v3.9h-3z" },
+  "car": CAR,
+  "truck": CAR,
+  "steering": { l: `${arc(12, 12, 9, 22, 338)}M3.3 11.2c5.4-1.7 12-1.7 17.4 0M12 14v6.8`, f: ring(12, 12.2, 2.6), a: arc(12, 12, 9, -11, 11) },
+  "power": { l: arc(12, 13, 8, 36, 324), a: "M12 2.5V12" },
+  "rotate-ccw": { l: arc(12, 12.5, 8, 60, 285), a: "M4.2 4v5.5H9.7M4.7 9A8 8 0 0 1 16.5 5.9" },
+  "image": { l: "M4.5 4h15A1.5 1.5 0 0 1 21 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-13A1.5 1.5 0 0 1 4.5 4zM3.5 17.5 9 11.5l7.5 8", af: ring(15.8, 9, 1.9) },
+  "bell": { l: "M6 16.5V10a6 6 0 0 1 12 0v6.5l1.5 1.5H4.5zM12 2v2.2", a: "M9.3 20.7h5.4" },
+  "headset": { l: "M4 14.5V12a8 8 0 0 1 16 0v2.5M4 13h3.5v6H5.5A1.5 1.5 0 0 1 4 17.5zM20 13h-3.5v6h2a1.5 1.5 0 0 0 1.5-1.5z", a: "M18.3 19v.5a2 2 0 0 1-2 2H12.5" },
+  "log-out": { l: "M13.5 4h-7A1.5 1.5 0 0 0 5 5.5v13A1.5 1.5 0 0 0 6.5 20h7", a: "M10 12h11M16.5 7.2 21.3 12l-4.8 4.8" },
+  "medal": { l: `${ring(12, 15, 5.8)}M8.5 10 5 3h5l2 4 2-4h5l-3.5 7`, af: "M12 11.7l1 2.2 2.4.3-1.8 1.6.5 2.4-2.1-1.2-2.1 1.2.5-2.4-1.8-1.6 2.4-.3z" },
+  "sun": { l: ring(12, 12, 4.2), a: "M12 2v3.2M12 18.8V22M2 12h3.2M18.8 12H22M4.9 4.9l2.3 2.3M16.8 16.8l2.3 2.3M4.9 19.1l2.3-2.3M16.8 7.2l2.3-2.3" },
+  "moon": { l: "M20 14.6A8.5 8.5 0 1 1 9.4 4a7 7 0 0 0 10.6 10.6z", af: "M17 2.6l.9 2.5 2.5.9-2.5.9-.9 2.5-.9-2.5-2.5-.9 2.5-.9z" },
+  "device": { l: "M8 2.8h8A1.5 1.5 0 0 1 17.5 4.3v15.4a1.5 1.5 0 0 1-1.5 1.5H8a1.5 1.5 0 0 1-1.5-1.5V4.3A1.5 1.5 0 0 1 8 2.8z", a: "M10 17.8h4" },
+  "globe": { l: `${arc(12, 12, 9, 78, 372)}M3.3 12h17.4M12 3c-5 5-5 13 0 18 3.3-3.3 4.4-7.9 3.3-12.2`, a: arc(12, 12, 9, 26, 64) },
+  "demand": { l: "M5 20.5V14M12 20.5V9", a: "M19 20.5V3.5" },
+} satisfies Record<string, Line>;
+
+const SOLIDS: Partial<Record<keyof typeof GLYPHS, Solid>> = {
+  "home": { s: "M12 2.7 2.8 10.1V19A2 2 0 0 0 4.8 21h14.4a2 2 0 0 0 2-2v-8.9z", g: "M10.7 12.6h3.3L20 21.4h-9.3z" },
+  "clock": { s: ring(12, 12, 9.6), k: "M12 6.5V12.2l3.7 2.4", gs: arc(12, 12, 8.4, 24, 66) },
+  "message-circle": { s: "M4.8 3.5h14.4a2 2 0 0 1 2 2V16a2 2 0 0 1-2 2h-6.9l-5.3 4.3V18H4.8a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2z", k: "M6.8 10.8h2.8M10.7 10.8h2.8M14.6 10.8h2.8" },
+  "user": { s: `${ring(12, 7.4, 4.7)}M3 21.5c.3-5 4-8 9-8s8.7 3 9 8z`, g: "M13.7 13.2c4.3.4 7.1 3.3 7.4 8.3h-4z" },
+  "steering": { s: `${ring(12, 12, 9.8)}M12 5.3c-3 0-5.5 1.9-6.4 4.6 4.2-1.1 8.6-1.1 12.8 0C17.5 7.2 15 5.3 12 5.3zM5.4 13.4c.5 2.5 2.4 4.5 4.9 5.1v-2.3c0-1.5-1-2.7-2.4-2.8zM18.6 13.4c-.5 2.5-2.4 4.5-4.9 5.1v-2.3c0-1.5 1-2.7 2.4-2.8z`, eo: true, gs: arc(12, 12, 8.3, -16, 16) },
+  "wallet": { s: "M5.5 3.5h11.7a1.8 1.8 0 0 1 1.8 1.8v2h.4A1.8 1.8 0 0 1 21.2 9v10a1.8 1.8 0 0 1-1.8 1.8H5.5A2.7 2.7 0 0 1 2.8 18V6.2a2.7 2.7 0 0 1 2.7-2.7z", k: "M5.8 7.1h10.7", g: "M15.3 11.5H22.5v5.2h-7.2a2.6 2.6 0 0 1 0-5.2z" },
+};
 
 export type IconName = keyof typeof GLYPHS;
 export const ICON_NAMES = Object.keys(GLYPHS) as IconName[];
-// Trên nền tối, navy của logo chìm mất: dùng cặp màu sáng hơn cùng sắc độ.
-const STOPS = { light: ["#14386A", "#1F8B45"], dark: ["#A7BCD8", "#7FB894"] } as const;
 
-export function Icon({ name, size = 22, color, brand, style }: {
-  name: IconName; size?: number; color?: string; brand?: boolean; style?: object;
-  /** @deprecated giữ để tương thích, không còn dùng */ accent?: string;
-  /** @deprecated */ mono?: boolean;
-  /** @deprecated */ strokeWidth?: number;
+export function Icon({ name, size = 22, color, solid, mono, style }: {
+  name: IconName; size?: number; color?: string;
+  /** Bản đặc (mục đang chọn). Hình chưa có bản đặc thì vẫn vẽ nét. */ solid?: boolean;
+  /** Bỏ mảnh xanh, cả hình một màu. */ mono?: boolean;
+  style?: object;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const g: Glyph = GLYPHS[name] ?? GLYPHS.x;
-  const fill = brand ? `url(#g${uid})` : color ?? palette.text;
-  const masked = !!(g.c || g.k || g.dash);
+  const main = color ?? palette.text;
+  const twoTone = !mono && (main === palette.text || main === palette.ink);
+  // Nền tối: xanh lá đậm của logo chìm, dùng bản sáng cùng sắc.
+  const green = !twoTone ? main : scheme() === "dark" ? palette.greenDeep : palette.green;
+  const g: Line = GLYPHS[name] ?? GLYPHS.x;
+  const b = solid ? SOLIDS[name] : undefined;
+  const pen = { strokeWidth: 2, strokeLinejoin: "round" as const, fill: "none" };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" style={style as never} accessibilityElementsHidden importantForAccessibility="no">
-      <Defs>
-        {brand ? (
-          <LinearGradient id={`g${uid}`} x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
-            <Stop offset="0.35" stopColor={STOPS[scheme()][0]} />
-            <Stop offset="1" stopColor={STOPS[scheme()][1]} />
-          </LinearGradient>
-        ) : null}
-        {masked ? (
-          <Mask id={`m${uid}`} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
-            <Rect width="24" height="24" fill="#fff" />
-            {g.c ? <Path d={g.c} fill="#000" /> : null}
-            {g.k ? <Path d={g.k} stroke="#000" strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}
-            {g.dash ? <Path d={g.dash} stroke="#000" strokeWidth={1.9} strokeLinecap="round" strokeDasharray="2.4 2.8" fill="none" /> : null}
-          </Mask>
-        ) : null}
-      </Defs>
-      {g.s ? <Path d={g.s} fill={fill} fillRule={g.eo ? "evenodd" : "nonzero"} mask={masked ? `url(#m${uid})` : undefined} /> : null}
-      {g.t2 ? <Path d={g.t2} fill={fill} /> : null}
-      {g.t ? <Path d={g.t} stroke={fill} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}
+      {b ? (
+        <>
+          <Defs>
+            <Mask id={`m${uid}`} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+              <Rect width="24" height="24" fill="#fff" />
+              {b.k ? <Path d={b.k} {...pen} stroke="#000" /> : null}
+              {b.g ? <Path d={b.g} fill="#000" stroke="#000" strokeWidth={2.6} /> : null}
+              {b.gs ? <Path d={b.gs} fill="none" stroke="#000" strokeWidth={twoTone ? 4.8 : 2} /> : null}
+            </Mask>
+          </Defs>
+          <Path d={b.s} fill={main} fillRule={b.eo ? "evenodd" : "nonzero"} mask={`url(#m${uid})`} />
+          {b.g ? <Path d={b.g} fill={green} /> : null}
+          {b.gs && twoTone ? <Path d={b.gs} fill="none" stroke={green} strokeWidth={2.4} /> : null}
+        </>
+      ) : (
+        <>
+          {g.l ? <Path d={g.l} {...pen} stroke={main} /> : null}
+          {g.f ? <Path d={g.f} fill={main} /> : null}
+          {g.a ? <Path d={g.a} {...pen} stroke={green} /> : null}
+          {g.af ? <Path d={g.af} fill={green} /> : null}
+        </>
+      )}
     </Svg>
   );
 }

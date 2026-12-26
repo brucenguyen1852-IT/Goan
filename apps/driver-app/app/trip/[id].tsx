@@ -246,7 +246,7 @@ export default function DriverTrip() {
           <QuickActions items={[
             ...(going || riding ? [{ icon: "navigation" as const, label: tr("Chỉ đường"), onPress: navigate }] : []),
             ...(waiting && pickupDone ? [{ icon: "camera" as const, label: tr("Chụp lại ảnh"), onPress: () => router.push({ pathname: "/handover", params: { trip: trip.id, phase: "pickup" } }) }] : []),
-            { icon: "alert-octagon" as const, label: "SOS", danger: true, onPress: () => router.push({ pathname: "/sos", params: { trip: trip.id } }) },
+            { icon: "sos" as const, label: "SOS", danger: true, onPress: () => router.push({ pathname: "/sos", params: { trip: trip.id } }) },
           ]} />
         ) : null}
         {SIM && (going || riding) ? <Button variant="secondary" title={sim ?? (going ? tr("Giả lập chạy tới điểm đón") : tr("Giả lập chở khách tới nơi"))} disabled={!!sim} onPress={simulateDrive} /> : null}

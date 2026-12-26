@@ -1,6 +1,6 @@
 import { Redirect, Tabs, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { FloatingTabBar, color, type DriverProfile, tr } from "@goan/mobile";
+import { AppTabBar, color, type DriverProfile, tr } from "@goan/mobile";
 import { api } from "@/api";
 
 export default function TabsLayout() {
@@ -12,7 +12,7 @@ export default function TabsLayout() {
   if (gate === "onboarding") return <Redirect href="/onboarding" />;
   return (
     <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.canvas } }}
-      tabBar={(props) => <FloatingTabBar {...(props as unknown as Parameters<typeof FloatingTabBar>[0])} icons={{ index: "steering", earnings: "credit-card", account: "user" }} />}>
+      tabBar={(props) => <AppTabBar {...(props as unknown as Parameters<typeof AppTabBar>[0])} icons={{ index: "steering", earnings: "wallet", account: "user" }} />}>
       <Tabs.Screen name="index" options={{ title: tr("Ca làm") }} />
       <Tabs.Screen name="earnings" options={{ title: tr("Thu nhập") }} />
       <Tabs.Screen name="account" options={{ title: tr("Tài khoản") }} />

@@ -5,7 +5,7 @@ import { AccessibilityInfo, Animated, Easing, Modal, Pressable, Text, View } fro
 import { Circle } from "react-native-maps";
 import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, GoMarker, MeMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type Trip, tr, Icon, TAB_SPACE, elevation } from "@goan/mobile";
+import { Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, MeMarker, ZoneMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type Trip, tr, Icon, elevation } from "@goan/mobile";
 import { api } from "@/api";
 import { primeOfferAlerts, startOfferAlert, stopOfferAlert } from "@/alert";
 import { declinedOffers, OFFER_TTL_MS, useShift } from "@/shift";
@@ -181,18 +181,13 @@ export default function Shift() {
     <View style={{ flex: 1, backgroundColor: color.canvas }}>
       {/* Thẻ ca làm che nửa dưới: chừa lề đáy để vị trí của mình nằm giữa phần bản đồ còn thấy. */}
       <GoMap provider={MAP_PROVIDER} customMapStyle={MAP_STYLE} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-        fitKey={`${!!here}-${again}`} fitTo={here ? around(here, 0.011) : undefined} fitPad={{ top: 110, right: 20, bottom: 390, left: 20 }}
+        fitKey={`${!!here}-${again}`} fitTo={here ? around(here, 0.011) : undefined} fitPad={{ top: 110, right: 20, bottom: 310, left: 20 }}
         initialRegion={{ latitude: here?.lat ?? DRIVER_DEMO_START.lat, longitude: here?.lng ?? DRIVER_DEMO_START.lng, latitudeDelta: 0.045, longitudeDelta: 0.045 }}>
         {zones.map((z) => (
           <Circle key={z.id} center={{ latitude: z.lat, longitude: z.lng }} radius={z.radius_m} fillColor="rgba(28,138,68,0.12)" strokeColor="rgba(22,115,58,0.45)" />
         ))}
         {zones.map((z) => (
-          <GoMarker key={`l${z.id}`} coordinate={{ latitude: z.lat, longitude: z.lng }} title={z.name}>
-            <View style={{ maxWidth: 170, backgroundColor: color.paper, borderRadius: 13, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: color.border }}>
-              <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 12.5, color: color.text }}>{z.name}</Text>
-              <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: font.regular, fontSize: 11.5, color: color.greenDeep }}>{z.is_new_zone ? tr("Có trợ cấp đón xa") : tr("Nhiều khách")}</Text>
-            </View>
-          </GoMarker>
+          <ZoneMarker key={`l${z.id}`} at={{ latitude: z.lat, longitude: z.lng }} name={z.name} note={z.is_new_zone ? tr("Có trợ cấp đón xa") : tr("Nhiều khách")} />
         ))}
         {home?.home_lat != null && home.radius_km ? <Circle center={{ latitude: home.home_lat, longitude: home.home_lng! }} radius={home.radius_km * 1000} fillColor="rgba(19,56,107,0.08)" strokeColor="rgba(19,56,107,0.45)" /> : null}
         {here ? <MeMarker at={here} active={online} /> : null}
@@ -205,7 +200,7 @@ export default function Shift() {
         </View>
         <View style={{ flex: 1 }} />
         <Pressable accessibilityRole="button" onPress={() => router.push("/home-mode")} style={[pill, home?.radius_km ? { backgroundColor: color.ink } : null]}>
-          <Icon name="home" size={15} color={home?.radius_km ? color.onInk : color.text} mono />
+          <Icon name="home" size={18} color={home?.radius_km ? color.onInk : color.text} />
           <Text style={{ fontFamily: font.semibold, fontSize: 14, color: home?.radius_km ? color.onInk : color.text }}>{home?.radius_km ? tr("Về nhà · {0} km", home.radius_km) : tr("Về nhà")}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={tr("Về vị trí của tôi")} onPress={() => { tap(); setAgain((n) => n + 1); }} style={[pill, { width: 42, paddingHorizontal: 0, justifyContent: "center" }]}>
@@ -213,7 +208,7 @@ export default function Shift() {
         </Pressable>
       </SafeAreaView>
 
-      <View style={{ position: "absolute", left: 12, right: 12, bottom: TAB_SPACE - 18, backgroundColor: color.paper, borderRadius: 26, padding: 16, gap: 14, ...elevation() }}>
+      <View style={{ position: "absolute", left: 12, right: 12, bottom: 12, backgroundColor: color.paper, borderRadius: 26, padding: 16, gap: 14, ...elevation() }}>
         {online && qrToken ? (
           <Pressable accessibilityRole="button" accessibilityLabel={tr("Phóng to mã QR")} onPress={() => setQrOpen(true)} style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
             <QRCode value={qrToken} size={72} />
@@ -243,7 +238,7 @@ export default function Shift() {
         {onTrip ? null : online ? <Button variant="secondary" title={tr("Tắt nhận chuyến")} loading={busy} onPress={goOffline} /> : <Button variant="go" title={tr("Bật nhận chuyến")} loading={busy} onPress={goOnline} />}
       </View>
 
-      {/* Lời mời nằm trong Modal để phủ lên cả thanh menu nổi. */}
+      {/* Lời mời nằm trong Modal để phủ lên cả thanh menu. */}
       <Modal transparent visible={!!offer} animationType="none" onRequestClose={decline}>
       {offer ? (
         <View style={{ flex: 1, backgroundColor: color.scrim, justifyContent: "flex-end" }}>

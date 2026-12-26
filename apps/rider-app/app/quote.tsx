@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Appear, Button, DEMO, DEMO_START, FareBreakdownView, Field, H1, MapButton, RoutePreview, Note, P, TIME_BAND_LABEL, color, font, formatKm, formatTime, formatVnd, parsePolyline, tap, type, uuid, reversePlace, type FareEstimate, type PromotionCheck, type TripCreateResponse, tr, Icon } from "@goan/mobile";
+import { Appear, Button, DEMO, DEMO_START, FareBreakdownView, Field, H1, MapButton, RoutePreview, Note, P, TIME_BAND_LABEL, color, font, formatKm, formatTime, formatVnd, parsePolyline, tap, type, uuid, reversePlace, type FareEstimate, type PromotionCheck, type TripCreateResponse, tr, Icon, Illo } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider } from "@/store";
 
@@ -153,7 +153,7 @@ export default function Quote() {
           ) : null}
 
           <View style={{ backgroundColor: color.paper, borderRadius: 20, borderWidth: 1.5, borderColor: color.green, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: color.brand, alignItems: "center", justifyContent: "center" }}><Icon name="navigation" size={19} color="#FFFFFF" mono /></View>
+            <Illo name="car" size={50} />
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Text style={{ fontFamily: font.bold, fontSize: 16.5, color: color.text }}>{tr("GoAn Lái hộ")}</Text>
@@ -169,17 +169,17 @@ export default function Quote() {
 
           <View style={{ backgroundColor: color.paper, borderRadius: 20, paddingHorizontal: 14 }}>
             <Pressable accessibilityRole="button" onPress={() => { setDraftName(other?.name ?? ""); setDraftPhone(other?.phone ?? ""); setOtherOpen(true); }} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: color.line }}>
-              <Icon name="user" size={18} color={other ? color.greenDeep : color.text} />
+              <Icon name="user" size={22} color={other ? color.greenDeep : color.text} />
               <View style={{ flex: 1 }}><Text style={type.bodyStrong}>{other ? tr("Đặt hộ {0}", other.name || other.phone) : tr("Người đi: tôi")}</Text><Text style={type.caption}>{other ? tr("{0} nhận mã nhận xe qua tin nhắn", other.phone) : tr("Đặt cho bạn bè, người nhà")}</Text></View>
               <Icon name="chevron-right" size={18} color={color.muted} />
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/promotions", params: { pick: "1" } })} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: color.line }}>
-              <Icon name="tag" size={18} color={promo ? color.greenDeep : color.text} />
+              <Icon name="tag" size={22} color={promo ? color.greenDeep : color.text} />
               <View style={{ flex: 1 }}><Text style={type.bodyStrong}>{promo ? promo.promotion.title : tr("Ưu đãi")}</Text><Text style={[type.caption, promoError ? { color: color.danger } : null]}>{promoError ?? (promo ? tr("Mã {0}, giảm {1}", promo.promotion.code, formatVnd(promo.discount)) : tr("Chọn hoặc nhập mã"))}</Text></View>
               {promoCode ? <Pressable accessibilityRole="button" accessibilityLabel={tr("Bỏ mã")} hitSlop={10} onPress={() => setDraft({ promoCode: null })}><Icon name="x" size={18} color={color.muted} /></Pressable> : <Icon name="chevron-right" size={18} color={color.muted} />}
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 }}>
-              <Icon name="file-text" size={18} />
+              <Icon name="file-text" size={22} />
               <Text style={[type.bodyStrong, { flex: 1 }]}>{tr("Chi tiết giá")}</Text>
               <Icon name={open ? "chevron-up" : "chevron-down"} size={18} color={color.muted} />
             </Pressable>

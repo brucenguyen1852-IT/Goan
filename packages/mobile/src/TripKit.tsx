@@ -98,7 +98,7 @@ export function PersonCard({ who, role, onChat, children }: { who: TripContact; 
         <View style={{ flex: 1, gap: 1 }}>
           <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 16.5, letterSpacing: -0.2, color: color.text }}>{name}</Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-            {who.rating_avg ? <><Icon name="star-solid" size={14} color="#E09A1A" accent="#E09A1A" /><Text style={{ fontFamily: font.semibold, fontSize: 13, color: color.text }}>{Number(who.rating_avg).toFixed(1).replace(".", ",")}</Text></> : null}
+            {who.rating_avg ? <><Icon name="star-solid" size={14} color="#E09A1A" /><Text style={{ fontFamily: font.semibold, fontSize: 13, color: color.text }}>{Number(who.rating_avg).toFixed(1).replace(".", ",")}</Text></> : null}
             <Text numberOfLines={1} style={[type.caption, { flexShrink: 1 }]}>{facts}</Text>
           </View>
         </View>
