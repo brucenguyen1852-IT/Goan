@@ -17,6 +17,18 @@ NEW_COLUMNS = {
     "trips": {
         "promo_code": "VARCHAR(32)",
         "discount_amount": "NUMERIC(12, 0) NOT NULL DEFAULT 0",
+        "service": "VARCHAR(16) NOT NULL DEFAULT 'ride'",
+        "errand_type": "VARCHAR(16)",
+        "errand_note": "VARCHAR(300)",
+        "errand_tariff": "JSON",
+        "stop_lat": "FLOAT",
+        "stop_lng": "FLOAT",
+        "stop_address": "VARCHAR(255)",
+        "errand_arrived_at": "DATETIME",
+        "errand_left_at": "DATETIME",
+        "errand_wait_minutes": "INTEGER NOT NULL DEFAULT 0",
+        "errand_wait_fee": "NUMERIC(12, 0) NOT NULL DEFAULT 0",
+        "driver_share_rate": "NUMERIC(5, 4)",
     },
 }
 

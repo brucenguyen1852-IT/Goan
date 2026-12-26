@@ -25,7 +25,9 @@
 | PRD-PAY-02 | Áp cước tối thiểu theo khung giờ (100k/110k/120k) | Kiến trúc §3.4 | `test_pricing.py` | ✅ |
 | PRD-PAY-03 | Khung giờ chốt theo giờ VN tại thời điểm đặt | Kiến trúc §3.4 | `test_pricing.py` | ✅ |
 | PRD-PAY-04 | Phụ thu đón xa >5km = 20.000đ, **100% về tài xế**, không chia take-rate | Kiến trúc §3.4 | `test_pricing.py` | ✅ |
-| PRD-PAY-05 | Chia: tài xế 58%, nền tảng 38% | Thanh toán §4 | `test_pricing.py` | ✅ |
+| PRD-PAY-05 | Chia: tài xế 80%, nền tảng giữ phần còn lại; hai phần cộng đúng bằng cước; chuyến đã đặt giữ mức cũ | Thanh toán §4 | `test_pricing.py`, `test_errands.py` | ✅ |
+| PRD-ERR-01 | Đưa xe đi việc: giá trọn gói theo quãng đường đã báo, phí chờ về tài xế và có trần, đổi giá không chạm chuyến đã đặt | Kế hoạch ít vốn §3 | `test_errands.py` | ✅ |
+| PRD-ERR-02 | Không kết thúc được chuyến khi chưa tới nơi làm việc; chỉ đúng tài xế, đúng chỗ mới báo được | Kế hoạch ít vốn §3 | `test_errands.py` | ✅ |
 | PRD-PAY-06 | Mọi phép tính tiền dùng `Decimal`, làm tròn về VNĐ nguyên | Thanh toán §7 | `test_pricing.py` | ✅ |
 | PRD-PAY-07 | Idempotency: gửi trùng không tạo hai giao dịch | Thanh toán §7 | `test_idempotency.py` QA-IDM-01…07 | ✅ |
 | PRD-PAY-08 | Đối soát ngày: cước vs thanh toán, payout vs ví + ký quỹ | Thanh toán §9.1 | `test_payments.py` | ✅ |

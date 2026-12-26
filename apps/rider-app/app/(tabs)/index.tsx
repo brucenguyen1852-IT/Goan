@@ -3,7 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, reversePlace } from "@goan/mobile";
+import { IlloCard, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, reversePlace } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider, type Place } from "@/store";
 
@@ -129,7 +129,7 @@ export default function Home() {
   const unrated = trips.find((t) => t.status === "completed");
   const upcoming = trips.filter(isScheduled).sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!))[0];
   const again = trips
-    .filter((t) => (t.status === "completed" || t.status === "rated") && t.dropoff_lat != null)
+    .filter((t) => (t.status === "completed" || t.status === "rated") && !isErrand(t) && t.dropoff_lat != null)
     .filter((t, i, a) => a.findIndex((x) => x.dropoff_address === t.dropoff_address) === i)
     .slice(0, 2);
 
@@ -216,6 +216,8 @@ export default function Home() {
           <ServiceTile title={tr("Ưu đãi")} illo="ticket" onPress={() => router.push("/promotions")} />
         </View>
 
+        <IlloCard title={tr("Đưa xe đi việc")} subtitle={tr("Đăng kiểm, bảo dưỡng, rửa, sạc. Tài xế lấy xe và trả tận nơi.")} illo="car" onPress={() => { tap(); router.push("/errand"); }} />
+
         {today.length ? (
           <View style={{ gap: 8 }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 2 }}>
@@ -249,7 +251,7 @@ export default function Home() {
               <Text style={type.caption}>{tr("Đã hẹn")}</Text>
               <Text style={{ fontFamily: font.bold, fontSize: 22, color: color.ink }}>{formatTime(upcoming.scheduled_at)}</Text>
             </View>
-            <View style={{ flex: 1 }}><Text numberOfLines={1} style={type.bodyStrong}>{short(upcoming.pickup_address)} → {short(upcoming.dropoff_address)}</Text><Text style={type.caption}>{tr("GoAn tìm tài xế 20 phút trước giờ hẹn")}</Text></View>
+            <View style={{ flex: 1 }}><Text numberOfLines={1} style={type.bodyStrong}>{isErrand(upcoming) ? serviceName(upcoming) : short(upcoming.pickup_address)} → {short(tripPlace(upcoming))}</Text><Text style={type.caption}>{tr("GoAn tìm tài xế 20 phút trước giờ hẹn")}</Text></View>
             <Icon name="chevron-right" size={18} color={color.muted} />
           </Pressable>
         ) : (

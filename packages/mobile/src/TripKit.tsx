@@ -10,6 +10,7 @@ import { callSupported, startCall, useIncomingCalls } from "./Call";
 import { unreadOfTrip, useChats } from "./chats";
 import { Icon, type IconName } from "./Icon";
 import { Badge } from "./TabBar";
+import { isErrand, stopOf } from "./errand";
 import { formatVnd } from "./format";
 import { tr } from "./i18n";
 import { MAP_PROVIDER, MAP_STYLE } from "./mapStyle";
@@ -29,7 +30,8 @@ export function TripMap({ trip, car, carTitle, focus, live, onBack }: { trip: Tr
   const [again, setAgain] = useState(0);
   useEffect(() => setFollow(true), [focus]);
   const pickup = { latitude: trip.pickup_lat, longitude: trip.pickup_lng };
-  const dropoff = trip.dropoff_lat != null && trip.dropoff_lng != null ? { latitude: trip.dropoff_lat, longitude: trip.dropoff_lng } : null;
+  const stop = stopOf(trip);
+  const dropoff = stop ? pt(stop) : null;
   const route = useMemo(() => (trip.route_polyline ? toCoords(parsePolyline(trip.route_polyline)) : dropoff ? [pickup, dropoff] : []), [trip.route_polyline, trip.dropoff_lat]); // eslint-disable-line react-hooks/exhaustive-deps
   const toPickup = focus === "pickup" && !!car;
   const riding = focus === "route" && !!car && !!live;
@@ -45,7 +47,7 @@ export function TripMap({ trip, car, carTitle, focus, live, onBack }: { trip: Tr
         {riding ? <RouteLine points={live.done} tone="done" /> : <RouteLine points={route} tone={toPickup ? "next" : "main"} />}
         {live ? <RouteLine points={live.left} tone={toPickup ? "approach" : "main"} /> : null}
         <PinMarker at={pickup} kind="pickup" title={tr("Điểm đón")} />
-        {dropoff ? <PinMarker at={dropoff} kind="dropoff" title={tr("Điểm đến")} /> : null}
+        {dropoff ? <PinMarker at={dropoff} kind={isErrand(trip) ? "work" : "dropoff"} title={isErrand(trip) ? tr("Nơi làm việc") : tr("Điểm đến")} /> : null}
         {car ? <CarMarker at={car} title={carTitle} /> : null}
       </GoMap>
       <MapButton icon="home" label={tr("Về trang chủ")} onPress={onBack} style={{ top: insets.top + 10, left: 16 }} />
@@ -70,8 +72,8 @@ export function SheetCard({ children, style }: { children: ReactNode; style?: ob
 }
 
 /** Bốn chặng của chuyến. Đoạn đã qua tô đậm: nhìn một cái là biết đang ở đâu. */
-export function TripSteps({ step }: { step: 0 | 1 | 2 | 3 }) {
-  const names = [tr("Tài xế tới"), tr("Nhận xe"), tr("Trên đường"), tr("Tới nơi")];
+export function TripSteps({ step, errand }: { step: 0 | 1 | 2 | 3; errand?: boolean }) {
+  const names = errand ? [tr("Tài xế tới"), tr("Nhận xe"), tr("Làm việc"), tr("Trả xe")] : [tr("Tài xế tới"), tr("Nhận xe"), tr("Trên đường"), tr("Tới nơi")];
   return (
     <View accessibilityLabel={tr("Bước {0} trên 4: {1}", step + 1, names[step])} style={{ flexDirection: "row", gap: 6 }}>
       {names.map((n, i) => (
@@ -140,18 +142,20 @@ export function QuickActions({ items }: { items: { icon: IconName; label: string
   );
 }
 
-/** Dòng đón → đến. */
-export function RouteLines({ from, to }: { from: string; to: string }) {
+/** Dòng đón → đến. `back`: xong việc thì xe quay về chỗ cũ. */
+export function RouteLines({ from, to, back }: { from: string; to: string; back?: boolean }) {
   return (
     <View style={{ flexDirection: "row", gap: 12 }}>
       <View style={{ alignItems: "center", paddingTop: 6, paddingBottom: 6 }}>
         <StopDot kind="pickup" />
         <View style={{ width: 2, flex: 1, minHeight: 14, backgroundColor: color.border, marginVertical: 3 }} />
         <StopDot kind="dropoff" />
+        {back ? <><View style={{ width: 2, flex: 1, minHeight: 14, backgroundColor: color.border, marginVertical: 3 }} /><StopDot kind="pickup" /></> : null}
       </View>
       <View style={{ flex: 1, gap: 12 }}>
         <Text numberOfLines={2} style={type.body}>{from}</Text>
         <Text numberOfLines={2} style={type.bodyStrong}>{to}</Text>
+        {back ? <Text style={type.body}>{tr("Trả xe về chỗ cũ")}</Text> : null}
       </View>
     </View>
   );

@@ -102,6 +102,8 @@ class TripEventType(str, Enum):
     HANDOVER_CONFIRMED = "handover_confirmed"
     HANDOVER_DISPUTED = "handover_disputed"
     SOS_RAISED = "sos_raised"
+    ERRAND_ARRIVED = "errand_arrived"
+    ERRAND_DONE = "errand_done"
 
 
 class TripActorType(str, Enum):

@@ -84,11 +84,11 @@ def test_normal_band_fare_breakdown():
 
 
 def test_night_band_matches_deck_reference_example():
-    """Ví dụ tham chiếu trong deck: đêm, 11km/40 phút -> ~318.000đ, tài xế ~58%."""
+    """Ví dụ tham chiếu trong deck: đêm, 11km/40 phút -> ~318.000đ, tài xế 80%."""
     fare = _fare("11", 40, TimeBand.NIGHT)
     assert fare.final_fare == Decimal("318000")
-    assert fare.driver_payout == Decimal("184440")  # 58%
-    assert fare.platform_commission == Decimal("120840")  # take-rate 38%
+    assert fare.driver_payout == Decimal("254400")  # 80%
+    assert fare.platform_commission == Decimal("63600")  # phần còn lại, không hụt đồng nào
 
 
 def test_peak_band_uses_peak_rates():
@@ -130,10 +130,10 @@ def test_pickup_surcharge_beyond_5km_goes_fully_to_driver():
 
     fare_ex_surcharge = fare.final_fare - fare.pickup_surcharge
     # 100% phụ thu về tài xế, không bị chia take-rate.
-    assert fare.driver_payout == (fare_ex_surcharge * Decimal("0.58")).quantize(
+    assert fare.driver_payout == (fare_ex_surcharge * Decimal("0.80")).quantize(
         Decimal("1")
     ) + Decimal("20000")
-    assert fare.platform_commission == (fare_ex_surcharge * Decimal("0.38")).quantize(Decimal("1"))
+    assert fare.platform_commission == (fare_ex_surcharge * Decimal("0.20")).quantize(Decimal("1"))
 
 
 def test_pickup_surcharge_applies_after_minimum_fare():
@@ -149,8 +149,8 @@ def test_pickup_surcharge_applies_after_minimum_fare():
 
 def test_revenue_split_and_deductions_are_decimal_vnd():
     fare = _fare("10", 30, TimeBand.NORMAL)
-    assert fare.driver_payout == Decimal("142100")
-    assert fare.platform_commission == Decimal("93100")
+    assert fare.driver_payout == Decimal("196000")
+    assert fare.platform_commission == Decimal("49000")
     assert fare.insurance_fee == Decimal("14700")  # 6% final_fare, trừ trong phần nền tảng
     assert fare.payment_gateway_fee == Decimal("4900")  # 2% final_fare
     for value in (

@@ -135,6 +135,9 @@ async def submit_handover(
             raise ConflictError('Bấm "Đã tới điểm đón" trước, rồi mới lập biên bản nhận xe')
     elif trip.status is not TripStatus.IN_PROGRESS:
         raise ConflictError("Chỉ lập biên bản trả xe khi chuyến đang chạy")
+    elif trip.service == "errand" and trip.errand_left_at is None:
+        # Ảnh chụp trước khi xe vào gara không nói được gì về tình trạng xe lúc trả khách.
+        raise ConflictError("Xong việc và đưa xe về rồi mới chụp ảnh trả xe")
 
     keys = list(dict.fromkeys(payload.photo_keys))
     if len(keys) < settings.HANDOVER_MIN_PHOTOS:
@@ -422,6 +425,13 @@ async def public_track(db: AsyncSession, token: str) -> dict:
         raise NotFoundError("Link đã hết hạn")
 
     live = trip.status in ACTIVE
+    label = STATUS_LABEL.get(trip.status, trip.status.value)
+    to_stop = trip.service == "errand" and trip.errand_left_at is None
+    if trip.service == "errand" and trip.status is TripStatus.IN_PROGRESS:
+        if to_stop:
+            label = "Xe đang ở nơi làm việc" if trip.errand_arrived_at else "Đang đưa xe đi"
+        else:
+            label = "Đang đưa xe về"
     driver = None
     position = None
     if trip.driver_id is not None:
@@ -447,13 +457,14 @@ async def public_track(db: AsyncSession, token: str) -> dict:
                 position = {"lat": profile.current_lat, "lng": profile.current_lng, "at": None}
     return {
         "status": trip.status.value,
-        "status_label": STATUS_LABEL.get(trip.status, trip.status.value),
+        "status_label": label,
         "live": live,
         "pickup": {"lat": trip.pickup_lat, "lng": trip.pickup_lng, "address": trip.pickup_address},
+        # Nơi xe đang tới: đưa xe đi việc thì là gara cho tới khi xong việc.
         "dropoff": {
-            "lat": trip.dropoff_lat,
-            "lng": trip.dropoff_lng,
-            "address": trip.dropoff_address,
+            "lat": trip.stop_lat if to_stop else trip.dropoff_lat,
+            "lng": trip.stop_lng if to_stop else trip.dropoff_lng,
+            "address": trip.stop_address if to_stop else trip.dropoff_address,
         },
         "driver": driver,
         "position": position,

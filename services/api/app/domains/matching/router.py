@@ -31,6 +31,11 @@ class PendingOffer(BaseModel):
     expires_in_sec: int
     vehicle_model: str | None = None
     vehicle_gearbox: str | None = None
+    driver_payout: str | None = None
+    service: str = "ride"
+    errand_type: str | None = None
+    errand_note: str | None = None
+    stop: OfferPoint | None = None
 
 
 @router.get("/offers", response_model=list[PendingOffer])
@@ -73,6 +78,7 @@ async def pending_offers(
                     expires_in_sec=settings.MATCHING_OFFER_TTL_SECONDS,
                     vehicle_model=t.vehicle_model,
                     vehicle_gearbox=t.vehicle_gearbox,
+                    **matching_service.offer_details(t),
                 )
             )
     return out

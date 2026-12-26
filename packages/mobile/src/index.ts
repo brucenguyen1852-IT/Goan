@@ -40,6 +40,8 @@ export * from "./TabBar";
 export * from "./Account";
 export * from "./MapKit";
 export * from "./TripKit";
+export * from "./errand";
+export * from "./RideBack";
 export * from "./Call";
 export * from "./Vouchers";
 export * from "./Scenery";

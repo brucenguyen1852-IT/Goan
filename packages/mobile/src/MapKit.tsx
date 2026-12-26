@@ -46,18 +46,31 @@ const PIN = { width: 48, height: 58 };
  * Hai ghim khác nhau ở cả màu lẫn hình bên trong: điểm đón là ghim cổ vịt có mặt khách, điểm đến là ghim
  * cam có ngôi nhà. Người mù màu hay nhìn lướt lúc lái vẫn phân biệt được.
  */
-export function PinShape({ kind }: { kind: "pickup" | "dropoff" }) {
+export type PinKind = "pickup" | "dropoff" | "work";
+
+/** Cờ lê trong ghim "nơi làm việc" (gara, trạm đăng kiểm): để ngôi nhà ở đó là tưởng xe đã về nhà. */
+function Wrench() {
+  const d = "M24.5 35.5 L32.5 27.5 M37.6 20.6 a6 6 0 1 0 2.8 2.8";
+  return (
+    <>
+      <Path d={d} fill="none" stroke={ART.line} strokeWidth={6.6} strokeLinecap="round" />
+      <Path d={d} fill="none" stroke={ART.steel} strokeWidth={3} strokeLinecap="round" />
+    </>
+  );
+}
+
+export function PinShape({ kind }: { kind: PinKind }) {
   return (
     <Svg width={PIN.width} height={PIN.height} viewBox="0 0 48 58">
       <Ellipse cx={24} cy={54.5} rx={7} ry={2.4} fill="#0A1018" opacity={0.22} />
       <PinBody x={24} y={54} s={0.92} fill={kind === "pickup" ? ART.tealLight : ART.road}>
-        {kind === "pickup" ? <Face x={32} y={28} s={0.74} /> : <House x={32} y={38.5} s={0.45} />}
+        {kind === "pickup" ? <Face x={32} y={28} s={0.74} /> : kind === "work" ? <Wrench /> : <House x={32} y={38.5} s={0.45} />}
       </PinBody>
     </Svg>
   );
 }
 
-export function PinMarker({ at, kind, title }: { at: Pt; kind: "pickup" | "dropoff"; title?: string }) {
+export function PinMarker({ at, kind, title }: { at: Pt; kind: PinKind; title?: string }) {
   return (
     <GoMarker coordinate={at} title={title} anchor="bottom" size={PIN} zIndex={2}>
       <View style={PIN}><PinShape kind={kind} /></View>
@@ -210,7 +223,7 @@ export function useLiveRoute(from: LL | null, to: LL | null, initial?: RouteInfo
 }
 
 /** Bản đồ xem trước một tuyến: trang báo giá, chi tiết chuyến, lời mời chuyến. */
-export function RoutePreview({ pickup, dropoff, points, car, badge, style, still, pad, children }: { pickup: LL; dropoff: LL | null; points?: LL[] | null; car?: LL | null; badge?: string | null; style?: StyleProp<ViewStyle>; still?: boolean; pad?: Pad; children?: ReactNode }) {
+export function RoutePreview({ pickup, dropoff, points, car, badge, style, still, pad, work, children }: { work?: boolean; pickup: LL; dropoff: LL | null; points?: LL[] | null; car?: LL | null; badge?: string | null; style?: StyleProp<ViewStyle>; still?: boolean; pad?: Pad; children?: ReactNode }) {
   const line = points && points.length > 1 ? toCoords(points) : dropoff ? [pt(pickup), pt(dropoff)] : [];
   const mid = line.length > 2 ? line[Math.floor(line.length / 2)]! : null;
   const all = [pt(pickup), ...(dropoff ? [pt(dropoff)] : []), ...line, ...(car ? [pt(car)] : [])];
@@ -221,7 +234,7 @@ export function RoutePreview({ pickup, dropoff, points, car, badge, style, still
         initialRegion={{ ...pt(pickup), latitudeDelta: 0.03, longitudeDelta: 0.03 }}>
         <RouteLine points={line} />
         <PinMarker at={pt(pickup)} kind="pickup" title={tr("Điểm đón")} />
-        {dropoff ? <PinMarker at={pt(dropoff)} kind="dropoff" title={tr("Điểm đến")} /> : null}
+        {dropoff ? <PinMarker at={pt(dropoff)} kind={work ? "work" : "dropoff"} title={work ? tr("Nơi làm việc") : tr("Điểm đến")} /> : null}
         {car ? <MeMarker at={car} active /> : null}
         {badge && mid ? (
           <GoMarker key={badge} coordinate={mid} zIndex={4}>
@@ -252,7 +265,7 @@ export function MapButton({ icon, label, text, onPress, style }: { icon: IconNam
  * Ghim đứng yên giữa khung, người dùng kéo bản đồ bên dưới. Dễ hơn kéo ghim: ngón tay không che
  * mất đúng chỗ đang cần nhìn. Đón đúng cổng là việc GPS không tự làm được.
  */
-export function PointPicker({ start, kind, title, confirm, onPick, onBack }: { start: LL; kind: "pickup" | "dropoff"; title: string; confirm: string; onPick: (p: FoundPlace) => void | Promise<void>; onBack: () => void }) {
+export function PointPicker({ start, kind, title, confirm, onPick, onBack }: { start: LL; kind: PinKind; title: string; confirm: string; onPick: (p: FoundPlace) => void | Promise<void>; onBack: () => void }) {
   const insets = useSafeAreaInsets();
   const [focus, setFocus] = useState({ p: start, n: 0 });
   const [at, setAt] = useState(start);

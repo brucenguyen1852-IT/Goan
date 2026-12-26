@@ -6,9 +6,9 @@ import { useRider, type Place } from "@/store";
 export default function PickPoint() {
   const router = useRouter();
   const { k = "dropoff", from } = useLocalSearchParams<{ k?: string; from?: string }>();
-  const { pickup, dropoff, home, work, setDraft, savePlace, rememberDropoff } = useRider();
+  const { pickup, dropoff, errandStop, home, work, setDraft, savePlace, rememberDropoff } = useRider();
   const saving = k === "home" || k === "work" || k === "other" ? k : null;
-  const current: Place | null | undefined = k === "pickup" ? pickup : k === "home" ? home : k === "work" ? work : k === "dropoff" ? dropoff : null;
+  const current: Place | null | undefined = k === "pickup" ? pickup : k === "home" ? home : k === "work" ? work : k === "errand" ? errandStop : k === "dropoff" ? dropoff : null;
   const start = current ?? pickup ?? CITY_CENTER;
 
   async function pick(p: Place) {
@@ -20,6 +20,10 @@ export default function PickPoint() {
       setDraft({ pickup: p, partnerToken: null });
       return router.canGoBack() ? router.back() : router.replace("/(tabs)");
     }
+    if (k === "errand") {
+      setDraft({ errandStop: p });
+      return router.canGoBack() ? router.back() : router.replace("/errand");
+    }
     setDraft({ dropoff: p });
     await rememberDropoff(p);
     if (from === "quote" && router.canGoBack()) router.back();
@@ -27,9 +31,9 @@ export default function PickPoint() {
   }
 
   return (
-    <PointPicker start={{ lat: start.lat, lng: start.lng }} kind={k === "pickup" ? "pickup" : "dropoff"}
-      title={k === "pickup" ? tr("Đón ở đâu?") : k === "home" ? tr("Địa chỉ nhà") : k === "work" ? tr("Địa chỉ công ty") : k === "other" ? tr("Thêm địa chỉ quen") : tr("Về đâu?")}
-      confirm={k === "pickup" ? tr("Đón tại đây") : saving ? tr("Lưu địa chỉ") : tr("Về đây")}
+    <PointPicker start={{ lat: start.lat, lng: start.lng }} kind={k === "pickup" ? "pickup" : k === "errand" ? "work" : "dropoff"}
+      title={k === "pickup" ? tr("Đón ở đâu?") : k === "home" ? tr("Địa chỉ nhà") : k === "work" ? tr("Địa chỉ công ty") : k === "other" ? tr("Thêm địa chỉ quen") : k === "errand" ? tr("Đưa xe tới đâu?") : tr("Về đâu?")}
+      confirm={k === "pickup" ? tr("Đón tại đây") : saving ? tr("Lưu địa chỉ") : k === "errand" ? tr("Đưa xe tới đây") : tr("Về đây")}
       onPick={pick} onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))} />
   );
 }

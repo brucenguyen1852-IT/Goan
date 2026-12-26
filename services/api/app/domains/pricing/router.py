@@ -3,9 +3,16 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
+from app.core.constants import TimeBand
 from app.database import get_db
 from app.domains.pricing import service as pricing_service
-from app.domains.pricing.schemas import FareEstimateRequest, FareEstimateResponse
+from app.domains.pricing.schemas import (
+    ErrandEstimateRequest,
+    ErrandEstimateResponse,
+    FareEstimateRequest,
+    FareEstimateResponse,
+)
 
 router = APIRouter(prefix="/pricing", tags=["pricing"])
 
@@ -39,4 +46,34 @@ async def estimate_fare(
         breakdown=breakdown,
         route_polyline=route.polyline,
         fare_kind=rule.table_kind,
+    )
+
+
+@router.post("/errand-estimate", response_model=ErrandEstimateResponse)
+async def estimate_errand(payload: ErrandEstimateRequest) -> ErrandEstimateResponse:
+    """Giá trọn gói đưa xe đi việc, báo trước khi khách đặt. Ngoài giờ vẫn báo giá để khách hẹn."""
+    from app.domains.trips import errands
+
+    route = await errands.plan_route(
+        payload.pickup.lat, payload.pickup.lng, payload.stop.lat, payload.stop.lng
+    )
+    hour = pricing_service.local_hour(payload.requested_at or datetime.now(timezone.utc))
+    return ErrandEstimateResponse(
+        distance_km=route.distance_km,
+        duration_minutes=route.duration_minutes,
+        route_polyline=route.polyline,
+        breakdown=pricing_service.calculate_fare(
+            distance_km=route.distance_km,
+            duration_minutes=route.duration_minutes,
+            time_band=TimeBand.NORMAL,
+            rule=errands.current_rule(),
+        ),
+        included_km=settings.ERRAND_INCLUDED_KM,
+        price_per_km=settings.ERRAND_PRICE_PER_KM,
+        free_wait_minutes=settings.ERRAND_FREE_WAIT_MINUTES,
+        wait_fee_per_minute=settings.ERRAND_WAIT_FEE_PER_MINUTE,
+        max_wait_minutes=settings.ERRAND_WAIT_MAX_BILLABLE_MINUTES,
+        open_hour=settings.ERRAND_START_HOUR,
+        close_hour=settings.ERRAND_END_HOUR,
+        available=settings.ERRAND_START_HOUR <= hour < settings.ERRAND_END_HOUR,
     )

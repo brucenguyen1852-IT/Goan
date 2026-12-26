@@ -15,6 +15,15 @@ class VehicleIn(BaseModel):
     gearbox: Literal["auto", "manual"] = "auto"
 
 
+class ErrandIn(BaseModel):
+    """Đưa xe đi việc: nhận xe ở điểm đón, tới `stop`, chờ xong rồi trả xe về điểm đón."""
+
+    type: Literal["inspection", "maintenance", "wash", "charging"]
+    stop: Coordinate
+    stop_address: str | None = Field(default=None, max_length=255)
+    note: str | None = Field(default=None, max_length=300)
+
+
 class TripCreate(BaseModel):
     pickup: Coordinate
     pickup_address: str | None = None
@@ -30,6 +39,8 @@ class TripCreate(BaseModel):
     scheduled_at: datetime | None = None
     # Xe tài xế sẽ lái. Không gửi thì lấy xe đã lưu trong hồ sơ khách.
     vehicle: VehicleIn | None = None
+    # Có trường này = dịch vụ đưa xe đi việc; điểm trả xe luôn là điểm đón, `dropoff` bị bỏ qua.
+    errand: ErrandIn | None = None
 
     @field_validator("passenger_phone")
     @classmethod
@@ -95,6 +106,17 @@ class TripOut(BaseModel):
     vehicle_model: str | None = None
     vehicle_plate: str | None = None
     vehicle_gearbox: str | None = None
+    service: str = "ride"
+    errand_type: str | None = None
+    errand_note: str | None = None
+    stop_lat: float | None = None
+    stop_lng: float | None = None
+    stop_address: str | None = None
+    errand_arrived_at: datetime | None = None
+    errand_left_at: datetime | None = None
+    errand_wait_minutes: int = 0
+    errand_wait_fee: Decimal = Decimal("0")
+    errand_tariff: dict | None = None
 
 
 class TripContactOut(BaseModel):

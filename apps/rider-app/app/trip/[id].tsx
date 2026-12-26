@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Share, Text, TextInput, View } from "react-native";
 import {
+  RideBack, atErrand, errandWait, headingTo, isErrand, serviceName, tripPlace,
   Button, H1, Icon, Note, P, PayLine, PersonCard, Plate, QuickActions, ReasonSheet, RouteLines, SearchBar, SheetCard, TripMap, TripSheet, TripSteps,
   WAIT_FEE_PER_MINUTE, WAIT_FREE_MINUTES, billableWait, color, font, formatKm, formatTime, formatVnd, lz, parsePolyline, useLiveRoute, paidAmount, parseTs, s, tap, tr, type, useRealtime,
   type Conversation, type Handover, type LL, type Trip, type TripContact,
@@ -102,8 +103,8 @@ export default function TripScreen() {
   const toPickup = (st === "matched" || st === "driver_arriving") && !trip?.driver_arrived_at;
   const onRoad = st === "in_progress" || st === "qr_verified";
   const planned = useMemo(() => (trip?.route_polyline ? { points: parsePolyline(trip.route_polyline), km: Number(trip.distance_km ?? 0), min: trip.duration_minutes ?? 1, road: true } : null), [trip?.route_polyline, trip?.distance_km, trip?.duration_minutes]);
-  const goal = useMemo(() => (!trip ? null : toPickup ? { lat: trip.pickup_lat, lng: trip.pickup_lng } : onRoad && trip.dropoff_lat != null && trip.dropoff_lng != null ? { lat: trip.dropoff_lat, lng: trip.dropoff_lng } : null), [trip?.id, toPickup, onRoad]); // eslint-disable-line react-hooks/exhaustive-deps
-  const live = useLiveRoute(goal ? driverAt : null, goal, onRoad ? planned : null);
+  const goal = useMemo(() => (!trip ? null : toPickup ? { lat: trip.pickup_lat, lng: trip.pickup_lng } : onRoad && !atErrand(trip) ? headingTo(trip) : null), [trip?.id, toPickup, onRoad, trip?.errand_arrived_at, trip?.errand_left_at]); // eslint-disable-line react-hooks/exhaustive-deps
+  const live = useLiveRoute(goal ? driverAt : null, goal, onRoad && !isErrand(trip) ? planned : null);
 
   const hasPassenger = !!trip?.passenger_phone;
   useEffect(() => {
@@ -167,19 +168,26 @@ export default function TripScreen() {
   const arriveAt = etaMin != null ? formatTime(new Date(now + etaMin * 60000).toISOString()) : "";
   const car = trip.vehicle_model ? { model: trip.vehicle_model, plate: trip.vehicle_plate } : vehicle ? { model: vehicle.model, plate: vehicle.plate } : null;
 
+  const errand = isErrand(trip);
+  const work = errand ? serviceName(trip).toLowerCase() : "";
+  const working = atErrand(trip);
+  const wait = errandWait(trip, now, parseTs);
+
   const title =
     searching ? tr("Đang tìm tài xế")
     : st === "no_driver_found" ? tr("Chưa tìm được tài xế")
     : coming ? (etaMin != null ? tr("Tài xế tới sau {0} phút", etaMin) : tr("Tài xế đang đến"))
     : arrived ? tr("Tài xế đã tới điểm đón")
+    : riding && errand ? (working ? tr("Xe đang ở nơi {0}", work) : trip.errand_left_at ? tr("Đang đưa xe về") : tr("Đang đưa xe đi {0}", work))
     : riding ? tr("Đang trên đường về")
-    : st === "completed" ? tr("Bạn và xe đã về tới nơi")
+    : st === "completed" ? (errand ? tr("Xe đã về với bạn") : tr("Bạn và xe đã về tới nơi"))
     : st === "rated" ? tr("Cảm ơn bạn đã đánh giá")
     : st === "cancelled_by_driver" ? tr("Tài xế đã huỷ chuyến") : tr("Đã huỷ chuyến");
   const sub =
     searching ? tr("Đã tìm {0}. Bạn có thể huỷ bất cứ lúc nào.", `${Math.floor(searchedSec / 60)}:${String(searchedSec % 60).padStart(2, "0")}`)
     : st === "no_driver_found" ? tr("Các tài xế gần đây đều đang bận. Bạn không mất phí.")
     : coming && km != null ? tr("Cách bạn {0}, tới lúc {1}", formatKm(km), arriveAt)
+    : working ? (wait.fee > 0 ? tr("Đã chờ {0} phút, phí chờ hiện {1}.", wait.waited, formatVnd(wait.fee)) : tr("Đã chờ {0} phút. Giá đã gồm {1} phút.", wait.waited, wait.free))
     : riding && km != null ? tr("Còn {0}, khoảng {1} phút, tới lúc {2}", formatKm(km), etaMin ?? 0, arriveAt)
     : riding ? tr("Dự kiến {0}, khoảng {1} phút", formatKm(trip.distance_km), trip.duration_minutes ?? 0)
     : null;
@@ -201,9 +209,11 @@ export default function TripScreen() {
         </View>
         {searching ? <SearchBar /> : null}
         {searching && released ? <Note>{tr("Tài xế vừa nhận không tới được. GoAn đang tìm người khác, bạn không cần đặt lại.")}</Note> : null}
-        {tracking ? <TripSteps step={coming ? 0 : arrived ? 1 : 2} /> : null}
+        {tracking ? <TripSteps errand={errand} step={coming ? 0 : arrived ? 1 : trip.errand_left_at ? 3 : 2} /> : null}
 
         {error ? <Note tone="danger">{error}</Note> : null}
+        {riding && errand && !trip.errand_left_at ? <Note>{tr("Phí của gara hoặc trạm: bạn chuyển thẳng cho họ. Tài xế không ứng tiền thay bạn.")}</Note> : null}
+        {st === "no_driver_found" && !errand ? <RideBack title={tr("Đang vội?")} note={tr("Gọi taxi về trước, gửi xe lại quán. Đã uống thì đừng tự lái.")} /> : null}
 
         {done && trip.final_fare ? <PayLine label={tr("Trả tài xế bằng tiền mặt hoặc chuyển khoản")} amount={paidAmount(trip)} discount={trip.discount_amount} /> : null}
 
@@ -284,11 +294,11 @@ export default function TripScreen() {
           </SheetCard>
         ) : null}
 
-        {!done ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={trip.dropoff_address ?? tr("Điểm đến")} /></SheetCard> : null}
+        {!done ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /></SheetCard> : null}
         {!done && trip.estimated_fare ? (
           <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 4 }}>
-            <Text style={type.caption}>{tr("Cước ước tính, trả khi tới nơi")}</Text>
-            <Text style={type.bodyStrong}>{formatVnd(paidAmount(trip))}</Text>
+            <Text style={type.caption}>{errand ? tr("Trả tài xế khi nhận lại xe") : tr("Cước ước tính, trả khi tới nơi")}</Text>
+            <Text style={type.bodyStrong}>{formatVnd(paidAmount(trip) + (working ? wait.fee : Number(trip.errand_wait_fee ?? 0)))}</Text>
           </View>
         ) : null}
         {st.startsWith("cancelled") && Number(trip.cancellation_fee) > 0 ? <P muted>{tr("Phí huỷ")} {formatVnd(trip.cancellation_fee)}</P> : null}

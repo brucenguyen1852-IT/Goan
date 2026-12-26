@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Appear, Empty, Illo, Note, TAB_SPACE, TRIP_STATUS_LABEL, color, elevation, font, formatTime, formatVnd, paidAmount, parseServerDate, tap, type, type Trip, tr, parseTs, StopDot } from "@goan/mobile";
+import { isErrand, serviceName, tripPlace, Appear, Empty, Illo, Note, TAB_SPACE, TRIP_STATUS_LABEL, color, elevation, font, formatTime, formatVnd, paidAmount, parseServerDate, tap, type, type Trip, tr, parseTs, StopDot } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider } from "@/store";
 
@@ -42,7 +42,7 @@ function TripCard({ t, onOpen, onRebook, onCancel }: { t: Trip; onOpen: () => vo
     <Pressable accessibilityRole="button" onPress={() => { tap(); onOpen(); }}
       style={({ pressed }) => [{ backgroundColor: color.paper, borderRadius: 24, padding: 18, gap: 14, ...elevation() }, pressed && { opacity: 0.85 }]}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-        <Text style={[type.caption, { fontSize: 14 }]}>{tr("GoAn Lái hộ")} · {formatTime(at)}</Text>
+        <Text style={[type.caption, { fontSize: 14 }]}>{serviceName(t)} · {formatTime(at)}</Text>
         <StatusPill t={t} />
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -53,7 +53,7 @@ function TripCard({ t, onOpen, onRebook, onCancel }: { t: Trip; onOpen: () => vo
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <StopDot kind="dropoff" />
-            <Text numberOfLines={1} style={[type.body, { flex: 1, fontSize: 16 }]}>{short(t.dropoff_address)}</Text>
+            <Text numberOfLines={1} style={[type.body, { flex: 1, fontSize: 16 }]}>{short(tripPlace(t))}</Text>
           </View>
         </View>
         <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: color.primarySoft, alignItems: "center", justifyContent: "center" }}>
@@ -101,12 +101,20 @@ export default function Trips() {
   }, [trips, filter]);
 
   function cancel(t: Trip) {
-    Alert.alert(tr("Huỷ chuyến hẹn?"), tr("{0} {1} · {2}. Huỷ lúc này không mất phí.", vnDay(t.scheduled_at!), formatTime(t.scheduled_at), short(t.dropoff_address)), [
+    Alert.alert(tr("Huỷ chuyến hẹn?"), tr("{0} {1} · {2}. Huỷ lúc này không mất phí.", vnDay(t.scheduled_at!), formatTime(t.scheduled_at), short(tripPlace(t))), [
       { text: tr("Giữ lại"), style: "cancel" },
       { text: tr("Huỷ hẹn"), style: "destructive", onPress: () => api.post(`/trips/${t.id}/cancel`, { reason: tr("Khách huỷ chuyến hẹn") }, { idempotent: true }).then(() => { tap(); load(); }).catch((e: Error) => setError(e.message)) },
     ]);
   }
   function rebook(t: Trip) {
+    if (isErrand(t)) {
+      setDraft({
+        pickup: { lat: t.pickup_lat, lng: t.pickup_lng, name: short(t.pickup_address), address: t.pickup_address ?? "" },
+        errandStop: { lat: t.stop_lat!, lng: t.stop_lng!, name: short(t.stop_address ?? null), address: t.stop_address ?? "" },
+        errandType: t.errand_type ?? "inspection",
+      });
+      return router.push("/errand");
+    }
     setDraft({
       pickup: { lat: t.pickup_lat, lng: t.pickup_lng, name: short(t.pickup_address), address: t.pickup_address ?? "" },
       dropoff: { lat: t.dropoff_lat!, lng: t.dropoff_lng!, name: short(t.dropoff_address), address: t.dropoff_address ?? "" },

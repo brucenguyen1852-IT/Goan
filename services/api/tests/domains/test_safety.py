@@ -186,7 +186,7 @@ async def test_phi_cho_tinh_sau_phan_mien_phi_va_ve_tai_xe(db):
     no_wait = result.fare.final_fare - result.fare.waiting_fee - result.fare.pickup_surcharge
     assert (
         result.fare.driver_payout
-        == (no_wait * settings.DRIVER_SHARE_RATE).quantize(Decimal("1"))
+        == (no_wait * settings.DRIVER_FARE_SHARE).quantize(Decimal("1"))
         + result.fare.pickup_surcharge
         + result.fare.waiting_fee
     )

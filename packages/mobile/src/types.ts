@@ -39,6 +39,17 @@ export interface Trip {
   passenger_name?: string | null; passenger_phone?: string | null;
   vehicle_model?: string | null; vehicle_plate?: string | null; vehicle_gearbox?: string | null;
   waiting_minutes?: number; waiting_fee?: string; scheduled_at?: string | null;
+  /** "errand" = đưa xe đi việc: tới `stop_*`, chờ xong rồi trả về điểm đón. */
+  service?: "ride" | "errand"; errand_type?: ErrandType | null; errand_note?: string | null;
+  stop_lat?: number | null; stop_lng?: number | null; stop_address?: string | null;
+  errand_arrived_at?: string | null; errand_left_at?: string | null; errand_wait_minutes?: number; errand_wait_fee?: string;
+  errand_tariff?: { free_minutes: number; fee_per_minute: string; max_minutes: number } | null;
+}
+export type ErrandType = "inspection" | "maintenance" | "wash" | "charging";
+export interface ErrandEstimate {
+  distance_km: string; duration_minutes: number; breakdown: FareBreakdown; route_polyline?: string | null;
+  included_km: string; price_per_km: string; free_wait_minutes: number; wait_fee_per_minute: string; max_wait_minutes: number;
+  open_hour: number; close_hour: number; available: boolean;
 }
 /** Người ở đầu bên kia của chuyến. Số điện thoại chỉ có khi chuyến đang diễn ra. */
 export interface TripContact {

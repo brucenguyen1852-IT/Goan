@@ -25,6 +25,10 @@ interface OpsTrip {
   cancellation_reason?: string | null;
   pickup_address?: string | null;
   dropoff_address?: string | null;
+  service?: string;
+  errand_type?: string | null;
+  errand_note?: string | null;
+  stop_address?: string | null;
   pickup_lat?: number | null;
   pickup_lng?: number | null;
   dropoff_lat?: number | null;
@@ -48,6 +52,14 @@ interface GpsPoint {
   lat: number;
   lng: number;
   recorded_at: string;
+}
+
+const VIEC: Record<string, string> = { inspection: "Đăng kiểm", maintenance: "Bảo dưỡng", wash: "Rửa xe", charging: "Sạc điện" };
+
+/** Đưa xe đi việc: điểm trả trùng điểm đón nên phải ghi rõ việc và nơi làm. */
+function errandLabel(t: { service?: string; errand_type?: string | null; stop_address?: string | null }): string | null {
+  if (t.service !== "errand") return null;
+  return `${VIEC[t.errand_type ?? ""] ?? "Đưa xe đi việc"}: ${t.stop_address ?? "—"} (trả xe về chỗ đón)`;
 }
 
 const TRANG_THAI_XAU = ["cancelled_by_rider", "cancelled_by_driver", "no_driver_found"];
@@ -166,7 +178,7 @@ export function TripsPage() {
                   </td>
                   <td className="route-cell">
                     <span>{t.pickup_address ?? "—"}</span>
-                    <span>{t.dropoff_address ?? "—"}</span>
+                    <span>{errandLabel(t) ?? t.dropoff_address ?? "—"}</span>
                   </td>
                   <td><Who name={t.rider_name} phone={t.rider_phone_masked} /></td>
                   <td><Who name={t.driver_name} phone={t.driver_phone_masked} /></td>
@@ -237,7 +249,8 @@ function TripPanel({ trip, canAssign, canCancel, onClose, onChanged }: { trip: O
           <dl className="facts">
             <dt>Trạng thái</dt><dd><TripBadge status={trip.status} /></dd>
             <dt>Đón</dt><dd>{trip.pickup_address ?? "—"}</dd>
-            <dt>Đến</dt><dd>{trip.dropoff_address ?? "—"}</dd>
+            <dt>Đến</dt><dd>{errandLabel(trip) ?? trip.dropoff_address ?? "—"}</dd>
+            {trip.errand_note ? <><dt>Khách dặn</dt><dd>{trip.errand_note}</dd></> : null}
             <dt>Khách</dt><dd>{trip.rider_name ?? "—"} <span className="muted">{trip.rider_phone_masked}</span></dd>
             <dt>Tài xế</dt><dd>{trip.driver_name ?? "—"} <span className="muted">{trip.driver_phone_masked}</span></dd>
             <dt>Xe</dt><dd>{trip.vehicle_model ? `${trip.vehicle_model}, ${trip.vehicle_plate ?? "chưa có biển số"}` : "—"}</dd>

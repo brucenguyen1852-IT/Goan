@@ -2409,6 +2409,155 @@
         "title": "EndCallIn",
         "type": "object"
       },
+      "ErrandEstimateRequest": {
+        "properties": {
+          "pickup": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "requested_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested At"
+          },
+          "stop": {
+            "$ref": "#/components/schemas/Coordinate"
+          }
+        },
+        "required": [
+          "pickup",
+          "stop"
+        ],
+        "title": "ErrandEstimateRequest",
+        "type": "object"
+      },
+      "ErrandEstimateResponse": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "breakdown": {
+            "$ref": "#/components/schemas/FareBreakdown"
+          },
+          "close_hour": {
+            "title": "Close Hour",
+            "type": "integer"
+          },
+          "distance_km": {
+            "title": "Distance Km",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "free_wait_minutes": {
+            "title": "Free Wait Minutes",
+            "type": "integer"
+          },
+          "included_km": {
+            "title": "Included Km",
+            "type": "string"
+          },
+          "max_wait_minutes": {
+            "title": "Max Wait Minutes",
+            "type": "integer"
+          },
+          "open_hour": {
+            "title": "Open Hour",
+            "type": "integer"
+          },
+          "price_per_km": {
+            "title": "Price Per Km",
+            "type": "string"
+          },
+          "route_polyline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Polyline"
+          },
+          "wait_fee_per_minute": {
+            "title": "Wait Fee Per Minute",
+            "type": "string"
+          }
+        },
+        "required": [
+          "distance_km",
+          "duration_minutes",
+          "breakdown",
+          "included_km",
+          "price_per_km",
+          "free_wait_minutes",
+          "wait_fee_per_minute",
+          "max_wait_minutes",
+          "open_hour",
+          "close_hour",
+          "available"
+        ],
+        "title": "ErrandEstimateResponse",
+        "type": "object"
+      },
+      "ErrandIn": {
+        "description": "Đưa xe đi việc: nhận xe ở điểm đón, tới `stop`, chờ xong rồi trả xe về điểm đón.",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "stop": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "stop_address": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Address"
+          },
+          "type": {
+            "enum": [
+              "inspection",
+              "maintenance",
+              "wash",
+              "charging"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "stop"
+        ],
+        "title": "ErrandIn",
+        "type": "object"
+      },
       "EscrowStatus": {
         "enum": [
           "accumulating",
@@ -4846,6 +4995,28 @@
             ],
             "title": "Dropoff Lng"
           },
+          "errand_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errand Note"
+          },
+          "errand_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errand Type"
+          },
           "estimated_fare": {
             "anyOf": [
               {
@@ -4945,8 +5116,24 @@
             ],
             "title": "Rider Phone Masked"
           },
+          "service": {
+            "default": "ride",
+            "title": "Service",
+            "type": "string"
+          },
           "status": {
             "$ref": "#/components/schemas/TripStatus"
+          },
+          "stop_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Address"
           },
           "vehicle_model": {
             "anyOf": [
@@ -5508,8 +5695,41 @@
       },
       "PendingOffer": {
         "properties": {
+          "driver_payout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Payout"
+          },
           "dropoff": {
             "$ref": "#/components/schemas/OfferPoint"
+          },
+          "errand_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errand Note"
+          },
+          "errand_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errand Type"
           },
           "estimated_fare": {
             "title": "Estimated Fare",
@@ -5521,6 +5741,21 @@
           },
           "pickup": {
             "$ref": "#/components/schemas/OfferPoint"
+          },
+          "service": {
+            "default": "ride",
+            "title": "Service",
+            "type": "string"
+          },
+          "stop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferPoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "trip_id": {
             "format": "uuid",
@@ -8446,6 +8681,16 @@
             ],
             "title": "Dropoff Address"
           },
+          "errand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrandIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "idempotency_key": {
             "anyOf": [
               {
@@ -8635,7 +8880,9 @@
           "handover_submitted",
           "handover_confirmed",
           "handover_disputed",
-          "sos_raised"
+          "sos_raised",
+          "errand_arrived",
+          "errand_done"
         ],
         "title": "TripEventType",
         "type": "string"
@@ -8775,6 +9022,73 @@
               }
             ],
             "title": "Duration Minutes"
+          },
+          "errand_arrived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errand Arrived At"
+          },
+          "errand_left_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errand Left At"
+          },
+          "errand_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errand Note"
+          },
+          "errand_tariff": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errand Tariff"
+          },
+          "errand_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errand Type"
+          },
+          "errand_wait_fee": {
+            "default": "0",
+            "title": "Errand Wait Fee",
+            "type": "string"
+          },
+          "errand_wait_minutes": {
+            "default": 0,
+            "title": "Errand Wait Minutes",
+            "type": "integer"
           },
           "estimated_fare": {
             "anyOf": [
@@ -8972,6 +9286,11 @@
             ],
             "title": "Scheduled At"
           },
+          "service": {
+            "default": "ride",
+            "title": "Service",
+            "type": "string"
+          },
           "started_at": {
             "anyOf": [
               {
@@ -8986,6 +9305,39 @@
           },
           "status": {
             "$ref": "#/components/schemas/TripStatus"
+          },
+          "stop_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Address"
+          },
+          "stop_lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Lat"
+          },
+          "stop_lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Lng"
           },
           "time_band": {
             "$ref": "#/components/schemas/TimeBand"
@@ -13505,6 +13857,124 @@
           }
         ],
         "summary": "Trip Driver Location",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/trips/{trip_id}/errand/arrived": {
+      "post": {
+        "description": "Đưa xe đi việc: tài xế báo đã tới nơi làm việc, bắt đầu tính phút chờ.",
+        "operationId": "errand_arrived_api_v1_driver_trips__trip_id__errand_arrived_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArrivedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Errand Arrived",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/trips/{trip_id}/errand/done": {
+      "post": {
+        "description": "Đưa xe đi việc: xong việc, chốt phí chờ và đưa xe về.",
+        "operationId": "errand_done_api_v1_driver_trips__trip_id__errand_done_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArrivedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Errand Done",
         "tags": [
           "driver"
         ]
@@ -21476,6 +21946,49 @@
         ]
       }
     },
+    "/api/v1/pricing/errand-estimate": {
+      "post": {
+        "deprecated": true,
+        "description": "Giá trọn gói đưa xe đi việc, báo trước khi khách đặt. Ngoài giờ vẫn báo giá để khách hẹn.",
+        "operationId": "estimate_errand_api_v1_pricing_errand_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrandEstimateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrandEstimateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Estimate Errand",
+        "tags": [
+          "pricing"
+        ]
+      }
+    },
     "/api/v1/pricing/estimate": {
       "post": {
         "deprecated": true,
@@ -23244,6 +23757,48 @@
           }
         ],
         "summary": "Delete Place",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/pricing/errand-estimate": {
+      "post": {
+        "description": "Giá trọn gói đưa xe đi việc, báo trước khi khách đặt. Ngoài giờ vẫn báo giá để khách hẹn.",
+        "operationId": "estimate_errand_api_v1_rider_pricing_errand_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrandEstimateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrandEstimateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Estimate Errand",
         "tags": [
           "rider"
         ]
@@ -25169,6 +25724,126 @@
           }
         ],
         "summary": "Trip Driver Location",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/errand/arrived": {
+      "post": {
+        "deprecated": true,
+        "description": "Đưa xe đi việc: tài xế báo đã tới nơi làm việc, bắt đầu tính phút chờ.",
+        "operationId": "errand_arrived_api_v1_trips__trip_id__errand_arrived_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArrivedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Errand Arrived",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/errand/done": {
+      "post": {
+        "deprecated": true,
+        "description": "Đưa xe đi việc: xong việc, chốt phí chờ và đưa xe về.",
+        "operationId": "errand_done_api_v1_trips__trip_id__errand_done_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArrivedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Errand Done",
         "tags": [
           "trips"
         ]

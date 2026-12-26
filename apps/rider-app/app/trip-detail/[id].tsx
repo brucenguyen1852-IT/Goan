@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
-import { paidAmount, Button, Card, H1, PersonCard, RouteLines, type TripContact, KV, RoutePreview, Note, P, Screen, TRIP_STATUS_LABEL, color, font, formatDate, formatKm, formatTime, formatVnd, parsePolyline, type, type Trip, type TripEvent, tr, lz } from "@goan/mobile";
+import { isErrand, serviceName, stopOf, tripPlace, paidAmount, Button, Card, H1, PersonCard, RouteLines, type TripContact, KV, RoutePreview, Note, P, Screen, TRIP_STATUS_LABEL, color, font, formatDate, formatKm, formatTime, formatVnd, parsePolyline, type, type Trip, type TripEvent, tr, lz } from "@goan/mobile";
 import { api } from "@/api";
 
 const EVENT_LABEL: Record<string, string> = lz(() => ({
@@ -9,6 +9,7 @@ const EVENT_LABEL: Record<string, string> = lz(() => ({
   driver_accepted: tr("Tài xế nhận chuyến"), driver_assigned_manually: tr("CSKH gán tài xế"), driver_arrived: tr("Tài xế đến điểm đón"),
   qr_verified: tr("Quét QR, bắt đầu chuyến"), completed: tr("Kết thúc, chốt cước"), rated: tr("Bạn đã đánh giá"),
   handover_submitted: tr("Tài xế gửi ảnh xe"), handover_confirmed: tr("Bạn xác nhận đã nhận xe"), handover_disputed: tr("Bạn khiếu nại tình trạng xe"), passenger_pin_verified: tr("Nhập đúng mã, bắt đầu chuyến"), sos_raised: tr("Đã gọi SOS"),
+  errand_arrived: tr("Xe tới nơi làm việc"), errand_done: tr("Xong việc, xe quay về"),
   cancelled: tr("Huỷ chuyến"), no_driver_found: tr("Không tìm được tài xế"), matching_retried: tr("Tìm lại tài xế"),
 }));
 
@@ -27,7 +28,7 @@ export default function TripDetail() {
   if (!trip) return <Screen back>{error ? <Note tone="danger">{error}</Note> : <P muted>{tr("Đang tải…")}</P>}</Screen>;
 
   const pickup = { lat: trip.pickup_lat, lng: trip.pickup_lng };
-  const dropoff = trip.dropoff_lat != null && trip.dropoff_lng != null ? { lat: trip.dropoff_lat, lng: trip.dropoff_lng } : null;
+  const dropoff = stopOf(trip);
   // Một số bước ghi hai lần (ví dụ QR được xác nhận lại): chỉ hiện một dòng cho các bước liền nhau giống nhau.
   const timeline = events.filter((e) => EVENT_LABEL[e.event_type]).filter((e, i, events) => i === 0 || events[i - 1]!.event_type !== e.event_type);
   const paid = !!trip.final_fare;
@@ -35,18 +36,19 @@ export default function TripDetail() {
   return (
     <Screen back footer={<Button variant="secondary" title={tr("Báo cáo sự cố")} onPress={() => router.push({ pathname: "/ticket-new", params: { trip: trip.id } })} />}>
       <View style={{ height: 190, borderRadius: 22, overflow: "hidden", backgroundColor: color.fog }}>
-        <RoutePreview still style={{ flex: 1 }} pickup={pickup} dropoff={dropoff} points={trip.route_polyline ? parsePolyline(trip.route_polyline) : null} />
+        <RoutePreview still work={isErrand(trip)} style={{ flex: 1 }} pickup={pickup} dropoff={dropoff} points={trip.route_polyline ? parsePolyline(trip.route_polyline) : null} />
       </View>
       <View style={{ gap: 4 }}>
         <Text style={type.caption}>{formatDate(trip.requested_at)} {tr("lúc")} {formatTime(trip.requested_at)}. {TRIP_STATUS_LABEL[trip.status]}</Text>
-        <H1>{trip.dropoff_address ?? tr("Chuyến lái hộ")}</H1>
+        <H1>{isErrand(trip) ? `${serviceName(trip)}, ${tripPlace(trip) ?? ""}` : trip.dropoff_address ?? tr("Chuyến lái hộ")}</H1>
       </View>
       {driver?.name ? <PersonCard who={driver} role="driver" /> : null}
-      <Card><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={trip.dropoff_address ?? tr("Điểm đến")} /></Card>
+      <Card><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={isErrand(trip)} /></Card>
       <Card style={{ gap: 2 }}>
         <Text style={[type.title, { marginBottom: 6 }]}>{paid ? tr("Biên nhận") : tr("Cước")}</Text>
         {trip.distance_km ? <KV k={tr("Quãng đường")} v={formatKm(trip.distance_km)} /> : null}
         {trip.duration_minutes ? <KV k={tr("Thời gian")} v={tr("{0} phút", trip.duration_minutes)} /> : null}
+        {Number(trip.errand_wait_fee ?? 0) > 0 ? <KV k={tr("Chờ thêm {0} phút", trip.errand_wait_minutes ?? 0)} v={formatVnd(trip.errand_wait_fee ?? 0)} /> : null}
         {Number(trip.cancellation_fee) > 0 ? <KV k={tr("Phí huỷ")} v={formatVnd(trip.cancellation_fee)} /> : null}
         {Number(trip.discount_amount ?? 0) > 0 ? <KV k={tr("Cước chuyến")} v={formatVnd(trip.final_fare ?? trip.estimated_fare)} /> : null}
         {Number(trip.discount_amount ?? 0) > 0 ? <KV k={tr("Khuyến mãi {0}", trip.promo_code ?? "")} v={`−${formatVnd(trip.discount_amount)}`} /> : null}

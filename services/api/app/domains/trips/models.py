@@ -120,6 +120,30 @@ class Trip(Base, TimestampMixin):
     # Đặt trước: chuyến nằm ở `requested` tới gần giờ hẹn mới bắt đầu tìm tài xế.
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    # "ride" = lái hộ; "errand" = đưa xe đi việc rồi trả về chỗ cũ (xem errands.py).
+    service: Mapped[str] = mapped_column(
+        String(16), default="ride", server_default="ride", nullable=False
+    )
+    errand_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    errand_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    errand_tariff: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    stop_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    stop_lng: Mapped[float | None] = mapped_column(Float, nullable=True)
+    stop_address: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    errand_arrived_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    errand_left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    errand_wait_minutes: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
+    )
+    errand_wait_fee: Mapped[Decimal] = mapped_column(
+        Money, default=Decimal("0"), server_default="0", nullable=False
+    )
+
+    # Phần tài xế chốt lúc đặt: đổi mức chia sau này không làm đổi chuyến đã đặt. Null = mức hiện hành.
+    driver_share_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 4), nullable=True)
+
     # Link theo dõi chuyến cho người nhà (không đăng nhập). Chuỗi ngẫu nhiên, không đoán được.
     share_token: Mapped[str | None] = mapped_column(String(40), nullable=True)
 

@@ -1,4 +1,5 @@
 /** Trạng thái ca làm: mã QR của phiên online hiện tại và lời mời chuyến đang chờ trả lời. */
+import type { ErrandType } from "@goan/mobile";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "@goan/mobile";
 
@@ -11,7 +12,11 @@ export interface Offer {
   estimated_fare?: string;
   vehicle_model?: string | null;
   vehicle_gearbox?: string | null;
-  driver_payout?: string;
+  driver_payout?: string | null;
+  service?: "ride" | "errand";
+  errand_type?: ErrandType | null;
+  errand_note?: string | null;
+  stop?: { lat: number; lng: number; address: string | null } | null;
   pickup_surcharge?: string;
   distance_km?: string;
   received_at: number;

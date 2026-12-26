@@ -5,10 +5,13 @@ import { AccessibilityInfo, Animated, Easing, Modal, Pressable, Text, View } fro
 import { Circle } from "react-native-maps";
 import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { WeatherStrip, useSky, Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, MeMarker, ZoneMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type PickupRange, useWeatherAt, type Trip, tr, Icon, elevation, StopDot } from "@goan/mobile";
+import { isErrand, serviceName, WeatherStrip, useSky, Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, MeMarker, ZoneMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type PickupRange, useWeatherAt, type Trip, tr, Icon, elevation, StopDot } from "@goan/mobile";
 import { api } from "@/api";
 import { primeOfferAlerts, startOfferAlert, stopOfferAlert } from "@/alert";
-import { declinedOffers, OFFER_TTL_MS, useShift } from "@/shift";
+import { declinedOffers, OFFER_TTL_MS, useShift, type Offer } from "@/shift";
+
+/** Nơi cần tới trong lời mời: gara nếu là đưa xe đi việc, không thì điểm đến của khách. */
+const offerPlace = (o: Offer) => o.stop ?? (o.dropoff.lat != null && o.dropoff.lng != null ? o.dropoff : null);
 
 interface HomeMode { home_lat: number | null; home_lng: number | null; home_address: string | null; radius_km: number | null; uses_left: number }
 
@@ -92,7 +95,7 @@ export default function Shift() {
   // Chuông + rung lặp lại đến khi tài xế nhận, bỏ qua hoặc lời mời hết hạn.
   useEffect(() => {
     if (!offer) return stopOfferAlert();
-    startOfferAlert(tr("Đón: {0} → {1}", offer.pickup.address ?? tr("điểm đón"), offer.dropoff.address ?? tr("điểm đến")));
+    startOfferAlert(tr("Đón: {0} → {1}", offer.pickup.address ?? tr("điểm đón"), offerPlace(offer)?.address ?? tr("điểm đến")));
     return stopOfferAlert;
   }, [offer?.trip_id]);
 
@@ -280,16 +283,16 @@ export default function Shift() {
         <View style={{ flex: 1, backgroundColor: color.scrim, justifyContent: "flex-end" }}>
           <Animated.View accessibilityViewIsModal style={{ transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [620, 0] }) }], backgroundColor: color.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: "hidden" }}>
             <View style={{ height: 4, backgroundColor: color.primarySoft }}><View style={{ height: 4, width: `${(left / 20) * 100}%`, backgroundColor: left <= 5 ? color.danger : color.accent }} /></View>
-            <RoutePreview still style={{ height: 150 }} pickup={offer.pickup} dropoff={offer.dropoff.lat != null && offer.dropoff.lng != null ? { lat: offer.dropoff.lat, lng: offer.dropoff.lng } : null} car={here} pad={{ top: 56, right: 40, bottom: 20, left: 40 }} />
+            <RoutePreview still work={isErrand(offer)} style={{ height: 150 }} pickup={offer.pickup} dropoff={offerPlace(offer)} car={here} pad={{ top: 56, right: 40, bottom: 20, left: 40 }} />
             <View style={{ padding: 16, paddingBottom: 30, gap: 14 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                <Tag tone="navy">{tr("GoAn Lái hộ")}</Tag>
+                <Tag tone="navy">{isErrand(offer) ? tr("Đưa xe đi: {0}", serviceName(offer)) : tr("GoAn Lái hộ")}</Tag>
                 {towardsHome ? <Tag tone="green">{tr("Về hướng nhà bạn")}</Tag> : null}
                 <View style={{ flex: 1 }} />
                 <Text style={type.caption}>{tr("Tiền mặt")}</Text>
               </View>
               <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
-                <View><Text style={type.caption}>{tr("Cước khoảng")}</Text><Text style={type.big}>{formatVnd(offer.estimated_fare)}</Text></View>
+                <View><Text style={type.caption}>{tr("Cước khoảng")}</Text><Text style={type.big}>{formatVnd(offer.estimated_fare)}</Text>{offer.driver_payout ? <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.positive }}>{tr("Bạn nhận {0}", formatVnd(offer.driver_payout))}</Text> : null}</View>
                 <Text style={[type.caption, { textAlign: "right" }]}>{tr("Đón cách bạn")}{"\n"}<Text style={{ fontFamily: font.bold, fontSize: 15, color: color.text }}>{toPickup == null ? "—" : way ? tr("{0}, {1} phút", formatKm(way.km), Math.round(way.min)) : formatKm(toPickup)}</Text></Text>
               </View>
               <View style={{ flexDirection: "row", gap: 12, padding: 14, borderRadius: 18, backgroundColor: color.canvas }}>
@@ -300,9 +303,11 @@ export default function Shift() {
                 </View>
                 <View style={{ flex: 1, gap: 10 }}>
                   <Text numberOfLines={2} style={type.bodyStrong}>{offer.pickup.address ?? tr("Điểm đón")}</Text>
-                  <Text numberOfLines={2} style={type.bodyStrong}>{offer.dropoff.address ?? tr("Điểm đến")}</Text>
+                  <Text numberOfLines={2} style={type.bodyStrong}>{offerPlace(offer)?.address ?? tr("Điểm đến")}</Text>
                 </View>
               </View>
+              {isErrand(offer) ? <Text style={type.caption}>{tr("Chờ làm xong rồi trả xe về chỗ đón. Khách tự trả phí cho nơi làm.")}</Text> : null}
+              {offer.errand_note ? <Note>{tr("Khách dặn: {0}", offer.errand_note)}</Note> : null}
               {offer.vehicle_model ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                   <Icon name="car" size={20} color={color.muted} />

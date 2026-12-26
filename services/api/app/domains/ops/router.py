@@ -293,7 +293,11 @@ async def _trip_search(db: AsyncSession, q: str) -> ColumnElement[bool]:
         user_ids = select(User.id).where(User.phone == phone)
         return or_(Trip.rider_id.in_(user_ids), Trip.driver_id.in_(user_ids))
     like = f"%{q.replace('%', '').replace('_', '')}%"
-    conds = [Trip.pickup_address.ilike(like), Trip.dropoff_address.ilike(like)]
+    conds = [
+        Trip.pickup_address.ilike(like),
+        Trip.dropoff_address.ilike(like),
+        Trip.stop_address.ilike(like),
+    ]
     code = q.lower().replace("-", "")
     if 6 <= len(code) <= 32 and all(c in "0123456789abcdef" for c in code):
         conds.append(func.replace(cast(Trip.id, String), "-", "").like(f"{code}%"))

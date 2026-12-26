@@ -19,13 +19,16 @@ SECTIONS: list[tuple[str, str]] = [
     ),
     (
         "2. Phạm vi",
-        "Bên B nhận chuyến qua ứng dụng và lái xe của khách đưa khách cùng xe về điểm đến. Chuyến "
+        "Bên B nhận chuyến qua ứng dụng và lái xe của khách đưa khách cùng xe về điểm đến, hoặc nhận "
+        "xe đưa đi đăng kiểm, bảo dưỡng, rửa, sạc rồi trả lại đúng chỗ đã nhận. Khi giữ xe không có "
+        "khách đi cùng, Bên B không dùng xe vào việc khác, không giao xe cho người khác lái (trừ nhân "
+        "viên nơi làm dịch vụ) và không phải ứng tiền trả thay khách. Chuyến "
         "chỉ bắt đầu khi khách quét đúng mã QR trên ứng dụng của Bên B; không có mã QR thì không "
         "tính cước và không được bảo hiểm chuyến.",
     ),
     (
         "3. Thu nhập và phí",
-        "Bên B nhận 58% cước chuyến cộng 100% phụ thu đón xa. Nền tảng giữ phần còn lại, đã gồm "
+        f"Bên B nhận {int(settings.DRIVER_FARE_SHARE * 100)}% cước chuyến cộng 100% phụ thu đón xa và phí chờ. Nền tảng giữ phần còn lại, đã gồm "
         "bảo hiểm chuyến và phí cổng thanh toán. Tiền vào số dư chờ, chuyển sang khả dụng sau 24 "
         "giờ. Thưởng chương trình do nền tảng chi riêng, không trừ vào cước của khách.",
     ),

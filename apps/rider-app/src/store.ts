@@ -6,7 +6,7 @@
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create, tr } from "@goan/mobile";
-import type { Coordinate } from "@goan/mobile";
+import type { Coordinate, ErrandType } from "@goan/mobile";
 
 export interface Place extends Coordinate { name: string; address: string; id?: string }
 export interface ServerPlace { id: string; kind: "home" | "work" | "other"; label: string; address: string; lat: number; lng: number }
@@ -15,7 +15,7 @@ export interface EmergencyContact { name: string; phone: string }
 
 interface LocalProfile { vehicle: Vehicle | null; emergency: EmergencyContact | null; home: Place | null; work: Place | null; recent: Place[]; favorites: Place[] }
 
-interface Draft { pickup: Place | null; dropoff: Place | null; partnerToken: string | null; promoCode: string | null; scheduledAt: string | null; forOther: boolean }
+interface Draft { pickup: Place | null; dropoff: Place | null; partnerToken: string | null; promoCode: string | null; scheduledAt: string | null; forOther: boolean; errandStop: Place | null; errandType: ErrandType }
 
 interface State extends LocalProfile, Draft {
   loaded: boolean;
@@ -51,6 +51,8 @@ export const useRider = create<State>((set, get) => ({
   promoCode: null,
   scheduledAt: null,
   forOther: false,
+  errandStop: null,
+  errandType: "inspection",
   async load() {
     try {
       const raw = await AsyncStorage.getItem(KEY);
@@ -123,6 +125,6 @@ export const useRider = create<State>((set, get) => ({
     await get().save(kind === "home" ? { home: null } : { work: null });
   },
   resetDraft() {
-    set({ dropoff: null, partnerToken: null, promoCode: null, scheduledAt: null, forOther: false });
+    set({ dropoff: null, partnerToken: null, promoCode: null, scheduledAt: null, forOther: false, errandStop: null });
   },
 }));

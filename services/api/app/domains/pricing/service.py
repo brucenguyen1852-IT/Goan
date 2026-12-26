@@ -6,6 +6,7 @@ Mọi phép tính dùng Decimal, làm tròn ROUND_HALF_UP về VNĐ nguyên.
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -25,6 +26,9 @@ from app.domains.pricing.constants import (
 from app.domains.pricing.models import FareTable, PeakPeriod, PricingRule
 from app.domains.pricing.schemas import FareBreakdown
 
+if TYPE_CHECKING:
+    from app.domains.trips.models import Trip
+
 LOCAL_TZ = ZoneInfo(settings.LOCAL_TZ)
 
 # Hệ số quy đổi đường chim bay -> quãng đường thực tế và tốc độ trung bình nội đô,
@@ -37,6 +41,10 @@ def _to_local(dt: datetime) -> datetime:
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(LOCAL_TZ)
+
+
+def local_hour(at: datetime) -> int:
+    return _to_local(at).hour
 
 
 def resolve_time_band(requested_at: datetime, *, is_peak: bool = False) -> TimeBand:
@@ -174,6 +182,29 @@ async def get_fare_rule(
     )
 
 
+def errand_rule(tariff: dict) -> FareRule:
+    """Biểu giá trọn gói của dịch vụ đưa xe đi việc, dựng từ bản chụp lưu trong chuyến."""
+    t = Tariff(
+        a_km=Decimal(tariff["a_km"]),
+        a_price=Decimal(tariff["a_price"]),
+        b_price_per_km=Decimal(tariff["b_price_per_km"]),
+    )
+    return FareRule(
+        base_fee=t.a_price,
+        per_km=t.b_price_per_km,
+        per_minute=Decimal("0"),
+        min_fare=t.a_price,
+        tariff=t,
+    )
+
+
+async def rule_for_trip(db: AsyncSession, trip: "Trip") -> FareRule:
+    """Biểu giá đã chốt cho chuyến lúc đặt."""
+    if trip.errand_tariff:
+        return errand_rule(trip.errand_tariff)
+    return await get_fare_rule(db, trip.time_band, table_id=trip.fare_table_id)
+
+
 def calculate_pickup_surcharge(driver_to_pickup_distance_km: Decimal | None) -> Decimal:
     """<= 5km: không phụ thu. > 5km: +20.000đ, 100% chuyển thẳng cho tài xế (SPEC 4.3)."""
     if driver_to_pickup_distance_km is None:
@@ -190,7 +221,6 @@ def calculate_fare(
     time_band: TimeBand,
     driver_to_pickup_distance_km: Decimal | None = None,
     rule: FareRule | None = None,
-    take_rate: Decimal | None = None,
     driver_share_rate: Decimal | None = None,
     waiting_fee: Decimal | None = None,
 ) -> FareBreakdown:
@@ -198,9 +228,8 @@ def calculate_fare(
     Bảng giá hai phần: cước = (phần A + phần B) × hệ số khung giờ + phụ thu đón xa.
     Cả hai: cước cuối = MAX(cước, cước tối thiểu) + phí chờ."""
     rule = rule or DEFAULT_FARE_RULES[time_band]
-    take_rate = settings.TAKE_RATE if take_rate is None else take_rate
     driver_share_rate = (
-        settings.DRIVER_SHARE_RATE if driver_share_rate is None else driver_share_rate
+        settings.DRIVER_FARE_SHARE if driver_share_rate is None else driver_share_rate
     )
 
     distance_km = Decimal(distance_km)
@@ -223,11 +252,12 @@ def calculate_fare(
     # Phí chờ cộng SAU cước tối thiểu: chờ lâu thì khách trả thêm kể cả chuyến ngắn.
     final_fare = vnd(max(subtotal, rule.min_fare) + waiting_fee)
 
-    # Phụ thu đón xa và phí chờ không nằm trong phần chia take-rate: 100% về tài xế,
+    # Phụ thu đón xa và phí chờ không nằm trong phần chia: 100% về tài xế,
     # vì đó là thời gian/quãng đường tài xế bỏ ra mà không chở khách.
     fare_ex_surcharge = final_fare - pickup_surcharge - waiting_fee
     driver_payout = vnd(fare_ex_surcharge * driver_share_rate + pickup_surcharge + waiting_fee)
-    platform_commission = vnd(fare_ex_surcharge * take_rate)
+    # Lấy phần còn lại, không nhân tỉ lệ riêng: hai phần luôn cộng đúng bằng cước khách trả.
+    platform_commission = final_fare - driver_payout
     insurance_fee = vnd(final_fare * settings.INSURANCE_FEE_RATE)
     payment_gateway_fee = vnd(final_fare * settings.PAYMENT_GATEWAY_FEE_RATE)
 

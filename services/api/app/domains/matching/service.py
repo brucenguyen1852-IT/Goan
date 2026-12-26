@@ -38,6 +38,7 @@ from app.domains.partners import service as partners_service
 from app.domains.pricing import service as pricing_service
 from app.domains.trips import events as trip_events
 from app.domains.trips import repository as trips_repo
+from app.domains.trips.errands import ERRAND_NAMES
 from app.domains.trips.models import Trip
 from app.domains.trips.state_machine import assert_transition
 from app.domains.users import repository as users_repo
@@ -168,6 +169,20 @@ async def _members(redis: Redis, key: str) -> set[str]:
     return set(await cast(Awaitable[set[str]], redis.smembers(key)))
 
 
+def offer_details(trip: Trip) -> dict:
+    """Phần chung của lời mời qua WebSocket và HTTP: loại dịch vụ, và tiền tài xế được hưởng."""
+    share = trip.driver_share_rate or settings.DRIVER_FARE_SHARE
+    return {
+        "driver_payout": str(vnd((trip.estimated_fare or Decimal("0")) * share)),
+        "service": trip.service,
+        "errand_type": trip.errand_type,
+        "errand_note": trip.errand_note,
+        "stop": {"lat": trip.stop_lat, "lng": trip.stop_lng, "address": trip.stop_address}
+        if trip.stop_lat is not None
+        else None,
+    }
+
+
 async def send_wave(db: AsyncSession, redis: Redis, trip: Trip) -> list[NearbyDriver]:
     """Mời một đợt tài xế chưa được mời. Không có ai mới thì chuyến vẫn tiếp tục tìm."""
     offer_key = TRIP_OFFER_KEY.format(trip_id=trip.id)
@@ -200,15 +215,18 @@ async def send_wave(db: AsyncSession, redis: Redis, trip: Trip) -> list[NearbyDr
         expires_in_sec=settings.MATCHING_OFFER_TTL_SECONDS,
         vehicle_model=trip.vehicle_model,
         vehicle_gearbox=trip.vehicle_gearbox,
+        **offer_details(trip),
     )
     # Push: tài xế đang khoá màn hình/đóng app vẫn biết có chuyến (WebSocket chỉ tới app đang mở).
     fare = f"{int(trip.estimated_fare or 0):,}".replace(",", ".")
+    what = ERRAND_NAMES.get(trip.errand_type or "")
+    title = f"Có việc đưa xe đi {what}" if what else "Có chuyến lái hộ mới"
     for d in drivers:
         km = f"{d.distance_km}".replace(".", ",")
         await notifications.push_soon(
             db,
             d.driver_id,
-            title="Có chuyến lái hộ mới",
+            title=title,
             body=f"Cách bạn {km} km, cước khoảng {fare}đ. Mở app để nhận.",
             data={"type": "trip_offer", "trip_id": str(trip.id)},
         )
@@ -302,12 +320,13 @@ async def release_by_driver(
     trip.pickup_surcharge_subsidized = Decimal("0")
     await partners_service.void_marketing_subsidy(db, trip.id)
     trip.requested_at = datetime.now(timezone.utc)
-    rule = await pricing_service.get_fare_rule(db, trip.time_band, table_id=trip.fare_table_id)
+    rule = await pricing_service.rule_for_trip(db, trip)
     trip.estimated_fare = pricing_service.calculate_fare(
         distance_km=trip.distance_km or Decimal("0"),
         duration_minutes=trip.duration_minutes or 0,
         time_band=trip.time_band,
         rule=rule,
+        driver_share_rate=trip.driver_share_rate,
     ).final_fare
     await chat_service.leave_trip_conversation(db, trip_id=trip.id, user_id=driver_user_id)
     await db.commit()
@@ -384,13 +403,14 @@ async def accept_offer(
             trip.driver_to_pickup_distance_km
         )
         # Cập nhật lại ước tính đã gồm phụ thu đón xa để rider thấy trước khi lên xe.
-        rule = await pricing_service.get_fare_rule(db, trip.time_band, table_id=trip.fare_table_id)
+        rule = await pricing_service.rule_for_trip(db, trip)
         estimate = pricing_service.calculate_fare(
             distance_km=trip.distance_km or Decimal("0"),
             duration_minutes=trip.duration_minutes or 0,
             time_band=trip.time_band,
             driver_to_pickup_distance_km=trip.driver_to_pickup_distance_km,
             rule=rule,
+            driver_share_rate=trip.driver_share_rate,
         )
         trip.estimated_fare = estimate.final_fare
 

@@ -43,7 +43,7 @@ cập nhật 28 dòng theo bảng này.
 | Cao | Hợp đồng tài xế: luật sư rà soát | Nội dung hiện là bản mẫu |
 | Trung bình | eKYC thật (VNPT/FPT.AI) và so khớp selfie thật (P3-04, P3-11) | Đang giả lập, bù bằng duyệt tay |
 | Trung bình | Cổng thanh toán VNPay (P5-10), sổ kép (P5-01…03), chi trả theo kỳ (P5-04) | Sau giai đoạn tiền mặt |
-| Trung bình | Khoản 4% chưa hạch toán (P5-07): 58% tài xế + 38% nền tảng = 96% | Cần quyết định kế toán |
+| Trung bình | Khoản 4% chưa hạch toán (P5-07): 58% tài xế + 38% nền tảng = 96% | **Đã xử lý 26/12/2026:** tài xế 80%, nền tảng giữ phần còn lại, cộng đủ 100% |
 | Trung bình | Chia sẻ hành trình bằng link công khai (P4-07) | SOS đã có |
 | Trung bình | Bản đồ tính đường: OSRM công cộng | Có giới hạn lượt gọi, cần tự dựng khi đông |
 | Thấp | Partner Portal, website, CMS (P6) | |

@@ -18,7 +18,7 @@ pnpm + turbo: **một** backend duy nhất phục vụ mọi frontend. Partner P
 | `packages/realtime-client` | Client WebSocket dùng chung (nối lại lùi dần, xếp hàng khi đứt, chờ ack) |
 | `packages/ui` | Thành phần web dùng chung + Storybook |
 | `deploy/` | Docker Compose production, Caddy, sao lưu/khôi phục (đọc `deploy/README.md`) |
-| `docs/` | PRD: kiến trúc, luồng thanh toán, phân định hệ thống + `docs/QA/`. Hiện trạng và quyết định đã chốt mới nhất: `docs/GoAn_Hien_Trang_2026-12-14.md` |
+| `docs/` | PRD: kiến trúc, luồng thanh toán, phân định hệ thống + `docs/QA/`. Hiện trạng và quyết định đã chốt mới nhất: `docs/GoAn_Hien_Trang_2026-12-14.md`; kế hoạch chạy ít vốn: `docs/GoAn_Ke_Hoach_Khoi_Nghiep_It_Von_2026-12-26.md` |
 
 ## Lệnh
 
@@ -96,6 +96,13 @@ dùng `float` ở bất kỳ đâu chạm tiền — có test riêng chặn vi�
 `DRIVER_CASH_DEBT_LIMIT` thì không bật nhận chuyến được. Nộp nợ qua VietQR, webhook ngân hàng tự
 khớp (`payments/bank.py`). Nhánh `in_app` chờ cổng thanh toán thật. Đụng tới chốt cước, huỷ chuyến
 hay ví thì phải xét cả hai nhánh.
+
+**Mức chia chốt theo từng chuyến.** Tài xế hưởng `DRIVER_FARE_SHARE`, nền tảng giữ phần còn lại (không có tỉ lệ thứ hai). Mức lúc đặt
+lưu ở `trips.driver_share_rate`; mọi chỗ tính lại cước phải truyền số này và lấy biểu giá qua `pricing_service.rule_for_trip()`. Đổi mức chia thì tăng
+`DRIVER_CONTRACT_VERSION` (tài xế phải ký lại).
+
+**Đưa xe đi việc (`trips/errands.py`) là một chuyến có `service="errand"`**: điểm trả trùng điểm đón, chặng giữa ở `stop_*`, tính tiền theo quãng
+đường đã báo chứ không theo GPS. Chỗ nào hiện "điểm đến" phải xét trường hợp này; hai app dùng `packages/mobile/src/errand.ts`.
 
 **Thẻ quà và gói hội viên là voucher, không phải ví.** Đơn (`rider_orders`) trả bằng chuyển khoản nội dung `GOAN MH…`,
 webhook ngân hàng khớp rồi mới sinh mã. Bán hàng tắt tới khi đặt `RIDER_STORE_OPEN=true` và có tài khoản ngân hàng. ZaloPay

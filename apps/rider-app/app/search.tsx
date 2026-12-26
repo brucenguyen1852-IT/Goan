@@ -9,6 +9,7 @@ export default function Search() {
   const router = useRouter();
   const { k } = useLocalSearchParams<{ k?: string }>();
   const forPickup = k === "pickup";
+  const forErrand = k === "errand";
   const saving = k === "home" || k === "work" || k === "other" ? k : null;
   const { pickup, recent, home, work, favorites, setDraft, rememberDropoff, savePlace } = useRider();
   // Gốc để ưu tiên kết quả gần và tính khoảng cách: điểm đón, hoặc trung tâm vùng phục vụ.
@@ -50,6 +51,11 @@ export default function Search() {
       router.back();
       return;
     }
+    if (forErrand) {
+      setDraft({ errandStop: p });
+      router.back();
+      return;
+    }
     setDraft({ dropoff: p });
     await rememberDropoff(p);
     router.replace("/quote");
@@ -57,8 +63,8 @@ export default function Search() {
 
   return (
     <Screen back>
-      <H1>{saving === "home" ? tr("Địa chỉ nhà") : saving === "work" ? tr("Địa chỉ công ty") : saving === "other" ? tr("Thêm địa chỉ quen") : forPickup ? tr("Đón ở đâu?") : tr("Về đâu?")}</H1>
-      <Field label={tr("Tìm địa chỉ")} placeholder={tr("Số nhà, tên đường, quán, toà nhà")} value={q} onChangeText={setQ} autoFocus returnKeyType="search" />
+      <H1>{saving === "home" ? tr("Địa chỉ nhà") : saving === "work" ? tr("Địa chỉ công ty") : saving === "other" ? tr("Thêm địa chỉ quen") : forPickup ? tr("Đón ở đâu?") : forErrand ? tr("Đưa xe tới đâu?") : tr("Về đâu?")}</H1>
+      <Field label={tr("Tìm địa chỉ")} placeholder={forErrand ? tr("Tên gara, trạm đăng kiểm, trạm sạc") : tr("Số nhà, tên đường, quán, toà nhà")} value={q} onChangeText={setQ} autoFocus returnKeyType="search" />
       <Section><Row title={tr("Chọn trên bản đồ")} subtitle={forPickup ? tr("Đặt ghim đúng cổng, đúng cửa quán") : tr("Kéo bản đồ tới đúng chỗ")} icon={<Icon name="map-pin" size={20} color={color.primaryDeep} />} right={<Icon name="chevron-right" size={18} color={color.muted} />}
         onPress={() => router.replace({ pathname: "/pick-point", params: { k: k ?? "dropoff" } })} last /></Section>
       {error ? <Note tone="danger">{error}</Note> : null}

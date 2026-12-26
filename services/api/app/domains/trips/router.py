@@ -15,6 +15,7 @@ from app.deps import (
     get_redis,
 )
 from app.domains.matching import service as matching_service
+from app.domains.trips import errands
 from app.domains.trips import events as trip_events
 from app.domains.trips import repository as trips_repo
 from app.domains.trips import service as trips_service
@@ -253,6 +254,32 @@ async def driver_arrived(
     """
     trip = await trips_service.get_trip_for_user(db, trip_id, driver)
     trip = await trips_service.mark_driver_arrived(db, trip, driver, payload.lat, payload.lng)
+    return TripOut.model_validate(trip)
+
+
+@router.post("/{trip_id}/errand/arrived", response_model=TripOut)
+async def errand_arrived(
+    trip_id: uuid.UUID,
+    payload: ArrivedRequest,
+    driver: User = Depends(get_current_driver),
+    db: AsyncSession = Depends(get_db),
+) -> TripOut:
+    """Đưa xe đi việc: tài xế báo đã tới nơi làm việc, bắt đầu tính phút chờ."""
+    trip = await trips_service.get_trip_for_user(db, trip_id, driver)
+    trip = await errands.mark_arrived(db, trip, driver, payload.lat, payload.lng)
+    return TripOut.model_validate(trip)
+
+
+@router.post("/{trip_id}/errand/done", response_model=TripOut)
+async def errand_done(
+    trip_id: uuid.UUID,
+    payload: ArrivedRequest,
+    driver: User = Depends(get_current_driver),
+    db: AsyncSession = Depends(get_db),
+) -> TripOut:
+    """Đưa xe đi việc: xong việc, chốt phí chờ và đưa xe về."""
+    trip = await trips_service.get_trip_for_user(db, trip_id, driver)
+    trip = await errands.mark_done(db, trip, driver, payload.lat, payload.lng)
     return TripOut.model_validate(trip)
 
 

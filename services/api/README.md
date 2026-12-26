@@ -120,7 +120,7 @@ app/
 
 - `time_band` chốt tại thời điểm request, tính theo giờ `Asia/Ho_Chi_Minh`.
 - Đón xa > 5km: +20.000đ, **100% về tài xế**, không chia take-rate.
-- Tài xế nhận 58% phần cước (ngoài phụ thu); take-rate nền tảng 38%; phí thanh toán 2% và phí
+- Tài xế nhận 80% phần cước (ngoài phụ thu); nền tảng giữ phần còn lại; phí thanh toán 2% và phí
   bảo hiểm 5–8% được trừ **trong** phần nền tảng giữ.
 
 **Chống gian lận (SPEC 7)**

@@ -118,8 +118,8 @@ async def seed() -> None:
                         per_km=rule.per_km,
                         per_minute=rule.per_minute,
                         min_fare=rule.min_fare,
-                        take_rate=Decimal("0.3800"),
-                        driver_share_rate=Decimal("0.5800"),
+                        take_rate=Decimal("0.2000"),
+                        driver_share_rate=Decimal("0.8000"),
                         effective_from=now,
                     )
                 )

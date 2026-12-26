@@ -1,5 +1,7 @@
 # GoAn — Thiết kế chi tiết luồng thanh toán (Payment Flow)
 
+> **Cập nhật 26/12/2026:** tài xế nhận **80%** cước, nền tảng giữ toàn bộ phần còn lại (20%). Các con số 58% và 38% bên dưới là mức cũ, giữ lại để đọc chuyến đặt trước ngày đổi. Mức đang chạy: `DRIVER_FARE_SHARE` ở `app/config.py`; mỗi chuyến chốt mức của mình ở `trips.driver_share_rate`.
+
 > Thiết kế này mở rộng module **Wallet & Escrow** trong tài liệu kiến trúc trước, xử lý đầy đủ 2 phương thức phổ biến ở VN: **thanh toán online qua app** và **tiền mặt trực tiếp cho tài xế** — vì thực tế thị trường lái hộ tiền mặt vẫn chiếm t�V trọng lớn, nền tảng vẫn phải thu được hoa hồng.
 
 ---

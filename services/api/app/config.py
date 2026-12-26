@@ -113,10 +113,24 @@ class Settings(BaseSettings):
     CHAT_RETENTION_MONTHS_SUPPORT: int = 24
 
     # --- Phân bổ doanh thu (SPEC 4.4) ---
-    DRIVER_SHARE_RATE: Decimal = Decimal("0.58")  # tài xế nhận ~58% cước (chưa gồm phụ thu đón xa)
-    TAKE_RATE: Decimal = Decimal("0.38")  # take-rate nền tảng Năm 1 = 38%
+    # Tài xế nhận 80% cước, nền tảng giữ TOÀN BỘ phần còn lại (trước đây 58% + 38% hụt 4% không ai
+    # hạch toán). Tên mới có chủ ý: file .env trên máy chủ còn dòng DRIVER_SHARE_RATE=0.58 cũ, giữ tên
+    # cũ thì mức mới không bao giờ có hiệu lực. Đổi số này phải tăng DRIVER_CONTRACT_VERSION.
+    DRIVER_FARE_SHARE: Decimal = Decimal("0.80")
     PAYMENT_GATEWAY_FEE_RATE: Decimal = Decimal("0.02")  # ~2%, trừ trong phần nền tảng giữ
     INSURANCE_FEE_RATE: Decimal = Decimal("0.06")  # 5-8% (SPEC 10.3), trừ trong phần nền tảng giữ
+
+    # --- Đưa xe đi việc: đăng kiểm, bảo dưỡng, rửa, sạc (trips/errands.py) ---
+    # Giá trọn gói gồm quãng đường cả đi lẫn về và phút chờ ở nơi làm việc.
+    ERRAND_BASE_PRICE: Decimal = Decimal("150000")
+    ERRAND_INCLUDED_KM: Decimal = Decimal("10")
+    ERRAND_PRICE_PER_KM: Decimal = Decimal("10000")
+    ERRAND_FREE_WAIT_MINUTES: int = 60
+    ERRAND_WAIT_FEE_PER_MINUTE: Decimal = Decimal("1000")  # 100% về tài xế như phí chờ đón
+    ERRAND_WAIT_MAX_BILLABLE_MINUTES: int = 120
+    ERRAND_START_HOUR: int = 7
+    ERRAND_END_HOUR: int = 17
+    ERRAND_MIN_STOP_M: int = 200
 
     # --- Phụ thu đón xa (SPEC 4.3) ---
     PICKUP_FREE_RADIUS_KM: Decimal = Decimal("5")
@@ -171,11 +185,13 @@ class Settings(BaseSettings):
 
     # --- Hợp đồng hợp tác tài xế (ký điện tử trong app) ---
     DRIVER_CONTRACT_REQUIRED: bool = True  # chưa ký phiên bản hiện hành thì không bật nhận chuyến
-    DRIVER_CONTRACT_VERSION: str = "2026.12"
+    DRIVER_CONTRACT_VERSION: str = "2026.12-2"
 
     # --- Khuyến mãi & giới thiệu bạn (ngân sách marketing; tài xế KHÔNG bị trừ) ---
-    REFERRAL_FRIEND_DISCOUNT: Decimal = Decimal("30000")  # bạn mới: giảm chuyến đầu
-    REFERRAL_REWARD: Decimal = Decimal("30000")  # người giới thiệu: voucher sau khi bạn chạy xong
+    # Nền tảng giữ 20% cước, trừ bảo hiểm 6%: chuyến 100.000đ còn 14.000đ. Mã 15.000đ thì chính
+    # chuyến dùng mã gần như tự bù; tặng 30.000đ như trước là bỏ tiền túi cho từng khách mới.
+    REFERRAL_FRIEND_DISCOUNT: Decimal = Decimal("15000")  # bạn mới: giảm chuyến đầu
+    REFERRAL_REWARD: Decimal = Decimal("15000")  # người giới thiệu: voucher sau khi bạn chạy xong
     REFERRAL_REWARD_VALID_DAYS: int = 90
     VOUCHER_MAX_TRANSFERS: int = 3  # một voucher riêng chuyển tay tối đa bấy nhiêu lần
 

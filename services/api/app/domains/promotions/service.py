@@ -104,16 +104,23 @@ async def window_error(
 
 async def ensure_referral_promotion(db: AsyncSession, user: User) -> Promotion:
     code = referral_code_for(user.id)
+    text = f"Bạn mới giảm {int(settings.REFERRAL_FRIEND_DISCOUNT):,}đ chuyến đầu tiên.".replace(
+        ",", "."
+    )
     promo = (await db.execute(select(Promotion).where(Promotion.code == code))).scalar_one_or_none()
     if promo is not None:
+        # Mã tạo từ trước khi đổi mức: phải theo mức đang hiện trong app, không thì hứa một đằng
+        # giảm một nẻo.
+        if promo.amount_off != settings.REFERRAL_FRIEND_DISCOUNT:
+            promo.amount_off = settings.REFERRAL_FRIEND_DISCOUNT
+            promo.description = text
+            await db.flush()
         return promo
     promo = Promotion(
         code=code,
         kind="referral",
         title="Mã giới thiệu bạn bè",
-        description=f"Bạn mới giảm {int(settings.REFERRAL_FRIEND_DISCOUNT):,}đ chuyến đầu tiên.".replace(
-            ",", "."
-        ),
+        description=text,
         amount_off=settings.REFERRAL_FRIEND_DISCOUNT,
         first_trip_only=True,
         per_user_limit=1,

@@ -82,6 +82,10 @@ class OpsTripOut(BaseModel):
     dropoff_lng: float | None = None
     vehicle_model: str | None = None
     vehicle_plate: str | None = None
+    service: str = "ride"
+    errand_type: str | None = None
+    errand_note: str | None = None
+    stop_address: str | None = None
     # Tên và số đã che: đủ để đối chiếu với người đang gọi tới, không đủ để chép danh bạ.
     rider_name: str | None = None
     rider_phone_masked: str | None = None

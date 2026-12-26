@@ -20,6 +20,7 @@ from app.core.constants import (
     OnlineStatus,
     PartnerType,
     PaymentMethod,
+    TimeBand,
     TripActorType,
     TripEventType,
     TripStatus,
@@ -41,13 +42,14 @@ from app.domains.partners.invoice import get_invoice_service
 from app.domains.payments import service as payments_service
 from app.domains.pricing import service as pricing_service
 from app.domains.pricing.schemas import FareBreakdown
+from app.domains.trips import errands
 from app.domains.trips import events as trip_events
 from app.domains.trips import repository as trips_repo
 from app.domains.trips.models import Trip, TripRating
 from app.domains.trips.schemas import TripContactOut, TripCreate
 from app.domains.trips.state_machine import assert_transition
 from app.domains.users.models import DriverProfile, User
-from app.integrations.maps import get_maps_provider
+from app.integrations.maps import RouteResult, get_maps_provider
 from app.websocket.events import ServerEvent
 
 logger = logging.getLogger("goan.trips")
@@ -226,6 +228,11 @@ async def create_trip(
                 "Bạn đang có một chuyến chưa xong. Hoàn tất hoặc huỷ chuyến đó trước"
             )
 
+    if payload.errand is not None:
+        errands.assert_open_at(scheduled_at or now)
+        if payload.promo_code:
+            raise AppError("Mã ưu đãi chưa áp dụng cho dịch vụ đưa xe đi việc")
+
     pickup_lat, pickup_lng = payload.pickup.lat, payload.pickup.lng
     pickup_address = payload.pickup_address
     restaurant_partner_id: uuid.UUID | None = None
@@ -245,9 +252,20 @@ async def create_trip(
     # Giá 1 nếu đang trong thời gian chạy, không thì Giá 2 — chốt luôn bảng vào chuyến.
     rule = await pricing_service.get_fare_rule(db, time_band, at=scheduled_at or requested_at)
 
-    route = await get_maps_provider().get_route(
-        pickup_lat, pickup_lng, payload.dropoff.lat, payload.dropoff.lng
-    )
+    dropoff_lat, dropoff_lng = payload.dropoff.lat, payload.dropoff.lng
+    dropoff_address = payload.dropoff_address
+    route: RouteResult | errands.ErrandRoute
+    if payload.errand is not None:
+        dropoff_lat, dropoff_lng, dropoff_address = pickup_lat, pickup_lng, pickup_address
+        time_band = TimeBand.NORMAL  # chỉ chạy ban ngày, giá trọn gói không theo khung giờ
+        rule = errands.current_rule()
+        route = await errands.plan_route(
+            pickup_lat, pickup_lng, payload.errand.stop.lat, payload.errand.stop.lng
+        )
+    else:
+        route = await get_maps_provider().get_route(
+            pickup_lat, pickup_lng, dropoff_lat, dropoff_lng
+        )
     breakdown = pricing_service.calculate_fare(
         distance_km=route.distance_km,
         duration_minutes=route.duration_minutes,
@@ -261,9 +279,10 @@ async def create_trip(
         pickup_lat=pickup_lat,
         pickup_lng=pickup_lng,
         pickup_address=pickup_address,
-        dropoff_lat=payload.dropoff.lat,
-        dropoff_lng=payload.dropoff.lng,
-        dropoff_address=payload.dropoff_address,
+        dropoff_lat=dropoff_lat,
+        dropoff_lng=dropoff_lng,
+        dropoff_address=dropoff_address,
+        driver_share_rate=settings.DRIVER_FARE_SHARE,
         time_band=time_band,
         fare_table_id=rule.table_id,
         estimated_fare=breakdown.final_fare,
@@ -276,6 +295,13 @@ async def create_trip(
         idempotency_key=payload.idempotency_key,
         scheduled_at=scheduled_at,
     )
+    if payload.errand is not None:
+        trip.service = errands.ERRAND
+        trip.errand_type = payload.errand.type
+        trip.errand_note = (payload.errand.note or "").strip() or None
+        trip.errand_tariff = errands.current_tariff()
+        trip.stop_lat, trip.stop_lng = payload.errand.stop.lat, payload.errand.stop.lng
+        trip.stop_address = payload.errand.stop_address
     v = payload.vehicle
     if v is not None:
         trip.vehicle_model, trip.vehicle_plate, trip.vehicle_gearbox = (
@@ -308,7 +334,7 @@ async def create_trip(
         actor_id=rider.id,
         estimated_fare=str(breakdown.final_fare),
         pickup_address=pickup_address,
-        dropoff_address=payload.dropoff_address,
+        dropoff_address=dropoff_address,
     )
     await db.commit()
     await db.refresh(trip)
@@ -332,14 +358,21 @@ async def create_trip(
 
 
 async def _rebuild_estimate(db: AsyncSession, trip: Trip) -> FareBreakdown:
-    rule = await pricing_service.get_fare_rule(db, trip.time_band, table_id=trip.fare_table_id)
+    rule = await pricing_service.rule_for_trip(db, trip)
     return pricing_service.calculate_fare(
-        distance_km=trip.distance_km or Decimal("0"),
+        distance_km=_billed_km(trip),
         duration_minutes=trip.duration_minutes or 0,
         time_band=trip.time_band,
         driver_to_pickup_distance_km=trip.driver_to_pickup_distance_km,
         rule=rule,
+        driver_share_rate=trip.driver_share_rate,
     )
+
+
+def _billed_km(trip: Trip) -> Decimal:
+    """Số km tính tiền. Đưa xe đi việc là giá trọn gói theo quãng đường đã báo, không theo GPS."""
+    km = trip.optimal_distance_km if trip.service == errands.ERRAND else trip.distance_km
+    return km or Decimal("0")
 
 
 async def get_trip_for_user(db: AsyncSession, trip_id: uuid.UUID, user: User) -> Trip:
@@ -604,6 +637,10 @@ async def complete_trip(
             await db.commit()
         raise ConflictError("Chuyến chưa ở trạng thái đang chạy")
 
+    # Điểm trả xe trùng điểm nhận, nên không có chặng này thì bấm kết thúc được ngay khi vừa nhận xe.
+    if trip.service == errands.ERRAND and trip.errand_left_at is None:
+        raise ConflictError("Cần báo đã tới nơi làm việc và đã xong việc trước khi trả xe")
+
     if settings.HANDOVER_REQUIRED:
         from app.domains.safety import repository as safety_repo
 
@@ -639,7 +676,9 @@ async def complete_trip(
 
     # Chỉ tính quãng đường SAU khi khách quét mã. Điểm GPS lúc đi đón khách trước đây bị cộng
     # luôn vào cước — tài xế càng đón xa, khách càng trả nhiều cho đoạn mình không đi.
-    actual_distance_km = trips_repo.total_gps_distance_km(ride_points)
+    is_errand = trip.service == errands.ERRAND
+    legs = errands.split_points(trip, ride_points) if is_errand else (ride_points,)
+    actual_distance_km = sum((trips_repo.total_gps_distance_km(leg) for leg in legs), Decimal("0"))
     if actual_distance_km <= 0:
         actual_distance_km = trip.optimal_distance_km or Decimal("0")
 
@@ -666,7 +705,7 @@ async def complete_trip(
             )
             pickup_km = evidence_km
 
-    rule = await pricing_service.get_fare_rule(db, trip.time_band, table_id=trip.fare_table_id)
+    rule = await pricing_service.rule_for_trip(db, trip)
 
     # (2) Chống gian lận chạy vòng TRƯỚC khi chốt tiền.
     deviation = await fraud_service.check_route_deviation(
@@ -679,12 +718,13 @@ async def complete_trip(
 
     # (1) Tính cước theo số liệu thực tế (đã cap nếu chạy vòng).
     fare = pricing_service.calculate_fare(
-        distance_km=deviation.billable_distance_km,
+        distance_km=_billed_km(trip) if is_errand else deviation.billable_distance_km,
         duration_minutes=duration_minutes,
         time_band=trip.time_band,
         driver_to_pickup_distance_km=pickup_km,
         rule=rule,
-        waiting_fee=trip.waiting_fee,
+        waiting_fee=trip.waiting_fee + trip.errand_wait_fee,
+        driver_share_rate=trip.driver_share_rate,
     )
 
     insurance_rate = await partners_service.get_insurance_fee_rate(db)
@@ -819,14 +859,15 @@ async def complete_trip(
 
 
 async def _rebuild_final_fare(db: AsyncSession, trip: Trip) -> FareBreakdown:
-    rule = await pricing_service.get_fare_rule(db, trip.time_band, table_id=trip.fare_table_id)
+    rule = await pricing_service.rule_for_trip(db, trip)
     return pricing_service.calculate_fare(
-        distance_km=trip.distance_km or Decimal("0"),
+        distance_km=_billed_km(trip),
         duration_minutes=trip.duration_minutes or 0,
         time_band=trip.time_band,
         driver_to_pickup_distance_km=trip.driver_to_pickup_distance_km,
         rule=rule,
-        waiting_fee=trip.waiting_fee,
+        waiting_fee=trip.waiting_fee + trip.errand_wait_fee,
+        driver_share_rate=trip.driver_share_rate,
     )
 
 
