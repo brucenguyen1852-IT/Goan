@@ -13,7 +13,7 @@ export default function TabsLayout() {
   if (gate === "onboarding") return <Redirect href="/onboarding" />;
   return (
     <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.canvas } }}
-      tabBar={(props) => <AppTabBar {...(props as unknown as Parameters<typeof AppTabBar>[0])} badges={{ account: unread }} icons={{ index: "steering", earnings: "wallet", account: "user" }} />}>
+      tabBar={(props) => <AppTabBar {...(props as unknown as Parameters<typeof AppTabBar>[0])} maps={["index"]} badges={{ account: unread }} icons={{ index: "steering", earnings: "wallet", account: "user" }} />}>
       <Tabs.Screen name="index" options={{ title: tr("Ca làm") }} />
       <Tabs.Screen name="earnings" options={{ title: tr("Thu nhập") }} />
       <Tabs.Screen name="account" options={{ title: tr("Tài khoản") }} />

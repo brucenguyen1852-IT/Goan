@@ -201,7 +201,7 @@ export default function Shift() {
     <View style={{ flex: 1, backgroundColor: color.canvas }}>
       {/* Thẻ ca làm che nửa dưới: chừa lề đáy để vị trí của mình nằm giữa phần bản đồ còn thấy. */}
       <GoMap provider={MAP_PROVIDER} customMapStyle={MAP_STYLE} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-        fitKey={`${!!here}-${again}-${picking && range ? range.radius_km : ""}`} fitTo={here ? around(here, picking && range ? range.radius_km / 111 : 0.011) : undefined} fitPad={{ top: 110, right: 20, bottom: 310, left: 20 }}
+        fitKey={`${!!here}-${again}-${picking && range ? range.radius_km : ""}`} fitTo={here ? around(here, picking && range ? range.radius_km / 111 : 0.011) : undefined} fitPad={{ top: 110, right: 20, bottom: 330, left: 20 }}
         initialRegion={{ latitude: here?.lat ?? DRIVER_DEMO_START.lat, longitude: here?.lng ?? DRIVER_DEMO_START.lng, latitudeDelta: 0.045, longitudeDelta: 0.045 }}>
         {zones.map((z) => (
           <Circle key={z.id} center={{ latitude: z.lat, longitude: z.lng }} radius={z.radius_m} fillColor="rgba(249,115,22,0.13)" strokeColor="rgba(234,88,12,0.5)" />
@@ -230,7 +230,7 @@ export default function Shift() {
       </SafeAreaView>
       {picking ? null : <View pointerEvents="none" style={{ paddingHorizontal: 16, paddingTop: 8 }}><WeatherStrip sky={sky} /></View>}
 
-      <View style={{ position: "absolute", left: 12, right: 12, bottom: 12, backgroundColor: color.paper, borderRadius: 26, padding: 16, gap: 14, ...elevation() }}>
+      <View style={{ position: "absolute", left: 12, right: 12, bottom: 32, backgroundColor: color.paper, borderRadius: 26, padding: 16, gap: 14, ...elevation() }}>
         {picking && range ? (
           <RangePicker range={range} onPick={pickRange} onDone={() => setPicking(false)} error={error} />
         ) : <>

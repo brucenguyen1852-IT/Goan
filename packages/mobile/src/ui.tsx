@@ -116,8 +116,8 @@ export function Section({ children, title, action, style }: { children: ReactNod
   );
 }
 
-/** Lề cuối trang ở các tab (thanh menu nằm ngoài nội dung, không cần chừa chỗ cho nó). */
-export const TAB_SPACE = 28;
+/** Lề cuối trang ở các tab (chừa phần biểu tượng nhô lên khỏi thanh menu). */
+export const TAB_SPACE = 52;
 
 /** Thẻ ngang có minh hoạ bên phải (Nhắn CSKH, Gửi khiếu nại…). */
 export function IlloCard({ title, subtitle, illo, onPress }: { title: string; subtitle?: string; illo: IlloName; onPress: () => void }) {
