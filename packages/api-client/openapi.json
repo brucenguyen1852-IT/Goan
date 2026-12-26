@@ -567,6 +567,16 @@
             "title": "Office Address",
             "type": "string"
           },
+          "office_portrait": {
+            "default": "none",
+            "enum": [
+              "none",
+              "waiting",
+              "confirmed"
+            ],
+            "title": "Office Portrait",
+            "type": "string"
+          },
           "staff_note": {
             "anyOf": [
               {
@@ -596,6 +606,11 @@
               }
             ],
             "title": "Video Call Url"
+          },
+          "vneid_verified": {
+            "default": false,
+            "title": "Vneid Verified",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1326,6 +1341,20 @@
         "title": "BankAccountOut",
         "type": "object"
       },
+      "Body_ops_upload_portrait_api_v1_ops_driver_applications__app_id__portrait_post": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_ops_upload_portrait_api_v1_ops_driver_applications__app_id__portrait_post",
+        "type": "object"
+      },
       "Body_upload_driver_document_api_v1_driver_drivers_me_documents_post": {
         "properties": {
           "file": {
@@ -1390,6 +1419,34 @@
           "file"
         ],
         "title": "Body_upload_handover_photo_api_v1_trips__trip_id__handover_photos_post",
+        "type": "object"
+      },
+      "Body_upload_office_portrait_api_v1_driver_drivers_me_office_portrait_post": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_office_portrait_api_v1_driver_drivers_me_office_portrait_post",
+        "type": "object"
+      },
+      "Body_upload_office_portrait_api_v1_drivers_me_office_portrait_post": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_office_portrait_api_v1_drivers_me_office_portrait_post",
         "type": "object"
       },
       "CallOut": {
@@ -4577,6 +4634,18 @@
             "title": "License Class",
             "type": "string"
           },
+          "license_expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Expires On"
+          },
           "license_number": {
             "title": "License Number",
             "type": "string"
@@ -4585,9 +4654,51 @@
             "title": "License Years",
             "type": "integer"
           },
+          "missing_steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Steps",
+            "type": "array"
+          },
           "national_id": {
             "title": "National Id",
             "type": "string"
+          },
+          "office_portrait_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Office Portrait At"
+          },
+          "office_portrait_confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Office Portrait Confirmed At"
+          },
+          "office_portrait_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Office Portrait Url"
           },
           "phone": {
             "anyOf": [
@@ -4641,6 +4752,18 @@
               }
             ],
             "title": "Video Verified At"
+          },
+          "vneid_verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vneid Verified At"
           }
         },
         "required": [
@@ -4662,6 +4785,12 @@
           "video_room_url",
           "video_verified_at",
           "appointment_at",
+          "office_portrait_url",
+          "office_portrait_at",
+          "office_portrait_confirmed_at",
+          "vneid_verified_at",
+          "license_expires_on",
+          "missing_steps",
           "checklist",
           "checklist_items",
           "checklist_required",
@@ -6343,6 +6472,19 @@
           "trips"
         ],
         "title": "PlanOut",
+        "type": "object"
+      },
+      "PortraitReviewIn": {
+        "properties": {
+          "match": {
+            "title": "Match",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "match"
+        ],
+        "title": "PortraitReviewIn",
         "type": "object"
       },
       "PresenceOut": {
@@ -10479,6 +10621,64 @@
         "title": "ViolationsOut",
         "type": "object"
       },
+      "VneidIn": {
+        "description": "Thông tin nhân viên đọc từ VNeID đang mở trên máy tài xế.",
+        "properties": {
+          "date_of_birth": {
+            "format": "date",
+            "title": "Date Of Birth",
+            "type": "string"
+          },
+          "full_name": {
+            "maxLength": 120,
+            "minLength": 4,
+            "title": "Full Name",
+            "type": "string"
+          },
+          "license_class": {
+            "title": "License Class",
+            "type": "string"
+          },
+          "license_expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Để trống nếu không thời hạn",
+            "title": "License Expires On"
+          },
+          "license_number": {
+            "maxLength": 50,
+            "minLength": 6,
+            "title": "License Number",
+            "type": "string"
+          },
+          "national_id": {
+            "title": "National Id",
+            "type": "string"
+          },
+          "qr_valid": {
+            "const": true,
+            "title": "Qr Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "qr_valid",
+          "national_id",
+          "full_name",
+          "date_of_birth",
+          "license_number",
+          "license_class"
+        ],
+        "title": "VneidIn",
+        "type": "object"
+      },
       "VoucherLookupOut": {
         "properties": {
           "owned": {
@@ -13389,6 +13589,53 @@
           }
         ],
         "summary": "Update Location",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/drivers/me/office-portrait": {
+      "post": {
+        "description": "Chân dung tài xế chụp bằng máy mình khi đang ở văn phòng. Nhân viên xác nhận mới có hiệu lực.",
+        "operationId": "upload_office_portrait_api_v1_driver_drivers_me_office_portrait_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_office_portrait_api_v1_driver_drivers_me_office_portrait_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload Office Portrait",
         "tags": [
           "driver"
         ]
@@ -16358,6 +16605,54 @@
         ]
       }
     },
+    "/api/v1/drivers/me/office-portrait": {
+      "post": {
+        "deprecated": true,
+        "description": "Chân dung tài xế chụp bằng máy mình khi đang ở văn phòng. Nhân viên xác nhận mới có hiệu lực.",
+        "operationId": "upload_office_portrait_api_v1_drivers_me_office_portrait_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_office_portrait_api_v1_drivers_me_office_portrait_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload Office Portrait",
+        "tags": [
+          "onboarding"
+        ]
+      }
+    },
     "/api/v1/drivers/me/offline": {
       "post": {
         "deprecated": true,
@@ -18643,6 +18938,124 @@
         ]
       }
     },
+    "/api/v1/ops/driver-applications/{app_id}/portrait": {
+      "post": {
+        "description": "Nhân viên chụp hộ bằng máy của văn phòng.",
+        "operationId": "ops_upload_portrait_api_v1_ops_driver_applications__app_id__portrait_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_ops_upload_portrait_api_v1_ops_driver_applications__app_id__portrait_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsApplicationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Upload Portrait",
+        "tags": [
+          "ops-onboarding"
+        ]
+      }
+    },
+    "/api/v1/ops/driver-applications/{app_id}/portrait/review": {
+      "post": {
+        "description": "Xác nhận ảnh đúng là người đang có mặt, hoặc bỏ ảnh để chụp lại.",
+        "operationId": "ops_review_portrait_api_v1_ops_driver_applications__app_id__portrait_review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortraitReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsApplicationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Review Portrait",
+        "tags": [
+          "ops-onboarding"
+        ]
+      }
+    },
     "/api/v1/ops/driver-applications/{app_id}/reject": {
       "post": {
         "operationId": "reject_application_api_v1_ops_driver_applications__app_id__reject_post",
@@ -18861,6 +19274,65 @@
           }
         ],
         "summary": "Mark Video Verified",
+        "tags": [
+          "ops-onboarding"
+        ]
+      }
+    },
+    "/api/v1/ops/driver-applications/{app_id}/vneid": {
+      "post": {
+        "description": "Đối chiếu hồ sơ với CCCD và GPLX trên VNeID của tài xế.",
+        "operationId": "ops_verify_vneid_api_v1_ops_driver_applications__app_id__vneid_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VneidIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsApplicationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Verify Vneid",
         "tags": [
           "ops-onboarding"
         ]

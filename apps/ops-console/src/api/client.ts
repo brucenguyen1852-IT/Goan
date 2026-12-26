@@ -62,7 +62,8 @@ export async function request<T>(
 ): Promise<T> {
   const session = getSession();
   const headers = new Headers(init.headers);
-  headers.set("Content-Type", "application/json");
+  // Gửi ảnh thì để trình duyệt tự đặt kiểu nội dung kèm ranh giới giữa các phần.
+  if (!(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
   if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
 
   const response = await fetch(`${BASE}${path}`, { ...init, headers });

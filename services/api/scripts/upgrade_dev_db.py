@@ -12,6 +12,15 @@ from app.database import engine
 from app.models_registry import Base
 
 NEW_COLUMNS = {
+    "driver_applications": {
+        "office_portrait": "VARCHAR(255)",
+        "office_portrait_at": "DATETIME",
+        "office_portrait_confirmed_at": "DATETIME",
+        "office_portrait_confirmed_by": "CHAR(32)",
+        "vneid_verified_at": "DATETIME",
+        "vneid_verified_by": "CHAR(32)",
+        "license_expires_on": "DATE",
+    },
     "driver_profiles": {
         "pickup_radius_km": "INTEGER",
         "bank_bin": "VARCHAR(6)",

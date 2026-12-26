@@ -64,6 +64,7 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "my_application": ("driver",),
     "submit_application": ("driver",),
     "activate_account": ("driver",),
+    "upload_office_portrait": ("driver",),
     # --- Tài khoản khách ---
     "logout_others": ("rider", "driver"),
     "my_rank": ("rider",),

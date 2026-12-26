@@ -206,11 +206,6 @@ async def selfie_check(
     )
 
 
-DOC_KINDS = {"id_front", "id_back", "license", "selfie"}
-DOC_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic"}
-DOC_MAX_BYTES = 8 * 1024 * 1024
-
-
 @router.post("/drivers/me/documents", status_code=status.HTTP_201_CREATED)
 async def upload_driver_document(
     kind: str = Form(...),
@@ -222,29 +217,10 @@ async def upload_driver_document(
     Lưu vào thư mục riêng KHÔNG phục vụ công khai (giấy tờ tuỳ thân); trả về mã tham chiếu nội bộ
     để gửi kèm /drivers/me/ekyc. Vận hành thật: thay bằng kho S3 có mã hoá và presigned URL.
     """
-    import uuid
-    from pathlib import Path
-
     from app.core.exceptions import AppError as ValidationAppError
-    from app.core.images import require_image
+    from app.domains.onboarding import service as onboarding_service
 
-    if kind not in DOC_KINDS:
+    if kind not in onboarding_service.DOC_KINDS:
         raise ValidationAppError("Loại giấy tờ không hợp lệ")
-    ext = DOC_TYPES.get((file.content_type or "").lower())
-    if ext is None:
-        raise ValidationAppError("Chỉ nhận ảnh JPG, PNG, WEBP hoặc HEIC")
-    data = await file.read(DOC_MAX_BYTES + 1)
-    if len(data) > DOC_MAX_BYTES:
-        raise ValidationAppError("Ảnh quá 8 MB, chụp lại với độ phân giải thấp hơn")
-    if len(data) < 1024:
-        raise ValidationAppError("Ảnh trống hoặc hỏng, chụp lại")
-    ext = require_image(data)
-    folder = Path("var/private/driver-docs") / str(user.id)
-    folder.mkdir(parents=True, exist_ok=True)
-    name = f"{kind}-{uuid.uuid4().hex}.{ext}"
-    (folder / name).write_bytes(data)
-    return {
-        "reference": f"private://driver-docs/{user.id}/{name}",
-        "kind": kind,
-        "size_bytes": len(data),
-    }
+    reference, size = await onboarding_service.save_doc(user.id, kind, file)
+    return {"reference": reference, "kind": kind, "size_bytes": size}

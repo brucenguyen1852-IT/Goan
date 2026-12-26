@@ -115,6 +115,10 @@ sau chuyến. Rút tiền ví mở ticket cho kế toán chuyển tay. Mã QR t�
 **Đăng nhập Gmail là mã 6 số qua email** (`auth/email_login.py`), không phải OAuth. `User.login_email` đã xác nhận bằng mã, khác `User.email`
 tự gõ. Số điện thoại khai lúc đó có `phone_verified=False`: chưa xác minh thì không đăng nhập bằng số ấy được.
 
+**Kích hoạt tài xế cần chân dung tại văn phòng và VNeID** (`onboarding/service.py`, `missing_steps()`). VNeID đang là **đối chiếu tay**: nhân viên
+quét mã định danh bằng VNeID của mình rồi gõ lại thông tin, máy chủ so với hồ sơ. Chưa nối API nào của Bộ Công an (cần hợp đồng), nên đừng ghi
+"xác thực tự động" ở giao diện. Ảnh văn phòng là ảnh gốc cho selfie mỗi ca, tài xế đã kích hoạt không tự thay được.
+
 **Tín hiệu gian lận không tự phạt.** Toạ độ và thời gian do app gửi là dữ liệu không đáng tin, phải
 đối chiếu với dấu vết máy chủ; nghi ngờ thì vào `FraudReviewQueue` chờ người xác nhận, trong lúc đó
 giữ thưởng/rút tiền (`fraud/guards.py`).

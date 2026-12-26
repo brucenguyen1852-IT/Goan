@@ -1,9 +1,10 @@
 import re
 import secrets
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from typing import Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, File, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import select
@@ -30,6 +31,20 @@ public_router = APIRouter(prefix="/public", tags=["public"])
 # --- Tài xế -------------------------------------------------------------------------
 
 
+def _clean_cccd(v: str) -> str:
+    v = re.sub(r"\s", "", v)
+    if not re.fullmatch(r"\d{12}", v):
+        raise ValueError("CCCD gồm đúng 12 chữ số")
+    return v
+
+
+def _clean_class(v: str) -> str:
+    v = v.upper().strip()
+    if v not in service.LICENSE_CLASSES:
+        raise ValueError("Hạng GPLX không hợp lệ")
+    return v
+
+
 class ApplicationIn(BaseModel):
     full_name: str = Field(min_length=4, max_length=120)
     email: EmailStr
@@ -45,18 +60,12 @@ class ApplicationIn(BaseModel):
     @field_validator("national_id")
     @classmethod
     def _cccd(cls, v: str) -> str:
-        v = re.sub(r"\s", "", v)
-        if not re.fullmatch(r"\d{12}", v):
-            raise ValueError("CCCD gồm đúng 12 chữ số")
-        return v
+        return _clean_cccd(v)
 
     @field_validator("license_class")
     @classmethod
     def _cls(cls, v: str) -> str:
-        v = v.upper().strip()
-        if v not in service.LICENSE_CLASSES:
-            raise ValueError("Hạng GPLX không hợp lệ")
-        return v
+        return _clean_class(v)
 
 
 class ApplicationOut(BaseModel):
@@ -70,6 +79,9 @@ class ApplicationOut(BaseModel):
     video_call_url: str | None = None
     appointment_at: datetime | None = None
     activated_at: datetime | None = None
+    # none: chưa chụp · waiting: chờ nhân viên xem · confirmed: đã xác nhận đúng người
+    office_portrait: Literal["none", "waiting", "confirmed"] = "none"
+    vneid_verified: bool = False
     office_address: str = "Văn phòng GoAn: 151 Phan Thanh, Thanh Khê, Đà Nẵng"
 
 
@@ -96,6 +108,12 @@ def _mine(app: DriverApplication | None) -> ApplicationOut:
         video_call_url=app.video_room_url if live and app.status == "submitted" else None,
         appointment_at=app.appointment_at,
         activated_at=app.activated_at,
+        office_portrait="confirmed"
+        if app.office_portrait_confirmed_at
+        else "waiting"
+        if app.office_portrait
+        else "none",
+        vneid_verified=app.vneid_verified_at is not None,
     )
 
 
@@ -114,6 +132,20 @@ async def submit_application(
 ) -> ApplicationOut:
     """Gửi hồ sơ đăng ký: thông tin + ảnh CCCD 2 mặt, GPLX, chân dung (tải trước qua /drivers/me/documents)."""
     return _mine(await service.submit(db, user, payload.model_dump()))
+
+
+@router.post("/office-portrait", response_model=ApplicationOut)
+async def upload_office_portrait(
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_driver),
+    db: AsyncSession = Depends(get_db),
+) -> ApplicationOut:
+    """Chân dung tài xế chụp bằng máy mình khi đang ở văn phòng. Nhân viên xác nhận mới có hiệu lực."""
+    app = await service.get_for_user(db, user.id)
+    if app is None:
+        raise ConflictError("Chưa có hồ sơ đăng ký")
+    await service.set_portrait(db, app, file)
+    return _mine(app)
 
 
 class ActivateIn(BaseModel):
@@ -152,6 +184,12 @@ class OpsApplicationOut(BaseModel):
     video_room_url: str | None
     video_verified_at: datetime | None
     appointment_at: datetime | None
+    office_portrait_url: str | None
+    office_portrait_at: datetime | None
+    office_portrait_confirmed_at: datetime | None
+    vneid_verified_at: datetime | None
+    license_expires_on: date | None
+    missing_steps: list[str]
     checklist: dict[str, bool]
     checklist_items: dict[str, str]
     checklist_required: list[str]
@@ -181,6 +219,12 @@ async def _ops_out(db: AsyncSession, app: DriverApplication, staff: StaffUser) -
         video_room_url=app.video_room_url,
         video_verified_at=app.video_verified_at,
         appointment_at=app.appointment_at,
+        office_portrait_url=service.doc_url(app.office_portrait) if app.office_portrait else None,
+        office_portrait_at=app.office_portrait_at,
+        office_portrait_confirmed_at=app.office_portrait_confirmed_at,
+        vneid_verified_at=app.vneid_verified_at,
+        license_expires_on=app.license_expires_on,
+        missing_steps=service.missing_steps(app),
         checklist={k: bool(app.checklist.get(k)) for k in service.CHECKLIST},
         checklist_items=service.CHECKLIST,
         checklist_required=list(service.CHECKLIST_REQUIRED),
@@ -326,6 +370,80 @@ async def save_checklist(
     app.checklist = {k: bool(payload.items.get(k)) for k in service.CHECKLIST}
     app.checklist_by = staff.id
     await db.commit()
+    return await _ops_out(db, app, staff)
+
+
+@ops_router.post("/{app_id}/portrait", response_model=OpsApplicationOut)
+async def ops_upload_portrait(
+    app_id: uuid.UUID,
+    file: UploadFile = File(...),
+    staff: StaffUser = Depends(require_permission("driver:profile:approve")),
+    db: AsyncSession = Depends(get_db),
+) -> OpsApplicationOut:
+    """Nhân viên chụp hộ bằng máy của văn phòng."""
+    app = await _get(db, app_id)
+    await service.set_portrait(db, app, file)
+    return await _ops_out(db, app, staff)
+
+
+class PortraitReviewIn(BaseModel):
+    match: bool
+
+
+@ops_router.post("/{app_id}/portrait/review", response_model=OpsApplicationOut)
+async def ops_review_portrait(
+    app_id: uuid.UUID,
+    payload: PortraitReviewIn,
+    staff: StaffUser = Depends(require_permission("driver:profile:approve")),
+    db: AsyncSession = Depends(get_db),
+) -> OpsApplicationOut:
+    """Xác nhận ảnh đúng là người đang có mặt, hoặc bỏ ảnh để chụp lại."""
+    app = await _get(db, app_id)
+    await service.review_portrait(db, app, staff.id, payload.match)
+    if not payload.match:
+        await _notify(
+            db,
+            app,
+            "Chụp lại ảnh chân dung",
+            "Ảnh chưa dùng được. Mở app và chụp lại, nhìn thẳng, đủ sáng.",
+            "application",
+        )
+    return await _ops_out(db, app, staff)
+
+
+class VneidIn(BaseModel):
+    """Thông tin nhân viên đọc từ VNeID đang mở trên máy tài xế."""
+
+    # Quét mã định danh bằng VNeID của nhân viên là bước phân biệt VNeID thật với ảnh chụp, app giả.
+    qr_valid: Literal[True]
+    national_id: str
+    full_name: str = Field(min_length=4, max_length=120)
+    date_of_birth: date
+    license_number: str = Field(min_length=6, max_length=50)
+    license_class: str
+    license_expires_on: date | None = Field(default=None, description="Để trống nếu không thời hạn")
+
+    @field_validator("national_id")
+    @classmethod
+    def _cccd(cls, v: str) -> str:
+        return _clean_cccd(v)
+
+    @field_validator("license_class")
+    @classmethod
+    def _cls(cls, v: str) -> str:
+        return _clean_class(v)
+
+
+@ops_router.post("/{app_id}/vneid", response_model=OpsApplicationOut)
+async def ops_verify_vneid(
+    app_id: uuid.UUID,
+    payload: VneidIn,
+    staff: StaffUser = Depends(require_permission("driver:profile:approve")),
+    db: AsyncSession = Depends(get_db),
+) -> OpsApplicationOut:
+    """Đối chiếu hồ sơ với CCCD và GPLX trên VNeID của tài xế."""
+    app = await _get(db, app_id)
+    await service.verify_vneid(db, app, staff.id, **payload.model_dump(exclude={"qr_valid"}))
     return await _ops_out(db, app, staff)
 
 

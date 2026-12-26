@@ -89,6 +89,8 @@
 | PRD-TRIP-13 | Chuyến đã đánh giá vẫn nằm trong đối soát và thống kê chống gian lận | Phát hiện khi rà soát API | `test_trip_lifecycle.py` QA-LIFE-25…27 | ✅ |
 | PRD-TRIP-14 | Kết thúc xa điểm đến phải nói lý do, chuyến vào hàng chờ xem lại và giữ tiền rút | Phát hiện khi chạy thử trọn chuyến | `test_trip_dead_ends.py` | ✅ |
 | PRD-TRIP-15 | Mã QR đón khách lấy lại được từ máy chủ, chỉ tài xế của chuyến đọc được | Phát hiện khi chạy thử trọn chuyến | `test_trip_dead_ends.py` | ✅ |
+| PRD-ONB-01 | Kích hoạt tài xế cần chân dung chụp tại văn phòng được nhân viên xác nhận, tài xế không tự thay ảnh gốc | Yêu cầu chủ dự án 27/12/2026 | `test_onboarding.py` | ✅ |
+| PRD-ONB-02 | Giấy tờ đối chiếu qua VNeID, máy chủ so số CCCD và họ tên; một CCCD không mở hai tài khoản | Yêu cầu chủ dự án 27/12/2026 | `test_onboarding.py` | ✅ |
 
 ## D. Chống gian lận
 

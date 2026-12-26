@@ -38,6 +38,13 @@ async def submit_ekyc(
     national_id: str,
     selfie_reference_url: str,
 ) -> User:
+    from app.domains.onboarding import service as onboarding_service
+
+    app = await onboarding_service.get_for_user(db, user.id)
+    if app is not None and app.status == "activated":
+        # Ảnh gốc để đối chiếu selfie là ảnh nhân viên đã xác nhận. Cho tự thay là người khác cầm máy
+        # thay ảnh của mình vào rồi vượt mọi lần kiểm tra khuôn mặt sau đó.
+        raise ConflictError("Hồ sơ đã xác minh tại văn phòng. Muốn đổi thông tin, liên hệ GoAn")
     result = await get_ekyc_provider().verify_national_id(national_id, user.full_name)
     user.national_id_number = encrypt_national_id(national_id)  # mã hoá at-rest (SPEC 13)
     user.national_id_verified = result.verified

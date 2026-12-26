@@ -6,15 +6,19 @@ import hashlib
 import hmac
 import secrets
 import time
-from datetime import datetime, timedelta, timezone
+import unicodedata
+import uuid
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+from fastapi import UploadFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.constants import DriverApprovalStatus
 from app.core.exceptions import AppError, ConflictError, NotFoundError, PermissionDeniedError
+from app.core.images import require_image
 from app.core.security import decrypt_national_id, encrypt_national_id
 from app.domains.onboarding.models import DriverActivationCode, DriverApplication
 from app.domains.users.models import DriverProfile, User
@@ -31,7 +35,6 @@ LICENSE_CLASSES = ("B1", "B2", "B", "C1", "C", "D", "E", "FB2", "FC")
 CHECKLIST = {
     "id_original": "Đã đối chiếu CCCD bản gốc",
     "license_original": "Đã đối chiếu GPLX bản gốc",
-    "portrait_taken": "Đã chụp ảnh chân dung tại văn phòng",
     "contract_signed": "Đã ký hợp đồng hợp tác",
     "driving_test": "Đã lái thử đạt",
     "uniform_given": "Đã nhận đồng phục (không bắt buộc)",
@@ -39,7 +42,6 @@ CHECKLIST = {
 CHECKLIST_REQUIRED = (
     "id_original",
     "license_original",
-    "portrait_taken",
     "contract_signed",
     "driving_test",
 )
@@ -53,6 +55,28 @@ STATUS_LABEL = {
 }
 DOC_ROOT = Path("var/private/driver-docs")
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+PORTRAIT_KIND = "office_portrait"
+DOC_TYPES = ("image/jpeg", "image/png", "image/webp", "image/heic")
+DOC_MAX_BYTES = 8 * 1024 * 1024
+OFFICE_STATUSES = ("video_verified", "appointment")
+
+
+async def save_doc(user_id: uuid.UUID, kind: str, file: UploadFile) -> tuple[str, int]:
+    """Cất ảnh giấy tờ vào thư mục riêng không phục vụ công khai, trả (mã tham chiếu, số byte)."""
+    if (file.content_type or "").lower() not in DOC_TYPES:
+        raise AppError("Chỉ nhận ảnh JPG, PNG, WEBP hoặc HEIC")
+    data = await file.read(DOC_MAX_BYTES + 1)
+    if len(data) > DOC_MAX_BYTES:
+        raise AppError("Ảnh quá 8 MB, chụp lại với độ phân giải thấp hơn")
+    if len(data) < 1024:
+        raise AppError("Ảnh trống hoặc hỏng, chụp lại")
+    name = f"{kind}-{uuid.uuid4().hex}.{require_image(data)}"
+    folder = DOC_ROOT / str(user_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / name).write_bytes(data)
+    return f"private://driver-docs/{user_id}/{name}", len(data)
 
 
 def _hash_code(code: str) -> str:
@@ -117,6 +141,10 @@ async def submit(db: AsyncSession, user: User, data: dict) -> DriverApplication:
         "docs": {k: docs[k] for k in DOC_KINDS},
         "status": "submitted",
         "staff_note": None,
+        # Thông tin vừa đổi thì lần đối chiếu cũ không còn nói gì về hồ sơ này.
+        "vneid_verified_at": None,
+        "vneid_verified_by": None,
+        "license_expires_on": None,
     }
     if app is None:
         app = DriverApplication(user_id=user.id, **fields)
@@ -135,8 +163,11 @@ async def activate(db: AsyncSession, user: User, code: str) -> DriverApplication
         raise ConflictError("Chưa có hồ sơ đăng ký")
     if app.status == "activated":
         return app
-    if app.status not in ("video_verified", "appointment"):
+    if app.status not in OFFICE_STATUSES:
         raise ConflictError("Hồ sơ chưa tới bước kích hoạt. Mã chỉ được cấp tại văn phòng GoAn")
+    if missing_steps(app):
+        # Mã cấp trước khi hồ sơ bị yêu cầu sửa lại không được mở khoá hồ sơ đã sửa.
+        raise ConflictError("Chưa hoàn tất kiểm tra tại văn phòng. Nhờ nhân viên cấp mã mới")
     if app.activation_attempts >= settings.ACTIVATION_MAX_ATTEMPTS:
         raise ConflictError("Nhập sai mã quá nhiều lần. Liên hệ văn phòng GoAn để được cấp mã mới")
     now = datetime.now(timezone.utc)
@@ -166,7 +197,7 @@ async def activate(db: AsyncSession, user: User, code: str) -> DriverApplication
         db.add(profile)
     profile.license_number = app.license_number
     profile.license_years_experience = app.license_years
-    profile.ekyc_selfie_reference_url = app.docs.get("selfie")
+    profile.ekyc_selfie_reference_url = app.office_portrait
     profile.approval_status = DriverApprovalStatus.APPROVED
     profile.approved_at = now
     profile.approved_by = row.issued_by
@@ -176,10 +207,110 @@ async def activate(db: AsyncSession, user: User, code: str) -> DriverApplication
     return app
 
 
-async def issue_code(db: AsyncSession, app: DriverApplication, staff_id) -> str:
-    if app.status not in ("video_verified", "appointment"):
-        raise ConflictError("Cần xác minh video trước khi cấp mã")
+# --- Thủ tục tại văn phòng: chân dung và VNeID ----------------------------------------
+
+
+def missing_steps(app: DriverApplication) -> list[str]:
+    """Việc bắt buộc còn thiếu trước khi được kích hoạt."""
     missing = [CHECKLIST[k] for k in CHECKLIST_REQUIRED if not app.checklist.get(k)]
+    if app.office_portrait_confirmed_at is None:
+        missing.append("Ảnh chân dung chụp tại văn phòng")
+    if app.vneid_verified_at is None:
+        missing.append("Đối chiếu giấy tờ qua VNeID")
+    return missing
+
+
+def _assert_at_office(app: DriverApplication) -> None:
+    if app.status not in OFFICE_STATUSES:
+        raise ConflictError("Hồ sơ chưa tới bước làm thủ tục tại văn phòng")
+
+
+async def set_portrait(db: AsyncSession, app: DriverApplication, file: UploadFile) -> None:
+    """Ảnh mới luôn phải được nhân viên xác nhận lại, kể cả khi ảnh trước đã xác nhận."""
+    _assert_at_office(app)
+    app.office_portrait, _ = await save_doc(app.user_id, PORTRAIT_KIND, file)
+    app.office_portrait_at = datetime.now(timezone.utc)
+    app.office_portrait_confirmed_at = None
+    app.office_portrait_confirmed_by = None
+    await db.commit()
+
+
+async def review_portrait(
+    db: AsyncSession, app: DriverApplication, staff_id: uuid.UUID, match: bool
+) -> None:
+    _assert_at_office(app)
+    if app.office_portrait is None:
+        raise ConflictError("Chưa có ảnh chân dung chụp tại văn phòng")
+    if match:
+        app.office_portrait_confirmed_at = datetime.now(timezone.utc)
+        app.office_portrait_confirmed_by = staff_id
+    else:
+        app.office_portrait = None
+        app.office_portrait_at = None
+        app.office_portrait_confirmed_at = None
+        app.office_portrait_confirmed_by = None
+    await db.commit()
+
+
+def _plain(name: str) -> str:
+    """So tên không phân biệt hoa thường, dấu và khoảng trắng: "HOÀ" và "Hòa" là một người."""
+    text = unicodedata.normalize("NFD", name.casefold().replace("đ", "d"))
+    return " ".join("".join(c for c in text if not unicodedata.combining(c)).split())
+
+
+async def verify_vneid(
+    db: AsyncSession,
+    app: DriverApplication,
+    staff_id: uuid.UUID,
+    *,
+    national_id: str,
+    full_name: str,
+    date_of_birth: date,
+    license_number: str,
+    license_class: str,
+    license_expires_on: date | None,
+) -> None:
+    """Ghi kết quả đối chiếu với VNeID đang mở trên máy tài xế.
+
+    Nhân viên gõ lại số CCCD và tên ĐỌC TỪ VNeID, máy chủ mới là bên so khớp: chỉ có ô "đã khớp"
+    thì bấm nhầm hay bấm cho xong cũng qua. Hai mục này lệch là không đúng người. Ngày sinh và bằng
+    lái thì lấy theo VNeID, vì tài xế hay gõ nhầm và nguồn đó đáng tin hơn.
+    """
+    _assert_at_office(app)
+    wrong = []
+    if not hmac.compare_digest(national_id, decrypt_national_id(app.national_id_enc)):
+        wrong.append("số CCCD")
+    if _plain(full_name) != _plain(app.full_name):
+        wrong.append("họ tên")
+    if wrong:
+        raise ConflictError(
+            f"VNeID không khớp hồ sơ: {', '.join(wrong)}. Kiểm tra lại, hoặc yêu cầu tài xế sửa hồ sơ"
+        )
+    today = datetime.now(timezone(timedelta(hours=7))).date()
+    if license_expires_on is not None and license_expires_on < today:
+        raise ConflictError("Giấy phép lái xe đã hết hạn")
+    same_tail = await db.scalars(
+        select(DriverApplication).where(
+            DriverApplication.national_id_last4 == app.national_id_last4,
+            DriverApplication.id != app.id,
+            DriverApplication.status == "activated",
+        )
+    )
+    if any(decrypt_national_id(o.national_id_enc) == national_id for o in same_tail):
+        raise ConflictError("CCCD này đã thuộc một tài khoản tài xế khác đang hoạt động")
+    app.date_of_birth = date_of_birth.isoformat()
+    app.license_number = license_number.strip().upper()
+    app.license_class = license_class
+    app.license_expires_on = license_expires_on
+    app.vneid_verified_at = datetime.now(timezone.utc)
+    app.vneid_verified_by = staff_id
+    await db.commit()
+
+
+async def issue_code(db: AsyncSession, app: DriverApplication, staff_id) -> str:
+    if app.status not in OFFICE_STATUSES:
+        raise ConflictError("Cần xác minh video trước khi cấp mã")
+    missing = missing_steps(app)
     if missing:
         raise ConflictError("Chưa hoàn tất kiểm tra tại văn phòng: " + "; ".join(missing))
     now = datetime.now(timezone.utc)

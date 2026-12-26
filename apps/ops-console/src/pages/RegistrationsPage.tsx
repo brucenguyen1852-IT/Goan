@@ -2,10 +2,10 @@
  * Hồ sơ đăng ký tài xế. Không có nút "duyệt" thẳng: tài khoản chỉ hoạt động khi tài xế nhập mã
  * kích hoạt do nhân viên cấp tận tay tại văn phòng, sau khi đã:
  *   1. xem giấy tờ trong hồ sơ, 2. gọi video đối chiếu mặt với CCCD, 3. hẹn lịch lên văn phòng,
- *   4. kiểm bản gốc, chụp chân dung, ký hợp đồng, lái thử (đủ mục bắt buộc mới cấp được mã).
+ *   4. chụp chân dung, đối chiếu giấy tờ qua VNeID, ký hợp đồng, lái thử (đủ mục bắt buộc mới cấp được mã).
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api } from "@/api/client";
+import { api, request } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 
@@ -28,6 +28,12 @@ export interface Registration {
   video_room_url: string | null;
   video_verified_at: string | null;
   appointment_at: string | null;
+  office_portrait_url: string | null;
+  office_portrait_at: string | null;
+  office_portrait_confirmed_at: string | null;
+  vneid_verified_at: string | null;
+  license_expires_on: string | null;
+  missing_steps: string[];
   checklist: Record<string, boolean>;
   checklist_items: Record<string, string>;
   checklist_required: string[];
@@ -45,6 +51,86 @@ const FILTERS = [
 ];
 const iso = (s: string) => (s.endsWith("Z") || s.includes("+") ? s : `${s}Z`);
 const when = (s: string) => new Date(iso(s)).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+
+const day = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split("-").reverse().join("/") : s);
+const CLASSES = ["B1", "B2", "B", "C1", "C", "D", "E", "FB2", "FC"];
+
+/** Ảnh chụp tại văn phòng đặt cạnh ảnh hồ sơ để nhân viên so với người đang ngồi trước mặt. */
+function Portrait({ item, busy, onUpload, onReview }: { item: Registration; busy: boolean; onUpload: (f: File) => void; onReview: (match: boolean) => void }) {
+  const url = item.office_portrait_url;
+  const ok = !!item.office_portrait_confirmed_at;
+  return (
+    <section aria-label="Ảnh chân dung tại văn phòng" style={{ display: "grid", gap: 8 }}>
+      <strong>Ảnh chân dung tại văn phòng {ok ? <Badge kind="ok">Đã xác nhận</Badge> : url ? <Badge kind="warn">Chờ xác nhận</Badge> : <Badge kind="muted">Chưa chụp</Badge>}</strong>
+      <p className="hint" style={{ margin: 0 }}>Tài xế chụp trong app, hoặc bạn chụp bằng máy văn phòng. Ảnh này dùng để kiểm tra khuôn mặt mỗi ca.</p>
+      {url ? (
+        <div style={{ display: "flex", gap: 10 }}>
+          {[["Tại văn phòng", url], ["Trong hồ sơ", item.docs.selfie]].map(([label, src]) => src ? (
+            <figure key={label} style={{ margin: 0, width: 150 }}>
+              <img src={src} alt={`Chân dung ${label!.toLowerCase()}`} style={{ width: "100%", aspectRatio: "3 / 4", objectFit: "cover", borderRadius: 8, background: "#F2F4F7" }} />
+              <figcaption className="small muted">{label}</figcaption>
+            </figure>
+          ) : null)}
+        </div>
+      ) : null}
+      <div className="actions">
+        {url && !ok ? <Button kind="primary" disabled={busy} onClick={() => onReview(true)}>Đúng người trước mặt</Button> : null}
+        {url ? <Button disabled={busy} onClick={() => onReview(false)}>Bỏ ảnh, chụp lại</Button> : null}
+      </div>
+      <label>Chụp bằng máy văn phòng
+        <input type="file" accept="image/*" capture="user" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) onUpload(f); e.target.value = ""; }} />
+      </label>
+    </section>
+  );
+}
+
+/**
+ * Đối chiếu qua VNeID. Nhân viên gõ lại số đọc từ VNeID, KHÔNG điền sẵn từ hồ sơ: điền sẵn thì bấm
+ * một cái là khớp với chính nó và bước này không còn kiểm tra gì.
+ */
+function VneidCheck({ item, busy, error, onSubmit }: { item: Registration; busy: boolean; error: string | null; onSubmit: (body: unknown) => void }) {
+  const [redo, setRedo] = useState(false);
+  const [f, setF] = useState({ qr: false, national_id: "", full_name: "", date_of_birth: "", license_number: "", license_class: "", forever: false, license_expires_on: "" });
+  const set = (k: keyof typeof f, v: string | boolean) => setF((p) => ({ ...p, [k]: v }));
+  if (item.vneid_verified_at && !redo) {
+    return (
+      <section aria-label="Đối chiếu VNeID" style={{ display: "grid", gap: 8 }}>
+        <strong>Giấy tờ qua VNeID <Badge kind="ok">Đã khớp</Badge></strong>
+        <div className="actions"><Button disabled={busy} onClick={() => setRedo(true)}>Đối chiếu lại</Button></div>
+      </section>
+    );
+  }
+  const ready = f.qr && /^\d{12}$/.test(f.national_id.replace(/\s/g, "")) && f.full_name.trim().length > 3 && f.date_of_birth && f.license_number.trim().length > 5 && f.license_class && (f.forever || f.license_expires_on);
+  return (
+    <form aria-label="Đối chiếu VNeID" style={{ display: "grid", gap: 10 }} onSubmit={(e) => {
+      e.preventDefault();
+      onSubmit({ qr_valid: true, national_id: f.national_id, full_name: f.full_name, date_of_birth: f.date_of_birth, license_number: f.license_number, license_class: f.license_class, license_expires_on: f.forever ? null : f.license_expires_on });
+    }}>
+      <strong>Giấy tờ qua VNeID <Badge kind="muted">Chưa đối chiếu</Badge></strong>
+      <ol className="hint" style={{ margin: 0, paddingLeft: 18 }}>
+        <li>Tài xế mở VNeID trên máy mình, hiện mã QR định danh.</li>
+        <li>Bạn mở VNeID (mức 2) của mình, quét mã đó. Mã chỉ dùng được khoảng một phút, ảnh chụp cũ sẽ không qua.</li>
+        <li>Tài xế mở CCCD và GPLX trong Ví giấy tờ. Gõ lại thông tin bạn đọc được vào đây.</li>
+      </ol>
+      <label style={{ display: "flex", flexDirection: "row", gap: 8, alignItems: "center", fontWeight: 400 }}>
+        <input type="checkbox" checked={f.qr} onChange={(e) => set("qr", e.target.checked)} /> Tôi đã quét mã bằng VNeID và thấy đúng người này
+      </label>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 10 }}>
+        <label>Số CCCD<input inputMode="numeric" autoComplete="off" value={f.national_id} onChange={(e) => set("national_id", e.target.value)} /></label>
+        <label>Họ và tên<input autoComplete="off" value={f.full_name} onChange={(e) => set("full_name", e.target.value)} /></label>
+        <label>Ngày sinh<input type="date" value={f.date_of_birth} onChange={(e) => set("date_of_birth", e.target.value)} /></label>
+        <label>Số GPLX<input autoComplete="off" value={f.license_number} onChange={(e) => set("license_number", e.target.value)} /></label>
+        <label>Hạng GPLX<select value={f.license_class} onChange={(e) => set("license_class", e.target.value)}><option value="">Chọn hạng</option>{CLASSES.map((c) => <option key={c}>{c}</option>)}</select></label>
+        <label>GPLX có giá trị đến<input type="date" disabled={f.forever} value={f.forever ? "" : f.license_expires_on} onChange={(e) => set("license_expires_on", e.target.value)} /></label>
+      </div>
+      <label style={{ display: "flex", flexDirection: "row", gap: 8, alignItems: "center", fontWeight: 400 }}>
+        <input type="checkbox" checked={f.forever} onChange={(e) => set("forever", e.target.checked)} /> GPLX không thời hạn
+      </label>
+      <div className="actions"><Button kind="primary" type="submit" disabled={busy || !ready}>So với hồ sơ</Button></div>
+      <ErrorText>{error}</ErrorText>
+    </form>
+  );
+}
 
 export function RegistrationsPage() {
   const { can } = useAuth();
@@ -78,11 +164,15 @@ export function RegistrationsPage() {
   useEffect(() => { setNote(""); setAppt(""); }, [selected]);
 
   async function post<T>(path: string, body?: unknown): Promise<T | null> {
+    return act(() => api.post<T>(`/ops/driver-applications/${item!.id}/${path}`, body ?? {}));
+  }
+
+  async function act<T>(send: () => Promise<T>): Promise<T | null> {
     if (!item) return null;
     setBusy(true);
     setError(null);
     try {
-      const r = await api.post<T>(`/ops/driver-applications/${item.id}/${path}`, body ?? {});
+      const r = await send();
       await load();
       return r;
     } catch (e) {
@@ -109,7 +199,13 @@ export function RegistrationsPage() {
     if (r) setCode({ id: item.id, code: r.code, hours: r.expires_in_hours });
   }
 
-  const missing = item ? item.checklist_required.filter((k) => !item.checklist[k]) : [];
+  function uploadPortrait(file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    void act(() => request(`/ops/driver-applications/${item!.id}/portrait`, { method: "POST", body: form }));
+  }
+
+  const missing = item?.missing_steps ?? [];
   const atOffice = item && (item.status === "video_verified" || item.status === "appointment");
 
   return (
@@ -166,6 +262,8 @@ export function RegistrationsPage() {
                 <dt>Email</dt><dd>{item.email}</dd>
                 <dt>CCCD</dt><dd className="mono">{item.national_id}</dd>
                 <dt>GPLX</dt><dd>Hạng {item.license_class} · <span className="mono">{item.license_number}</span> · {item.license_years} năm cầm lái</dd>
+                {item.date_of_birth ? (<><dt>Ngày sinh</dt><dd>{day(item.date_of_birth)}</dd></>) : null}
+                {item.vneid_verified_at ? (<><dt>VNeID</dt><dd>Đã khớp lúc {when(item.vneid_verified_at)}. GPLX {item.license_expires_on ? `hạn đến ${day(item.license_expires_on)}` : "không thời hạn"}</dd></>) : null}
                 <dt>Khu vực</dt><dd>{item.area}</dd>
                 {item.video_verified_at ? (<><dt>Xác minh video</dt><dd>{when(item.video_verified_at)}</dd></>) : null}
                 {item.appointment_at ? (<><dt>Hẹn văn phòng</dt><dd>{when(item.appointment_at)}</dd></>) : null}
@@ -191,19 +289,21 @@ export function RegistrationsPage() {
                   <div className="actions">
                     <Button disabled={busy || !appt} onClick={() => void post("appointment", { at: new Date(appt).toISOString(), note: note.trim() || null })}>Lưu lịch hẹn</Button>
                   </div>
-                  <p className="hint">Bước 4. Kiểm tại văn phòng khi tài xế có mặt.</p>
+                  <p className="hint">Bước 4. Làm thủ tục khi tài xế có mặt tại văn phòng.</p>
+                  <Portrait item={item} busy={busy} onUpload={uploadPortrait} onReview={(match) => void post("portrait/review", { match })} />
+                  <VneidCheck key={`${item.id}-${item.vneid_verified_at ?? ""}`} item={item} busy={busy} error={error} onSubmit={(body) => void post("vneid", body)} />
                   <div style={{ display: "grid", gap: 6, margin: "6px 0 12px" }}>
                     {Object.entries(item.checklist_items).map(([k, label]) => (
-                      <label key={k} style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
+                      <label key={k} style={{ display: "flex", flexDirection: "row", gap: 8, alignItems: "center", fontWeight: 400 }}>
                         <input type="checkbox" checked={!!item.checklist[k]} disabled={busy} onChange={(e) => void toggle(k, e.target.checked)} />
-                        {label}{item.checklist_required.includes(k) ? "" : " (không bắt buộc)"}
+                        {label}
                       </label>
                     ))}
                   </div>
                   <div className="actions">
                     <Button kind="primary" disabled={busy || missing.length > 0} onClick={() => void issue()}>Cấp mã kích hoạt</Button>
                   </div>
-                  {missing.length ? <p className="hint">Còn {missing.length} mục bắt buộc chưa đánh dấu.</p> : null}
+                  {missing.length ? <p className="hint">Còn thiếu: {missing.join("; ")}.</p> : null}
                 </div>
               ) : null}
 

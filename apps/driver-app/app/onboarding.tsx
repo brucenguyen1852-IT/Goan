@@ -1,15 +1,16 @@
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { Button, Field, H1, Note, P, Screen, color, font, useSession, tr, lz, locale, Icon, parseTs } from "@goan/mobile";
 import { api } from "@/api";
-import { uploadImage, type DocKind } from "@/upload";
+import { uploadImage, uploadOfficePortrait, type DocKind } from "@/upload";
 
 type Status = "none" | "submitted" | "needs_changes" | "video_verified" | "appointment" | "activated" | "rejected";
 interface Application {
   status: Status; status_label: string; full_name?: string | null; email?: string | null; license_class?: string | null; area?: string | null;
   staff_note?: string | null; video_call_url?: string | null; appointment_at?: string | null; activated_at?: string | null; office_address: string;
+  office_portrait?: "none" | "waiting" | "confirmed"; vneid_verified?: boolean;
 }
 
 const SLOTS: { key: DocKind; label: string; hint: string; front?: boolean }[] = lz(() => ([
@@ -54,7 +55,7 @@ export default function Onboarding() {
     return <Screen><View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 120 }}><ActivityIndicator color={color.primary} /></View></Screen>;
   }
   if (app.status === "none" || app.status === "needs_changes") return <ApplicationForm note={app.status === "needs_changes" ? app.staff_note : null} onDone={setApp} />;
-  return <StatusView app={app} reload={load} onActivated={(a) => { setApp(a); router.replace("/(tabs)"); }} />;
+  return <StatusView app={app} reload={load} onChange={setApp} onActivated={(a) => { setApp(a); router.replace("/(tabs)"); }} />;
 }
 
 function Progress({ status }: { status: Status }) {
@@ -79,7 +80,24 @@ function Progress({ status }: { status: Status }) {
   );
 }
 
-function StatusView({ app, reload, onActivated }: { app: Application; reload: () => Promise<void>; onActivated: (a: Application) => void }) {
+/** Một việc tại văn phòng: biểu tượng, tên việc, và đang tới đâu. */
+function OfficeTask({ icon, title, note, done, children }: { icon: "camera" | "shield"; title: string; note: string; done: boolean; children?: ReactNode }) {
+  return (
+    <View style={{ padding: 16, borderRadius: 18, backgroundColor: color.paper, gap: 12 }}>
+      <View style={{ flexDirection: "row", gap: 12 }}>
+        <Icon name={icon} size={28} />
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={{ fontFamily: font.semibold, fontSize: 16, color: color.text }}>{title}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: 14.5, lineHeight: 21, color: color.muted }}>{note}</Text>
+        </View>
+        {done ? <View accessibilityLabel={tr("Đã xong")} style={{ width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: color.positive }}><Icon name="check" size={15} color={color.onColor} mono /></View> : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function StatusView({ app, reload, onChange, onActivated }: { app: Application; reload: () => Promise<void>; onChange: (a: Application) => void; onActivated: (a: Application) => void }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -97,6 +115,26 @@ function StatusView({ app, reload, onActivated }: { app: Application; reload: ()
       setError((e as Error).message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  const [shooting, setShooting] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const portrait = app.office_portrait ?? "none";
+
+  async function shootPortrait() {
+    setPhotoError(null);
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) return setPhotoError(tr("Cần quyền camera để chụp chân dung."));
+    const r = await ImagePicker.launchCameraAsync({ quality: 0.7, cameraType: ImagePicker.CameraType.front });
+    if (r.canceled || !r.assets[0]) return;
+    setShooting(true);
+    try {
+      onChange(await uploadOfficePortrait<Application>(r.assets[0].uri));
+    } catch (e) {
+      setPhotoError((e as Error).message);
+    } finally {
+      setShooting(false);
     }
   }
 
@@ -130,9 +168,16 @@ function StatusView({ app, reload, onActivated }: { app: Application; reload: ()
             <View style={{ padding: 16, borderRadius: 14, backgroundColor: color.field, gap: 8 }}>
               {when ? <Text style={{ fontFamily: font.semibold, fontSize: 16, color: color.text }}>{tr("Lịch hẹn:")} {when}</Text> : <Text style={{ fontFamily: font.semibold, fontSize: 16, color: color.text }}>{tr("GoAn sẽ gọi điện hẹn lịch")}</Text>}
               <Text style={{ fontFamily: font.regular, fontSize: 14.5, color: color.text }}>{app.office_address}</Text>
-              <Text style={{ fontFamily: font.regular, fontSize: 14.5, lineHeight: 21, color: color.muted }}>{tr("Mang CCCD, GPLX bản gốc. Tại văn phòng: chụp chân dung, ký hợp đồng, lái thử cùng nhân viên. Xong thủ tục, nhân viên đưa bạn mã kích hoạt 8 ký tự, dùng một lần trong 24 giờ.")}</Text>
+              <Text style={{ fontFamily: font.regular, fontSize: 14.5, lineHeight: 21, color: color.muted }}>{tr("Mang CCCD, GPLX bản gốc và điện thoại có VNeID. Xong thủ tục, ký hợp đồng và lái thử, nhân viên đưa bạn mã kích hoạt 8 ký tự, dùng một lần trong 24 giờ.")}</Text>
               {app.staff_note ? <Text style={{ fontFamily: font.medium, fontSize: 14.5, color: color.text }}>{tr("Ghi chú:")} {app.staff_note}</Text> : null}
             </View>
+            <OfficeTask icon="shield" title={tr("Đối chiếu giấy tờ qua VNeID")} done={!!app.vneid_verified}
+              note={app.vneid_verified ? tr("CCCD và GPLX đã khớp với VNeID.") : tr("Trước khi đến: VNeID đã lên mức 2 và có GPLX trong Ví giấy tờ. Tại văn phòng: mở mã QR định danh cho nhân viên quét. Không đưa mật khẩu hay mã OTP cho ai.")} />
+            <OfficeTask icon="camera" title={tr("Ảnh chân dung tại văn phòng")} done={portrait === "confirmed"}
+              note={portrait === "confirmed" ? tr("Nhân viên đã xác nhận ảnh của bạn.") : portrait === "waiting" ? tr("Đã gửi ảnh. Nhờ nhân viên xác nhận trên máy của họ.") : tr("Chỉ chụp khi đã ở văn phòng. Nhìn thẳng, đủ sáng, bỏ mũ và kính râm.")}>
+              {photoError ? <Note tone="danger">{photoError}</Note> : null}
+              {portrait !== "confirmed" ? <Button variant="secondary" title={portrait === "waiting" ? tr("Chụp lại") : tr("Chụp chân dung")} loading={shooting} onPress={shootPortrait} /> : null}
+            </OfficeTask>
             <Field label={tr("Mã kích hoạt")} autoCapitalize="characters" autoCorrect={false} maxLength={9} value={code} onChangeText={setCode} error={error} />
           </>
         ) : null}

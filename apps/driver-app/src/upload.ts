@@ -66,6 +66,21 @@ async function uploadToApi(uri: string, kind: DocKind): Promise<string> {
   return (r.body as { reference: string }).reference;
 }
 
+/** Chân dung chụp khi đang ở văn phòng GoAn. Trả về hồ sơ mới nhất. */
+export async function uploadOfficePortrait<T>(uri: string): Promise<T> {
+  const token = useSession.getState().accessToken;
+  const form = new FormData();
+  if (Platform.OS === "web") {
+    const blob = await (await fetch(uri)).blob();
+    form.append("file", new File([blob], "chan-dung.jpg", { type: blob.type || "image/jpeg" }));
+  } else {
+    form.append("file", { uri, name: "chan-dung.jpg", type: "image/jpeg" } as unknown as Blob);
+  }
+  const r = await postForm(`${API_BASE}/api/v1/driver/drivers/me/office-portrait`, form, token);
+  if (!r.ok) throw new Error(errMsg(r.body));
+  return r.body as T;
+}
+
 export async function uploadImage(uri: string, purpose: "ekyc" | "selfie" | "document", kind: DocKind = purpose === "document" ? "id_front" : "selfie"): Promise<string> {
   if (!PRESIGN) return uploadToApi(uri, kind);
   const file = await fetch(uri);

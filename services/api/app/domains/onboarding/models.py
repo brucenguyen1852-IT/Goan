@@ -6,9 +6,9 @@ xác minh → hẹn lên văn phòng, kiểm bản gốc, ký hợp đồng → 
 """
 
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String, Text, Uuid
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, Index, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.model_base import uuid_pk
@@ -52,6 +52,21 @@ class DriverApplication(Base):
     appointment_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     checklist: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     checklist_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    # Chân dung chụp tại văn phòng: tài xế hoặc nhân viên chụp, nhân viên xác nhận đúng người trước mặt.
+    office_portrait: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    office_portrait_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    office_portrait_confirmed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    office_portrait_confirmed_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    # Đối chiếu giấy tờ trên VNeID của tài xế, nhân viên quét mã định danh bằng VNeID của mình.
+    vneid_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    vneid_verified_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    license_expires_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     activation_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     activated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
