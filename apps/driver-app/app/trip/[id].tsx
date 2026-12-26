@@ -1,12 +1,12 @@
 import * as Location from "expo-location";
 import { useKeepAwake } from "expo-keep-awake";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { Linking, Text, TextInput, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import {
   BottomSheet, Button, DEMO, DRIVER_DEMO_START, H1, Icon, KV, Note, P, PayLine, PersonCard, QuickActions, ReasonSheet, RouteLines, SIM, Screen, SheetCard, TripMap, TripSheet, TripSteps,
-  WAIT_FEE_PER_MINUTE, WAIT_FREE_MINUTES, billableWait, color, fetchRoute, font, formatKm, formatVnd, haversineKm, lz, paidAmount, parsePolyline, parseTs, resample, s, sendRealtime, toCoords, tr, type, useRealtime,
+  WAIT_FEE_PER_MINUTE, WAIT_FREE_MINUTES, billableWait, color, fetchRoute, font, formatKm, formatTime, formatVnd, useLiveRoute, haversineKm, lz, paidAmount, parsePolyline, parseTs, resample, s, sendRealtime, tr, type, useRealtime,
   type CompleteTripResponse, type Conversation, type Handover, type LL, type Trip, type TripContact,
 } from "@goan/mobile";
 import { api } from "@/api";
@@ -64,14 +64,12 @@ export default function DriverTrip() {
 
   const [sim, setSim] = useState<string | null>(null);
   const simming = useRef(false);
-  const [approach, setApproach] = useState<LL[] | null>(null);
-  const approachKey = trip && here && (trip.status === "matched" || trip.status === "driver_arriving") && !trip.driver_arrived_at ? `${trip.id}` : null;
-  // Chặng tài xế → điểm đón: hỏi đường bộ một lần khi bắt đầu chặng (không hỏi lại mỗi lần xe nhích).
-  useEffect(() => {
-    if (!approachKey || !here || !trip || approach) return;
-    fetchRoute(here, { lat: trip.pickup_lat, lng: trip.pickup_lng }).then(setApproach);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [approachKey, !!here]);
+  // Đường còn phải đi: tới điểm đón, rồi tới nhà khách. Chỉ hỏi lại khi xe rời khỏi đường.
+  const toPickup = (trip?.status === "matched" || trip?.status === "driver_arriving") && !trip.driver_arrived_at;
+  const onRoad = trip?.status === "in_progress" || trip?.status === "qr_verified";
+  const planned = useMemo(() => (trip?.route_polyline ? { points: parsePolyline(trip.route_polyline), km: Number(trip.distance_km ?? 0), min: trip.duration_minutes ?? 1, road: true } : null), [trip?.route_polyline, trip?.distance_km, trip?.duration_minutes]);
+  const goal = useMemo(() => (!trip ? null : toPickup ? { lat: trip.pickup_lat, lng: trip.pickup_lng } : onRoad && trip.dropoff_lat != null && trip.dropoff_lng != null ? { lat: trip.dropoff_lat, lng: trip.dropoff_lng } : null), [trip?.id, toPickup, onRoad]); // eslint-disable-line react-hooks/exhaustive-deps
+  const live = useLiveRoute(goal ? here : null, goal, onRoad ? planned : null);
   useEffect(() => {
     if (DEMO) {
       // Mở lại màn chuyến: lấy vị trí tài xế đã gửi lên máy chủ, không nhảy về điểm xuất phát.
@@ -133,7 +131,7 @@ export default function DriverTrip() {
     // Thử trên điện thoại thật: tạm ngắt GPS thật để không lẫn với vị trí giả lập.
     simming.current = true;
     if (!DEMO) await stopTripGps().catch(() => undefined);
-    let path: LL[] = going ? approach ?? (await fetchRoute(here, target)) : parsePolyline(trip!.route_polyline);
+    let path: LL[] = live ? live.left.map((p) => ({ lat: p.latitude, lng: p.longitude })) : await fetchRoute(here, target);
     if (path.length < 2) path = await fetchRoute(here, target);
     path = [here, ...path, target];
     const km = path.slice(1).reduce((s, p, i) => s + haversineKm(path[i]!, p), 0);
@@ -195,7 +193,7 @@ export default function DriverTrip() {
     : st === "cancelled_by_rider" ? tr("Khách đã huỷ chuyến") : st === "cancelled_by_driver" ? tr("Bạn đã huỷ chuyến") : tr("Chuyến đã kết thúc");
   const sub = waiting
     ? (billableMin > 0 ? tr("Đã chờ {0} phút, phí chờ {1}", waitedMin, formatVnd(billableMin * WAIT_FEE_PER_MINUTE)) : tr("Đã chờ {0} phút. Miễn phí {1} phút đầu.", waitedMin, WAIT_FREE_MINUTES))
-    : (going || riding) && distM != null ? tr("Còn {0}", formatKm(distM / 1000)) : null;
+    : !(going || riding) ? null : live ? tr("Còn {0}, khoảng {1} phút, tới lúc {2}", formatKm(live.km), live.min, formatTime(new Date(now + live.min * 60000).toISOString())) : distM != null ? tr("Còn {0}", formatKm(distM / 1000)) : null;
   const over = st.startsWith("cancelled") || st === "completed" || st === "rated";
 
   const footer = going ? <Button title={tr("Đã đến điểm đón")} loading={busy} onPress={() => run(() => api.post(`/trips/${trip.id}/arrived`, here ?? {}))} />
@@ -211,7 +209,7 @@ export default function DriverTrip() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.canvas }}>
-      <TripMap trip={trip} car={here ? { latitude: here.lat, longitude: here.lng } : null} carTitle={tr("Bạn")} focus={going || waiting ? "pickup" : "route"} approach={going && approach ? toCoords(approach) : null} onBack={() => router.replace("/(tabs)")} />
+      <TripMap trip={trip} car={here} carTitle={tr("Bạn")} focus={going || waiting ? "pickup" : "route"} live={live} onBack={() => router.replace("/(tabs)")} />
       <TripSheet ratio={waiting ? 0.7 : 0.58} footer={<>{footer}{going || waiting ? <Button variant="danger" title={tr("Huỷ chuyến")} onPress={() => { setReason(null); setCancelOpen(true); }} /> : null}</>}>
         <View style={{ gap: 4 }}>
           <H1>{title}</H1>

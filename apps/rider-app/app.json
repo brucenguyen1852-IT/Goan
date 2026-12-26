@@ -3,7 +3,7 @@
     "name": "GoAn",
     "slug": "goan-rider",
     "scheme": "goan",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -30,7 +30,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
       },
-      "versionCode": 5
+      "versionCode": 6
     },
     "plugins": [
       "expo-router",

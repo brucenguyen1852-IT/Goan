@@ -31,5 +31,6 @@ export * from "./location";
 export * from "./Illo";
 export * from "./TabBar";
 export * from "./Account";
+export * from "./MapKit";
 export * from "./TripKit";
 export * from "./Vouchers";

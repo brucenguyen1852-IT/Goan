@@ -1,0 +1,35 @@
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { CITY_CENTER, PointPicker, tr } from "@goan/mobile";
+import { useRider, type Place } from "@/store";
+
+/** Đặt ghim trên bản đồ. `k`: pickup | dropoff | home | work | other. `from=quote`: chỉnh xong quay lại trang giá. */
+export default function PickPoint() {
+  const router = useRouter();
+  const { k = "dropoff", from } = useLocalSearchParams<{ k?: string; from?: string }>();
+  const { pickup, dropoff, home, work, setDraft, savePlace, rememberDropoff } = useRider();
+  const saving = k === "home" || k === "work" || k === "other" ? k : null;
+  const current: Place | null | undefined = k === "pickup" ? pickup : k === "home" ? home : k === "work" ? work : k === "dropoff" ? dropoff : null;
+  const start = current ?? pickup ?? CITY_CENTER;
+
+  async function pick(p: Place) {
+    if (saving) {
+      await savePlace(saving, p);
+      return router.canGoBack() ? router.back() : router.replace("/account");
+    }
+    if (k === "pickup") {
+      setDraft({ pickup: p, partnerToken: null });
+      return router.canGoBack() ? router.back() : router.replace("/(tabs)");
+    }
+    setDraft({ dropoff: p });
+    await rememberDropoff(p);
+    if (from === "quote" && router.canGoBack()) router.back();
+    else router.replace("/quote");
+  }
+
+  return (
+    <PointPicker start={{ lat: start.lat, lng: start.lng }} kind={k === "pickup" ? "pickup" : "dropoff"}
+      title={k === "pickup" ? tr("Đón ở đâu?") : k === "home" ? tr("Địa chỉ nhà") : k === "work" ? tr("Địa chỉ công ty") : k === "other" ? tr("Thêm địa chỉ quen") : tr("Về đâu?")}
+      confirm={k === "pickup" ? tr("Đón tại đây") : saving ? tr("Lưu địa chỉ") : tr("Về đây")}
+      onPick={pick} onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))} />
+  );
+}

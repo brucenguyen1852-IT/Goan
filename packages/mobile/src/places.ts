@@ -1,3 +1,5 @@
+import * as Location from "expo-location";
+import { Platform } from "react-native";
 import { tr } from "./i18n";
 /**
  * Tìm địa chỉ thật bằng OpenStreetMap (Nominatim) — chạy được trên iOS, Android và trình duyệt.
@@ -85,4 +87,14 @@ export async function reversePlace(lat: number, lng: number): Promise<FoundPlace
   if (!r.display_name) return null;
   const s = shorten(r.display_name);
   return { lat, lng, name: r.name || s.name, address: s.address };
+}
+
+/** Địa chỉ của một điểm trên bản đồ: hỏi máy trước (nhanh, có số nhà), không ra thì hỏi OpenStreetMap. */
+export async function addressAt(lat: number, lng: number): Promise<FoundPlace | null> {
+  if (Platform.OS !== "web") {
+    const [a] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng }).catch(() => []);
+    const street = a ? [a.streetNumber, a.street].filter(Boolean).join(" ") : "";
+    if (a && street) return { lat, lng, name: street, address: [a.district, a.city ?? a.region].filter((x, i, l) => x && l.indexOf(x) === i).join(", ") };
+  }
+  return reversePlace(lat, lng);
 }

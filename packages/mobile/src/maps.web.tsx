@@ -5,6 +5,7 @@
  * Leaflet nạp một lần từ unpkg khi bản đồ đầu tiên xuất hiện.
  */
 import { createContext, createElement, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 
 type LatLng = { latitude: number; longitude: number };
@@ -33,9 +34,11 @@ function loadLeaflet(): Promise<L> {
 const Ctx = createContext<{ L: L; map: L; fit?: boolean } | null>(null);
 const ll = (c: LatLng) => [c.latitude, c.longitude] as [number, number];
 
-export default function MapView(props: { style?: StyleProp<ViewStyle>; region?: Region; initialRegion?: Region; children?: ReactNode; showsUserLocation?: boolean; fitTo?: LatLng[]; fitKey?: string }) {
+export default function MapView(props: { style?: StyleProp<ViewStyle>; region?: Region; initialRegion?: Region; children?: ReactNode; showsUserLocation?: boolean; fitTo?: LatLng[]; fitKey?: string; fitPad?: { top: number; right: number; bottom: number; left: number }; onUserPan?: () => void; onCenterChange?: (c: LatLng) => void }) {
   const el = useRef<HTMLDivElement | null>(null);
   const [ctx, setCtx] = useState<{ L: L; map: L } | null>(null);
+  const cb = useRef(props);
+  cb.current = props;
   const r = props.region ?? props.initialRegion ?? { latitude: 16.0544, longitude: 108.2022, latitudeDelta: 0.04, longitudeDelta: 0.04 };
   useEffect(() => {
     let map: L;
@@ -45,6 +48,8 @@ export default function MapView(props: { style?: StyleProp<ViewStyle>; region?: 
       map = Lf.map(el.current, { zoomControl: false, attributionControl: true });
       Lf.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { attribution: "© Esri, HERE, OpenStreetMap", maxZoom: 16 }).addTo(map);
       map.fitBounds([[r.latitude - r.latitudeDelta / 2, r.longitude - r.longitudeDelta / 2], [r.latitude + r.latitudeDelta / 2, r.longitude + r.longitudeDelta / 2]]);
+      map.on("dragstart", () => cb.current.onUserPan?.());
+      map.on("moveend", () => { const c = map.getCenter(); cb.current.onCenterChange?.({ latitude: c.lat, longitude: c.lng }); });
       setCtx({ L: Lf, map });
     });
     return () => {
@@ -57,7 +62,7 @@ export default function MapView(props: { style?: StyleProp<ViewStyle>; region?: 
     if (ctx && props.region) ctx.map.setView([props.region.latitude, props.region.longitude], ctx.map.getZoom());
   }, [ctx, props.region?.latitude, props.region?.longitude]);
   useEffect(() => {
-    if (ctx && props.fitTo && props.fitTo.length > 1) ctx.map.fitBounds(props.fitTo.map(ll), { paddingTopLeft: [52, 110], paddingBottomRight: [52, 64] });
+    if (ctx && props.fitTo && props.fitTo.length > 1) ctx.map.fitBounds(props.fitTo.map(ll), { paddingTopLeft: [props.fitPad?.left ?? 52, props.fitPad?.top ?? 110], paddingBottomRight: [props.fitPad?.right ?? 52, props.fitPad?.bottom ?? 64], maxZoom: 17 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctx, props.fitKey]);
   return (
@@ -68,14 +73,21 @@ export default function MapView(props: { style?: StyleProp<ViewStyle>; region?: 
   );
 }
 
-/** Marker mặc định: chấm đen viền trắng; có children (marker tuỳ chỉnh) → chấm to hơn, dùng cho xe. */
-export function Marker(props: { coordinate: LatLng; title?: string; children?: ReactNode; pinColor?: string }) {
+/** Marker: vẽ đúng hình con truyền vào (ghim, xe); không có con thì là chấm tròn. */
+export function Marker(props: { coordinate: LatLng; title?: string; children?: ReactNode; pinColor?: string; anchor?: "center" | "bottom"; zIndex?: number }) {
   const c = useContext(Ctx);
   const ref = useRef<L>(null);
+  const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => {
     if (!c) return;
-    const big = !!props.children;
-    ref.current = c.L.circleMarker(ll(props.coordinate), { radius: big ? 11 : 7, color: "#fff", weight: big ? 4 : 3, fillColor: props.pinColor ?? "#0B3663", fillOpacity: 1 }).addTo(c.map);
+    if (props.children) {
+      const el = document.createElement("div");
+      el.style.cssText = `position:absolute;transform:translate(-50%,${props.anchor === "bottom" ? "-100%" : "-50%"})`;
+      ref.current = c.L.marker(ll(props.coordinate), { icon: c.L.divIcon({ html: el, className: "", iconSize: [0, 0] }), zIndexOffset: (props.zIndex ?? 0) * 1000, keyboard: false }).addTo(c.map);
+      setHost(el);
+    } else {
+      ref.current = c.L.circleMarker(ll(props.coordinate), { radius: 7, color: "#fff", weight: 3, fillColor: props.pinColor ?? "#0B3663", fillOpacity: 1 }).addTo(c.map);
+    }
     if (props.title) ref.current.bindTooltip(props.title);
     return () => ref.current?.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -83,7 +95,7 @@ export function Marker(props: { coordinate: LatLng; title?: string; children?: R
   useEffect(() => {
     ref.current?.setLatLng(ll(props.coordinate));
   }, [props.coordinate.latitude, props.coordinate.longitude]);
-  return null;
+  return host ? createPortal(props.children, host) : null;
 }
 
 export function Polyline(props: { coordinates: LatLng[]; strokeColor?: string; strokeWidth?: number }) {
@@ -93,7 +105,7 @@ export function Polyline(props: { coordinates: LatLng[]; strokeColor?: string; s
     const line = c.L.polyline(props.coordinates.map(ll), { color: props.strokeColor ?? "#1C8A44", weight: props.strokeWidth ?? 4 }).addTo(c.map);
     if (!c.fit) c.map.fitBounds(line.getBounds(), { padding: [40, 40] });
     return () => line.remove();
-  }, [c?.map, JSON.stringify(props.coordinates)]);
+  }, [c?.map, JSON.stringify(props.coordinates), props.strokeColor]);
   return null;
 }
 

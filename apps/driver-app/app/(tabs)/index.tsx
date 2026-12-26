@@ -1,17 +1,14 @@
 import * as Location from "expo-location";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Modal, Pressable, Text, View } from "react-native";
-import MapView, { Circle, Marker } from "react-native-maps";
+import { Circle } from "react-native-maps";
 import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type Trip, tr, Icon, TAB_SPACE, elevation } from "@goan/mobile";
+import { Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, GoMarker, MeMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type Trip, tr, Icon, TAB_SPACE, elevation } from "@goan/mobile";
 import { api } from "@/api";
 import { primeOfferAlerts, startOfferAlert, stopOfferAlert } from "@/alert";
 import { declinedOffers, OFFER_TTL_MS, useShift } from "@/shift";
-
-// Bộ chuyển bản đồ của GoAn có thêm fitTo/fitKey: chỉ canh lại khi bấm nút, kéo bản đồ không bị giật về.
-const FitMap = MapView as unknown as ComponentType<Record<string, unknown> & { children?: ReactNode }>;
 
 interface HomeMode { home_lat: number | null; home_lng: number | null; home_address: string | null; radius_km: number | null; uses_left: number }
 
@@ -165,7 +162,16 @@ export default function Shift() {
     setOffer(null);
   }
 
-  const toPickup = offer && here ? haversineKm(here, offer.pickup) : null;
+  // Đường tới điểm đón của lời mời: tài xế cần biết mất mấy phút, không phải mấy km chim bay.
+  const [way, setWay] = useState<RouteInfo | null>(null);
+  useEffect(() => {
+    setWay(null);
+    if (!offer || !here) return;
+    let alive = true;
+    fetchRouteInfo(here, offer.pickup).then((r) => { if (alive) setWay(r); });
+    return () => { alive = false; };
+  }, [offer?.trip_id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toPickup = offer && here ? way?.km ?? haversineKm(here, offer.pickup) : null;
   const towardsHome = !!(offer && home?.radius_km && home.home_lat != null && offer.dropoff.lat != null && haversineKm({ lat: home.home_lat, lng: home.home_lng! }, { lat: offer.dropoff.lat, lng: offer.dropoff.lng! }) <= home.radius_km);
   const [again, setAgain] = useState(0);
   const onTrip = profile?.online_status === "on_trip";
@@ -173,16 +179,24 @@ export default function Shift() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.canvas }}>
-      <FitMap provider={MAP_PROVIDER} customMapStyle={MAP_STYLE} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} showsUserLocation
-        fitKey={`${!!here}-${again}`} fitTo={here ? [{ latitude: here.lat - 0.022, longitude: here.lng - 0.016 }, { latitude: here.lat + 0.022, longitude: here.lng + 0.016 }] : undefined}
+      {/* Thẻ ca làm che nửa dưới: chừa lề đáy để vị trí của mình nằm giữa phần bản đồ còn thấy. */}
+      <GoMap provider={MAP_PROVIDER} customMapStyle={MAP_STYLE} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+        fitKey={`${!!here}-${again}`} fitTo={here ? around(here, 0.011) : undefined} fitPad={{ top: 110, right: 20, bottom: 390, left: 20 }}
         initialRegion={{ latitude: here?.lat ?? DRIVER_DEMO_START.lat, longitude: here?.lng ?? DRIVER_DEMO_START.lng, latitudeDelta: 0.045, longitudeDelta: 0.045 }}>
         {zones.map((z) => (
-          <Circle key={z.id} center={{ latitude: z.lat, longitude: z.lng }} radius={z.radius_m} fillColor="rgba(39,162,67,0.12)" strokeColor="rgba(27,138,62,0.5)" />
+          <Circle key={z.id} center={{ latitude: z.lat, longitude: z.lng }} radius={z.radius_m} fillColor="rgba(28,138,68,0.12)" strokeColor="rgba(22,115,58,0.45)" />
         ))}
-        {zones.map((z) => <Marker key={`l${z.id}`} pinColor={color.greenDeep} coordinate={{ latitude: z.lat, longitude: z.lng }} title={z.name} description={z.is_new_zone ? tr("Vùng mới, có trợ cấp đón xa") : tr("Nhiều khách")} />)}
-        {home?.home_lat != null && home.radius_km ? <Circle center={{ latitude: home.home_lat, longitude: home.home_lng! }} radius={home.radius_km * 1000} fillColor="rgba(11,54,99,0.08)" strokeColor="rgba(11,54,99,0.45)" /> : null}
-        {here ? <Marker coordinate={{ latitude: here.lat, longitude: here.lng }} title={tr("Bạn")}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: color.green, borderWidth: 4, borderColor: color.paper }} /></Marker> : null}
-      </FitMap>
+        {zones.map((z) => (
+          <GoMarker key={`l${z.id}`} coordinate={{ latitude: z.lat, longitude: z.lng }} title={z.name}>
+            <View style={{ maxWidth: 170, backgroundColor: color.paper, borderRadius: 13, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: color.border }}>
+              <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 12.5, color: color.text }}>{z.name}</Text>
+              <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: font.regular, fontSize: 11.5, color: color.greenDeep }}>{z.is_new_zone ? tr("Có trợ cấp đón xa") : tr("Nhiều khách")}</Text>
+            </View>
+          </GoMarker>
+        ))}
+        {home?.home_lat != null && home.radius_km ? <Circle center={{ latitude: home.home_lat, longitude: home.home_lng! }} radius={home.radius_km * 1000} fillColor="rgba(19,56,107,0.08)" strokeColor="rgba(19,56,107,0.45)" /> : null}
+        {here ? <MeMarker at={here} active={online} /> : null}
+      </GoMap>
 
       <SafeAreaView edges={["top"]} style={{ paddingHorizontal: 16, paddingTop: 8, flexDirection: "row", gap: 8 }}>
         <View style={pill}>
@@ -233,8 +247,9 @@ export default function Shift() {
       <Modal transparent visible={!!offer} animationType="none" onRequestClose={decline}>
       {offer ? (
         <View style={{ flex: 1, backgroundColor: color.scrim, justifyContent: "flex-end" }}>
-          <Animated.View accessibilityViewIsModal style={{ transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [420, 0] }) }], backgroundColor: color.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: "hidden" }}>
+          <Animated.View accessibilityViewIsModal style={{ transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [620, 0] }) }], backgroundColor: color.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: "hidden" }}>
             <View style={{ height: 4, backgroundColor: color.greenSoft }}><View style={{ height: 4, width: `${(left / 20) * 100}%`, backgroundColor: left <= 5 ? color.danger : color.green }} /></View>
+            <RoutePreview still style={{ height: 150 }} pickup={offer.pickup} dropoff={offer.dropoff.lat != null && offer.dropoff.lng != null ? { lat: offer.dropoff.lat, lng: offer.dropoff.lng } : null} car={here} pad={{ top: 56, right: 40, bottom: 20, left: 40 }} />
             <View style={{ padding: 16, paddingBottom: 30, gap: 14 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                 <Tag tone="navy">{tr("GoAn Lái hộ")}</Tag>
@@ -244,7 +259,7 @@ export default function Shift() {
               </View>
               <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
                 <View><Text style={type.caption}>{tr("Cước khoảng")}</Text><Text style={type.big}>{formatVnd(offer.estimated_fare)}</Text></View>
-                <Text style={[type.caption, { textAlign: "right" }]}>{tr("Đón cách bạn")}{"\n"}<Text style={{ fontFamily: font.bold, fontSize: 15, color: color.text }}>{toPickup != null ? formatKm(toPickup) : "—"}</Text></Text>
+                <Text style={[type.caption, { textAlign: "right" }]}>{tr("Đón cách bạn")}{"\n"}<Text style={{ fontFamily: font.bold, fontSize: 15, color: color.text }}>{toPickup == null ? "—" : way ? tr("{0}, {1} phút", formatKm(way.km), Math.round(way.min)) : formatKm(toPickup)}</Text></Text>
               </View>
               <View style={{ flexDirection: "row", gap: 12, padding: 14, borderRadius: 18, backgroundColor: color.canvas }}>
                 <View style={{ alignItems: "center", paddingTop: 5 }}>

@@ -1,8 +1,8 @@
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
-import MapView, { Marker, Polyline } from "react-native-maps";
-import { Appear, Button, DEMO, DEMO_START, FareBreakdownView, Field, H1, MAP_PROVIDER, MAP_STYLE, Note, P, TIME_BAND_LABEL, color, font, formatKm, formatTime, formatVnd, parsePolyline, tap, toCoords, type, uuid, reversePlace, type FareEstimate, type PromotionCheck, type TripCreateResponse, tr, Icon } from "@goan/mobile";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Appear, Button, DEMO, DEMO_START, FareBreakdownView, Field, H1, MapButton, RoutePreview, Note, P, TIME_BAND_LABEL, color, font, formatKm, formatTime, formatVnd, parsePolyline, tap, type, uuid, reversePlace, type FareEstimate, type PromotionCheck, type TripCreateResponse, tr, Icon } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider } from "@/store";
 
@@ -30,6 +30,7 @@ function slotsFor(day: 0 | 1): Date[] {
 
 export default function Quote() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { pickup: draftPickup, dropoff, partnerToken, promoCode, vehicle, scheduledAt, forOther, resetDraft, setDraft } = useRider();
   const pickup = draftPickup ?? (DEMO ? DEMO_START : null);
   const [est, setEst] = useState<FareEstimate | null>(null);
@@ -112,20 +113,15 @@ export default function Quote() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.canvas }}>
-      <MapView provider={MAP_PROVIDER} customMapStyle={MAP_STYLE} style={{ height: "32%" }}
-        initialRegion={{ latitude: (pickup.lat + dropoff.lat) / 2, longitude: (pickup.lng + dropoff.lng) / 2, latitudeDelta: Math.abs(pickup.lat - dropoff.lat) * 1.8 + 0.01, longitudeDelta: Math.abs(pickup.lng - dropoff.lng) * 1.8 + 0.01 }}>
-        <Marker coordinate={{ latitude: pickup.lat, longitude: pickup.lng }} pinColor={color.ink} title={tr("Điểm đón")} />
-        <Marker coordinate={{ latitude: dropoff.lat, longitude: dropoff.lng }} pinColor={color.green} title={tr("Điểm đến")} />
-        <Polyline coordinates={est?.route_polyline ? toCoords(parsePolyline(est.route_polyline)) : [{ latitude: pickup.lat, longitude: pickup.lng }, { latitude: dropoff.lat, longitude: dropoff.lng }]} strokeColor={color.green} strokeWidth={5} />
-      </MapView>
-      <Pressable accessibilityRole="button" accessibilityLabel={tr("Quay lại")} onPress={() => router.back()} style={{ position: "absolute", top: 56, left: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: color.paper, alignItems: "center", justifyContent: "center", elevation: 3, shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }}>
-        <Icon name="arrow-left" size={22} />
-      </Pressable>
+      <RoutePreview pickup={pickup} dropoff={dropoff} points={est?.route_polyline ? parsePolyline(est.route_polyline) : null} style={{ height: "38%" }}
+        badge={est ? tr("{0}, {1} phút", formatKm(est.distance_km), est.duration_minutes) : null} pad={{ top: insets.top + 66, right: 44, bottom: 44, left: 44 }}>
+        <MapButton icon="arrow-left" label={tr("Quay lại")} onPress={() => router.back()} style={{ top: insets.top + 10, left: 16 }} />
+      </RoutePreview>
       <View style={{ flex: 1, marginTop: -18, borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: color.canvas, overflow: "hidden" }}>
         <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 12 }}>
           <View style={{ backgroundColor: color.paper, borderRadius: 20, padding: 14, gap: 8 }}>
-            <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color.ink }} /><Text numberOfLines={1} style={[type.body, { flex: 1 }]}>{fullAddress(pickup)}</Text></View>
-            <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: color.green }} /><Text numberOfLines={1} style={[type.bodyStrong, { flex: 1 }]}>{fullAddress(dropoff)}</Text></View>
+            <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color.ink }} /><Text numberOfLines={1} style={[type.body, { flex: 1 }]}>{fullAddress(pickup)}</Text><Pressable accessibilityRole="button" accessibilityLabel={tr("Chỉnh điểm đón trên bản đồ")} hitSlop={12} onPress={() => router.push({ pathname: "/pick-point", params: { k: "pickup", from: "quote" } })}><Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.greenDeep }}>{tr("Chỉnh")}</Text></Pressable></View>
+            <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: color.green }} /><Text numberOfLines={1} style={[type.bodyStrong, { flex: 1 }]}>{fullAddress(dropoff)}</Text><Pressable accessibilityRole="button" accessibilityLabel={tr("Chỉnh điểm đến trên bản đồ")} hitSlop={12} onPress={() => router.push({ pathname: "/pick-point", params: { k: "dropoff", from: "quote" } })}><Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.greenDeep }}>{tr("Chỉnh")}</Text></Pressable></View>
           </View>
 
           <View style={{ flexDirection: "row", backgroundColor: color.border, borderRadius: 16, padding: 4 }}>

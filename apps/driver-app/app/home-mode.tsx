@@ -1,7 +1,7 @@
 import * as Location from "expo-location";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { CITY_CENTER, Field, Note, Screen, Section, color, font, searchPlaces, tap, type, tr, Icon } from "@goan/mobile";
+import { Modal, Pressable, Text, View } from "react-native";
+import { CITY_CENTER, PointPicker, Field, Note, Screen, Section, color, font, searchPlaces, tap, type, tr, Icon } from "@goan/mobile";
 import { api } from "@/api";
 
 interface HomeMode { home_lat: number | null; home_lng: number | null; home_address: string | null; radius_km: number | null; uses_today: number; uses_left: number; radii_km: number[] }
@@ -11,6 +11,7 @@ type Hit = { lat: number; lng: number; name: string; address: string };
 export default function HomeModeScreen() {
   const [m, setM] = useState<HomeMode | null>(null);
   const [pick, setPick] = useState(3);
+  const [mapOpen, setMapOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
@@ -70,6 +71,9 @@ export default function HomeModeScreen() {
             <Pressable accessibilityRole="button" onPress={useHere} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 }}>
               <Icon name="crosshair" size={16} color={color.greenDeep} /><Text style={{ fontFamily: font.semibold, color: color.greenDeep }}>{tr("Dùng vị trí hiện tại làm nhà")}</Text>
             </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => setMapOpen(true)} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 }}>
+              <Icon name="map-pin" size={16} color={color.greenDeep} /><Text style={{ fontFamily: font.semibold, color: color.greenDeep }}>{tr("Chọn trên bản đồ")}</Text>
+            </Pressable>
           </View>
         )}
       </Section>
@@ -93,6 +97,10 @@ export default function HomeModeScreen() {
           <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: color.paper }} />
         </View>
       </Pressable>
+      <Modal visible={mapOpen} animationType="slide" onRequestClose={() => setMapOpen(false)}>
+        <PointPicker kind="dropoff" title={tr("Nhà bạn ở đâu?")} confirm={tr("Lưu địa chỉ nhà")} start={m?.home_lat != null && m.home_lng != null ? { lat: m.home_lat, lng: m.home_lng } : CITY_CENTER} onBack={() => setMapOpen(false)}
+          onPick={async (p) => { await saveHome({ ...p, address: [p.name, p.address].filter((x, i, l) => x && l.indexOf(x) === i).join(", ") }); setMapOpen(false); }} />
+      </Modal>
     </Screen>
   );
 }

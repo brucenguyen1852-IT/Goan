@@ -1,10 +1,10 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Share, Text, TextInput, View } from "react-native";
 import {
   Button, H1, Icon, Note, P, PayLine, PersonCard, Plate, QuickActions, ReasonSheet, RouteLines, SearchBar, SheetCard, TripMap, TripSheet, TripSteps,
-  WAIT_FEE_PER_MINUTE, WAIT_FREE_MINUTES, billableWait, color, font, formatKm, formatVnd, haversineKm, lz, paidAmount, parseTs, s, tap, tr, type, useRealtime,
-  type Conversation, type Handover, type Trip, type TripContact,
+  WAIT_FEE_PER_MINUTE, WAIT_FREE_MINUTES, billableWait, color, font, formatKm, formatTime, formatVnd, lz, parsePolyline, useLiveRoute, paidAmount, parseTs, s, tap, tr, type, useRealtime,
+  type Conversation, type Handover, type LL, type Trip, type TripContact,
 } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider } from "@/store";
@@ -25,7 +25,7 @@ export default function TripScreen() {
   const emergency = useRider((st) => st.emergency);
   const [trip, setTrip] = useState<Trip | null>(null);
   const [driver, setDriver] = useState<TripContact | null>(null);
-  const [driverAt, setDriverAt] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [driverAt, setDriverAt] = useState<LL | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [released, setReleased] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -71,7 +71,7 @@ export default function TripScreen() {
     if (!tracking) return;
     const tick = () =>
       api.get<{ lat: number | null; lng: number | null }>(`/trips/${id}/driver-location`)
-        .then((p) => { if (mounted.current && p.lat != null && p.lng != null) setDriverAt({ latitude: p.lat, longitude: p.lng }); })
+        .then((p) => { if (mounted.current && p.lat != null && p.lng != null) setDriverAt({ lat: p.lat, lng: p.lng }); })
         .catch(() => undefined);
     tick();
     const t = setInterval(tick, 3000);
@@ -92,12 +92,18 @@ export default function TripScreen() {
 
   // Thẻ tài xế: lấy lại khi đổi tài xế hoặc khi chuyến kết thúc (số điện thoại ẩn đi).
   const driverId = trip?.driver_id;
-  const live = tracking;
   useEffect(() => {
     if (!driverId) { setDriver(null); setDriverAt(null); return; }
     setReleased(false);
     api.get<TripContact>(`/trips/${id}/contact`).then((c) => { if (mounted.current) setDriver(c); }).catch(() => undefined);
-  }, [driverId, live, id]);
+  }, [driverId, tracking, id]);
+
+  // Đường xe còn phải đi: tới điểm đón, rồi tới nhà. Giờ tới tính theo đường bộ, không theo đường chim bay.
+  const toPickup = (st === "matched" || st === "driver_arriving") && !trip?.driver_arrived_at;
+  const onRoad = st === "in_progress" || st === "qr_verified";
+  const planned = useMemo(() => (trip?.route_polyline ? { points: parsePolyline(trip.route_polyline), km: Number(trip.distance_km ?? 0), min: trip.duration_minutes ?? 1, road: true } : null), [trip?.route_polyline, trip?.distance_km, trip?.duration_minutes]);
+  const goal = useMemo(() => (!trip ? null : toPickup ? { lat: trip.pickup_lat, lng: trip.pickup_lng } : onRoad && trip.dropoff_lat != null && trip.dropoff_lng != null ? { lat: trip.dropoff_lat, lng: trip.dropoff_lng } : null), [trip?.id, toPickup, onRoad]); // eslint-disable-line react-hooks/exhaustive-deps
+  const live = useLiveRoute(goal ? driverAt : null, goal, onRoad ? planned : null);
 
   const hasPassenger = !!trip?.passenger_phone;
   useEffect(() => {
@@ -107,7 +113,7 @@ export default function TripScreen() {
 
   useRealtime((m) => {
     if (m.trip_id !== id) return;
-    if (m.type === "driver_location" && typeof m.lat === "number" && typeof m.lng === "number") return setDriverAt({ latitude: m.lat, longitude: m.lng });
+    if (m.type === "driver_location" && typeof m.lat === "number" && typeof m.lng === "number") return setDriverAt({ lat: m.lat, lng: m.lng });
     if ((m as { driver_released?: boolean }).driver_released) setReleased(true);
     load();
   });
@@ -156,8 +162,9 @@ export default function TripScreen() {
   const dropoffH = handovers.find((h) => h.phase === "dropoff");
   const waitedMin = arrived && trip.driver_arrived_at ? Math.max(0, Math.floor((now - parseTs(trip.driver_arrived_at).getTime()) / 60000)) : 0;
   const searchedSec = trip.requested_at ? Math.max(0, Math.floor((now - parseTs(trip.requested_at).getTime()) / 1000)) : 0;
-  const km = coming && driverAt ? haversineKm({ lat: driverAt.latitude, lng: driverAt.longitude }, { lat: trip.pickup_lat, lng: trip.pickup_lng }) * 1.3 : null;
-  const etaMin = km != null ? Math.max(1, Math.round((km / 22) * 60)) : null;
+  const km = live?.km ?? null;
+  const etaMin = live?.min ?? null;
+  const arriveAt = etaMin != null ? formatTime(new Date(now + etaMin * 60000).toISOString()) : "";
   const car = trip.vehicle_model ? { model: trip.vehicle_model, plate: trip.vehicle_plate } : vehicle ? { model: vehicle.model, plate: vehicle.plate } : null;
 
   const title =
@@ -172,7 +179,8 @@ export default function TripScreen() {
   const sub =
     searching ? tr("Đã tìm {0}. Bạn có thể huỷ bất cứ lúc nào.", `${Math.floor(searchedSec / 60)}:${String(searchedSec % 60).padStart(2, "0")}`)
     : st === "no_driver_found" ? tr("Các tài xế gần đây đều đang bận. Bạn không mất phí.")
-    : coming && km != null ? tr("Cách bạn {0}", formatKm(km))
+    : coming && km != null ? tr("Cách bạn {0}, tới lúc {1}", formatKm(km), arriveAt)
+    : riding && km != null ? tr("Còn {0}, khoảng {1} phút, tới lúc {2}", formatKm(km), etaMin ?? 0, arriveAt)
     : riding ? tr("Dự kiến {0}, khoảng {1} phút", formatKm(trip.distance_km), trip.duration_minutes ?? 0)
     : null;
 
@@ -185,7 +193,7 @@ export default function TripScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.canvas }}>
-      <TripMap trip={trip} car={tracking ? driverAt : null} carTitle={tr("Tài xế")} focus={coming || arrived ? "pickup" : "route"} onBack={() => router.replace("/(tabs)")} />
+      <TripMap trip={trip} car={tracking ? driverAt : null} carTitle={tr("Tài xế")} focus={coming || arrived ? "pickup" : "route"} live={live} onBack={() => router.replace("/(tabs)")} />
       <TripSheet ratio={searching || st === "no_driver_found" ? 0.48 : done ? 0.68 : 0.58} footer={footer || canCancel ? <>{footer}{canCancel ? <Button variant="danger" title={tr("Huỷ chuyến")} onPress={() => setCancelOpen(true)} /> : null}</> : null}>
         <View style={{ gap: 4 }}>
           <H1>{title}</H1>

@@ -3,54 +3,51 @@
  * dưới, nút hành động chính luôn dính đáy. Nút chính nằm trong phần cuộn thì máy nhỏ hoặc cỡ
  * chữ lớn là bị cắt mất đúng lúc cần bấm nhất.
  */
-import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Animated, Easing, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
-import MapView, { Marker, Polyline } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "./Icon";
 import { formatVnd } from "./format";
 import { tr } from "./i18n";
 import { MAP_PROVIDER, MAP_STYLE } from "./mapStyle";
-import { parsePolyline, toCoords } from "./route";
-import { color, elevation, font, type } from "./theme";
+import { CarMarker, GoMap, MapButton, PinMarker, RouteLine, pt, type LiveRoute } from "./MapKit";
+import { parsePolyline, toCoords, type LL } from "./route";
+import { color, font, type } from "./theme";
 import type { Trip, TripContact } from "./types";
 import { Button, H1, P, tap } from "./ui";
 
-type Pt = { latitude: number; longitude: number };
-
-// Bộ chuyển bản đồ (maps.native / maps.web) có thêm fitTo/fitKey so với thư viện gốc.
-const FitMap = MapView as unknown as ComponentType<Record<string, unknown> & { children?: ReactNode }>;
-
-/** Bản đồ chuyến: tự thu phóng cho thấy đủ các điểm khi sang chặng mới; còn lại để người dùng kéo xem. */
-export function TripMap({ trip, car, carTitle, focus, approach, onBack }: { trip: Trip; car: Pt | null; carTitle: string; focus: "pickup" | "route"; approach?: Pt[] | null; onBack: () => void }) {
+/**
+ * Bản đồ chuyến. Mặc định bám theo xe và phần đường còn lại; người dùng kéo xem chỗ khác thì thôi
+ * bám cho tới khi bấm "Theo xe".
+ */
+export function TripMap({ trip, car, carTitle, focus, live, onBack }: { trip: Trip; car: LL | null; carTitle: string; focus: "pickup" | "route"; live?: LiveRoute | null; onBack: () => void }) {
   const insets = useSafeAreaInsets();
+  const [follow, setFollow] = useState(true);
   const [again, setAgain] = useState(0);
+  useEffect(() => setFollow(true), [focus]);
   const pickup = { latitude: trip.pickup_lat, longitude: trip.pickup_lng };
   const dropoff = trip.dropoff_lat != null && trip.dropoff_lng != null ? { latitude: trip.dropoff_lat, longitude: trip.dropoff_lng } : null;
   const route = useMemo(() => (trip.route_polyline ? toCoords(parsePolyline(trip.route_polyline)) : dropoff ? [pickup, dropoff] : []), [trip.route_polyline, trip.dropoff_lat]); // eslint-disable-line react-hooks/exhaustive-deps
-  const points = focus === "pickup" && car ? [car, pickup] : [pickup, ...(dropoff ? [dropoff] : []), ...(car ? [car] : [])];
+  const toPickup = focus === "pickup" && !!car;
+  const riding = focus === "route" && !!car && !!live;
+  const points = car && live ? [pt(car), ...live.left] : toPickup ? [pt(car), pickup] : [pickup, ...(dropoff ? [dropoff] : []), ...route];
+  // Canh lại sau mỗi ~60 m xe chạy, không theo từng lần GPS.
+  const step = follow && car ? `${Math.round(car.lat / 0.0006)},${Math.round(car.lng / 0.0006)}` : "";
+  const held = useRef("");
+  if (follow || !held.current) held.current = `${focus}-${!!car}-${!!live}-${again}-${step}`;
   return (
     <View style={{ flex: 1 }}>
-      <FitMap provider={MAP_PROVIDER} customMapStyle={MAP_STYLE} style={{ flex: 1 }} fitTo={points} fitKey={`${focus}-${!!car}-${again}`}
-        initialRegion={{ ...pickup, latitudeDelta: 0.03, longitudeDelta: 0.03 }}>
-        {route.length > 1 ? <Polyline coordinates={route} strokeColor={color.green} strokeWidth={5} /> : null}
-        {approach && approach.length > 1 ? <Polyline coordinates={approach} strokeColor={color.ink} strokeWidth={5} /> : null}
-        <Marker coordinate={pickup} pinColor={color.ink} title={tr("Điểm đón")} />
-        {dropoff ? <Marker coordinate={dropoff} pinColor={color.green} title={tr("Điểm đến")} /> : null}
-        {car ? <Marker coordinate={car} title={carTitle}><View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: color.brand, borderWidth: 4, borderColor: "#FFFFFF" }} /></Marker> : null}
-      </FitMap>
+      <GoMap provider={MAP_PROVIDER} customMapStyle={MAP_STYLE} style={{ flex: 1 }} fitTo={points} fitKey={held.current} fitPad={{ top: insets.top + 74, right: 48, bottom: 56, left: 48 }}
+        onUserPan={() => setFollow(false)} initialRegion={{ ...pickup, latitudeDelta: 0.03, longitudeDelta: 0.03 }}>
+        {riding ? <RouteLine points={live.done} tone="done" /> : <RouteLine points={route} tone={toPickup ? "next" : "main"} />}
+        {live ? <RouteLine points={live.left} tone={toPickup ? "approach" : "main"} /> : null}
+        <PinMarker at={pickup} kind="pickup" title={tr("Điểm đón")} />
+        {dropoff ? <PinMarker at={dropoff} kind="dropoff" title={tr("Điểm đến")} /> : null}
+        {car ? <CarMarker at={car} title={carTitle} /> : null}
+      </GoMap>
       <MapButton icon="home" label={tr("Về trang chủ")} onPress={onBack} style={{ top: insets.top + 10, left: 16 }} />
-      <MapButton icon="crosshair" label={tr("Xem toàn bộ chuyến")} onPress={() => setAgain((n) => n + 1)} style={{ right: 16, bottom: 36 }} />
+      {follow ? null : <MapButton icon="crosshair" label={car ? tr("Theo xe") : tr("Xem toàn bộ chuyến")} text={car ? tr("Theo xe") : tr("Xem toàn bộ chuyến")} onPress={() => { setFollow(true); setAgain((n) => n + 1); }} style={{ right: 16, bottom: 36 }} />}
     </View>
-  );
-}
-
-export function MapButton({ icon, label, onPress, style }: { icon: IconName; label: string; onPress: () => void; style: object }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }}
-      style={({ pressed }) => [{ position: "absolute", width: 44, height: 44, borderRadius: 22, backgroundColor: color.paper, alignItems: "center", justifyContent: "center" }, elevation(), pressed && { opacity: 0.8 }, style]}>
-      <Icon name={icon} size={20} />
-    </Pressable>
   );
 }
 
