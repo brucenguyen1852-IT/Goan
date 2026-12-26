@@ -244,10 +244,10 @@ class Settings(BaseSettings):
 
     # --- Link tải app hiển thị trong Console (trang Hệ thống) ---
     APP_RIDER_ANDROID_URL: str = (
-        "https://expo.dev/artifacts/eas/YZKMgynYsPaWwbmgestIW5JOl22Rc2JXge-1xoj5vns.apk"
+        "https://expo.dev/artifacts/eas/3wJq6VSd83zOEeFWVFOjmy67u8kpFyfM1OCBpZhfkVU.apk"
     )
     APP_DRIVER_ANDROID_URL: str = (
-        "https://expo.dev/artifacts/eas/qUe-SjUouGwPKBtNTwLwGD7cJmpJKyYOzPskPE-rSrk.apk"
+        "https://expo.dev/artifacts/eas/ZDWY90eO-5bLZ7WhCCNiElktE2EOoMhdhLqq2TQRuM8.apk"
     )
 
     # --- Địa chỉ công khai (link theo dõi chuyến gửi cho người nhà) ---
