@@ -42,7 +42,8 @@ async def current_weather(
         return WeatherOut.model_validate(json.loads(cached))
     now = await weather.fetch_weather(cell_lat, cell_lng)
     data = asdict(now) if now else {}
-    # Lỗi cũng nhớ một phút: nguồn đang chết thì đừng để mỗi lần mở app lại chờ 4 giây.
-    ttl = get_settings().WEATHER_CACHE_SECONDS if now else 60
+    # Nguồn cấm hỏi lại trước hạn của họ. Lỗi cũng nhớ một phút: nguồn đang chết thì đừng để mỗi lần
+    # mở app lại chờ 4 giây.
+    ttl = max(get_settings().WEATHER_CACHE_SECONDS, now.fresh_for) if now else 60
     await redis.set(key, json.dumps(data), ex=ttl)
     return WeatherOut.model_validate(data)

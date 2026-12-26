@@ -1,24 +1,72 @@
 """Thời tiết cho cảnh nền: chỉ là trang trí nên không bao giờ được làm hỏng app hay lộ vị trí."""
 
+from datetime import UTC, datetime, timedelta, timezone
+from email.utils import format_datetime
+
+import httpx
 import pytest
 
+from app.config import get_settings
 from app.core.constants import UserRole
 from app.core.security import create_access_token
 from app.integrations import weather
-from app.integrations.weather import Weather, condition_from_wmo
+from app.integrations.weather import Weather, condition_from_symbol, sun_times
 from tests.conftest import create_rider
 
 
 @pytest.mark.unit
 @pytest.mark.parametrize(
-    "code,scene",
-    [(0, "clear"), (1, "clear"), (2, "partly"), (3, "cloudy"), (45, "fog"), (48, "fog"),
-     (51, "drizzle"), (61, "rain"), (65, "rain"), (80, "rain"), (82, "rain"), (95, "storm"),
-     (99, "storm")],
+    "symbol,scene",
+    [("clearsky_day", "clear"), ("fair_night", "clear"), ("partlycloudy_day", "partly"),
+     ("cloudy", "cloudy"), ("fog", "fog"), ("lightrain", "drizzle"),
+     ("lightrainshowers_day", "drizzle"), ("rain", "rain"), ("heavyrainshowers_night", "rain"),
+     ("rainandthunder", "storm"), ("lightrainshowersandthunder_day", "storm")],
 )  # fmt: skip
-def test_ma_thoi_tiet_ra_dung_canh(code, scene):
+def test_ma_thoi_tiet_ra_dung_canh(symbol, scene):
     """QA-WX-01. Đỏ khi trời dông mà app vẽ nắng."""
-    assert condition_from_wmo(code) == scene
+    assert condition_from_symbol(symbol) == scene
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("hour", [0, 5, 12, 23])
+def test_gio_mat_troi_dung_ngay_hom_nay_o_viet_nam(hour):
+    """QA-WX-04. Đỏ khi rạng sáng Việt Nam lại lấy giờ mọc của hôm qua (theo UTC): app vẽ đêm cả ngày.
+
+    Mốc đối chiếu cho Đà Nẵng 26/12/2026 do MET Norway công bố: mọc 06:12, lặn 17:22.
+    """
+    vn = timezone(timedelta(hours=7))
+    rise, down = sun_times(16.1, 108.2, datetime(2026, 12, 26, hour, 30, tzinfo=vn).timestamp())
+    assert abs(rise - datetime(2026, 12, 26, 6, 12, tzinfo=vn).timestamp()) < 180
+    assert abs(down - datetime(2026, 12, 26, 17, 22, tzinfo=vn).timestamp()) < 180
+
+
+@pytest.mark.integration
+async def test_khong_hoi_lai_nguon_truoc_han_cua_ho(monkeypatch):
+    """QA-WX-05. Hỏi dồn hoặc không xưng danh là bị MET Norway chặn, cả hệ thống mất thời tiết."""
+    seen = []
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        details = {"air_temperature": 19.3}
+        data = {
+            "instant": {"details": details},
+            "next_1_hours": {"summary": {"symbol_code": "cloudy"}},
+        }
+        expires = format_datetime(datetime.now(UTC) + timedelta(minutes=40), usegmt=True)
+        return httpx.Response(
+            200, json={"properties": {"timeseries": [{"data": data}]}}, headers={"Expires": expires}
+        )
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(reply), **kw)
+    )
+    monkeypatch.setattr(get_settings(), "WEATHER_PROVIDER", "met_no")
+    monkeypatch.setattr(get_settings(), "WEATHER_CONTACT", "lienhe@example.com")
+    now = await weather.fetch_weather(16.1, 108.2)
+    assert now is not None and (now.condition, now.temp_c) == ("cloudy", 19)
+    assert 2300 < now.fresh_for <= 2400
+    assert "lienhe@example.com" in seen[0].headers["User-Agent"]
 
 
 @pytest.fixture

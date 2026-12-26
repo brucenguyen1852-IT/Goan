@@ -155,7 +155,7 @@
 | PRD-CHAT-13 | Nhắn vào yêu cầu hỗ trợ đã đóng thì mở lại, không rơi mất | Yêu cầu 12/2026 | `test_chat_photos.py` QA-CHAT-24 | ✅ |
 | PRD-CHAT-14 | Ảnh chat: URL ký hạn, không tráo được sau khi gửi, giới hạn dung lượng đo thật, xoá khi hết hạn lưu | Phân định §7.6 | `test_chat_photos.py` QA-CHAT-25…27 | ✅ |
 | PRD-CALL-01 | Gọi trong app chỉ giữa khách và tài xế của chuyến đang chạy, không ghi âm, có chống quấy rối | Yêu cầu 12/2026 | `test_calls.py` QA-CALL-01…10 | ✅ |
-| PRD-WX-01 | Thời tiết theo khu vực, không gửi vị trí chính xác của khách ra ngoài | Yêu cầu 12/2026 | `test_weather.py` QA-WX-01…03 | ✅ |
+| PRD-WX-01 | Thời tiết theo khu vực, không gửi vị trí chính xác của khách ra ngoài | Yêu cầu 12/2026 | `test_weather.py` QA-WX-01…05 | ✅ |
 | PRD-CHAT-08 | "Đang gõ" đi qua WS, không lưu DB, và chỉ tới thành viên hội thoại | Phân định §7.2 | `test_chat_ws.py` QA-CHAT-08, QA-CHAT-09 | ✅ |
 | PRD-CHAT-09 | Token hết hạn giữa lúc đang kết nối: báo `auth.expired` rồi đóng | Phân định §5 | `test_chat_ws.py` QA-CHAT-10 | ✅ |
 | PRD-CHAT-10 | Hội thoại không tồn tại và hội thoại của người khác trả **cùng một** lỗi | Phân định §7.6 | `test_chat.py` QA-CHAT-11 | ✅ |

@@ -142,11 +142,11 @@ class Settings(BaseSettings):
     # --- Chống gian lận (SPEC 7) ---
     MAPS_PROVIDER: str = "haversine"  # "osrm" = đường bộ thật qua OSRM
     OSRM_URL: str = "https://router.project-osrm.org"
-    # Thời tiết cho cảnh nền app. Bản miễn phí của Open-Meteo chỉ dành cho dùng phi thương mại: chạy
-    # kinh doanh thì mua khoá, đặt WEATHER_API_KEY và WEATHER_URL=https://customer-api.open-meteo.com
-    WEATHER_PROVIDER: str = "open_meteo"  # "off" = chỉ vẽ trời theo giờ
-    WEATHER_URL: str = "https://api.open-meteo.com"
-    WEATHER_API_KEY: str = ""
+    # Thời tiết cho cảnh nền app, từ MET Norway: miễn phí, dùng kinh doanh được. Họ yêu cầu để lại
+    # email hoặc trang web liên hệ; bỏ trống thì có thể bị chặn mà không báo trước.
+    WEATHER_PROVIDER: str = "met_no"  # "off" = chỉ vẽ trời theo giờ
+    WEATHER_URL: str = "https://api.met.no"
+    WEATHER_CONTACT: str = "admin@goan.vn"
     WEATHER_CACHE_SECONDS: int = 900
     ROUTE_DEVIATION_FACTOR: Decimal = Decimal("1.5")
     ROUTE_DEVIATION_PENALTY_MULTIPLIER: Decimal = Decimal("2")

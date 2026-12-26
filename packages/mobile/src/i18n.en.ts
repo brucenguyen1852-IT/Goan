@@ -955,4 +955,5 @@ export const EN: Record<string, string> = {
   "Nhắn tin, {0} tin chưa đọc": "Message, {0} unread",
   "Có tin mới": "New message",
   "Phạt, khoá, ký quỹ, sự cố với khách": "Penalties, lockouts, deposit, customer issues",
+  "Thời tiết dựa trên dữ liệu của MET Norway (CC BY 4.0)": "Weather based on data from MET Norway (CC BY 4.0)",
 };

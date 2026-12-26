@@ -32,6 +32,7 @@ export * from "./location";
 export * from "./Illo";
 export * from "./RoadScene";
 export * from "./sky";
+export * from "./WeatherCredit";
 export * from "./TabBar";
 export * from "./Account";
 export * from "./MapKit";

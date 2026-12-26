@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text } from "react-native";
-import { MemberCard, MenuRow, Note, Screen, Section, closeRealtime, type, formatDate, useSession, type Contract, type DriverProfile, type Ticket, type User, tr, lz, DisplaySettings, useChats } from "@goan/mobile";
+import { MemberCard, MenuRow, Note, Screen, Section, closeRealtime, type, formatDate, useSession, type Contract, type DriverProfile, type Ticket, type User, tr, lz, DisplaySettings, useChats, WeatherCredit } from "@goan/mobile";
 import { api } from "@/api";
 import { useShift } from "@/shift";
 
@@ -65,6 +65,7 @@ export default function Account() {
 
       <Section title={tr("Cài đặt")}><DisplaySettings /></Section>
       <Section><MenuRow icon="log-out" title={tr("Đăng xuất")} danger onPress={logout} last /></Section>
+      <WeatherCredit />
     </Screen>
   );
 }

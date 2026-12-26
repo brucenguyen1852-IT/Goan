@@ -194,8 +194,8 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
   `EXPO_PUBLIC_API_URL`; GPS nền của app tài xế cần development build, không chạy trong Expo Go.
 
 **Tích hợp ngoài chọn bằng biến môi trường, mặc định ở `config.py` là bản giả lập**: `MAPS_PROVIDER`
-(`haversine` | `osrm`), `SMS_PROVIDER` (`log` | `esms`), `PUSH_PROVIDER` (`mock` | `expo`), `WEATHER_PROVIDER` (`open_meteo`, bản miễn phí chỉ cho phi thương
-mại | `off`). Vẫn chỉ có
+(`haversine` | `osrm`), `SMS_PROVIDER` (`log` | `esms`), `PUSH_PROVIDER` (`mock` | `expo`), `WEATHER_PROVIDER` (`met_no` | `off`; giấy phép
+buộc ghi nguồn trong app và khai `WEATHER_CONTACT`). Vẫn chỉ có
 mock: cổng thanh toán (`domains/payments/gateway.py`), eKYC (`integrations/ekyc.py`) — vì thế bước
 duyệt tay và mã kích hoạt cấp tại văn phòng là lớp kiểm tra tài xế thật duy nhất — và hoá đơn VAT.
 `DEBUG=true` thì response trả `debug_otp`; `ENV` ngoài dev mà còn `DEBUG` hoặc khoá mặc định thì app
