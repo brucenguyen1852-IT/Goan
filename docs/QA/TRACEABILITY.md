@@ -91,6 +91,7 @@
 | PRD-TRIP-15 | Mã QR đón khách lấy lại được từ máy chủ, chỉ tài xế của chuyến đọc được | Phát hiện khi chạy thử trọn chuyến | `test_trip_dead_ends.py` | ✅ |
 | PRD-ONB-01 | Kích hoạt tài xế cần chân dung chụp tại văn phòng được nhân viên xác nhận, tài xế không tự thay ảnh gốc | Yêu cầu chủ dự án 27/12/2026 | `test_onboarding.py` | ✅ |
 | PRD-ONB-02 | Giấy tờ đối chiếu qua VNeID, máy chủ so số CCCD và họ tên; một CCCD không mở hai tài khoản | Yêu cầu chủ dự án 27/12/2026 | `test_onboarding.py` | ✅ |
+| PRD-PARTNER-QR | Console sửa, ngừng mã QR ở quán, gara; mã ngừng thì khách quét không dùng được; cần quyền đối tác | Yêu cầu chủ dự án 27/12/2026 | `test_driver_bank_and_points.py` | ✅ |
 
 ## D. Chống gian lận
 

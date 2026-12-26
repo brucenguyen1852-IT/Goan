@@ -5270,6 +5270,149 @@
         "title": "OpsPromotionOut",
         "type": "object"
       },
+      "OpsQrPointList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpsQrPointOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "OpsQrPointList",
+        "type": "object"
+      },
+      "OpsQrPointOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "driver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Id"
+          },
+          "driver_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Name"
+          },
+          "driver_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Phone"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "print_url": {
+            "title": "Print Url",
+            "type": "string"
+          },
+          "scans": {
+            "title": "Scans",
+            "type": "integer"
+          },
+          "trips": {
+            "title": "Trips",
+            "type": "integer"
+          },
+          "type": {
+            "$ref": "#/components/schemas/PartnerType"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "name",
+          "address",
+          "lat",
+          "lng",
+          "active",
+          "scans",
+          "trips",
+          "print_url",
+          "driver_id",
+          "driver_name",
+          "driver_phone",
+          "created_at"
+        ],
+        "title": "OpsQrPointOut",
+        "type": "object"
+      },
       "OpsTripOut": {
         "properties": {
           "cancellation_reason": {
@@ -7269,6 +7412,33 @@
           "is_active"
         ],
         "title": "PushTokenOut",
+        "type": "object"
+      },
+      "QrPointEdit": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "address": {
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Address",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "active"
+        ],
+        "title": "QrPointEdit",
         "type": "object"
       },
       "QrPointIn": {
@@ -20947,6 +21117,169 @@
         "summary": "Ops Reject Promotion",
         "tags": [
           "ops-promotions"
+        ]
+      }
+    },
+    "/api/v1/ops/qr-points": {
+      "get": {
+        "operationId": "list_qr_points_api_v1_ops_qr_points_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "active",
+              "enum": [
+                "active",
+                "stopped",
+                "all"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Tên, địa chỉ hoặc tên tài xế",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Tên, địa chỉ hoặc tên tài xế",
+              "maxLength": 80,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "newest",
+              "enum": [
+                "newest",
+                "scans",
+                "trips"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsQrPointList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Qr Points",
+        "tags": [
+          "ops-partners"
+        ]
+      }
+    },
+    "/api/v1/ops/qr-points/{point_id}": {
+      "put": {
+        "description": "Sửa tên, địa chỉ, bật tắt mã. Nội dung mã QR không đổi nên tờ đã in vẫn dùng được.",
+        "operationId": "edit_qr_point_api_v1_ops_qr_points__point_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Point Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QrPointEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsQrPointOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Qr Point",
+        "tags": [
+          "ops-partners"
         ]
       }
     },

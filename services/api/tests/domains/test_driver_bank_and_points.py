@@ -1,5 +1,6 @@
 """Tài khoản nhận tiền, mã VietQR trả cước, và mã QR tài xế đưa quán/gara."""
 
+import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -18,6 +19,7 @@ from app.domains.trips import service as trips_service
 from app.domains.trips.schemas import TripCreate
 from app.redis_client import DRIVER_GEO_KEY
 from tests.conftest import create_driver, create_rider, create_trip
+from tests.domains.test_iam import staff_headers
 
 settings = get_settings()
 BANK = {"bank_bin": "970436", "account_no": "0123 456.789", "account_name": "Tài Xế Test"}
@@ -262,3 +264,70 @@ async def test_tai_xe_mo_lai_app_thay_dung_chuyen_dang_chay(api_client, db):
     await create_trip(db, rider, driver, status=TripStatus.COMPLETED)
     running = await create_trip(db, rider, driver, status=TripStatus.IN_PROGRESS)
     assert (await api_client.get(url, headers=_head(driver))).json()["id"] == str(running.id)
+
+
+async def _ops_points(db, api_client):
+    """Hai tài xế, mỗi người một mã; mã của người thứ hai có một chuyến xong và một chuyến huỷ."""
+    a, _ = await create_driver(db)
+    b, _ = await create_driver(db, phone="0900000008", qr_token="hai")
+    ids = []
+    for who, name in ((a, "Quán Một"), (b, "Quán Hai 100%")):
+        r = await api_client.post(
+            "/api/v1/driver/drivers/me/qr-points", json={**POINT, "name": name}, headers=_head(who)
+        )
+        ids.append(r.json()["id"])
+    rider = await create_rider(db)
+    for status in (TripStatus.COMPLETED, TripStatus.CANCELLED_BY_RIDER):
+        trip = await create_trip(db, rider, b, status=status)
+        trip.restaurant_partner_id = uuid.UUID(ids[1])
+    await db.commit()
+    return a, b, ids
+
+
+async def test_console_liet_ke_ma_dung_so_chuyen_va_loc_duoc(api_client, db):
+    """Chuyến huỷ mà vẫn đếm là khen nhầm quán, và là căn cứ sai khi trả hoa hồng sau này."""
+    _, b, ids = await _ops_points(db, api_client)
+    staff = await staff_headers(db, api_client, roles=["partner_manager"])
+    url = "/api/v1/ops/qr-points"
+    got = (await api_client.get(url, params={"sort": "trips"}, headers=staff)).json()
+    assert [(p["id"], p["trips"]) for p in got["items"]] == [(ids[1], 1), (ids[0], 0)]
+    assert b.phone not in str(got)  # số điện thoại phải che
+    # "%" là ký tự đại diện của LIKE: không thoát thì tìm "0%" ra tất cả.
+    hit = (await api_client.get(url, params={"q": "0%"}, headers=staff)).json()
+    assert hit["total"] == 1 and hit["items"][0]["id"] == ids[1]
+
+
+@pytest.mark.security
+async def test_console_ngung_ma_thi_khach_quet_khong_dung_duoc(api_client, db, monkeypatch):
+    a, _, ids = await _ops_points(db, api_client)
+    staff = await staff_headers(db, api_client, roles=["partner_manager"])
+    url = f"/api/v1/ops/qr-points/{ids[0]}"
+    body = {"name": "  Quán Đúng Tên ", "address": "12 Trần Phú", "active": False}
+    r = await api_client.put(url, json=body, headers=staff)
+    assert r.status_code == 200 and r.json()["name"] == "Quán Đúng Tên", r.text
+    token = r.json()["print_url"].split("/")[-2]
+    assert (await api_client.get(f"/api/v1/public/partners/qr/{token}")).status_code == 404
+    listed = (await api_client.get("/api/v1/ops/qr-points", headers=staff)).json()
+    assert [p["id"] for p in listed["items"]] == [ids[1]]
+
+    # Bật lại không được là đường lách trần số mã của tài xế.
+    await api_client.post("/api/v1/driver/drivers/me/qr-points", json=POINT, headers=_head(a))
+    monkeypatch.setattr(settings, "DRIVER_QR_POINTS_MAX", 1)
+    again = await api_client.put(url, json={**body, "active": True}, headers=staff)
+    assert again.status_code == 409
+    monkeypatch.setattr(settings, "DRIVER_QR_POINTS_MAX", 20)
+    assert (await api_client.put(url, json={**body, "active": True}, headers=staff)).is_success
+    assert (await api_client.get(f"/api/v1/public/partners/qr/{token}")).status_code == 200
+
+
+@pytest.mark.security
+async def test_khong_co_quyen_doi_tac_thi_khong_xem_khong_sua_duoc_ma(api_client, db):
+    _, _, ids = await _ops_points(db, api_client)
+    body = {"name": "Quán", "address": "12 Trần Phú", "active": False}
+    other = await staff_headers(db, api_client, roles=["finance_accountant"])
+    assert (await api_client.get("/api/v1/ops/qr-points", headers=other)).status_code == 403
+    # Kiểm toán chỉ được đọc.
+    look = await staff_headers(db, api_client, roles=["auditor"], email="kt@goan.vn")
+    assert (await api_client.get("/api/v1/ops/qr-points", headers=look)).status_code == 200
+    r = await api_client.put(f"/api/v1/ops/qr-points/{ids[0]}", json=body, headers=look)
+    assert r.status_code == 403

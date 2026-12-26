@@ -14,6 +14,7 @@ import { OverviewPage } from "@/pages/OverviewPage";
 import { PilotOtpPage } from "@/pages/PilotOtpPage";
 import { PricingPage } from "@/pages/PricingPage";
 import { PromotionsPage } from "@/pages/PromotionsPage";
+import { QrPointsPage } from "@/pages/QrPointsPage";
 import { RiskPage } from "@/pages/RiskPage";
 import { RolesPage } from "@/pages/RolesPage";
 import { SafetyPage } from "@/pages/SafetyPage";
@@ -76,6 +77,7 @@ const GROUPS: { name: string; items: Item[] }[] = [
     items: [
       { to: "/pricing", label: "Bảng giá", title: "Bảng giá (Giá 1 / Giá 2)", icon: "tag", permission: "pricing:rule:write", element: <PricingPage /> },
       { to: "/promotions", label: "Voucher", title: "Voucher và khuyến mãi", icon: "promo", permission: ["pricing:promo:write", "pricing:rule:write"], element: <PromotionsPage /> },
+      { to: "/qr-points", label: "Mã QR quán, gara", title: "Mã QR ở quán và gara", icon: "qr", permission: "partner:partner:read", element: <QrPointsPage /> },
     ],
   },
   {

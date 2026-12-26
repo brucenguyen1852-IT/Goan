@@ -47,6 +47,7 @@ from app.domains.ops.router import router as ops_router
 from app.domains.ops.system_router import router as ops_system_router
 from app.domains.partners.driver_points import page_router as qr_point_page_router
 from app.domains.partners.driver_points import router as qr_points_router
+from app.domains.partners.ops_router import router as ops_partners_router
 from app.domains.partners.router import router as partners_router
 from app.domains.payments.bank import public_router as bank_public_router
 from app.domains.payments.bank import router as bank_router
@@ -139,6 +140,7 @@ for r in (
     escrow_router,
     payments_router,
     partners_router,
+    ops_partners_router,
     fraud_router,
     chat_router,
     support_router,
