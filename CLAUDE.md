@@ -108,6 +108,13 @@ lưu ở `trips.driver_share_rate`; mọi chỗ tính lại cước phải truy�
 webhook ngân hàng khớp rồi mới sinh mã. Bán hàng tắt tới khi đặt `RIDER_STORE_OPEN=true` và có tài khoản ngân hàng. ZaloPay
 mới chỉ **liên kết** ví (cần `ZALOPAY_*`), chưa thu cước chuyến qua ví; trạng thái liên kết chỉ tin khi hỏi thẳng ZaloPay.
 
+**Tài xế nhận chuyển khoản qua VietQR** (`payments/banks.py`, `driver_bank.py`): mã tự dựng, tiền đi thẳng từ khách tới tài xế, chỉ mở 12 giờ
+sau chuyến. Rút tiền ví mở ticket cho kế toán chuyển tay. Mã QR tài xế đưa quán, gara là `Partner` có `created_by_driver_id`
+(`partners/driver_points.py`, trang công khai `/t/q/{token}`); người tạo mã được mời trước một đợt.
+
+**Đăng nhập Gmail là mã 6 số qua email** (`auth/email_login.py`), không phải OAuth. `User.login_email` đã xác nhận bằng mã, khác `User.email`
+tự gõ. Số điện thoại khai lúc đó có `phone_verified=False`: chưa xác minh thì không đăng nhập bằng số ấy được.
+
 **Tín hiệu gian lận không tự phạt.** Toạ độ và thời gian do app gửi là dữ liệu không đáng tin, phải
 đối chiếu với dấu vết máy chủ; nghi ngờ thì vào `FraudReviewQueue` chờ người xác nhận, trong lúc đó
 giữ thưởng/rút tiền (`fraud/guards.py`).

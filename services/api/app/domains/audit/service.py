@@ -31,6 +31,7 @@ SENSITIVE_FIELDS = frozenset(
         "cvv",
         "pin",
         "idempotency_key",
+        "account_no",
         "sdp",  # lời chào WebRTC có địa chỉ mạng của máy người dùng
     }
 )

@@ -87,7 +87,8 @@ export function createApi(audience: Audience) {
     let res: Response;
     try {
       // Đăng nhập và tra QR đối tác là API công khai (/api/v1/public/...), còn lại theo audience.
-      const scope = path.startsWith("/auth/") || path.startsWith("/partners/") ? "public" : audience;
+      // Riêng đăng xuất máy khác cần phiên đang dùng nên nằm ở bề mặt của từng app.
+      const scope = (path.startsWith("/auth/") && path !== "/auth/logout-others") || path.startsWith("/partners/") ? "public" : audience;
       res = await fetch(`${API_BASE}/api/v1/${scope}${path}`, { ...init, headers });
     } catch {
       throw new ApiError(0, tr("Không có kết nối mạng. Kiểm tra sóng rồi thử lại."));

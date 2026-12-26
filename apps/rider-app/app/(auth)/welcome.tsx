@@ -1,9 +1,12 @@
-import { Link } from "expo-router";
+import { Link, useRouter } from "expo-router";
 import { Image, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { LangButton, SceneCard, LOGO, color, font, tr, scheme } from "@goan/mobile";
+import { GmailButton, LangButton, SceneCard, LOGO, color, font, tr, scheme, useEmailLogin } from "@goan/mobile";
+import { api } from "@/api";
 
 export default function Welcome() {
+  const router = useRouter();
+  const gmail = useEmailLogin(api);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.paper, padding: 24, justifyContent: "space-between" }}>
       <LangButton />
@@ -20,6 +23,7 @@ export default function Welcome() {
             <Text style={{ fontFamily: font.semibold, fontSize: 18, color: color.onPrimary }}>{tr("Tiếp tục bằng số điện thoại")}</Text>
           </Pressable>
         </Link>
+        {gmail ? <GmailButton onPress={() => router.push("/(auth)/email")} /> : null}
         <Text style={{ color: color.muted, fontFamily: font.regular, fontSize: 13.5, textAlign: "center" }}>
           {tr("Khi tiếp tục, bạn đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư của GoAn.")}
         </Text>

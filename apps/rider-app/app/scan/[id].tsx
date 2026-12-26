@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button, Field, Note, color, font, type PartnerQrInfo, tr, Icon } from "@goan/mobile";
+import { Button, Field, Note, color, font, tr, Icon } from "@goan/mobile";
 import { api } from "@/api";
 import { DEMO } from "@goan/mobile";
 import * as Location from "expo-location";
@@ -19,7 +19,7 @@ async function riderPosition(): Promise<{ lat: number; lng: number } | Record<st
     return {};
   }
 }
-import { useRider } from "@/store";
+import { openPartner } from "@/partner";
 
 /**
  * Hai việc quét dùng chung một màn camera:
@@ -53,10 +53,7 @@ export default function Scan() {
       const code = raw.trim();
       if (partner) {
         const token = code.split("/").pop() ?? code;
-        const info = await api.get<PartnerQrInfo>(`/partners/qr/${encodeURIComponent(token)}`);
-        if (!info.pickup) throw new Error(tr("Quán này chưa có toạ độ điểm đón. Hãy nhập điểm đón bằng tay."));
-        useRider.getState().setDraft({ pickup: { ...info.pickup, name: info.name, address: info.address ?? info.name }, partnerToken: token });
-        router.replace("/search");
+        router.replace(await openPartner(token, true));
       } else {
         // Gửi kèm vị trí máy khách (nếu có) để máy chủ đối chiếu: khách phải đứng cạnh tài xế.
         await api.post(`/trips/${id}/verify-qr`, { qr_token: code, ...(await riderPosition()) });
@@ -76,7 +73,7 @@ export default function Scan() {
       </Pressable>
       <Pressable accessible={false} onPress={Keyboard.dismiss} style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 18, padding: 20 }}>
         <Text style={{ color: color.onColor, fontFamily: font.semibold, fontSize: 19, textAlign: "center" }}>
-          {partner ? tr("Quét mã QR trên bàn của quán") : typing ? tr("Nhập mã in dưới QR của tài xế") : tr("Quét mã QR trên điện thoại tài xế")}
+          {partner ? tr("Quét mã QR của quán hoặc gara") : typing ? tr("Nhập mã in dưới QR của tài xế") : tr("Quét mã QR trên điện thoại tài xế")}
         </Text>
         {typing ? null : <View style={{ width: 260, height: 260, borderRadius: 18, overflow: "hidden", borderWidth: 3, borderColor: color.paper }}>
           {perm?.granted ? (

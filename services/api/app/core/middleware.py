@@ -27,9 +27,11 @@ EXEMPT_PATHS = {"/health", "/ready", "/docs", "/openapi.json", "/redoc", "/docs/
 # thuê bao chia sẻ vài IP công cộng; một toà văn phòng cũng chỉ có một IP. Hạn mức IP vì
 # vậy chỉ để chặn quét hàng loạt, phải đủ rộng để không chặn nhầm người dùng thật.
 # Hạn mức chặt gắn với chi phí thật nằm ở tầng nghiệp vụ, tính theo SỐ ĐIỆN THOẠI
-# (app/domains/auth/service.py::_consume_otp_quota).
+# (app/domains/auth/service.py::consume_otp_quota).
 STRICT_RULES: tuple[tuple[str, int, int], ...] = (
     ("/api/v1/auth/request-otp", 60, 300),  # chặn quét hàng loạt từ một IP
+    ("/api/v1/auth/email/request", 60, 300),
+    ("/api/v1/auth/email/verify", 60, 300),
     ("/api/v1/auth/verify-otp", 60, 300),  # dò mã OTP còn bị chặn bởi OTP_MAX_ATTEMPTS
 )
 # Chỉ áp cho lệnh TẠO chuyến (POST đúng đường dẫn), không áp cho GPS ping hay theo dõi chuyến —

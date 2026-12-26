@@ -11,9 +11,14 @@ from app.core.logging import log_event
 from app.core.security import decode_token
 from app.database import get_db
 from app.deps import bearer_scheme, get_current_user, get_redis
+from app.domains.auth import email_login
 from app.domains.auth import service as auth_service
 from app.domains.auth import tokens as token_store
 from app.domains.auth.schemas import (
+    AuthMethods,
+    EmailCodeRequest,
+    EmailCodeResponse,
+    EmailVerify,
     OtpRequest,
     OtpRequestResponse,
     OtpVerify,
@@ -52,6 +57,41 @@ async def verify_otp(
         role=payload.role,
         license_number=payload.license_number,
         email=payload.email,
+        accept_terms=payload.accept_terms,
+    )
+    return tokens
+
+
+@router.get("/methods", response_model=AuthMethods)
+async def auth_methods() -> AuthMethods:
+    return AuthMethods(email=email_login.enabled())
+
+
+@router.post("/email/request", response_model=EmailCodeResponse)
+async def request_email_code(
+    payload: EmailCodeRequest, redis: Redis = Depends(get_redis)
+) -> EmailCodeResponse:
+    """Gửi mã 6 số vào Gmail. Trả lời giống nhau dù Gmail đã có tài khoản hay chưa."""
+    code = await email_login.request_code(redis, payload.email)
+    return EmailCodeResponse(
+        expires_in_sec=settings.OTP_TTL_SECONDS, debug_otp=code if settings.DEBUG else None
+    )
+
+
+@router.post("/email/verify", response_model=TokenPair)
+async def verify_email_code(
+    payload: EmailVerify,
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+) -> TokenPair:
+    _, tokens = await email_login.verify_and_login(
+        db,
+        redis,
+        email=payload.email,
+        otp=payload.otp,
+        role=payload.role,
+        full_name=payload.full_name,
+        phone=payload.phone,
         accept_terms=payload.accept_terms,
     )
     return tokens

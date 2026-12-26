@@ -258,6 +258,19 @@ class Settings(BaseSettings):
     SMS_BRANDNAME: str = ""
     SMS_OTP_TEMPLATE: str = ""
 
+    # --- Đăng nhập bằng Gmail: gửi mã qua SMTP --- Trống SMTP_USER/SMTP_PASSWORD = chưa bật.
+    # Dùng một hộp thư Gmail bật xác minh 2 bước rồi tạo "Mật khẩu ứng dụng" (không phải mật khẩu thường).
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM_NAME: str = "GoAn"
+    EMAIL_LOGIN_DOMAINS: tuple[str, ...] = ("gmail.com",)
+    EMAIL_MAX_PER_DAY: int = 450  # Gmail thường cho khoảng 500 thư mỗi ngày
+
+    # --- Mã QR tài xế tự tạo để đưa quán, gara ---
+    DRIVER_QR_POINTS_MAX: int = 20
+
     # --- Link tải app hiển thị trong Console (trang Hệ thống) ---
     APP_RIDER_ANDROID_URL: str = (
         "https://expo.dev/artifacts/eas/3wJq6VSd83zOEeFWVFOjmy67u8kpFyfM1OCBpZhfkVU.apk"

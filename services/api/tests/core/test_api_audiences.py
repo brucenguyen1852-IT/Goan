@@ -21,8 +21,10 @@ from app.domains.matching.router import router as matching_router
 from app.domains.notifications.router import router as notifications_router
 from app.domains.onboarding.legal import info_router
 from app.domains.onboarding.router import router as onboarding_router
+from app.domains.partners.driver_points import router as qr_points_router
 from app.domains.partners.router import router as partners_router
 from app.domains.payments.bank import router as bank_router
+from app.domains.payments.driver_bank import router as driver_bank_router
 from app.domains.payments.router import router as payments_router
 from app.domains.places.router import router as places_router
 from app.domains.pricing.router import router as pricing_router
@@ -38,6 +40,8 @@ from app.domains.wallets.router import router as payment_methods_router
 from app.domains.weather.router import router as weather_router
 
 DOMAIN_ROUTERS = [
+    driver_bank_router,
+    qr_points_router,
     auth_router,
     users_router,
     pricing_router,

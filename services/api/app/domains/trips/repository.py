@@ -7,6 +7,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.core.constants import TripStatus
 from app.core.geo import EARTH_RADIUS_KM
 from app.domains.trips.models import Trip, TripEvent, TripGpsLog, TripRating
 
@@ -59,6 +60,26 @@ async def list_trips_for_user(
         stmt = stmt.where(Trip.requested_at < before)
     stmt = stmt.order_by(Trip.requested_at.desc()).limit(min(limit, 100))
     return list((await db.execute(stmt)).scalars().all())
+
+
+async def get_driving_trip(db: AsyncSession, driver_id: uuid.UUID) -> Trip | None:
+    stmt = (
+        select(Trip)
+        .where(
+            Trip.driver_id == driver_id,
+            Trip.status.in_(
+                (
+                    TripStatus.MATCHED,
+                    TripStatus.DRIVER_ARRIVING,
+                    TripStatus.QR_VERIFIED,
+                    TripStatus.IN_PROGRESS,
+                )
+            ),
+        )
+        .order_by(Trip.matched_at.desc())
+        .limit(1)
+    )
+    return (await db.execute(stmt)).scalar_one_or_none()
 
 
 async def list_gps_logs(db: AsyncSession, trip_id: uuid.UUID) -> list[TripGpsLog]:
@@ -148,8 +169,6 @@ async def count_active_trips_for_rider(
 async def count_upcoming_scheduled(db: AsyncSession, rider_id: uuid.UUID, now) -> int:
     from sqlalchemy import func
 
-    from app.core.constants import TripStatus
-
     stmt = select(func.count(Trip.id)).where(
         Trip.rider_id == rider_id, Trip.status == TripStatus.REQUESTED, Trip.scheduled_at > now
     )
@@ -160,7 +179,7 @@ async def count_driver_cancellations(db: AsyncSession, driver_id: uuid.UUID, sin
     """Số chuyến tài xế đã huỷ (sau khi nhận) kể từ `since`."""
     from sqlalchemy import func
 
-    from app.core.constants import TripActorType, TripEventType, TripStatus
+    from app.core.constants import TripActorType, TripEventType
 
     stmt = select(func.count(Trip.id)).where(
         Trip.driver_id == driver_id,

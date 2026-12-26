@@ -43,6 +43,32 @@ class OtpVerify(BaseModel):
     accept_terms: bool = False
 
 
+class AuthMethods(BaseModel):
+    """Cách đăng nhập đang bật trên máy chủ này; app chỉ hiện nút của cách dùng được."""
+
+    phone: bool = True
+    email: bool = False
+
+
+class EmailCodeRequest(BaseModel):
+    email: EmailStr = Field(max_length=254, examples=["ban@gmail.com"])
+
+
+class EmailCodeResponse(BaseModel):
+    expires_in_sec: int
+    debug_otp: str | None = None
+
+
+class EmailVerify(BaseModel):
+    email: EmailStr = Field(max_length=254)
+    otp: str = Field(min_length=4, max_length=8)
+    role: UserRole = UserRole.RIDER
+    # Ba trường dưới chỉ cần khi Gmail chưa có tài khoản.
+    full_name: str | None = Field(default=None, max_length=120)
+    phone: VietnamPhone | None = None
+    accept_terms: bool = False
+
+
 class TokenPair(BaseModel):
     access_token: str
     refresh_token: str

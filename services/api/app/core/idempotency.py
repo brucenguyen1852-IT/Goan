@@ -50,6 +50,7 @@ PROTECTED_EXACT: tuple[str, ...] = (
     "/api/v1/trips",
     "/api/v1/support/tickets",
     "/api/v1/membership/orders",
+    "/api/v1/drivers/me/qr-points",  # bấm lại do mất sóng không được thành hai mã cho một quán
 )
 MAX_CACHED_BODY = 64_000
 

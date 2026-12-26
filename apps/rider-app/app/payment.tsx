@@ -44,7 +44,7 @@ export default function Payment() {
       {error ? <Note tone="danger">{error}</Note> : null}
       <Section title={tr("Trả trực tiếp cho tài xế")}>
         <Row icon={<Icon name="wallet" size={26} />} title={tr("Tiền mặt")} subtitle={tr("Trả khi tới nơi")} right={<Tag>{tr("Đang dùng")}</Tag>} />
-        <Row icon={<Icon name="credit-card" size={26} />} title={tr("Chuyển khoản")} subtitle={tr("Hỏi tài xế số tài khoản khi tới nơi")} right={<Tag>{tr("Đang dùng")}</Tag>} last />
+        <Row icon={<Icon name="credit-card" size={26} />} title={tr("Chuyển khoản")} subtitle={tr("Tới nơi, app hiện mã QR đúng số tiền")} right={<Tag>{tr("Đang dùng")}</Tag>} last />
       </Section>
       <Section title={tr("Ví điện tử")}>
         <Row title="ZaloPay" icon={<Icon name="device" size={26} />} last

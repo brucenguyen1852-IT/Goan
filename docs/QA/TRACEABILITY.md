@@ -230,6 +230,14 @@
 
 | PRD-SEC-22 | Không có secret dạng chữ thường trong repo; có cổng chặn tự động | Phân định §3.3 | `scripts/check_secrets.py` chạy trong `make check` + CI | ✅ |
 
+| Bổ sung 27/12/2026 | Điều phải đúng | Test |
+|---|---|---|
+| Đăng nhập Gmail | Khai số của người khác không vào được tài khoản họ; sai mã 5 lần thì huỷ mã; email tự gõ trong hồ sơ không dùng để đăng nhập; mã không vào log | `test_email_login.py` |
+| Mã VietQR trả cước | Đúng tài khoản, đúng số khách phải trả sau giảm giá; người ngoài và chuyến cũ không xem được số tài khoản | `test_driver_bank_and_points.py` |
+| Rút tiền | Cần tài khoản ngân hàng, kèm ticket cho kế toán | `test_driver_bank_and_points.py` |
+| Mã QR tài xế đưa quán, gara | Chỉ người tạo xoá được; người đưa mã được mời trước; mã gara chỉ tính cho chuyến đưa xe đi việc | `test_driver_bank_and_points.py` |
+| Chuyến đang chạy | Tài xế mở lại app thấy đúng chuyến | `test_driver_bank_and_points.py` |
+
 ## Việc còn nợ sau P1 (backend)
 
 | Hạng mục | Vì sao chưa làm | Khi nào làm |

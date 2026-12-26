@@ -111,6 +111,19 @@ Dùng khi cần đưa dữ liệu về đúng trước lúc xảy ra sự cố (
 Các bản sao lưu vẫn nằm **cùng máy chủ** với dữ liệu. Máy chủ hỏng ổ là mất cả hai: cần chép
 `deploy/backup/` sang nơi khác (máy khác hoặc kho lưu trữ đám mây) mỗi ngày.
 
+## Đăng nhập bằng Gmail
+
+GoAn gửi mã 6 số từ một hộp thư Gmail. Bật xác minh 2 bước cho hộp thư đó, tạo **mật khẩu ứng dụng**
+(không phải mật khẩu Gmail), rồi thêm vào `services/api/.env` trên máy chủ:
+
+```
+SMTP_USER=hop-thu-cua-goan@gmail.com
+SMTP_PASSWORD=mat-khau-ung-dung-16-ky-tu
+```
+
+Khởi động lại `api`. Trống hai biến này thì hai app tự ẩn nút Gmail. Gmail miễn phí giới hạn khoảng 500 thư
+một ngày nên `EMAIL_MAX_PER_DAY` đặt 450.
+
 ## Cuộc gọi trong app (coturn)
 
 Âm thanh đi thẳng giữa hai điện thoại; khi nhà mạng chặn nối thẳng (thường gặp ở 4G) thì đi vòng qua

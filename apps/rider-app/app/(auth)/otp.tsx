@@ -1,11 +1,8 @@
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
-import { ApiError, Button, Field, H1, P, Screen, color, font, formatPhone, useSession, type OtpRequestResponse, type TokenPair, tr, Icon } from "@goan/mobile";
+import { Text } from "react-native";
+import { AgreeTerms, ApiError, Button, Field, H1, P, Screen, color, font, formatPhone, useSession, type OtpRequestResponse, type TokenPair, tr } from "@goan/mobile";
 import { api } from "@/api";
-
-const TERMS_URL = "http://103.167.88.194:8090/api/v1/public/legal/terms";
-const PRIVACY_URL = "http://103.167.88.194:8090/api/v1/public/legal/privacy";
 
 /**
  * Bước 1 nhập OTP. Số mới: máy chủ trả `signup_required` mà không tiêu mã, app chuyển sang bước
@@ -64,12 +61,7 @@ export default function OtpScreen() {
         <P muted>{tr("Số")} {formatPhone(phone ?? "")} {tr("đã được xác thực. Thêm vài thông tin để tài xế nhận diện bạn.")}</P>
         <Field label={tr("Họ và tên")} autoComplete="name" textContentType="name" value={name} onChangeText={setName} autoFocus />
         <Field label={tr("Email (không bắt buộc, để nhận hoá đơn)")} keyboardType="email-address" autoCapitalize="none" autoComplete="email" value={email} onChangeText={setEmail} />
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agree }} onPress={() => setAgree(!agree)} style={{ flexDirection: "row", gap: 12, alignItems: "flex-start", paddingVertical: 4 }}>
-          <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: agree ? color.primary : color.border, backgroundColor: agree ? color.primary : "transparent", alignItems: "center", justifyContent: "center", marginTop: 1 }}>{agree ? <Icon name="check" size={16} color={color.onPrimary} mono /> : null}</View>
-          <Text style={{ flex: 1, fontFamily: font.regular, fontSize: 14.5, lineHeight: 21, color: color.text }}>
-            {tr("Tôi đồng ý")} <Text style={{ fontFamily: font.semibold, color: color.primaryDeep }} onPress={() => Linking.openURL(TERMS_URL)}>{tr("Điều khoản sử dụng")}</Text> {tr("và")} <Text style={{ fontFamily: font.semibold, color: color.primaryDeep }} onPress={() => Linking.openURL(PRIVACY_URL)}>{tr("Chính sách bảo mật")}</Text> {tr("của GoAn.")}
-          </Text>
-        </Pressable>
+        <AgreeTerms value={agree} onChange={setAgree} />
         {error ? <Text accessibilityRole="alert" style={{ color: color.danger, fontFamily: font.semibold, fontSize: 14.5 }}>{error}</Text> : null}
       </Screen>
     );

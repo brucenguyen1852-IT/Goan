@@ -1,9 +1,9 @@
 import { Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, useFonts } from "@expo-google-fonts/nunito";
 import { Montserrat_700Bold, Montserrat_800ExtraBold } from "@expo-google-fonts/montserrat";
-import { Stack, usePathname, useRouter, useSegments } from "expo-router";
+import { Stack, type Href, usePathname, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { CallHost, ChatWatch, useSession, color, statusBarStyle, useDisplayKey, useSky, LogoIntro } from "@goan/mobile";
 import { api } from "@/api";
@@ -13,7 +13,7 @@ import { usePushRegistration } from "@/push";
 SplashScreen.preventAutoHideAsync();
 
 /** Màn chính, nơi dựng lại giao diện (đổi sáng/tối, ngôn ngữ) không làm mất việc đang dở. */
-const SAFE_ROUTE = /^\/(|trips|support|account|earnings|welcome|phone|otp|onboarding|display)$/;
+const SAFE_ROUTE = /^\/(|trips|support|account|earnings|welcome|phone|email|otp|onboarding|display)$/;
 
 
 /** Cổng đăng nhập: chưa có phiên thì luôn ở nhóm (auth), có phiên thì không quay lại đó. */
@@ -22,12 +22,21 @@ function useAuthGate(ready: boolean) {
   const segments = useSegments();
   const router = useRouter();
   usePushRegistration(signedIn && ready);
+  const path = usePathname();
+  const after = useRef<string | null>(null);
   useEffect(() => {
     if (!ready) return;
     const inAuth = segments[0] === "(auth)";
-    if (!signedIn && !inAuth) router.replace("/(auth)/welcome");
-    else if (signedIn && inAuth) router.replace("/(tabs)");
-  }, [ready, signedIn, segments, router]);
+    if (!signedIn && !inAuth) {
+      // Quét mã quán khi chưa đăng nhập: nhớ lại để đăng nhập xong mở đúng quán, khỏi quét lần nữa.
+      if (path.startsWith("/partner/")) after.current = path;
+      router.replace("/(auth)/welcome");
+    } else if (signedIn && inAuth) {
+      router.replace("/(tabs)");
+      if (after.current) router.push(after.current as Href);
+      after.current = null;
+    }
+  }, [ready, signedIn, segments, router, path]);
 }
 
 export default function RootLayout() {

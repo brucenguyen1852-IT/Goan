@@ -4,7 +4,17 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, Numeric, String, Uuid
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    Uuid,
+    true,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.config import settings
@@ -21,6 +31,8 @@ from app.database import Base
 
 class User(Base, TimestampMixin):
     __tablename__ = "users"
+    # Một Gmail mở được một tài khoản khách và một tài khoản tài xế, không hơn.
+    __table_args__ = (Index("uq_users_login_email_role", "login_email", "role", unique=True),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
     phone: Mapped[str] = mapped_column(String(20), unique=True, nullable=False, index=True)
@@ -30,6 +42,12 @@ class User(Base, TimestampMixin):
     national_id_number: Mapped[str | None] = mapped_column(String(255), nullable=True)
     national_id_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Gmail đã chứng minh bằng mã (auth/email_login.py). `email` ở trên là chữ tự gõ, không dùng
+    # để đăng nhập. `phone_verified=False`: số khai lúc đăng ký bằng Gmail, chưa nhập OTP.
+    login_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    phone_verified: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=true(), nullable=False
+    )
     terms_accepted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -126,5 +144,10 @@ class DriverProfile(Base, TimestampMixin):
 
     # Mã nộp công nợ ghi trong nội dung chuyển khoản ("GOAN <mã>"), để tự khớp tiền về.
     debt_code: Mapped[str | None] = mapped_column(String(12), unique=True, nullable=True)
+
+    # Tài khoản ngân hàng tài xế nhận tiền: khách chuyển cước vào đây, GoAn chuyển tiền rút vào đây.
+    bank_bin: Mapped[str | None] = mapped_column(String(6), nullable=True)
+    bank_account_no: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    bank_account_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
 
     user: Mapped[User] = relationship(back_populates="driver_profile", lazy="selectin")

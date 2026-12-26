@@ -1,11 +1,11 @@
 import * as Location from "expo-location";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Easing, Modal, Pressable, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, AppState, Easing, Modal, Pressable, Text, View } from "react-native";
 import { Circle } from "react-native-maps";
 import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { isErrand, serviceName, WeatherStrip, useSky, Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, MeMarker, ZoneMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type PickupRange, useWeatherAt, type Trip, tr, Icon, elevation, StopDot } from "@goan/mobile";
+import { atErrand, headingTo, useRealtime, isErrand, serviceName, WeatherStrip, useSky, Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, MeMarker, ZoneMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type PickupRange, useWeatherAt, type Trip, tr, Icon, elevation, StopDot } from "@goan/mobile";
 import { api } from "@/api";
 import { primeOfferAlerts, startOfferAlert, stopOfferAlert } from "@/alert";
 import { declinedOffers, OFFER_TTL_MS, useShift, type Offer } from "@/shift";
@@ -14,6 +14,17 @@ import { declinedOffers, OFFER_TTL_MS, useShift, type Offer } from "@/shift";
 const offerPlace = (o: Offer) => o.stop ?? (o.dropoff.lat != null && o.dropoff.lng != null ? o.dropoff : null);
 
 interface HomeMode { home_lat: number | null; home_lng: number | null; home_address: string | null; radius_km: number | null; uses_left: number }
+
+/** Mở app mà đang có chuyến thì vào thẳng chuyến, đúng một lần: tài xế bấm lùi ra xem ca làm thì để yên. */
+let reopened = false;
+
+/** Việc đang làm của chuyến, nói bằng một câu ngắn trên thẻ mở lại chuyến. */
+function tripNow(t: Trip): { title: string; place: string | null } {
+  if (t.status === "matched" || t.status === "driver_arriving") return { title: t.driver_arrived_at ? tr("Đang chờ khách ở điểm đón") : tr("Đang tới đón khách"), place: t.pickup_address };
+  if (!isErrand(t)) return { title: tr("Đang đưa khách về"), place: t.dropoff_address };
+  if (atErrand(t)) return { title: tr("Đang chờ {0}", serviceName(t).toLowerCase()), place: t.stop_address ?? null };
+  return t.errand_arrived_at ? { title: tr("Đang đưa xe về trả khách"), place: t.pickup_address } : { title: tr("Đang đưa xe đi {0}", serviceName(t).toLowerCase()), place: t.stop_address ?? null };
+}
 
 /**
  * Ca làm: bật/tắt nhận chuyến, mã QR của phiên, bản đồ nhiệt gợi ý chỗ trực, và lời mời chuyến.
@@ -33,6 +44,7 @@ export default function Shift() {
   const [home, setHome] = useState<HomeMode | null>(null);
   const [range, setRange] = useState<PickupRange | null>(null);
   const [picking, setPicking] = useState(false);
+  const [trip, setTrip] = useState<Trip | null>(null);
   useWeatherAt(api, here);
   const sky = useSky();
   const slide = useRef(new Animated.Value(0)).current;
@@ -51,15 +63,25 @@ export default function Shift() {
         }
       }
       setProfile(p);
+      const running = p.online_status === "on_trip" ? await api.get<Trip | null>("/trips/driving") : null;
+      setTrip(running);
+      if (running && !reopened) router.push(`/trip/${running.id}`);
+      reopened = true;
     } catch (e) {
       setError((e as Error).message);
     }
     api.get<HeatmapZone[]>("/matching/heatmap").then(setZones).catch(() => undefined);
     api.get<HomeMode>("/drivers/me/home-mode").then(setHome).catch(() => undefined);
     api.get<PickupRange>("/drivers/me/pickup-range").then(setRange).catch(() => undefined);
-  }, [setQr]);
+  }, [setQr, router]);
 
-  useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
+  // Quay lại từ nền không tính là "focus": phải tự hỏi lại, không thì màn này giữ mãi trạng thái cũ.
+  useFocusEffect(useCallback(() => {
+    refresh();
+    const sub = AppState.addEventListener("change", (s) => { if (s === "active") refresh(); });
+    return () => sub.remove();
+  }, [refresh]));
+  useRealtime((m) => { if (m.trip_id && m.type !== "trip_offer" && m.type !== "driver_location") refresh(); });
 
   const online = profile?.online_status === "online" || profile?.online_status === "on_trip";
 
@@ -237,11 +259,24 @@ export default function Shift() {
         {picking && range ? (
           <RangePicker range={range} onPick={pickRange} onDone={() => setPicking(false)} error={error} />
         ) : <>
-        {online && qrToken ? (
+        {onTrip ? (
+          <View style={{ gap: 12 }}>
+            <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
+              <Icon name="steering" size={34} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={type.title}>{trip ? tripNow(trip).title : tr("Bạn đang có chuyến")}</Text>
+                {trip && tripNow(trip).place ? <Text numberOfLines={2} style={type.caption}>{tripNow(trip).place}</Text> : null}
+              </View>
+              {qrToken ? <Pressable accessibilityRole="button" accessibilityLabel={tr("Phóng to mã QR")} hitSlop={8} onPress={() => setQrOpen(true)} style={{ padding: 5, borderRadius: 10, backgroundColor: "#FFFFFF" }}><QRCode value={qrToken} size={44} /></Pressable> : null}
+            </View>
+            {/* Chưa tải được chuyến (mất sóng) thì nút thành thử lại, không để tài xế đứng nhìn chữ. */}
+            <Button variant="go" title={trip ? tr("Mở chuyến đang chạy") : tr("Tải lại chuyến")} onPress={() => (trip ? router.push(`/trip/${trip.id}`) : refresh())} />
+          </View>
+        ) : online && qrToken ? (
           <Pressable accessibilityRole="button" accessibilityLabel={tr("Phóng to mã QR")} onPress={() => setQrOpen(true)} style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
             <QRCode value={qrToken} size={72} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={type.title}>{onTrip ? tr("Bạn đang có chuyến") : tr("Đang chờ cuốc gần bạn")}</Text>
+              <Text style={type.title}>{tr("Đang chờ cuốc gần bạn")}</Text>
               <Text style={type.caption}>{tr("Mã QR phiên này · chạm để phóng to cho khách quét")}</Text>
             </View>
           </Pressable>

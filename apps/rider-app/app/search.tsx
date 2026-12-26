@@ -52,7 +52,7 @@ export default function Search() {
       return;
     }
     if (forErrand) {
-      setDraft({ errandStop: p });
+      setDraft({ errandStop: p, garageToken: null });
       router.back();
       return;
     }

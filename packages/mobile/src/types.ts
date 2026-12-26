@@ -90,6 +90,8 @@ export interface CompleteTripResponse {
 }
 
 export interface User {
+  /** Gmail đã xác nhận bằng mã, dùng để đăng nhập. */
+  login_email?: string | null; phone_verified?: boolean;
   email?: string | null; terms_accepted?: boolean;
   id: string; phone: string; full_name: string; role: "rider" | "driver" | "admin";
   status: "active" | "suspended" | "banned"; national_id_verified: boolean;
@@ -130,6 +132,18 @@ export type TicketCategory = "payment" | "fraud" | "safety" | "app_issue" | "dri
 export interface Ticket {
   id: string; code: string; subject: string; category: TicketCategory; priority: string;
   status: string; trip_id: string | null; conversation_id: string | null; created_at: string;
+}
+export interface BankAccount {
+  bank_bin: string | null; bank_name: string | null; account_no: string | null; account_name: string | null;
+  name_matches: boolean; banks: { bin: string; name: string }[];
+}
+export interface TripTransfer {
+  available: boolean; amount: string | null; bank_name: string | null; account_no: string | null;
+  account_name: string | null; note: string | null; qr_image: string | null;
+}
+export interface QrPoint {
+  id: string; type: "restaurant" | "garage"; name: string; address: string | null;
+  url: string; print_url: string; scans: number; trips: number;
 }
 export interface PartnerQrInfo { partner_id: string; name: string; address: string | null; pickup: Coordinate | null; type: string }
 

@@ -10,7 +10,8 @@ import { Illo, type IlloName } from "./Illo";
 import { tr } from "./i18n";
 import { Hills } from "./Scenery";
 import { color, elevation, font, type } from "./theme";
-import type { Rank } from "./types";
+import { formatVnd } from "./format";
+import type { DriverProfile, Rank } from "./types";
 import { Button, Pressy, s as ui, tap } from "./ui";
 
 /** "0901000111" → "0901 ••• 111": đủ để nhận ra số của mình, không lộ hết khi người khác nhìn. */
@@ -75,7 +76,7 @@ export function MenuRow({ icon, title, subtitle, value, onPress, last, danger }:
 export const tierName = (r: Rank | null, key?: string | null) => tr(r?.tiers.find((t) => t.key === (key ?? r.tier))?.name ?? "Thành viên");
 
 /** Đầu trang Tài khoản: ảnh đại diện, tên (bấm vào sửa hồ sơ), số điện thoại, hạng. */
-export function AccountHeader({ name, phone, tier, onPress, onTier }: { name: string; phone?: string | null; tier: string; onPress: () => void; onTier: () => void }) {
+export function AccountHeader({ name, phone, tier, tierIcon = "medal", onPress, onTier }: { name: string; phone?: string | null; tier: string; tierIcon?: IconName; onPress: () => void; onTier: () => void }) {
   return (
     <View style={{ gap: 14 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={tr("Sửa hồ sơ")} onPress={() => { tap(); onPress(); }} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 14 }, pressed && { opacity: 0.6 }]}>
@@ -88,9 +89,9 @@ export function AccountHeader({ name, phone, tier, onPress, onTier }: { name: st
           <Text style={[type.body, { color: color.muted }]}>{maskPhone(phone)}</Text>
         </View>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={tr("Hạng {0}", tier)} hitSlop={6} onPress={() => { tap(); onTier(); }}
+      <Pressable accessibilityRole="button" accessibilityLabel={tierIcon === "medal" ? tr("Hạng {0}", tier) : tier} hitSlop={6} onPress={() => { tap(); onTier(); }}
         style={({ pressed }) => [{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 7, height: 38, borderRadius: 19, paddingLeft: 10, paddingRight: 14, backgroundColor: color.paper }, elevation(), pressed && { opacity: 0.7 }]}>
-        <Icon name="medal" size={22} /><Text style={{ fontFamily: font.semibold, fontSize: 14.5, color: color.text }}>{tier}</Text>
+        <Icon name={tierIcon} size={22} /><Text style={{ fontFamily: font.semibold, fontSize: 14.5, color: color.text }}>{tier}</Text>
       </Pressable>
     </View>
   );
@@ -119,6 +120,32 @@ export function RankCard({ rank, km, onPress }: { rank: Rank | null; km: number;
         <Text style={type.caption}>{rank && next ? tr("Còn {0} chuyến nữa lên hạng {1}", rank.trips_to_next, tr(next.name)) : rank ? tr("Bạn đang ở hạng cao nhất") : " "}</Text>
       </View>
       <Button title={tr("Xem quyền lợi hạng")} onPress={onPress} />
+    </View>
+  );
+}
+
+/** Bản của RankCard cho tài xế: số chuyến đã chạy, điểm đánh giá, tiến độ ký quỹ. */
+export function DriverCard({ profile, onPress }: { profile: DriverProfile | null; onPress: () => void }) {
+  const have = Number(profile?.escrow_balance ?? 0), goal = Number(profile?.escrow_target ?? 0);
+  const part = goal > 0 ? Math.min(1, have / goal) : 0;
+  return (
+    <View style={[ui.card, { padding: 18, gap: 14 }]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text style={type.caption}>{tr("Bạn đã đưa khách về nhà")}</Text>
+          <Text style={{ fontFamily: font.bold, fontSize: 40, lineHeight: 48, letterSpacing: -1, color: color.primaryDeep }}>{profile?.total_trips ?? 0}<Text style={{ fontSize: 18, letterSpacing: 0 }}> {tr("chuyến")}</Text></Text>
+          <Text style={type.body}>{profile?.fraud_strikes ? tr("{0}/3 lần vi phạm", profile.fraud_strikes) : tr("Chưa có vi phạm nào")}</Text>
+        </View>
+        <View style={{ alignItems: "center" }}>
+          <Icon name="steering" size={92} />
+          <View style={{ marginTop: -8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 3, backgroundColor: color.sun }}><Text style={{ fontFamily: font.bold, fontSize: 13.5, color: "#1D2F28" }}>{Number(profile?.rating_avg ?? 5).toFixed(1).replace(".", ",")} ★</Text></View>
+        </View>
+      </View>
+      <View style={{ gap: 7 }}>
+        <View style={{ height: 8, borderRadius: 4, backgroundColor: color.field, overflow: "hidden" }}><View style={{ width: `${Math.round(part * 100)}%`, height: 8, borderRadius: 4, backgroundColor: color.accent }} /></View>
+        <Text style={type.caption}>{profile ? (part >= 1 ? tr("Đã đủ ký quỹ {0}", formatVnd(goal)) : tr("Ký quỹ {0} trên {1}", formatVnd(have), formatVnd(goal))) : " "}</Text>
+      </View>
+      <Button title={tr("Xem thu nhập")} onPress={onPress} />
     </View>
   );
 }

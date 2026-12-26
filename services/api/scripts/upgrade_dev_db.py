@@ -12,7 +12,20 @@ from app.database import engine
 from app.models_registry import Base
 
 NEW_COLUMNS = {
-    "driver_profiles": {"pickup_radius_km": "INTEGER"},
+    "driver_profiles": {
+        "pickup_radius_km": "INTEGER",
+        "bank_bin": "VARCHAR(6)",
+        "bank_account_no": "VARCHAR(20)",
+        "bank_account_name": "VARCHAR(80)",
+    },
+    "users": {
+        "login_email": "VARCHAR(255)",
+        "phone_verified": "BOOLEAN NOT NULL DEFAULT 1",
+    },
+    "partners": {
+        "created_by_driver_id": "CHAR(32)",
+        "scan_count": "INTEGER NOT NULL DEFAULT 0",
+    },
     "bank_transfers": {"order_id": "CHAR(32)"},
     "trips": {
         "promo_code": "VARCHAR(32)",

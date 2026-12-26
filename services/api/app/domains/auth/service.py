@@ -39,7 +39,7 @@ logger = logging.getLogger("goan.auth")
 PUBLIC_SIGNUP_ROLES = frozenset({UserRole.RIDER, UserRole.DRIVER})
 
 
-async def _consume_otp_quota(redis: Redis, phone: str) -> None:
+async def consume_otp_quota(redis: Redis, phone: str) -> None:
     """Chặn gửi OTP quá nhiều cho CÙNG MỘT SỐ.
 
     Mỗi tin nhắn là chi phí thật, và kẻ xấu có thể dùng số của người khác để quấy rối họ.
@@ -59,7 +59,7 @@ async def _consume_otp_quota(redis: Redis, phone: str) -> None:
             logger.warning("Redis lỗi khi tính hạn mức OTP, cho qua", exc_info=True)
             return
         if count > limit:
-            log_event(logger, "otp_quota_exceeded", phone=phone, window=name)
+            log_event(logger, "otp_quota_exceeded", phone=_who(phone), window=name)
             raise RateLimitedError(
                 "Bạn đã yêu cầu mã quá nhiều lần. Vui lòng thử lại sau ít phút.",
                 details={"window": name, "limit": limit},
@@ -85,10 +85,10 @@ async def _remember_pilot_otp(redis: Redis, phone: str, otp: str) -> None:
 
 
 async def request_otp(redis: Redis, phone: str) -> str:
-    await _consume_otp_quota(redis, phone)
+    await consume_otp_quota(redis, phone)
     otp = generate_otp()
     await redis.set(OTP_KEY.format(phone=phone), otp, ex=settings.OTP_TTL_SECONDS)
-    await redis.delete(_attempts_key(phone))
+    await redis.delete(attempts_key(phone))
     # Không log OTP ra plaintext ở production (ngoại trừ chế độ chạy thử SMS_PROVIDER=log).
     if not settings.DEBUG:
         from app.integrations.sms import SmsError, send_otp
@@ -106,12 +106,28 @@ async def request_otp(redis: Redis, phone: str) -> str:
     return otp
 
 
-def _attempts_key(phone: str) -> str:
+def attempts_key(phone: str) -> str:
     return OTP_KEY.format(phone=phone) + ":attempts"
 
 
-async def _consume_otp(redis: Redis, phone: str, otp: str) -> None:
-    """Kiểm tra OTP, đếm số lần sai cho TỪNG mã.
+def _who(identity: str) -> str:
+    """Mã gửi qua Gmail dùng chung cơ chế này với khoá `email:<địa chỉ>`; địa chỉ không vào log."""
+    return "email" if identity.startswith("email:") else identity
+
+
+async def count_failed_attempt(redis: Redis, phone: str) -> None:
+    key = attempts_key(phone)
+    attempts = await redis.incr(key)
+    if attempts == 1:
+        await redis.expire(key, settings.OTP_TTL_SECONDS)
+    if attempts >= settings.OTP_MAX_ATTEMPTS:
+        await redis.delete(OTP_KEY.format(phone=phone), key)
+        log_event(logger, "otp_attempts_exhausted", phone=_who(phone))
+        raise UnauthorizedError("Nhập sai quá nhiều lần, mã đã bị huỷ. Vui lòng gửi mã mới")
+
+
+async def check_otp(redis: Redis, phone: str, otp: str) -> None:
+    """Kiểm tra OTP mà CHƯA tiêu, đếm số lần sai cho TỪNG mã.
 
     Mã 6 số chỉ có 1 triệu khả năng. Hạn mức theo IP không đủ: kẻ xấu xoay IP (proxy, 4G)
     dò được mã của số người khác và chiếm tài khoản — kể cả tài khoản tài xế có tiền trong ví.
@@ -124,16 +140,15 @@ async def _consume_otp(redis: Redis, phone: str, otp: str) -> None:
     if isinstance(stored, bytes):
         stored = stored.decode()
     if not hmac.compare_digest(str(stored), str(otp)):
-        attempts_key = _attempts_key(phone)
-        attempts = await redis.incr(attempts_key)
-        if attempts == 1:
-            await redis.expire(attempts_key, settings.OTP_TTL_SECONDS)
-        if attempts >= settings.OTP_MAX_ATTEMPTS:
-            await redis.delete(key, attempts_key)
-            log_event(logger, "otp_attempts_exhausted", phone=phone)
-            raise UnauthorizedError("Nhập sai quá nhiều lần, mã đã bị huỷ. Vui lòng gửi mã mới")
+        await count_failed_attempt(redis, phone)
         raise UnauthorizedError("OTP không đúng")
-    await redis.delete(key, _attempts_key(phone))
+
+
+async def spend_otp(redis: Redis, phone: str) -> None:
+    """Tiêu mã. Hai lệnh cùng một mã tới cùng lúc thì chỉ một lệnh xoá được khoá."""
+    if not await redis.delete(OTP_KEY.format(phone=phone)):
+        raise UnauthorizedError("OTP đã hết hạn, vui lòng gửi lại")
+    await redis.delete(attempts_key(phone))
 
 
 async def verify_otp_and_login(
@@ -163,7 +178,17 @@ async def verify_otp_and_login(
         # kết quả, và không nên đốt mã của họ.
         raise PermissionDeniedError("Tài khoản đã bị khoá")
 
-    await _consume_otp(redis, phone, otp)
+    await check_otp(redis, phone, otp)
+    await spend_otp(redis, phone)
+
+    if user is not None and not user.phone_verified:
+        # Số này do người đăng ký bằng Gmail tự khai, chưa ai chứng minh. Người vừa nhập đúng OTP
+        # mới là chủ số, nhưng cho vào thẳng là đưa họ vào tài khoản (chuyến, địa chỉ nhà) của
+        # người khác nếu số bị khai nhầm.
+        raise PermissionDeniedError(
+            "Số này đang khai trong một tài khoản đăng ký bằng Gmail. Đăng nhập bằng Gmail đó rồi "
+            "xác minh số ở mục Đăng nhập và bảo mật. Không phải bạn thì liên hệ GoAn."
+        )
 
     if user is None:
         user = User(phone=phone, full_name=full_name or "", role=role, email=email or None)

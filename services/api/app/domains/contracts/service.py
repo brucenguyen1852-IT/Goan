@@ -15,7 +15,7 @@ from app.domains.users.models import User
 logger = logging.getLogger("goan.contracts")
 
 
-def _fold(name: str) -> str:
+def fold_name(name: str) -> str:
     """So họ tên không phân biệt hoa/thường, dấu tiếng Việt và khoảng trắng thừa."""
     n = unicodedata.normalize("NFD", name.replace("đ", "d").replace("Đ", "D"))
     n = "".join(c for c in n if unicodedata.category(c) != "Mn")
@@ -50,7 +50,7 @@ async def sign(
         raise AppError("Cần đánh dấu đồng ý với các điều khoản trước khi ký")
     if version != content.current_version():
         raise ConflictError("Hợp đồng đã có phiên bản mới, tải lại để đọc bản mới nhất")
-    if _fold(signer_name) != _fold(driver.full_name):
+    if fold_name(signer_name) != fold_name(driver.full_name):
         raise AppError(f"Họ tên ký phải trùng họ tên trong hồ sơ: {driver.full_name}")
 
     existing = await get_signature(db, driver.id, version)

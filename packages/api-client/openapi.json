@@ -1164,6 +1164,23 @@
         "title": "AuditLogPage",
         "type": "object"
       },
+      "AuthMethods": {
+        "description": "Cách đăng nhập đang bật trên máy chủ này; app chỉ hiện nút của cách dùng được.",
+        "properties": {
+          "email": {
+            "default": false,
+            "title": "Email",
+            "type": "boolean"
+          },
+          "phone": {
+            "default": true,
+            "title": "Phone",
+            "type": "boolean"
+          }
+        },
+        "title": "AuthMethods",
+        "type": "object"
+      },
       "AwardOut": {
         "properties": {
           "amount": {
@@ -1196,6 +1213,117 @@
           "created_at"
         ],
         "title": "AwardOut",
+        "type": "object"
+      },
+      "Bank": {
+        "properties": {
+          "bin": {
+            "title": "Bin",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bin",
+          "name"
+        ],
+        "title": "Bank",
+        "type": "object"
+      },
+      "BankAccountIn": {
+        "properties": {
+          "account_name": {
+            "maxLength": 80,
+            "minLength": 3,
+            "title": "Account Name",
+            "type": "string"
+          },
+          "account_no": {
+            "maxLength": 30,
+            "minLength": 5,
+            "title": "Account No",
+            "type": "string"
+          },
+          "bank_bin": {
+            "pattern": "^\\d{6}$",
+            "title": "Bank Bin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bank_bin",
+          "account_no",
+          "account_name"
+        ],
+        "title": "BankAccountIn",
+        "type": "object"
+      },
+      "BankAccountOut": {
+        "properties": {
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "account_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account No"
+          },
+          "bank_bin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Bin"
+          },
+          "bank_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Name"
+          },
+          "banks": {
+            "items": {
+              "$ref": "#/components/schemas/Bank"
+            },
+            "title": "Banks",
+            "type": "array"
+          },
+          "name_matches": {
+            "default": true,
+            "title": "Name Matches",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "banks"
+        ],
+        "title": "BankAccountOut",
         "type": "object"
       },
       "Body_upload_driver_document_api_v1_driver_drivers_me_documents_post": {
@@ -2395,6 +2523,102 @@
           "selfie_reference_url"
         ],
         "title": "EkycSubmit",
+        "type": "object"
+      },
+      "EmailCodeRequest": {
+        "properties": {
+          "email": {
+            "examples": [
+              "ban@gmail.com"
+            ],
+            "format": "email",
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "EmailCodeRequest",
+        "type": "object"
+      },
+      "EmailCodeResponse": {
+        "properties": {
+          "debug_otp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Debug Otp"
+          },
+          "expires_in_sec": {
+            "title": "Expires In Sec",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expires_in_sec"
+        ],
+        "title": "EmailCodeResponse",
+        "type": "object"
+      },
+      "EmailVerify": {
+        "properties": {
+          "accept_terms": {
+            "default": false,
+            "title": "Accept Terms",
+            "type": "boolean"
+          },
+          "email": {
+            "format": "email",
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "otp": {
+            "maxLength": 8,
+            "minLength": 4,
+            "title": "Otp",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole",
+            "default": "rider"
+          }
+        },
+        "required": [
+          "email",
+          "otp"
+        ],
+        "title": "EmailVerify",
         "type": "object"
       },
       "EndCallIn": {
@@ -4027,6 +4251,28 @@
         "title": "LocationUpdate",
         "type": "object"
       },
+      "LoginEmailLink": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          },
+          "otp": {
+            "maxLength": 8,
+            "minLength": 4,
+            "title": "Otp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "otp"
+        ],
+        "title": "LoginEmailLink",
+        "type": "object"
+      },
       "MarkReadRequest": {
         "properties": {
           "message_id": {
@@ -5631,7 +5877,8 @@
         "enum": [
           "restaurant",
           "hotel",
-          "insurance"
+          "insurance",
+          "garage"
         ],
         "title": "PartnerType",
         "type": "string"
@@ -5811,6 +6058,26 @@
           "description"
         ],
         "title": "PermissionOut",
+        "type": "object"
+      },
+      "PhoneVerify": {
+        "properties": {
+          "otp": {
+            "maxLength": 8,
+            "minLength": 4,
+            "title": "Otp",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone",
+          "otp"
+        ],
+        "title": "PhoneVerify",
         "type": "object"
       },
       "PhotoUploadOut": {
@@ -6834,6 +7101,103 @@
           "is_active"
         ],
         "title": "PushTokenOut",
+        "type": "object"
+      },
+      "QrPointIn": {
+        "properties": {
+          "address": {
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Address",
+            "type": "string"
+          },
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "pattern": "^(restaurant|garage)$",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "address",
+          "lat",
+          "lng"
+        ],
+        "title": "QrPointIn",
+        "type": "object"
+      },
+      "QrPointOut": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "print_url": {
+            "title": "Print Url",
+            "type": "string"
+          },
+          "scans": {
+            "title": "Scans",
+            "type": "integer"
+          },
+          "trips": {
+            "title": "Trips",
+            "type": "integer"
+          },
+          "type": {
+            "$ref": "#/components/schemas/PartnerType"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "name",
+          "address",
+          "url",
+          "print_url",
+          "scans",
+          "trips"
+        ],
+        "title": "QrPointOut",
         "type": "object"
       },
       "RankOut": {
@@ -9482,6 +9846,84 @@
         "title": "TripStatus",
         "type": "string"
       },
+      "TripTransferOut": {
+        "description": "`available=False`: tài xế chưa thêm tài khoản, hoặc chuyến không ở lúc trả tiền.",
+        "properties": {
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "account_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account No"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "available": {
+            "default": false,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "bank_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Name"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "qr_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Image"
+          }
+        },
+        "title": "TripTransferOut",
+        "type": "object"
+      },
       "TrustedDeviceOut": {
         "properties": {
           "created_at": {
@@ -9647,6 +10089,17 @@
             "title": "Id",
             "type": "string"
           },
+          "login_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Email"
+          },
           "national_id_masked": {
             "anyOf": [
               {
@@ -9665,6 +10118,11 @@
           "phone": {
             "title": "Phone",
             "type": "string"
+          },
+          "phone_verified": {
+            "default": true,
+            "title": "Phone Verified",
+            "type": "boolean"
           },
           "role": {
             "$ref": "#/components/schemas/UserRole"
@@ -10520,6 +10978,91 @@
         ]
       }
     },
+    "/api/v1/auth/email/request": {
+      "post": {
+        "deprecated": true,
+        "description": "Gửi mã 6 số vào Gmail. Trả lời giống nhau dù Gmail đã có tài khoản hay chưa.",
+        "operationId": "request_email_code_api_v1_auth_email_request_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCodeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Email Code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/email/verify": {
+      "post": {
+        "deprecated": true,
+        "operationId": "verify_email_code_api_v1_auth_email_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailVerify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Email Code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/logout": {
       "post": {
         "deprecated": true,
@@ -10572,6 +11115,28 @@
           }
         ],
         "summary": "Logout Others",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/methods": {
+      "get": {
+        "deprecated": true,
+        "operationId": "auth_methods_api_v1_auth_methods_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthMethods"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Auth Methods",
         "tags": [
           "auth"
         ]
@@ -12375,6 +12940,100 @@
         ]
       }
     },
+    "/api/v1/driver/drivers/me/bank-account": {
+      "delete": {
+        "operationId": "delete_bank_account_api_v1_driver_drivers_me_bank_account_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankAccountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Bank Account",
+        "tags": [
+          "driver"
+        ]
+      },
+      "get": {
+        "operationId": "my_bank_account_api_v1_driver_drivers_me_bank_account_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankAccountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Bank Account",
+        "tags": [
+          "driver"
+        ]
+      },
+      "put": {
+        "operationId": "set_bank_account_api_v1_driver_drivers_me_bank_account_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankAccountIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankAccountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Bank Account",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
     "/api/v1/driver/drivers/me/debt-payment": {
       "get": {
         "description": "Thông tin chuyển khoản nộp công nợ, kèm ảnh mã VietQR có sẵn số tiền và nội dung.",
@@ -12841,6 +13500,122 @@
           }
         ],
         "summary": "Set Pickup Range",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/drivers/me/qr-points": {
+      "get": {
+        "operationId": "my_qr_points_api_v1_driver_drivers_me_qr_points_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QrPointOut"
+                  },
+                  "title": "Response My Qr Points Api V1 Driver Drivers Me Qr Points Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Qr Points",
+        "tags": [
+          "driver"
+        ]
+      },
+      "post": {
+        "operationId": "create_qr_point_api_v1_driver_drivers_me_qr_points_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QrPointIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QrPointOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Qr Point",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/drivers/me/qr-points/{point_id}": {
+      "delete": {
+        "description": "Ngừng mã, không xoá dòng: các chuyến đã đặt qua mã vẫn trỏ tới nó.",
+        "operationId": "delete_qr_point_api_v1_driver_drivers_me_qr_points__point_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Point Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Qr Point",
         "tags": [
           "driver"
         ]
@@ -13534,6 +14309,41 @@
           }
         ],
         "summary": "List My Trips",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/trips/driving": {
+      "get": {
+        "description": "Chuyến tài xế đang chạy, hoặc null. App hỏi mỗi lần mở lại để đưa tài xế về đúng chuyến.\n\nKhông dò trong lịch sử: chuyến hẹn trước có thể đặt từ cả tuần, nằm sau nhiều chuyến mới hơn.",
+        "operationId": "my_driving_trip_api_v1_driver_trips_driving_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TripOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response My Driving Trip Api V1 Driver Trips Driving Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Driving Trip",
         "tags": [
           "driver"
         ]
@@ -14307,6 +15117,55 @@
         ]
       }
     },
+    "/api/v1/driver/trips/{trip_id}/transfer": {
+      "get": {
+        "description": "Mã chuyển khoản trả cước cho tài xế, có sẵn số tiền. Khách và tài xế của chuyến thấy như nhau.",
+        "operationId": "trip_transfer_api_v1_driver_trips__trip_id__transfer_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripTransferOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Trip Transfer",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
     "/api/v1/driver/trips/{trip_id}/verify-pin": {
       "post": {
         "description": "Chuyến đặt hộ: tài xế nhập mã PIN người đi đọc cho để bắt đầu chuyến.",
@@ -14432,6 +15291,124 @@
           }
         ],
         "summary": "Update Me",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/users/me/login-email": {
+      "delete": {
+        "operationId": "unlink_login_email_api_v1_driver_users_me_login_email_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unlink Login Email",
+        "tags": [
+          "driver"
+        ]
+      },
+      "put": {
+        "description": "Liên kết Gmail để đăng nhập. Mã lấy từ `/auth/email/request`.",
+        "operationId": "link_login_email_api_v1_driver_users_me_login_email_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginEmailLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Link Login Email",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/users/me/verify-phone": {
+      "post": {
+        "description": "Xác minh số khai lúc đăng ký bằng Gmail. Mã lấy từ `/auth/request-otp`.",
+        "operationId": "verify_my_phone_api_v1_driver_users_me_verify_phone_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneVerify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Verify My Phone",
         "tags": [
           "driver"
         ]
@@ -14864,6 +15841,103 @@
         "summary": "Submit Application",
         "tags": [
           "onboarding"
+        ]
+      }
+    },
+    "/api/v1/drivers/me/bank-account": {
+      "delete": {
+        "deprecated": true,
+        "operationId": "delete_bank_account_api_v1_drivers_me_bank_account_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankAccountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Bank Account",
+        "tags": [
+          "payments"
+        ]
+      },
+      "get": {
+        "deprecated": true,
+        "operationId": "my_bank_account_api_v1_drivers_me_bank_account_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankAccountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Bank Account",
+        "tags": [
+          "payments"
+        ]
+      },
+      "put": {
+        "deprecated": true,
+        "operationId": "set_bank_account_api_v1_drivers_me_bank_account_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankAccountIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankAccountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Bank Account",
+        "tags": [
+          "payments"
         ]
       }
     },
@@ -15347,6 +16421,125 @@
         "summary": "Set Pickup Range",
         "tags": [
           "users"
+        ]
+      }
+    },
+    "/api/v1/drivers/me/qr-points": {
+      "get": {
+        "deprecated": true,
+        "operationId": "my_qr_points_api_v1_drivers_me_qr_points_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QrPointOut"
+                  },
+                  "title": "Response My Qr Points Api V1 Drivers Me Qr Points Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Qr Points",
+        "tags": [
+          "partners"
+        ]
+      },
+      "post": {
+        "deprecated": true,
+        "operationId": "create_qr_point_api_v1_drivers_me_qr_points_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QrPointIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QrPointOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Qr Point",
+        "tags": [
+          "partners"
+        ]
+      }
+    },
+    "/api/v1/drivers/me/qr-points/{point_id}": {
+      "delete": {
+        "deprecated": true,
+        "description": "Ngừng mã, không xoá dòng: các chuyến đã đặt qua mã vẫn trỏ tới nó.",
+        "operationId": "delete_qr_point_api_v1_drivers_me_qr_points__point_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Point Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Qr Point",
+        "tags": [
+          "partners"
         ]
       }
     },
@@ -21713,7 +22906,7 @@
     "/api/v1/partners/qr/{token}": {
       "get": {
         "deprecated": true,
-        "description": "Endpoint public: mở luồng đặt xe rút gọn với pickup = toạ độ nhà hàng.",
+        "description": "Endpoint public: mở luồng đặt xe rút gọn với pickup = toạ độ nhà hàng.\n\n`scan=true` khi khách quét trong app. Quét bằng camera của máy thì trang web đã đếm rồi.",
         "operationId": "partner_by_qr_api_v1_partners_qr__token__get",
         "parameters": [
           {
@@ -21723,6 +22916,16 @@
             "schema": {
               "title": "Token",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scan",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Scan",
+              "type": "boolean"
             }
           }
         ],
@@ -22172,6 +23375,89 @@
         ]
       }
     },
+    "/api/v1/public/auth/email/request": {
+      "post": {
+        "description": "Gửi mã 6 số vào Gmail. Trả lời giống nhau dù Gmail đã có tài khoản hay chưa.",
+        "operationId": "request_email_code_api_v1_public_auth_email_request_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCodeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Email Code",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/public/auth/email/verify": {
+      "post": {
+        "operationId": "verify_email_code_api_v1_public_auth_email_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailVerify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Email Code",
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/api/v1/public/auth/logout": {
       "post": {
         "description": "Đăng xuất thiết bị hiện tại. Không lỗi nếu token đã hết hạn — đăng xuất luôn thành công.",
@@ -22202,6 +23488,27 @@
           }
         },
         "summary": "Logout",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/public/auth/methods": {
+      "get": {
+        "operationId": "auth_methods_api_v1_public_auth_methods_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthMethods"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Auth Methods",
         "tags": [
           "public"
         ]
@@ -22384,7 +23691,7 @@
     },
     "/api/v1/public/partners/qr/{token}": {
       "get": {
-        "description": "Endpoint public: mở luồng đặt xe rút gọn với pickup = toạ độ nhà hàng.",
+        "description": "Endpoint public: mở luồng đặt xe rút gọn với pickup = toạ độ nhà hàng.\n\n`scan=true` khi khách quét trong app. Quét bằng camera của máy thì trang web đã đếm rồi.",
         "operationId": "partner_by_qr_api_v1_public_partners_qr__token__get",
         "parameters": [
           {
@@ -22394,6 +23701,16 @@
             "schema": {
               "title": "Token",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scan",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Scan",
+              "type": "boolean"
             }
           }
         ],
@@ -24876,6 +26193,55 @@
         ]
       }
     },
+    "/api/v1/rider/trips/{trip_id}/transfer": {
+      "get": {
+        "description": "Mã chuyển khoản trả cước cho tài xế, có sẵn số tiền. Khách và tài xế của chuyến thấy như nhau.",
+        "operationId": "trip_transfer_api_v1_rider_trips__trip_id__transfer_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripTransferOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Trip Transfer",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
     "/api/v1/rider/trips/{trip_id}/verify-qr": {
       "post": {
         "description": "Rider quét QR tài xế -> qr_verified -> in_progress (SPEC 7.1).",
@@ -25001,6 +26367,124 @@
           }
         ],
         "summary": "Update Me",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/users/me/login-email": {
+      "delete": {
+        "operationId": "unlink_login_email_api_v1_rider_users_me_login_email_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unlink Login Email",
+        "tags": [
+          "rider"
+        ]
+      },
+      "put": {
+        "description": "Liên kết Gmail để đăng nhập. Mã lấy từ `/auth/email/request`.",
+        "operationId": "link_login_email_api_v1_rider_users_me_login_email_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginEmailLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Link Login Email",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/users/me/verify-phone": {
+      "post": {
+        "description": "Xác minh số khai lúc đăng ký bằng Gmail. Mã lấy từ `/auth/request-otp`.",
+        "operationId": "verify_my_phone_api_v1_rider_users_me_verify_phone_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneVerify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Verify My Phone",
         "tags": [
           "rider"
         ]
@@ -25395,6 +26879,42 @@
           }
         ],
         "summary": "Create Trip",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/v1/trips/driving": {
+      "get": {
+        "deprecated": true,
+        "description": "Chuyến tài xế đang chạy, hoặc null. App hỏi mỗi lần mở lại để đưa tài xế về đúng chuyến.\n\nKhông dò trong lịch sử: chuyến hẹn trước có thể đặt từ cả tuần, nằm sau nhiều chuyến mới hơn.",
+        "operationId": "my_driving_trip_api_v1_trips_driving_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TripOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response My Driving Trip Api V1 Trips Driving Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Driving Trip",
         "tags": [
           "trips"
         ]
@@ -26522,6 +28042,56 @@
         ]
       }
     },
+    "/api/v1/trips/{trip_id}/transfer": {
+      "get": {
+        "deprecated": true,
+        "description": "Mã chuyển khoản trả cước cho tài xế, có sẵn số tiền. Khách và tài xế của chuyến thấy như nhau.",
+        "operationId": "trip_transfer_api_v1_trips__trip_id__transfer_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripTransferOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Trip Transfer",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
     "/api/v1/trips/{trip_id}/verify-pin": {
       "post": {
         "deprecated": true,
@@ -26710,6 +28280,127 @@
           }
         ],
         "summary": "Update Me",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/me/login-email": {
+      "delete": {
+        "deprecated": true,
+        "operationId": "unlink_login_email_api_v1_users_me_login_email_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unlink Login Email",
+        "tags": [
+          "users"
+        ]
+      },
+      "put": {
+        "deprecated": true,
+        "description": "Liên kết Gmail để đăng nhập. Mã lấy từ `/auth/email/request`.",
+        "operationId": "link_login_email_api_v1_users_me_login_email_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginEmailLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Link Login Email",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/me/verify-phone": {
+      "post": {
+        "deprecated": true,
+        "description": "Xác minh số khai lúc đăng ký bằng Gmail. Mã lấy từ `/auth/request-otp`.",
+        "operationId": "verify_my_phone_api_v1_users_me_verify_phone_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneVerify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Verify My Phone",
         "tags": [
           "users"
         ]

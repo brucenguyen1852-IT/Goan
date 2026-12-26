@@ -82,6 +82,18 @@ async def list_my_trips(
     return [_out(t, user) for t in trips]
 
 
+@router.get("/driving", response_model=TripOut | None)
+async def my_driving_trip(
+    driver: User = Depends(get_current_driver), db: AsyncSession = Depends(get_db)
+) -> TripOut | None:
+    """Chuyến tài xế đang chạy, hoặc null. App hỏi mỗi lần mở lại để đưa tài xế về đúng chuyến.
+
+    Không dò trong lịch sử: chuyến hẹn trước có thể đặt từ cả tuần, nằm sau nhiều chuyến mới hơn.
+    """
+    trip = await trips_repo.get_driving_trip(db, driver.id)
+    return _out(trip, driver) if trip is not None else None
+
+
 @router.get("/{trip_id}", response_model=TripOut)
 async def get_trip(
     trip_id: uuid.UUID,

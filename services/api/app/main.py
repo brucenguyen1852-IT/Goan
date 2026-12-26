@@ -45,9 +45,12 @@ from app.domains.ops.finance_router import router as ops_finance_router
 from app.domains.ops.risk_router import router as ops_risk_router
 from app.domains.ops.router import router as ops_router
 from app.domains.ops.system_router import router as ops_system_router
+from app.domains.partners.driver_points import page_router as qr_point_page_router
+from app.domains.partners.driver_points import router as qr_points_router
 from app.domains.partners.router import router as partners_router
 from app.domains.payments.bank import public_router as bank_public_router
 from app.domains.payments.bank import router as bank_router
+from app.domains.payments.driver_bank import router as driver_bank_router
 from app.domains.payments.router import router as payments_router
 from app.domains.places.router import router as places_router
 from app.domains.pricing.ops_router import router as ops_pricing_router
@@ -162,6 +165,8 @@ for r in (
     places_router,
     home_mode_router,
     pickup_range_router,
+    driver_bank_router,
+    qr_points_router,
     calls_router,
     weather_router,
     membership_router,
@@ -208,6 +213,8 @@ for audience_router in build_audience_routers(
         places_router,
         home_mode_router,
         pickup_range_router,
+        driver_bank_router,
+        qr_points_router,
         calls_router,
         weather_router,
         membership_router,
@@ -223,6 +230,7 @@ app.include_router(api)
 app.include_router(api_v2)
 app.include_router(ws_router)
 app.include_router(track_page_router)
+app.include_router(qr_point_page_router)
 
 
 @app.get("/health", tags=["ops"])

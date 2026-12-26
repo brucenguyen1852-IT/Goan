@@ -83,7 +83,7 @@ export default function Earnings() {
     try {
       await api.post(`/drivers/${me.user_id}/wallet/withdraw`, { amount: n }, { idempotent: true });
       setOpen(false);
-      setNotice(tr("Đã tạo lệnh rút. Bộ phận tài chính duyệt trong ngày làm việc."));
+      setNotice(tr("Đã gửi lệnh rút. Kế toán chuyển khoản trong ngày làm việc, theo dõi ở mục Hỗ trợ."));
       load();
     } catch (e) {
       setError((e as Error).message);
@@ -140,7 +140,7 @@ export default function Earnings() {
       ) : null}
       {notice ? <Note>{notice}</Note> : null}
       {error ? <Note tone="danger">{error}</Note> : null}
-      <Section><Row title={tr("Chuyến đã chạy")} subtitle={tr("Đối soát cước và thu nhập từng chuyến")} icon={<Icon name="list" size={20} />} onPress={() => router.push("/history")} last /></Section>
+      <Section><Row title={tr("Chuyến đã chạy")} subtitle={tr("Đối soát cước và thu nhập từng chuyến")} icon={<Icon name="list" size={20} />} onPress={() => router.push("/history")} /><Row title={tr("Tài khoản nhận tiền")} subtitle={tr("Khách chuyển khoản và tiền rút về đây")} icon={<Icon name="credit-card" size={20} />} onPress={() => router.push("/bank")} last /></Section>
       <Section title={tr("Giao dịch")}>
         {txs.map((t, i) => (
           <Row key={t.id} title={TX[t.type]} subtitle={`${formatDate(t.created_at)}, ${formatTime(t.created_at)}${t.released ? "" : t.type === "trip_payout" || t.type === "incentive" ? tr(". Đang chờ 24 giờ") : ""}`}
@@ -154,6 +154,7 @@ export default function Earnings() {
           <H1>{tr("Rút tiền")}</H1>
           <P muted>{tr("Về tài khoản ngân hàng đã đăng ký. Tối thiểu 50.000đ.")}</P>
           <Field label={tr("Số tiền")} keyboardType="number-pad" value={amount} onChangeText={setAmount} />
+          {error ? <Note tone="danger">{error}</Note> : null}
           <Button title={tr("Xác nhận rút")} onPress={withdraw} />
         </View>
       </Modal>

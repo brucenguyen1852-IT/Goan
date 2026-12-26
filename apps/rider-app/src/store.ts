@@ -15,7 +15,7 @@ export interface EmergencyContact { name: string; phone: string }
 
 interface LocalProfile { vehicle: Vehicle | null; emergency: EmergencyContact | null; home: Place | null; work: Place | null; recent: Place[]; favorites: Place[] }
 
-interface Draft { pickup: Place | null; dropoff: Place | null; partnerToken: string | null; promoCode: string | null; scheduledAt: string | null; forOther: boolean; errandStop: Place | null; errandType: ErrandType }
+interface Draft { pickup: Place | null; dropoff: Place | null; partnerToken: string | null; garageToken: string | null; promoCode: string | null; scheduledAt: string | null; forOther: boolean; errandStop: Place | null; errandType: ErrandType }
 
 interface State extends LocalProfile, Draft {
   loaded: boolean;
@@ -48,6 +48,7 @@ export const useRider = create<State>((set, get) => ({
   pickup: null,
   dropoff: null,
   partnerToken: null,
+  garageToken: null,
   promoCode: null,
   scheduledAt: null,
   forOther: false,
@@ -125,6 +126,6 @@ export const useRider = create<State>((set, get) => ({
     await get().save(kind === "home" ? { home: null } : { work: null });
   },
   resetDraft() {
-    set({ dropoff: null, partnerToken: null, promoCode: null, scheduledAt: null, forOther: false, errandStop: null });
+    set({ dropoff: null, partnerToken: null, garageToken: null, promoCode: null, scheduledAt: null, forOther: false, errandStop: null });
   },
 }));

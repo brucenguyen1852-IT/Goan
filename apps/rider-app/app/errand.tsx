@@ -25,7 +25,7 @@ const line = (p: Place) => (p.name && p.address && !p.address.startsWith(p.name)
 /** Đưa xe đi việc: chọn việc, chọn nơi, chọn giờ, thấy giá trọn gói rồi mới đặt. */
 export default function Errand() {
   const router = useRouter();
-  const { pickup: draft, errandStop, errandType, vehicle, setDraft, resetDraft } = useRider();
+  const { pickup: draft, errandStop, errandType, garageToken, vehicle, setDraft, resetDraft } = useRider();
   const pickup = draft ?? (DEMO ? DEMO_START : null);
   const [note, setNote] = useState("");
   const [est, setEst] = useState<ErrandEstimate | null>(null);
@@ -64,7 +64,7 @@ export default function Errand() {
       }
       const at = { lat: pickup.lat, lng: pickup.lng };
       const res = await api.post<TripCreateResponse>("/trips", {
-        pickup: at, pickup_address: from, dropoff: at, dropoff_address: from, idempotency_key: idem,
+        pickup: at, pickup_address: from, dropoff: at, dropoff_address: from, restaurant_partner_qr_token: garageToken, idempotency_key: idem,
         vehicle: { model: vehicle.model, plate: vehicle.plate, gearbox: vehicle.gearbox },
         scheduled_at: when ? when.toISOString() : null,
         errand: { type: errandType, stop: { lat: errandStop.lat, lng: errandStop.lng }, stop_address: line(errandStop).slice(0, 255), note: note.trim() || null },

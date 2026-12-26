@@ -5,10 +5,12 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.core.constants import UserRole
 from app.core.exceptions import PermissionDeniedError
 from app.database import get_db
 from app.deps import get_current_admin, get_current_user, get_driver_profile
+from app.domains.payments import driver_bank
 from app.domains.payments import service as payments_service
 from app.domains.payments.models import ReconciliationReport, WalletTransaction
 from app.domains.payments.schemas import (
@@ -60,7 +62,11 @@ async def withdraw(
 ) -> WithdrawResponse:
     if user.role is not UserRole.ADMIN and user.id != driver_id:
         raise PermissionDeniedError("Không có quyền rút tiền của tài xế khác")
-    await payments_service.withdraw(db, driver_id, payload.amount)
+    # Tiền rút do kế toán chuyển tay: thiếu số tài khoản thì số dư đã trừ mà không biết chuyển đi đâu.
+    if settings.PAYMENT_MODE == "cash_to_driver" and user.role is UserRole.DRIVER:
+        await driver_bank.withdraw_to_bank(db, user, payload.amount)
+    else:
+        await payments_service.withdraw(db, driver_id, payload.amount)
     wallet = await payments_service.get_or_create_wallet(db, driver_id)
     return WithdrawResponse(amount=payload.amount, available_balance=wallet.available_balance)
 

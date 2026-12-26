@@ -112,6 +112,7 @@ export default function Trips() {
         pickup: { lat: t.pickup_lat, lng: t.pickup_lng, name: short(t.pickup_address), address: t.pickup_address ?? "" },
         errandStop: { lat: t.stop_lat!, lng: t.stop_lng!, name: short(t.stop_address ?? null), address: t.stop_address ?? "" },
         errandType: t.errand_type ?? "inspection",
+        garageToken: null,
       });
       return router.push("/errand");
     }

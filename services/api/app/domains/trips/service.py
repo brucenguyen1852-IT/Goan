@@ -240,11 +240,18 @@ async def create_trip(
     # Đặt xe tại bàn qua QR nhà hàng: pickup lấy theo toạ độ nhà hàng (SPEC 10.1).
     if payload.restaurant_partner_qr_token:
         partner = await partners_service.get_partner_by_qr(db, payload.restaurant_partner_qr_token)
-        if partner.type is PartnerType.RESTAURANT:
+        # Gara chỉ tính cho chuyến đưa xe đi việc, quán chỉ tính cho chuyến về nhà.
+        wanted = PartnerType.GARAGE if payload.errand else PartnerType.RESTAURANT
+        if partner.type is wanted:
             restaurant_partner_id = partner.id
-            if partner.lat is not None and partner.lng is not None:
-                pickup_lat, pickup_lng = partner.lat, partner.lng
-                pickup_address = pickup_address or partner.address
+        if (
+            partner.type is PartnerType.RESTAURANT
+            and payload.errand is None
+            and partner.lat is not None
+            and partner.lng is not None
+        ):
+            pickup_lat, pickup_lng = partner.lat, partner.lng
+            pickup_address = pickup_address or partner.address
 
     requested_at = datetime.now(timezone.utc)
     # Giá theo khung giờ của lúc đi thật, không phải lúc bấm đặt.

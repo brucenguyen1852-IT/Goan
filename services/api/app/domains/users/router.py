@@ -5,6 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.deps import get_current_driver, get_current_user, get_driver_profile, get_redis
+from app.domains.auth import email_login
+from app.domains.auth.schemas import VietnamPhone
 from app.domains.fraud import service as fraud_service
 from app.domains.users import service as users_service
 from app.domains.users.models import DriverProfile, User
@@ -33,6 +35,8 @@ def _me_out(user: User) -> UserOut:
         national_id_masked=users_service.masked_national_id(user),
         avatar_url=user.avatar_url,
         email=user.email,
+        login_email=user.login_email,
+        phone_verified=user.phone_verified,
         terms_accepted=user.terms_accepted_at is not None,
         vehicle_model=user.vehicle_model,
         vehicle_plate=user.vehicle_plate,
@@ -91,6 +95,47 @@ async def update_me(
         user.vehicle_plate = user.vehicle_plate.upper()
     await db.commit()
     return _me_out(user)
+
+
+class LoginEmailLink(BaseModel):
+    email: EmailStr = Field(max_length=254)
+    otp: str = Field(min_length=4, max_length=8)
+
+
+class PhoneVerify(BaseModel):
+    phone: VietnamPhone
+    otp: str = Field(min_length=4, max_length=8)
+
+
+@router.put("/users/me/login-email", response_model=UserOut)
+async def link_login_email(
+    payload: LoginEmailLink,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+) -> UserOut:
+    """Liên kết Gmail để đăng nhập. Mã lấy từ `/auth/email/request`."""
+    return _me_out(await email_login.link(db, redis, user, email=payload.email, otp=payload.otp))
+
+
+@router.delete("/users/me/login-email", response_model=UserOut)
+async def unlink_login_email(
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> UserOut:
+    return _me_out(await email_login.unlink(db, user))
+
+
+@router.post("/users/me/verify-phone", response_model=UserOut)
+async def verify_my_phone(
+    payload: PhoneVerify,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+) -> UserOut:
+    """Xác minh số khai lúc đăng ký bằng Gmail. Mã lấy từ `/auth/request-otp`."""
+    return _me_out(
+        await email_login.verify_phone(db, redis, user, phone=payload.phone, otp=payload.otp)
+    )
 
 
 @router.get("/drivers/me", response_model=DriverProfileOut)

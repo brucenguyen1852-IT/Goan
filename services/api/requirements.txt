@@ -14,6 +14,7 @@ passlib[bcrypt]==1.7.4
 # Bỏ ghim là đăng nhập nội bộ chết ngay lần cài lại tiếp theo.
 bcrypt==4.2.1
 pyotp==2.10.0
+segno==1.6.6  # vẽ mã QR (VietQR của tài xế, tờ in cho quán)
 email-validator==2.2.0
 python-multipart==0.0.20
 redis==5.2.1

@@ -144,6 +144,7 @@ class PartnerType(str, Enum):
     RESTAURANT = "restaurant"
     HOTEL = "hotel"
     INSURANCE = "insurance"
+    GARAGE = "garage"  # gara, trung tâm đăng kiểm: nơi làm việc của chuyến đưa xe đi việc
 
 
 class PaymentMethod(str, Enum):

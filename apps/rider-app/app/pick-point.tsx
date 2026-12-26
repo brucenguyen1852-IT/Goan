@@ -21,7 +21,7 @@ export default function PickPoint() {
       return router.canGoBack() ? router.back() : router.replace("/(tabs)");
     }
     if (k === "errand") {
-      setDraft({ errandStop: p });
+      setDraft({ errandStop: p, garageToken: null });
       return router.canGoBack() ? router.back() : router.replace("/errand");
     }
     setDraft({ dropoff: p });

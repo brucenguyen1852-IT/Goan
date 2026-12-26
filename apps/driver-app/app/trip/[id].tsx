@@ -6,7 +6,7 @@ import { Linking, Text, TextInput, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import {
   RideBack, atErrand, errandWait, headingTo, isErrand, serviceName, tripPlace,
-  BottomSheet, Button, DEMO, DRIVER_DEMO_START, H1, Icon, KV, Note, P, PayLine, PersonCard, QuickActions, ReasonSheet, RouteLines, SIM, Screen, SheetCard, TripMap, TripSheet, TripSteps,
+  BottomSheet, Button, DEMO, DRIVER_DEMO_START, H1, Icon, KV, Note, P, PayLine, TransferCard, PersonCard, QuickActions, ReasonSheet, RouteLines, SIM, Screen, SheetCard, TripMap, TripSheet, TripSteps,
   WAIT_FEE_PER_MINUTE, WAIT_FREE_MINUTES, billableWait, color, fetchRoute, font, formatKm, formatTime, formatVnd, useLiveRoute, haversineKm, lz, paidAmount, parsePolyline, parseTs, resample, s, sendRealtime, tr, type, useRealtime,
   type CompleteTripResponse, type Conversation, type Handover, type LL, type Trip, type TripContact,
 } from "@goan/mobile";
@@ -178,6 +178,7 @@ export default function DriverTrip() {
       <Screen footer={<Button title={tr("Tiếp tục nhận chuyến")} onPress={() => router.replace("/(tabs)")} />}>
         <H1>{tr("Đã hoàn thành chuyến")}</H1>
         <PayLine label={tr("Thu của khách")} amount={riderPays} />
+        <TransferCard api={api} tripId={summary.trip.id} role="driver" onAddAccount={() => router.push("/bank")} />
         <SheetCard style={{ gap: 6 }}>
           <KV k={tr("Phần của bạn")} v={formatVnd(f.driver_payout)} />
           {Number(f.pickup_surcharge) > 0 ? <KV k={tr("Gồm phụ thu đón xa")} v={formatVnd(f.pickup_surcharge)} /> : null}
@@ -266,6 +267,14 @@ export default function DriverTrip() {
 
         {!over ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /></SheetCard> : null}
         {riding && !near && (!errand || !!trip.errand_left_at) ? <P muted>{tr("Nút kết thúc dùng được khi còn cách điểm đến dưới 300 m.")}</P> : null}
+        {st === "completed" || st === "rated" ? (
+          <>
+            <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /></SheetCard>
+            <PayLine label={tr("Thu của khách")} amount={paidAmount(trip)} />
+            {/* Rời màn tổng kết rồi vẫn mở lại được mã cho khách quét. */}
+            <TransferCard api={api} tripId={trip.id} role="driver" onAddAccount={() => router.push("/bank")} />
+          </>
+        ) : null}
         {st === "cancelled_by_rider" && Number(trip.cancellation_fee) > 0 ? <P muted>{tr("Khách chịu phí huỷ")} {formatVnd(trip.cancellation_fee)}</P> : null}
       </TripSheet>
 

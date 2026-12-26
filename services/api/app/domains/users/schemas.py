@@ -16,6 +16,9 @@ class UserOut(BaseModel):
     national_id_masked: str | None = None
     avatar_url: str | None = None
     email: str | None = None
+    # Gmail đã chứng minh bằng mã, dùng để đăng nhập (khác `email` tự gõ).
+    login_email: str | None = None
+    phone_verified: bool = True
     terms_accepted: bool = False
     vehicle_model: str | None = None
     vehicle_plate: str | None = None

@@ -71,12 +71,14 @@ async def find_nearby_drivers(
     dropoff_lat: float | None = None,
     dropoff_lng: float | None = None,
     exclude: Collection[str] = (),
+    only: uuid.UUID | None = None,
 ) -> list[NearbyDriver]:
     """Nới dần bán kính 5 -> 8 -> 12 -> 20 km cho tới khi có ứng viên hợp lệ.
 
     Ai cũng chỉ bị gọi trong phạm vi họ tự chọn (`pickup_radius_km`, chưa chọn = 12 km).
 
     `exclude`: tài xế đã được mời (hoặc đã từ chối) trong lượt tìm này.
+    `only`: chỉ hỏi đúng một người, vẫn phải qua mọi điều kiện như người khác.
     """
     limit = limit or settings.MATCHING_OFFER_FANOUT
     for radius in settings.MATCHING_RADIUS_STEPS_KM:
@@ -97,7 +99,7 @@ async def find_nearby_drivers(
         candidates = {
             uuid.UUID(item[0]): Decimal(str(round(item[1], 2)))
             for item in raw
-            if item[0] not in exclude
+            if item[0] not in exclude and (only is None or item[0] == str(only))
         }
         profiles = await users_repo.get_driver_profiles_by_user_ids(db, list(candidates))
         eligible = [
@@ -183,21 +185,39 @@ def offer_details(trip: Trip) -> dict:
     }
 
 
+async def _qr_owner(db: AsyncSession, trip: Trip) -> uuid.UUID | None:
+    """Tài xế đã đưa mã QR cho quán, gara mà khách vừa quét để đặt chuyến này."""
+    if trip.restaurant_partner_id is None:
+        return None
+    from app.domains.partners.models import Partner
+
+    partner = await db.get(Partner, trip.restaurant_partner_id)
+    return partner.created_by_driver_id if partner is not None else None
+
+
 async def send_wave(db: AsyncSession, redis: Redis, trip: Trip) -> list[NearbyDriver]:
     """Mời một đợt tài xế chưa được mời. Không có ai mới thì chuyến vẫn tiếp tục tìm."""
     offer_key = TRIP_OFFER_KEY.format(trip_id=trip.id)
     ttl = max(int((search_deadline(trip) - datetime.now(timezone.utc)).total_seconds()), 0) + 60
     already = await _members(redis, offer_key)
     declined = await _members(redis, TRIP_DECLINED_KEY.format(trip_id=trip.id))
-    drivers = await find_nearby_drivers(
-        db,
-        redis,
-        lat=trip.pickup_lat,
-        lng=trip.pickup_lng,
-        dropoff_lat=trip.dropoff_lat,
-        dropoff_lng=trip.dropoff_lng,
-        exclude=already | declined,
-    )
+
+    async def nearby(only: uuid.UUID | None = None) -> list[NearbyDriver]:
+        return await find_nearby_drivers(
+            db,
+            redis,
+            lat=trip.pickup_lat,
+            lng=trip.pickup_lng,
+            dropoff_lat=trip.dropoff_lat,
+            dropoff_lng=trip.dropoff_lng,
+            exclude=already | declined,
+            only=only,
+        )
+
+    # Đợt đầu của chuyến đặt qua mã QR: mời riêng tài xế đã đưa mã, nếu họ đang rảnh và ở gần. Họ bận
+    # hay bỏ qua thì đợt sau mời như thường, khách chờ thêm nhiều nhất một lượt trả lời.
+    owner = None if already else await _qr_owner(db, trip)
+    drivers = (await nearby(owner) if owner else []) or await nearby()
     await redis.set(TRIP_WAVE_KEY.format(trip_id=trip.id), str(time.time()), ex=ttl)
     if not drivers:
         return []

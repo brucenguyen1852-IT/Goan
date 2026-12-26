@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Share, Text, TextInput, View } from "react-native";
 import {
   RideBack, atErrand, errandWait, headingTo, isErrand, serviceName, tripPlace,
-  Button, H1, Icon, Note, P, PayLine, PersonCard, Plate, QuickActions, ReasonSheet, RouteLines, SearchBar, SheetCard, TripMap, TripSheet, TripSteps,
+  Button, H1, Icon, Note, P, PayLine, TransferCard, PersonCard, Plate, QuickActions, ReasonSheet, RouteLines, SearchBar, SheetCard, TripMap, TripSheet, TripSteps,
   WAIT_FEE_PER_MINUTE, WAIT_FREE_MINUTES, billableWait, color, font, formatKm, formatTime, formatVnd, lz, parsePolyline, useLiveRoute, paidAmount, parseTs, s, tap, tr, type, useRealtime,
   type Conversation, type Handover, type LL, type Trip, type TripContact,
 } from "@goan/mobile";
@@ -216,6 +216,7 @@ export default function TripScreen() {
         {st === "no_driver_found" && !errand ? <RideBack title={tr("Đang vội?")} note={tr("Gọi taxi về trước, gửi xe lại quán. Đã uống thì đừng tự lái.")} /> : null}
 
         {done && trip.final_fare ? <PayLine label={tr("Trả tài xế bằng tiền mặt hoặc chuyển khoản")} amount={paidAmount(trip)} discount={trip.discount_amount} /> : null}
+        {done ? <TransferCard api={api} tripId={trip.id} role="rider" /> : null}
 
         {forOther && passenger?.pin && (searching || coming || arrived) ? (
           <SheetCard style={{ gap: 4 }}>
