@@ -26,10 +26,17 @@ from app.core.constants import (
     TripStatus,
     UserRole,
 )
-from app.core.exceptions import AppError, ConflictError, NotFoundError, PermissionDeniedError
+from app.core.exceptions import (
+    AppError,
+    ConflictError,
+    FarFromDropoffError,
+    NotFoundError,
+    PermissionDeniedError,
+)
 from app.core.geo import haversine_km, haversine_m
 from app.core.logging import log_event
 from app.core.money import vnd
+from app.core.security import generate_qr_token
 from app.core.timeutil import ensure_utc
 from app.domains.escrow import service as escrow_service
 from app.domains.fraud import guards as fraud_guards
@@ -554,6 +561,19 @@ async def verify_qr(
     return trip
 
 
+async def meet_code(db: AsyncSession, trip: Trip, driver: User) -> str:
+    """Mã đang có hiệu lực của tài xế; phiên trực mất mã thì cấp mã mới."""
+    if trip.driver_id != driver.id:
+        raise PermissionDeniedError("Chuyến không thuộc về tài xế này")
+    if trip.status is not TripStatus.DRIVER_ARRIVING:
+        raise ConflictError("Chuyến không ở bước chờ quét mã")
+    profile = await _get_driver_profile(db, driver.id)
+    if not profile.active_qr_token:
+        profile.active_qr_token = generate_qr_token()
+        await db.commit()
+    return profile.active_qr_token
+
+
 async def record_gps_ping(
     db: AsyncSession, trip: Trip, driver: User, lat: float, lng: float, recorded_at: datetime | None
 ) -> None:
@@ -598,6 +618,11 @@ async def record_gps_ping(
             return
 
     await trips_repo.add_gps_log(db, trip.id, lat, lng, when)
+    if last is None or when >= ensure_utc(last.recorded_at):
+        # Vị trí hồ sơ phải đi theo: khách xem bản đồ, và bước quét mã dùng nó khi tài xế đứng yên
+        # chờ lâu tới mức điểm GPS cuối đã cũ. Để nguyên là máy chủ tưởng tài xế còn ở chỗ nhận chuyến.
+        profile = await _get_driver_profile(db, driver.id)
+        profile.current_lat, profile.current_lng = lat, lng
     await db.commit()
     await notifications.notify_user(
         trip.rider_id, ServerEvent.DRIVER_LOCATION, trip_id=str(trip.id), lat=lat, lng=lng
@@ -614,6 +639,7 @@ async def complete_trip(
     *,
     lat: float | None = None,
     lng: float | None = None,
+    far_reason: str | None = None,
     idempotency_key: str | None = None,
 ) -> CompleteResult:
     """Chốt chuyến theo đúng thứ tự SPEC 5.2, toàn bộ trong một transaction."""
@@ -671,11 +697,28 @@ async def complete_trip(
             raise ConflictError("Cần bật định vị để kết thúc chuyến")
         for _source, plat, plng in positions:
             distance_to_dropoff = haversine_m(plat, plng, trip.dropoff_lat, trip.dropoff_lng)
-            if distance_to_dropoff > settings.TRIP_COMPLETE_RADIUS_M:
-                raise ConflictError(
+            if distance_to_dropoff <= settings.TRIP_COMPLETE_RADIUS_M:
+                continue
+            reason = (far_reason or "").strip()
+            if not reason:
+                raise FarFromDropoffError(
                     f"Tài xế đang cách điểm đến {int(distance_to_dropoff)}m, cần ở trong bán kính "
-                    f"{settings.TRIP_COMPLETE_RADIUS_M}m để kết thúc chuyến"
+                    f"{settings.TRIP_COMPLETE_RADIUS_M}m để kết thúc chuyến",
+                    details={"distance_m": int(distance_to_dropoff)},
                 )
+            # Khách đổi điểm đến hay ghim sai là chuyện có thật; chặn cứng là chuyến kẹt mãi, tài xế
+            # không nhận được cuốc mới. Cho kết thúc, giữ tiền rút, để người xem lại.
+            await fraud_guards.open_review(
+                db,
+                driver_id=driver.id,
+                kind=FraudType.GPS_SPOOFING,
+                reason="Kết thúc chuyến khi còn xa điểm đến",
+                score=0.5,
+                trip_id=trip.id,
+                reason_given=reason,
+                distance_m=int(distance_to_dropoff),
+            )
+            break
 
     now = datetime.now(timezone.utc)
     started_at = ensure_utc(trip.started_at) or now

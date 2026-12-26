@@ -381,6 +381,9 @@ async def accept_offer(
     xế: một người bấm nhận hai lời mời cùng lúc không ôm được hai chuyến.
     """
     await trips_repo.lock_trip(db, trip)
+    # Bấm nhận rồi mất sóng, bấm lại: chuyến đã là của mình thì trả lại, đừng báo "không còn".
+    if trip.driver_id == driver_user_id and trip.status is TripStatus.DRIVER_ARRIVING:
+        return trip
     if trip.status is not TripStatus.MATCHING:
         raise ConflictError("Chuyến không còn ở trạng thái đang tìm tài xế")
 

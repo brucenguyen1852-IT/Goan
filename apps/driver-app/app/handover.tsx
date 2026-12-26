@@ -1,6 +1,7 @@
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, Text, View, useWindowDimensions } from "react-native";
 import { Button, FUEL_LABEL, Field, H1, Note, P, Screen, color, font, type, type HandoverPhase, tr, lz, Icon } from "@goan/mobile";
 import { api } from "@/api";
@@ -25,6 +26,17 @@ export default function HandoverScreen() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Ảnh đã tải lên được giữ lại: bấm lùi, hay Android tắt app lúc mở camera, thì không phải chụp lại từ đầu.
+  const draft = `goan.handover.${trip}.${pickup ? "pickup" : "dropoff"}`;
+  useEffect(() => {
+    AsyncStorage.getItem(draft).then((raw) => {
+      if (raw) setShots((p) => (JSON.parse(raw) as (Shot | null)[]).map((x, i) => p[i] ?? x));
+    }).catch(() => undefined);
+  }, [draft]);
+  useEffect(() => {
+    if (shots.some((x) => x?.key)) AsyncStorage.setItem(draft, JSON.stringify(shots.map((x) => (x?.key ? x : null)))).catch(() => undefined);
+  }, [shots, draft]);
 
   async function shoot(i: number) {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -57,7 +69,8 @@ export default function HandoverScreen() {
         belongings: belongings || null,
         note: note || null,
       });
-      router.back();
+      await AsyncStorage.removeItem(draft).catch(() => undefined);
+      router.canGoBack() ? router.back() : router.replace(`/trip/${trip}`);
     } catch (e) {
       setError((e as Error).message);
     } finally {

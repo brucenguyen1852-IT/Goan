@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button, Field, Note, color, font, tr, Icon } from "@goan/mobile";
+import { Button, Field, Note, color, font, tr, Icon, type Trip } from "@goan/mobile";
 import { api } from "@/api";
 import { DEMO } from "@goan/mobile";
 import * as Location from "expo-location";
@@ -60,6 +60,9 @@ export default function Scan() {
         router.canGoBack() ? router.back() : router.replace(`/trip/${id}`);
       }
     } catch (e) {
+      // Lần quét trước đã tới máy chủ nhưng câu trả lời bị rớt: chuyến chạy rồi thì về màn chuyến.
+      const now = partner ? null : await api.get<Trip>(`/trips/${id}`).catch(() => null);
+      if (now?.status === "in_progress") return router.canGoBack() ? router.back() : router.replace(`/trip/${id}`);
       setError((e as Error).message);
       setTimeout(() => (handling.current = false), 1500);
     }

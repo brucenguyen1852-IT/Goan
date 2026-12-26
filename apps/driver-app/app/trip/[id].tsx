@@ -6,16 +6,19 @@ import { Linking, Text, TextInput, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import {
   RideBack, atErrand, errandWait, headingTo, isErrand, serviceName, tripPlace,
-  BottomSheet, Button, DEMO, DRIVER_DEMO_START, H1, Icon, KV, Note, P, PayLine, TransferCard, PersonCard, QuickActions, ReasonSheet, RouteLines, SIM, Screen, SheetCard, TripMap, TripSheet, TripSteps,
+  ApiError, BottomSheet, Button, DEMO, DRIVER_DEMO_START, H1, Icon, KV, Note, P, PayLine, TransferCard, PersonCard, QuickActions, ReasonSheet, RouteLines, SIM, Screen, SheetCard, TripMap, TripSheet, TripSteps,
   WAIT_FEE_PER_MINUTE, WAIT_FREE_MINUTES, billableWait, color, fetchRoute, font, formatKm, formatTime, formatVnd, useLiveRoute, haversineKm, lz, paidAmount, parsePolyline, parseTs, resample, s, sendRealtime, tr, type, useRealtime,
   type CompleteTripResponse, type Conversation, type Handover, type LL, type Trip, type TripContact,
 } from "@goan/mobile";
 import { api } from "@/api";
-import { startTripGps, stopTripGps } from "@/background";
+import { reportSpot, startTripGps, stopTripGps } from "@/background";
 import { useShift } from "@/shift";
 
 const CANCEL_BEFORE = lz(() => ([tr("Tôi gặp sự cố, không tới được"), tr("Điểm đón quá xa"), tr("Không liên lạc được với khách"), tr("Lý do khác")]));
 const CANCEL_AT_PICKUP = lz(() => ([tr("Khách không có mặt sau 10 phút"), tr("Khách say, không an toàn để chở"), tr("Xe của khách có vấn đề kỹ thuật"), tr("Lý do khác")]));
+
+/** Kết thúc ở chỗ khác điểm đến: máy chủ bắt nói lý do và chuyển người xem lại. */
+const FAR_REASONS = lz(() => ([tr("Khách đổi điểm đến"), tr("Khách xuống sớm"), tr("Ghim điểm đến trên bản đồ bị sai"), tr("Lý do khác")]));
 
 export default function DriverTrip() {
   useKeepAwake();
@@ -26,6 +29,10 @@ export default function DriverTrip() {
   const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
   const [summary, setSummary] = useState<CompleteTripResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [netError, setNetError] = useState<string | null>(null);
+  const [lost, setLost] = useState(false);
+  const [farNote, setFarNote] = useState<string | null>(null);
+  const [farReason, setFarReason] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
@@ -39,11 +46,19 @@ export default function DriverTrip() {
     try {
       const t = await api.get<Trip>(`/trips/${id}`);
       setTrip(t);
+      setNetError(null);
       if (t.status === "driver_arriving" || t.status === "in_progress") {
-        setHandovers(await api.get<Handover[]>(`/trips/${id}/handover`).catch(() => []));
+        // Lỗi mạng thì giữ danh sách cũ, không thì nút nhảy ngược về "Chụp ảnh nhận xe".
+        const h = await api.get<Handover[]>(`/trips/${id}/handover`).catch(() => null);
+        if (h) setHandovers(h);
       }
     } catch (e) {
-      setError((e as Error).message);
+      // GoAn đã chuyển chuyến cho người khác: màn này không còn gì để làm.
+      if (e instanceof ApiError && (e.status === 403 || e.status === 404)) {
+        setLost(true);
+        stopTripGps().catch(() => undefined);
+      }
+      setNetError((e as Error).message);
     }
   }, [id]);
   useEffect(() => {
@@ -80,8 +95,13 @@ export default function DriverTrip() {
       return;
     }
     let sub: Location.LocationSubscription | null = null;
-    Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 2000, distanceInterval: 3 }, (p) => { if (!simming.current) setHere({ lat: p.coords.latitude, lng: p.coords.longitude }); }).then((x) => (sub = x));
-    return () => sub?.remove();
+    let gone = false;
+    const watch = () => Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 2000, distanceInterval: 3 }, (p) => { if (!simming.current) setHere({ lat: p.coords.latitude, lng: p.coords.longitude }); });
+    Location.requestForegroundPermissionsAsync()
+      .then((perm) => { if (perm.status !== "granted") throw new Error("denied"); return watch(); })
+      .then((x) => { if (gone) x.remove(); else sub = x; })
+      .catch(() => { if (!gone) setError(tr("Bật quyền vị trí cho GoAn trong Cài đặt để đón khách và kết thúc chuyến.")); });
+    return () => { gone = true; sub?.remove(); };
   }, []);
 
   // GPS nền chạy từ lúc đi đón tới hết chuyến; dừng ngay khi chuyến kết thúc hoặc bị huỷ.
@@ -89,9 +109,32 @@ export default function DriverTrip() {
     // Bật từ lúc đi đón: dấu vết đi đón dùng để xác nhận phụ thu đón xa và vị trí lúc khách quét mã.
     if ((trip?.status === "in_progress" || trip?.status === "driver_arriving") && !simming.current) startTripGps(trip.id).catch(() => undefined);
     if (trip && ["completed", "rated", "cancelled_by_rider", "cancelled_by_driver"].includes(trip.status)) stopTripGps().catch(() => undefined);
-  }, [trip?.status, trip]);
+  }, [trip?.status, trip?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!trip) return <View style={{ flex: 1, padding: 20, paddingTop: 80 }}>{error ? <Note tone="danger">{error}</Note> : <P muted>{tr("Đang tải chuyến…")}</P>}</View>;
+  // Mã khách quét lấy từ máy chủ, không tin mã nhớ trên máy: cài lại app hay bật ca ở máy khác là mã cũ
+  // sai hoặc mất, khách không có gì để quét và chuyến đứng lại ở điểm đón.
+  const needCode = trip?.status === "driver_arriving" && !!trip.driver_arrived_at && !trip.passenger_phone;
+  useEffect(() => {
+    if (!needCode) return;
+    let alive = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const ask = () => api.get<{ qr_token: string }>(`/trips/${id}/meet-code`)
+      .then((r) => { if (alive) useShift.getState().setQr(r.qr_token); })
+      .catch(() => { if (alive) retry = setTimeout(ask, 4000); });
+    ask();
+    return () => { alive = false; clearTimeout(retry); };
+  }, [needCode, id]);
+
+  if (lost) {
+    return (
+      <Screen footer={<Button title={tr("Về ca làm")} onPress={() => router.replace("/(tabs)")} />}>
+        <H1>{tr("Chuyến này không còn của bạn")}</H1>
+        <P muted>{tr("GoAn đã chuyển chuyến cho tài xế khác. Bạn có thể nhận chuyến mới ngay.")}</P>
+      </Screen>
+    );
+  }
+
+  if (!trip) return <View style={{ flex: 1, padding: 20, paddingTop: 80 }}>{netError ? <Note tone="danger">{netError}</Note> : <P muted>{tr("Đang tải chuyến…")}</P>}</View>;
 
   const pickup = { lat: trip.pickup_lat, lng: trip.pickup_lng };
   const dropoff = headingTo(trip);
@@ -125,9 +168,33 @@ export default function DriverTrip() {
   }
 
   async function openChat() {
-    const convs = await api.get<Conversation[]>("/chat/conversations");
-    const c = convs.find((x) => x.trip_id === trip!.id);
-    if (c) router.push(`/chat/${c.id}`);
+    try {
+      const convs = await api.get<Conversation[]>("/chat/conversations");
+      const c = convs.find((x) => x.trip_id === trip!.id);
+      if (c) router.push(`/chat/${c.id}`);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  /** Bấm nút theo vị trí ngay lúc này, không theo điểm GPS cuối cùng máy chủ còn giữ. */
+  const post = (step: string) => run(async () => api.post(`/trips/${trip!.id}/${step}`, (await reportSpot(trip!.id, here, simming.current)) ?? {}));
+
+  async function finish(why: string | null) {
+    await run(async () => {
+      const spot = await reportSpot(trip!.id, here, simming.current);
+      try {
+        const r = await api.post<CompleteTripResponse>(`/trips/${trip!.id}/complete`, { ...(spot ?? {}), far_reason: why }, { idempotent: true });
+        setFarNote(null);
+        setSummary(r);
+        // Không chờ: gửi bù điểm GPS còn đọng có thể mất cả phút, tài xế đang cần thấy số tiền phải thu.
+        stopTripGps().catch(() => undefined);
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.code !== "far_from_dropoff") throw e;
+        setFarReason(null);
+        setFarNote(e.message);
+      }
+    });
   }
 
   /** Demo: cho xe chạy theo đường bộ thật tới mục tiêu, gửi vị trí mỗi giây như GPS thật. */
@@ -150,7 +217,7 @@ export default function DriverTrip() {
       await api.post(`/trips/${trip!.id}/gps-ping`, p).catch(() => undefined);
       await new Promise((r) => setTimeout(r, 1000));
     }
-    simming.current = false;
+    // Giữ cờ giả lập tới hết màn này: bật GPS thật lại là xe nhảy về chỗ người đang thử.
     setSim(null);
   }
 
@@ -206,17 +273,13 @@ export default function DriverTrip() {
     : !(going || riding) ? null : live ? tr("Còn {0}, khoảng {1} phút, tới lúc {2}", formatKm(live.km), live.min, formatTime(new Date(now + live.min * 60000).toISOString())) : distM != null ? tr("Còn {0}", formatKm(distM / 1000)) : null;
   const over = st.startsWith("cancelled") || st === "completed" || st === "rated";
 
-  const footer = going ? <Button title={tr("Đã đến điểm đón")} loading={busy} onPress={() => run(() => api.post(`/trips/${trip.id}/arrived`, here ?? {}))} />
+  const footer = going ? <Button title={tr("Đã đến điểm đón")} loading={busy} onPress={() => post("arrived")} />
     : waiting && !pickupDone ? <Button title={tr("Chụp ảnh nhận xe")} onPress={() => router.push({ pathname: "/handover", params: { trip: trip.id, phase: "pickup" } })} />
     : waiting && forOther ? <Button title={tr("Nhập mã 4 số")} onPress={() => { setPin(""); setPinOpen(true); }} />
-    : riding && outbound ? <Button title={tr("Đã tới nơi làm việc")} loading={busy} onPress={() => run(() => api.post(`/trips/${trip.id}/errand/arrived`, here ?? {}))} />
-    : riding && working ? <Button title={tr("Xong việc, đưa xe về")} loading={busy} onPress={() => run(() => api.post(`/trips/${trip.id}/errand/done`, here ?? {}))} />
+    : riding && outbound ? <Button title={tr("Đã tới nơi làm việc")} loading={busy} onPress={() => post("errand/arrived")} />
+    : riding && working ? <Button title={tr("Xong việc, đưa xe về")} loading={busy} onPress={() => post("errand/done")} />
     : riding && !dropoffDone ? <Button title={tr("Chụp ảnh trả xe")} onPress={() => router.push({ pathname: "/handover", params: { trip: trip.id, phase: "dropoff" } })} />
-    : riding ? <Button title={tr("Kết thúc chuyến")} loading={busy} onPress={() => run(async () => {
-        const r = await api.post<CompleteTripResponse>(`/trips/${trip.id}/complete`, { ...(here ?? {}) }, { idempotent: true });
-        await stopTripGps();
-        setSummary(r);
-      })} />
+    : riding ? <Button title={tr("Kết thúc chuyến")} loading={busy} onPress={() => finish(null)} />
     : over ? <Button title={tr("Về ca làm")} onPress={() => router.replace("/(tabs)")} /> : null;
 
   return (
@@ -228,8 +291,9 @@ export default function DriverTrip() {
           {sub ? <Text style={type.caption}>{sub}</Text> : null}
         </View>
         {!over ? <TripSteps errand={errand} step={going ? 0 : waiting ? 1 : errand ? (trip.errand_left_at ? 3 : 2) : near ? 3 : 2} /> : null}
-        {error ? <Note tone="danger">{error}</Note> : null}
+        {error ?? netError ? <Note tone="danger">{error ?? netError}</Note> : null}
 
+        {waiting && pickupDone && !forOther && !qrToken ? <Note>{tr("Đang lấy mã cho khách quét…")}</Note> : null}
         {waiting && pickupDone && !forOther && qrToken ? (
           <SheetCard style={{ alignItems: "center", gap: 10, paddingVertical: 18 }}>
             <View style={{ padding: 10, borderRadius: 14, backgroundColor: "#FFFFFF" }}><QRCode value={qrToken} size={184} /></View>
@@ -266,7 +330,7 @@ export default function DriverTrip() {
         {SIM && (going || (riding && !working)) ? <Button variant="secondary" title={sim ?? (going ? tr("Giả lập chạy tới điểm đón") : tr("Giả lập chở khách tới nơi"))} disabled={!!sim} onPress={simulateDrive} /> : null}
 
         {!over ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /></SheetCard> : null}
-        {riding && !near && (!errand || !!trip.errand_left_at) ? <P muted>{tr("Nút kết thúc dùng được khi còn cách điểm đến dưới 300 m.")}</P> : null}
+        {riding && !near && (!errand || !!trip.errand_left_at) ? <P muted>{tr("Kết thúc khi còn cách điểm đến dưới 300 m. Khách xuống chỗ khác thì bấm kết thúc và chọn lý do.")}</P> : null}
         {st === "completed" || st === "rated" ? (
           <>
             <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /></SheetCard>
@@ -281,12 +345,15 @@ export default function DriverTrip() {
       <ReasonSheet open={cancelOpen} onClose={() => setCancelOpen(false)} title={tr("Huỷ chuyến?")}
         note={waiting ? tr("Gọi khách trước khi huỷ. Huỷ nhiều lần trong ngày sẽ bị xem xét.") : tr("Chuyến sẽ được chuyển cho tài xế khác. Huỷ nhiều lần trong ngày sẽ bị xem xét.")}
         reasons={waiting ? CANCEL_AT_PICKUP : CANCEL_BEFORE} value={reason} onChange={setReason} keep={tr("Giữ chuyến")} confirm={tr("Huỷ chuyến")} busy={busy} onConfirm={cancel} />
+      <ReasonSheet open={!!farNote} onClose={() => setFarNote(null)} title={tr("Kết thúc ở đây?")}
+        note={`${farNote ?? ""}. ${tr("Chọn lý do nếu khách đồng ý kết thúc ở đây. GoAn sẽ xem lại chuyến này trước khi bạn rút tiền.")}`}
+        reasons={FAR_REASONS} value={farReason} onChange={setFarReason} keep={tr("Chạy tiếp")} confirm={tr("Kết thúc chuyến")} busy={busy} onConfirm={() => finish(farReason)} />
       <BottomSheet open={pinOpen} onClose={() => setPinOpen(false)} title={tr("Mã của người đi")} note={tr("Hỏi người đi mã 4 số trong tin nhắn GoAn. Nhập sai 5 lần thì chuyến bị khoá.")}>
         <TextInput value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" autoFocus maxLength={4} accessibilityLabel={tr("Mã 4 số")}
           style={{ fontFamily: font.bold, fontSize: 36, letterSpacing: 18, textAlign: "center", paddingVertical: 12, borderRadius: 16, backgroundColor: color.field, color: color.text }} />
         {error ? <Note tone="danger">{error}</Note> : null}
         <Button title={tr("Bắt đầu chuyến")} disabled={pin.length !== 4} loading={busy} onPress={() => run(async () => {
-          await api.post(`/trips/${trip.id}/verify-pin`, { pin, ...(here ?? {}) });
+          await api.post(`/trips/${trip.id}/verify-pin`, { pin, ...((await reportSpot(trip.id, here, simming.current)) ?? {}) });
           setPinOpen(false);
         })} />
       </BottomSheet>

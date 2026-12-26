@@ -35,12 +35,17 @@ async function refresh(audience: Audience): Promise<string | null> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refresh_token: refreshToken }),
     });
-    if (!res.ok) throw new Error(String(res.status));
+    // Máy chủ đang bận hay đang khởi động lại không có nghĩa là phiên đã chết.
+    if (res.status >= 500 || res.status === 429) return null;
+    if (!res.ok) {
+      await clear();
+      return null;
+    }
     const data = (await res.json()) as { access_token: string; refresh_token: string };
     await setTokens(data.access_token, data.refresh_token);
     return data.access_token;
   } catch {
-    await clear();
+    // Mất sóng đúng lúc làm mới token: giữ phiên lại. Xoá ở đây là đá tài xế ra màn đăng nhập giữa chuyến.
     return null;
   }
 }
@@ -96,6 +101,7 @@ export function createApi(audience: Audience) {
     if (res.status === 401 && retry && accessToken && !path.startsWith("/auth/")) {
       refreshing = refreshing ?? refresh(audience).finally(() => (refreshing = null));
       if (await refreshing) return request<T>(path, init, false);
+      if (useSession.getState().refreshToken) throw new ApiError(0, tr("Không có kết nối mạng. Kiểm tra sóng rồi thử lại."));
       throw new ApiError(401, tr("Phiên đăng nhập đã hết hạn. Đăng nhập lại."));
     }
     if (!res.ok) throw await toError(res);

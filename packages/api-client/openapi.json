@@ -1788,6 +1788,18 @@
       },
       "CompleteTripRequest": {
         "properties": {
+          "far_reason": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Far Reason"
+          },
           "idempotency_key": {
             "anyOf": [
               {
@@ -4285,6 +4297,20 @@
           "message_id"
         ],
         "title": "MarkReadRequest",
+        "type": "object"
+      },
+      "MeetCodeOut": {
+        "description": "Mã QR tài xế đưa cho khách quét ở điểm đón.",
+        "properties": {
+          "qr_token": {
+            "title": "Qr Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "qr_token"
+        ],
+        "title": "MeetCodeOut",
         "type": "object"
       },
       "MessageKind": {
@@ -15004,6 +15030,55 @@
           }
         ],
         "summary": "Upload Handover Photo",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/trips/{trip_id}/meet-code": {
+      "get": {
+        "description": "Mã QR của chuyến đang đón. Máy tài xế mất mã (cài lại app, đổi máy) thì lấy lại ở đây.",
+        "operationId": "trip_meet_code_api_v1_driver_trips__trip_id__meet_code_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetCodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Trip Meet Code",
         "tags": [
           "driver"
         ]
@@ -27769,6 +27844,56 @@
         "summary": "Respond Handover",
         "tags": [
           "safety"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/meet-code": {
+      "get": {
+        "deprecated": true,
+        "description": "Mã QR của chuyến đang đón. Máy tài xế mất mã (cài lại app, đổi máy) thì lấy lại ở đây.",
+        "operationId": "trip_meet_code_api_v1_trips__trip_id__meet_code_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetCodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Trip Meet Code",
+        "tags": [
+          "trips"
         ]
       }
     },

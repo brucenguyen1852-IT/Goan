@@ -24,7 +24,10 @@ function RealtimeBridge() {
   const router = useRouter();
   useRealtime((m) => {
     if (m.type === "trip_offer") {
-      useShift.getState().setOffer({ ...(m as unknown as Offer), received_at: Date.now() });
+      const next = m as unknown as Offer;
+      // Đã bỏ qua, hoặc đang xem lời mời khác: không chen ngang. Lời mời còn hạn sẽ hiện sau, qua vòng hỏi bên dưới.
+      if (declinedOffers.has(next.trip_id) || useShift.getState().offer) return;
+      useShift.getState().setOffer({ ...next, received_at: Date.now() });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       router.navigate("/(tabs)");
     }

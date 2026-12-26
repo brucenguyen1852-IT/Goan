@@ -109,6 +109,7 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "update_location": ("driver",),
     "selfie_check": ("driver",),
     "complete_trip": ("driver",),
+    "trip_meet_code": ("driver",),
     "my_driving_trip": ("driver",),
     "gps_ping": ("driver",),
     "driver_arrived": ("driver",),

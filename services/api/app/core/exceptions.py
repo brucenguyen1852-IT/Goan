@@ -50,6 +50,12 @@ class InvalidTransitionError(ConflictError):
     code = "invalid_trip_transition"
 
 
+class FarFromDropoffError(ConflictError):
+    """Bấm kết thúc khi còn xa điểm đến: app hỏi tài xế lý do rồi gửi lại."""
+
+    code = "far_from_dropoff"
+
+
 class FraudRejectedError(AppError):
     """Bị chặn bởi cơ chế chống gian lận (SPEC 7)."""
 

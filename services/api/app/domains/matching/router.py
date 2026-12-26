@@ -51,10 +51,15 @@ async def pending_offers(
     from sqlalchemy import select
 
     from app.config import settings
-    from app.core.constants import TripStatus
+    from app.core.constants import OnlineStatus, TripStatus
     from app.domains.trips.models import Trip
+    from app.domains.users import repository as users_repo
     from app.redis_client import TRIP_DECLINED_KEY, TRIP_OFFER_KEY
 
+    # Được mời hai chuyến rồi nhận một: chuyến kia không được chen lên giữa lúc đang đi đón khách.
+    profile = await users_repo.get_driver_profile_by_user(db, driver.id)
+    if profile is None or profile.online_status is not OnlineStatus.ONLINE:
+        return []
     trips = (
         (await db.execute(select(Trip).where(Trip.status == TripStatus.MATCHING))).scalars().all()
     )

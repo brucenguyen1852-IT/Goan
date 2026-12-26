@@ -28,6 +28,7 @@ from app.domains.trips.schemas import (
     CompleteTripResponse,
     GpsPing,
     GpsPointOut,
+    MeetCodeOut,
     PassengerOut,
     RateTripRequest,
     RateTripResponse,
@@ -214,6 +215,7 @@ async def complete_trip(
         driver,
         lat=payload.lat,
         lng=payload.lng,
+        far_reason=payload.far_reason,
         idempotency_key=payload.idempotency_key,
     )
     return CompleteTripResponse(
@@ -223,6 +225,17 @@ async def complete_trip(
         escrow_deducted=result.escrow_deducted,
         route_deviation_detected=result.route_deviation_detected,
     )
+
+
+@router.get("/{trip_id}/meet-code", response_model=MeetCodeOut)
+async def trip_meet_code(
+    trip_id: uuid.UUID,
+    driver: User = Depends(get_current_driver),
+    db: AsyncSession = Depends(get_db),
+) -> MeetCodeOut:
+    """Mã QR của chuyến đang đón. Máy tài xế mất mã (cài lại app, đổi máy) thì lấy lại ở đây."""
+    trip = await trips_service.get_trip_for_user(db, trip_id, driver)
+    return MeetCodeOut(qr_token=await trips_service.meet_code(db, trip, driver))
 
 
 @router.get("/{trip_id}/gps-history", response_model=list[GpsPointOut])

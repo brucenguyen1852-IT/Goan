@@ -87,6 +87,8 @@
 | PRD-TRIP-11 | Tìm lại tài xế trên cùng chuyến sau `no_driver_found` | Kiến trúc §3.3 | `test_trip_lifecycle.py` QA-LIFE-16/17 | ✅ |
 | PRD-TRIP-12 | **Điều phối viên gán tài xế thủ công / huỷ hộ**, bắt buộc ghi lý do | Phân định §2.3 (Live Ops) | `test_trip_lifecycle.py` QA-LIFE-18…21 | ✅ |
 | PRD-TRIP-13 | Chuyến đã đánh giá vẫn nằm trong đối soát và thống kê chống gian lận | Phát hiện khi rà soát API | `test_trip_lifecycle.py` QA-LIFE-25…27 | ✅ |
+| PRD-TRIP-14 | Kết thúc xa điểm đến phải nói lý do, chuyến vào hàng chờ xem lại và giữ tiền rút | Phát hiện khi chạy thử trọn chuyến | `test_trip_dead_ends.py` | ✅ |
+| PRD-TRIP-15 | Mã QR đón khách lấy lại được từ máy chủ, chỉ tài xế của chuyến đọc được | Phát hiện khi chạy thử trọn chuyến | `test_trip_dead_ends.py` | ✅ |
 
 ## D. Chống gian lận
 

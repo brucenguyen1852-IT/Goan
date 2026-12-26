@@ -160,9 +160,17 @@ class PassengerOut(BaseModel):
     pin: str | None
 
 
+class MeetCodeOut(BaseModel):
+    """Mã QR tài xế đưa cho khách quét ở điểm đón."""
+
+    qr_token: str
+
+
 class CompleteTripRequest(BaseModel):
     lat: float | None = None
     lng: float | None = None
+    # Kết thúc ở chỗ khác điểm đến (khách đổi ý, ghim sai): bắt buộc nói lý do, chuyến vào hàng chờ xem lại.
+    far_reason: str | None = Field(default=None, max_length=200)
     idempotency_key: str | None = Field(default=None, max_length=64)
 
 

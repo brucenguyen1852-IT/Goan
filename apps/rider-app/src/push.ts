@@ -51,7 +51,7 @@ export function usePushRegistration(signedIn: boolean): void {
       const data = r.notification.request.content.data as { type?: string; trip_id?: string; conversation_id?: string };
       if (data?.type === "trip_offer") router.navigate("/(tabs)");
       else if (data?.conversation_id) router.push(`/chat/${data.conversation_id}`);
-      else if (data?.trip_id) router.push(`/trip/${data.trip_id}`);
+      else if (data?.trip_id) router.navigate(`/trip/${data.trip_id}`);
     });
     return () => sub.remove();
   }, [signedIn, router]);

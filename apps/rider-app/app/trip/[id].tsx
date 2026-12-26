@@ -28,6 +28,7 @@ export default function TripScreen() {
   const [driver, setDriver] = useState<TripContact | null>(null);
   const [driverAt, setDriverAt] = useState<LL | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [netError, setNetError] = useState<string | null>(null);
   const [released, setReleased] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
@@ -43,13 +44,13 @@ export default function TripScreen() {
   const load = useCallback(async () => {
     try {
       const t = await api.get<Trip>(`/trips/${id}`);
-      if (mounted.current) { setTrip(t); setError(null); }
+      if (mounted.current) { setTrip(t); setNetError(null); }
       if (["driver_arriving", "in_progress", "completed", "rated"].includes(t.status)) {
         const h = await api.get<Handover[]>(`/trips/${id}/handover`).catch(() => null);
         if (h && mounted.current) setHandovers(h);
       }
     } catch (e) {
-      if (mounted.current) setError((e as Error).message);
+      if (mounted.current) setNetError((e as Error).message);
     }
   }, [id]);
 
@@ -119,7 +120,7 @@ export default function TripScreen() {
     load();
   });
 
-  if (!trip || !st) return <View style={{ flex: 1, backgroundColor: color.canvas, padding: 20, paddingTop: 80 }}>{error ? <Note tone="danger">{error}</Note> : <P muted>{tr("Đang tải chuyến…")}</P>}</View>;
+  if (!trip || !st) return <View style={{ flex: 1, backgroundColor: color.canvas, padding: 20, paddingTop: 80 }}>{netError ? <Note tone="danger">{netError}</Note> : <P muted>{tr("Đang tải chuyến…")}</P>}</View>;
 
   async function run(fn: () => Promise<unknown>) {
     setBusy(true);
@@ -193,7 +194,7 @@ export default function TripScreen() {
     : null;
 
   const canCancel = searching || coming || arrived || st === "no_driver_found";
-  const footer = arrived && !forOther ? <Button title={tr("Quét mã để bắt đầu")} onPress={() => router.push(`/scan/${trip.id}`)} />
+  const footer = arrived && !forOther ? <Button title={pickupH ? tr("Quét mã để bắt đầu") : tr("Chờ tài xế chụp ảnh xe")} disabled={!pickupH} onPress={() => router.push(`/scan/${trip.id}`)} />
     : st === "no_driver_found" ? <Button title={tr("Tìm lại")} loading={busy} onPress={() => run(() => api.post(`/trips/${trip.id}/retry-matching`))} />
     : st === "completed" ? <Button title={stars ? tr("Gửi đánh giá") : tr("Chọn số sao để đánh giá")} disabled={!stars} loading={busy} onPress={() => run(() => api.post(`/trips/${trip.id}/rate`, { stars, comment: [tags.join(", "), comment.trim()].filter(Boolean).join(". ") || null }))} />
     : st.startsWith("cancelled") || st === "rated" ? <Button title={tr("Về trang chủ")} onPress={() => router.replace("/(tabs)")} />
@@ -211,7 +212,7 @@ export default function TripScreen() {
         {searching && released ? <Note>{tr("Tài xế vừa nhận không tới được. GoAn đang tìm người khác, bạn không cần đặt lại.")}</Note> : null}
         {tracking ? <TripSteps errand={errand} step={coming ? 0 : arrived ? 1 : trip.errand_left_at ? 3 : 2} /> : null}
 
-        {error ? <Note tone="danger">{error}</Note> : null}
+        {error ?? netError ? <Note tone="danger">{error ?? netError}</Note> : null}
         {riding && errand && !trip.errand_left_at ? <Note>{tr("Phí của gara hoặc trạm: bạn chuyển thẳng cho họ. Tài xế không ứng tiền thay bạn.")}</Note> : null}
         {st === "no_driver_found" && !errand ? <RideBack title={tr("Đang vội?")} note={tr("Gọi taxi về trước, gửi xe lại quán. Đã uống thì đừng tự lái.")} /> : null}
 
@@ -241,7 +242,7 @@ export default function TripScreen() {
         {arrived ? (
           <SheetCard style={{ gap: 6 }}>
             <Text style={type.bodyStrong}>{forOther ? tr("Nhắc người đi đọc mã cho tài xế") : pickupH ? tr("Kiểm tra tài xế rồi quét mã") : tr("Tài xế đang chụp ảnh xe")}</Text>
-            <Text style={type.caption}>{forOther ? tr("Chuyến bắt đầu khi tài xế nhập đúng mã.") : tr("Mã khớp thì mới giao chìa khoá. Mã sai là không đúng tài xế.")}</Text>
+            <Text style={type.caption}>{forOther ? tr("Chuyến bắt đầu khi tài xế nhập đúng mã.") : pickupH ? tr("Mã khớp thì mới giao chìa khoá. Mã sai là không đúng tài xế.") : tr("Chụp xong bốn góc xe là bạn quét được mã. Ảnh giữ lại để đối chiếu khi trả xe.")}</Text>
             <Text style={type.caption}>
               {waitedMin > WAIT_FREE_MINUTES
                 ? tr("Đã chờ {0} phút, phí chờ hiện {1}.", waitedMin, formatVnd(billableWait(waitedMin) * WAIT_FEE_PER_MINUTE))

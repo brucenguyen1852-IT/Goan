@@ -5,7 +5,7 @@ import { AccessibilityInfo, Animated, AppState, Easing, Modal, Pressable, Text, 
 import { Circle } from "react-native-maps";
 import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { atErrand, headingTo, useRealtime, isErrand, serviceName, WeatherStrip, useSky, Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, MeMarker, ZoneMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type PickupRange, useWeatherAt, type Trip, tr, Icon, elevation, StopDot } from "@goan/mobile";
+import { atErrand, headingTo, useRealtime, isErrand, serviceName, WeatherStrip, useSky, ApiError, Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, MeMarker, ZoneMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type PickupRange, useWeatherAt, type Trip, tr, Icon, elevation, StopDot } from "@goan/mobile";
 import { api } from "@/api";
 import { primeOfferAlerts, startOfferAlert, stopOfferAlert } from "@/alert";
 import { declinedOffers, OFFER_TTL_MS, useShift, type Offer } from "@/shift";
@@ -190,10 +190,16 @@ export default function Shift() {
     if (!offer) return;
     const id = offer.trip_id;
     setOffer(null);
+    setError(null);
+    declinedOffers.add(id); // vòng hỏi lời mời không được bật lại đúng chuyến này trong lúc đang nhận
+    const take = () => api.post<Trip>(`/matching/trips/${id}/accept`);
     try {
-      const t = await api.post<Trip>(`/matching/trips/${id}/accept`);
+      // Mất sóng một nhịp: máy chủ có thể đã nhận rồi. Gửi lại thì vẫn ra đúng chuyến đó.
+      const t = await take().catch((e) => { if (e instanceof ApiError && e.status === 0) return new Promise<Trip>((ok, no) => setTimeout(() => take().then(ok, no), 1500)); throw e; });
       router.push(`/trip/${t.id}`);
     } catch (e) {
+      if (e instanceof ApiError && e.status === 0) declinedOffers.delete(id);
+      await refresh();
       setError((e as Error).message);
     }
   }
