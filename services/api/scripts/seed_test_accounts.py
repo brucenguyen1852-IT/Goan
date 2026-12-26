@@ -3,6 +3,9 @@
 Tài xế được đánh dấu đã kích hoạt (hồ sơ, xác minh, mã kích hoạt), đã ký hợp đồng (dữ liệu giả, không phải CCCD thật).
 Đăng nhập bằng số điện thoại; mã OTP xem trên Console > Mã đăng nhập (khi chưa có SMS thật).
 
+Khi đã bật SMS thật (SMS_PROVIDER khác `log`) thì script làm việc ngược lại: gỡ hai tài khoản này. Hai số
+điện thoại có thể là của người thật, để nguyên thì họ nhận được mã và vào thẳng tài khoản tài xế đã kích hoạt.
+
 Chạy: python -m scripts.seed_test_accounts
 """
 
@@ -11,6 +14,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import select
 
+from app.config import settings
 from app.core.constants import DriverApprovalStatus, OnlineStatus, UserRole, UserStatus
 from app.core.security import encrypt_national_id
 from app.database import SessionFactory
@@ -26,6 +30,8 @@ RIDER = ("0901000111", "Khách Thử Nghiệm")
 # Tài xế mẫu của seed demo: không bao giờ bấm nhận, nếu còn "trực" sẽ giành lời mời của tài xế thử.
 DEMO_DRIVERS = ("0902000001", "0902000002", "0902000003")
 DRIVER = ("0902000111", "Tài Xế Thử Nghiệm")
+TEST_PLATE = "43A-123.45"
+TEST_LICENSE = "B2-TEST-0111"
 
 
 async def _user(db, phone: str, name: str, role: UserRole) -> User:
@@ -38,12 +44,43 @@ async def _user(db, phone: str, name: str, role: UserRole) -> User:
     return user
 
 
+async def retire(db) -> int:
+    """Khoá tài khoản thử và trả lại số điện thoại, để chủ thật của số đó đăng ký được như người mới."""
+    count = 0
+    for phone, _ in (RIDER, DRIVER):
+        user = await db.scalar(select(User).where(User.phone == phone))
+        if user is None:
+            continue
+        profile = await db.scalar(select(DriverProfile).where(DriverProfile.user_id == user.id))
+        # Tên sửa được trong app nên không đủ để nhận ra; số bằng lái và biển số là dấu của script này.
+        ours = (
+            user.full_name in (RIDER[1], DRIVER[1])
+            or user.vehicle_plate == TEST_PLATE
+            or (profile is not None and profile.license_number == TEST_LICENSE)
+        )
+        if not ours:
+            continue  # gỡ từ trước rồi, số này nay là của người thật
+        user.phone = f"thu-{user.id.hex[:12]}"
+        user.login_email = None
+        user.status = UserStatus.BANNED
+        if profile is not None:
+            profile.online_status = OnlineStatus.OFFLINE
+            profile.approval_status = DriverApprovalStatus.REJECTED
+        count += 1
+    await db.commit()
+    return count
+
+
 async def main() -> None:
+    if (settings.SMS_PROVIDER or "log").lower() != "log":
+        async with SessionFactory() as db:
+            print(f"Đang gửi SMS thật: không tạo tài khoản thử, đã gỡ {await retire(db)}")
+        return
     async with SessionFactory() as db:
         rider = await _user(db, *RIDER, UserRole.RIDER)
         # Khách thử dùng được ngay: có xe, người liên hệ khẩn cấp, nhà và công ty, đã đồng ý điều khoản.
         rider.vehicle_model = rider.vehicle_model or "Mazda CX-5"
-        rider.vehicle_plate = rider.vehicle_plate or "43A-123.45"
+        rider.vehicle_plate = rider.vehicle_plate or TEST_PLATE
         rider.vehicle_gearbox = rider.vehicle_gearbox or "auto"
         rider.emergency_name = rider.emergency_name or "Người nhà"
         rider.terms_accepted_at = rider.terms_accepted_at or datetime.now(timezone.utc)
@@ -69,7 +106,7 @@ async def main() -> None:
         profile = await db.scalar(select(DriverProfile).where(DriverProfile.user_id == driver.id))
         if profile is None:
             profile = DriverProfile(
-                user_id=driver.id, license_number="B2-TEST-0111", license_years_experience=5
+                user_id=driver.id, license_number=TEST_LICENSE, license_years_experience=5
             )
             db.add(profile)
         profile.approval_status = DriverApprovalStatus.APPROVED
@@ -109,7 +146,7 @@ async def main() -> None:
                     national_id_enc=encrypt_national_id("048090000111"),
                     national_id_last4="0111",
                     license_class="B2",
-                    license_number="B2-TEST-0111",
+                    license_number=TEST_LICENSE,
                     license_years=5,
                     area="Hải Châu",
                     docs={},
@@ -139,7 +176,6 @@ async def main() -> None:
         try:
             from redis.asyncio import from_url
 
-            from app.config import settings
             from app.redis_client import DRIVER_GEO_KEY
 
             r = from_url(settings.REDIS_URL)

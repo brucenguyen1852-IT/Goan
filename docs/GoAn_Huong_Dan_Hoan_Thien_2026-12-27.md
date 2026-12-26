@@ -52,7 +52,7 @@ Dùng đúng `up -d`; lệnh `restart` không đọc lại file này. **Không �
 App đang gọi thẳng `http://103.167.88.194:8090`, nên mã đăng nhập và vị trí đi trên mạng mà không mã hoá. Đây là việc nên xong đầu tiên.
 
 **Bạn làm**
-1. Mua một tên miền ở nhà đăng ký được VNNIC công nhận. Thử `goan.vn` trước; tôi chỉ thấy nó chưa trỏ đi đâu, chưa biết đã có chủ chưa.
+1. Mua một tên miền ở nhà đăng ký được VNNIC công nhận. Ưu tiên `goan.vn`: tra DNS ngày 27/12/2026 thì chưa thấy ai dùng, cần nhà đăng ký xác nhận.
 2. Đứng tên bằng pháp nhân nếu đã có, hoặc cá nhân bạn. Bật tự gia hạn.
 3. Trong trang quản lý DNS, thêm hai bản ghi loại A, cùng trỏ về `103.167.88.194`: `api` và `console`.
 4. Gửi tôi **tên miền** (chỉ tên, không gửi mật khẩu).
@@ -81,9 +81,8 @@ SMTP_PASSWORD=16-ky-tu-viet-lien
 ## 3. Gọi trong app qua 4G
 
 **Bạn làm**
-1. Vào trang quản lý của nơi thuê máy chủ, tìm mục Firewall hoặc Security Group.
-2. Mở chiều vào: `3478` **UDP và TCP**, `49160-49300` **UDP**. Không có mục này thì hỏi hỗ trợ: "máy chủ của tôi có bị chặn UDP từ ngoài vào không".
-3. Hai điện thoại **đều tắt Wi-Fi**, tốt nhất hai nhà mạng khác nhau. Đặt một chuyến rồi gọi cả hai chiều, mỗi cuộc 1 phút.
+1. Không phải mở cổng nữa: ngày 27/12/2026 đã đo từ bên ngoài, `3478` và các cổng âm thanh `49160`, `49230`, `49300` đều thông.
+2. Hai điện thoại **đều tắt Wi-Fi**, tốt nhất hai nhà mạng khác nhau. Đặt một chuyến rồi gọi cả hai chiều, mỗi cuộc 1 phút.
 
 **Xong khi:** cả hai bên nghe rõ. Đổ chuông mà im tiếng thì gần như chắc là cổng UDP chưa mở; báo tôi giờ gọi để xem nhật ký.
 
@@ -170,6 +169,20 @@ Mỗi cước 150.000đ: tài xế 120.000đ, GoAn 30.000đ, trừ 9.000đ dự 
 
 **Gửi tôi:** "duyệt giá" hoặc bảng giá bạn muốn. Bạn cũng tự sửa được ở Console → Bảng giá.
 
+**Đã so giá (27/12/2026), khung 21 giờ tới nửa đêm:**
+
+| Quãng đường | GoAn hiện tại | GoAn đề xuất | taixelaiho.com | LMD | Nam Bình |
+|---|---|---|---|---|---|
+| 3 km | 110.000đ | **144.000đ** | 150.000đ | 154.000–286.000đ | 150.000đ |
+| 5 km | 157.200đ | **144.000đ** | 150.000–200.000đ | 154.000–286.000đ | 150.000đ |
+| 8 km | 233.400đ | **194.400đ** | 200.000đ | 154.000–286.000đ | 150.000đ |
+| 12 km | 335.400đ | **261.600đ** | 180.000đ | 286.000–418.000đ | không ghi |
+| 20 km | 538.800đ | **396.000đ** | 300.000đ | 286.000–418.000đ | không ghi |
+
+Giá LMD đã cộng phụ thu 10% sau 21 giờ; Nam Bình thu phụ phí sau 22 giờ theo thoả thuận. Giá là giá đăng trên web, chưa gọi hỏi.
+**Quyết định 27/12/2026: giữ giá cũ.** Phương án để dành khi cần đổi: Giá 2, phần A 5 km 120.000đ, phần B 14.000đ mỗi km. Hệ số đêm 1,2 giữ nguyên (hệ thống tự nhân).
+Nguồn: [taixelaiho.com](https://taixelaiho.com/), [LMD Đà Nẵng](https://www.lmd.vn/bai-viet/gia-dich-vu-lai-xe-ho-da-nang-moi-nhat-2025), [Nam Bình](https://chothuexenambinh.com/lai-xe-ho-da-nang/).
+
 ---
 
 # Đợt C. Khi có giấy đăng ký kinh doanh
@@ -185,7 +198,7 @@ Hiện mã đăng nhập chỉ hiện trong Console, mục "Mã đăng nhập". 
 
 > {code} la ma xac thuc GoAn cua ban. Ma co hieu luc 5 phut. Khong chia se ma nay cho bat ky ai.
 
-4. **Nhắn tôi trước khi bật.** Máy chủ đang tự tạo lại hai tài khoản thử `0901000111` và `0902000111` sau mỗi lần cập nhật. Hai số này có thể là của người thật; bật SMS thì mã sẽ gửi tới họ và họ vào được tài khoản tài xế đã kích hoạt. Tôi phải gỡ trước.
+4. **Nhắn tôi trước khi bật.** Hai tài khoản thử `0901000111` và `0902000111` có thể là số của người thật. Bật SMS xong phải chạy ngay lệnh gỡ (`python -m scripts.seed_test_accounts` trong `api`); mỗi lần cập nhật máy chủ cũng tự gỡ. Sau đó muốn thử thì dùng số của chính bạn.
 5. Điền vào máy chủ:
 
 ```
@@ -292,12 +305,12 @@ Làm tay vẫn chạy được ở quy mô vài chục tài xế. Chỉ nối kh
 | # | Việc | Người làm bước kế tiếp | Bước kế tiếp |
 |---|---|---|---|
 | 1 | Tên miền, HTTPS | Bạn | Mua, trỏ `api` và `console`, gửi tên |
-| 2 | Gmail | Bạn | Tạo mật khẩu ứng dụng, điền máy chủ |
-| 3 | Gọi 4G | Bạn | Mở cổng ở nơi thuê máy chủ |
+| 2 | Gmail | Đã bật | Thử nhận mã trên điện thoại |
+| 3 | Gọi 4G | Bạn | Cổng đã thông; gọi thử hai máy tắt Wi-Fi |
 | 4 | Chuyến thật | Tôi, rồi bạn | APK, rồi 10 chuyến |
 | 5 | Pháp nhân, luật sư | Bạn | Hẹn một buổi |
 | 6 | Bảo hiểm | Bạn | Gửi email 3 hãng |
-| 7 | Giá | Bạn | Khảo giá 3 bên |
+| 7 | Giá | Đã chốt | Giữ giá cũ tới khi có 40 đơn |
 | 8 | eSMS | Bạn (chờ 5) | Đăng ký Brandname |
 | 9 | Ngân hàng | Bạn (chờ 1, 5) | Mở tài khoản riêng |
 | 10 | Chợ ứng dụng | Bạn (chờ 5) | Xin D-U-N-S |

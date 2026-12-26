@@ -114,6 +114,7 @@
 | PRD-SEC-03 | Hạn mức riêng cho endpoint tốn tiền (OTP) | Phân định §3.3 | `test_rate_limit_and_request_id.py` QA-RL-01…04 | ✅ |
 | PRD-SEC-04 | Không ghi PII/OTP/token vào log hay audit | Phân định §7.6, NĐ13 | `test_audit.py` QA-AUD-01…04 | ✅ |
 | PRD-SEC-05 | Mã hoá CCCD at-rest | Kiến trúc §8 | `test_security_crypto.py` QA-SEC-05a…e | ✅ |
+| PRD-SEC-05b | Bật SMS thật thì gỡ tài khoản thử, trả lại số điện thoại | Vận hành | `test_seed_test_accounts.py` | ✅ |
 | PRD-SEC-06 | Đăng xuất một thiết bị không đá thiết bị khác | Phân định §3.2 | `test_auth_tokens.py` QA-AUTH-05 | ✅ |
 | PRD-SEC-07 | 2FA bắt buộc cho nhân sự nội bộ | Phân định §2.3 | — | ❌ **P1** |
 | PRD-SEC-08 | Che PII mặc định, xem đầy đủ phải nhập lý do | Phân định §2.3 | `test_pii_masking.py` QA-PII-01…06 | ✅ |
