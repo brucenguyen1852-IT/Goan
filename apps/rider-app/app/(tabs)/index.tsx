@@ -162,7 +162,7 @@ export default function Home() {
             <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 21, lineHeight: 27, letterSpacing: -0.4, color: sky.ink }}>{name ?? tr("Bạn")}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel={tr("Tài khoản")} onPress={() => router.push("/(tabs)/account")} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: sky.deep ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.7)", alignItems: "center", justifyContent: "center" }}>
-            <Icon name="user" size={23} color={sky.ink} />
+            <Icon name="user" size={26} />
           </Pressable>
         </View>
         <RoadScene width={width} sky={sky} />

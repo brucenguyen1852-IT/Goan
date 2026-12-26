@@ -83,7 +83,7 @@ export default function HandoverScreen() {
               {sh ? <Image source={{ uri: sh.uri }} style={{ position: "absolute", width: "100%", height: "100%" }} /> : null}
               {state === "empty" ? (
                 <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 8, padding: 8 }}>
-                  <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: color.greenSoft, alignItems: "center", justifyContent: "center" }}><Icon name="camera" size={21} color={color.greenDeep} mono /></View>
+                  <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: color.greenSoft, alignItems: "center", justifyContent: "center" }}><Icon name="camera" size={21} /></View>
                   <Text numberOfLines={2} style={{ fontFamily: font.semibold, fontSize: 14, color: color.text, textAlign: "center" }}>{label}</Text>
                   {i >= REQUIRED ? <Text style={[type.caption, { fontSize: 12 }]}>{tr("Nên có")}</Text> : null}
                 </View>

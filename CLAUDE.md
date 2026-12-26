@@ -181,9 +181,9 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
 - Chữ trên giao diện bọc `tr("câu tiếng Việt")`, câu gốc là khoá; bản dịch thêm vào `i18n.en.ts`,
   thiếu thì app hiện tiếng Việt chứ không báo lỗi. Hằng số cấp module chứa chữ hoặc màu phải bọc
   `lz(() => …)`, không thì không đổi theo ngôn ngữ và sáng/tối.
-- Biểu tượng chỉ lấy từ `Icon.tsx` (vẽ riêng: nét 2, vòng hở như chữ G, một mảnh xanh lá ở chỗ hở),
-  minh hoạ từ `illoArt.ts` (mảng phẳng, một mảng đậm cắt chéo, không chuyển màu hay bóng đổ), hình trên
-  bản đồ từ `MapKit.tsx`. Không cài thêm bộ icon ngoài.
+- Biểu tượng chỉ lấy từ `Icon.tsx` (tranh màu PNG ở `assets/icons`; nút nền màu dùng bản `-mono`, mục đang
+  chọn dùng bản `-on`), cỡ lớn dùng `Illo.tsx` (cùng bộ tranh), hình trên bản đồ từ `MapKit.tsx`. Không cài
+  thêm bộ icon ngoài.
 - Nền trời trang chủ (`sky.ts` + `RoadScene.tsx`) vẽ theo giờ mọc/lặn thật và thời tiết từ `/weather`;
   không có mạng thì chỉ theo giờ. Chữ trên nền lấy `sky.ink`, đừng đặt màu cứng.
 - Thư viện native mới phải `require` trễ có bắt lỗi: APK cũ nhận bản JS mới mà thiếu thư viện là sập.

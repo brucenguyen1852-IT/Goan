@@ -57,7 +57,7 @@ function TripCard({ t, onOpen, onRebook, onCancel }: { t: Trip; onOpen: () => vo
           </View>
         </View>
         <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: color.greenSoft, alignItems: "center", justifyContent: "center" }}>
-          <Illo name={isCancelled(t) ? "car" : sched ? "calendar" : "steering"} size={42} on={color.greenSoft} />
+          <Illo name={isCancelled(t) ? "car" : sched ? "calendar" : "steering"} size={42} />
         </View>
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>

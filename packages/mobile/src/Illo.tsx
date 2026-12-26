@@ -1,14 +1,17 @@
-/** Minh hoạ GoAn. Hình vẽ nằm ở `illoArt.ts`; ở đây chọn bảng màu theo sáng/tối rồi vẽ. */
-import { useMemo } from "react";
-import { SvgXml } from "react-native-svg";
-import { illoPalette, illoXml, type IlloName } from "./illoArt";
-import { color, scheme } from "./theme";
+/** Hình lớn ở ô dịch vụ, thẻ và màn trống: cùng bộ tranh với `Icon.tsx`, chỉ khác cỡ. */
+import { View } from "react-native";
+import { Icon, type IconName } from "./Icon";
 
-export type { IlloName };
+const ART = {
+  car: "car", steering: "steering", calendar: "calendar", people: "users", ticket: "ticket",
+  gift: "gift", chat: "message-circle", doc: "file-text", coins: "wallet",
+} satisfies Record<string, IconName>;
+export type IlloName = keyof typeof ART;
 
-/** `on`: màu nền phía sau hình (mặc định nền thẻ), để khe tách giữa các vật liền với nền. */
-export function Illo({ name, size = 48, on = color.paper }: { name: IlloName; size?: number; on?: string }) {
-  const dark = scheme() === "dark";
-  const xml = useMemo(() => illoXml(name, illoPalette(dark, on)), [name, dark, on]);
-  return <SvgXml xml={xml} width={size} height={size} accessible={false} />;
+export function Illo({ name, size = 48 }: { name: IlloName; size?: number }) {
+  return (
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      <Icon name={ART[name]} size={Math.round(size * 0.74)} />
+    </View>
+  );
 }

@@ -108,7 +108,7 @@ export default function Earnings() {
     <Screen tabs>
       <H1>{tr("Thu nhập")}</H1>
       <View style={{ backgroundColor: color.brand, borderRadius: 26, padding: 20, gap: 6, overflow: "hidden" }}>
-        <View style={{ position: "absolute", right: 18, top: 16 }}><Illo name="coins" size={80} on={color.brand} /></View>
+        <View style={{ position: "absolute", right: 18, top: 16 }}><Illo name="coins" size={80} /></View>
         {debt > 0 ? (
           <>
             <Text style={{ color: "rgba(255,255,255,0.76)", fontFamily: font.regular, fontSize: 14, lineHeight: 20, paddingRight: 84 }}>{tr("Phần cần nộp lại GoAn từ các chuyến thu tiền mặt")}</Text>
