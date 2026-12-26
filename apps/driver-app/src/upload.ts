@@ -1,6 +1,6 @@
 /**
- * Tải ảnh (selfie, CCCD, GPLX) lên kho lưu trữ, trả về URL để gửi cho /drivers/me/ekyc và
- * /drivers/me/selfie-check.
+ * Tải ảnh hồ sơ (chân dung, CCCD, GPLX) lên kho lưu trữ, trả về URL để gửi cho /drivers/me/ekyc.
+ * Selfie trong ca không đi đường này: ảnh gửi thẳng tới nơi chấm, máy không được tự chỉ ảnh nào để so.
  *
  * Backend hiện chỉ có presign cho ảnh chat (POST /chat/attachments, cần conversation_id). Ảnh
  * hồ sơ tài xế cần một endpoint presign riêng — đề xuất: POST /driver/uploads
@@ -8,7 +8,7 @@
  * Cho tới khi có, đặt EXPO_PUBLIC_UPLOAD_PRESIGN_URL trỏ tới dịch vụ presign tương đương.
  */
 import { Platform } from "react-native";
-import { API_BASE, freshToken, useSession, tr } from "@goan/mobile";
+import { API_BASE, freshToken, useSession, tr, type SelfieCheckResult } from "@goan/mobile";
 
 /**
  * Gửi multipart bằng XMLHttpRequest. Bản Expo mới thay `fetch` toàn cục bằng bản không nhận phần
@@ -67,16 +67,21 @@ async function uploadToApi(uri: string, kind: DocKind): Promise<string> {
 }
 
 /** Chân dung chụp khi đang ở văn phòng GoAn. Trả về hồ sơ mới nhất. */
-export async function uploadOfficePortrait<T>(uri: string): Promise<T> {
+export const uploadOfficePortrait = <T,>(uri: string) => postPhoto<T>("/drivers/me/office-portrait", uri, "chan-dung.jpg");
+
+/** Selfie xác minh trong ca: máy chủ tự so mặt rồi trả kết quả. */
+export const uploadSelfie = (uri: string) => postPhoto<SelfieCheckResult>("/drivers/me/selfie-check", uri, "selfie.jpg");
+
+async function postPhoto<T>(path: string, uri: string, name: string): Promise<T> {
   const token = useSession.getState().accessToken;
   const form = new FormData();
   if (Platform.OS === "web") {
     const blob = await (await fetch(uri)).blob();
-    form.append("file", new File([blob], "chan-dung.jpg", { type: blob.type || "image/jpeg" }));
+    form.append("file", new File([blob], name, { type: blob.type || "image/jpeg" }));
   } else {
-    form.append("file", { uri, name: "chan-dung.jpg", type: "image/jpeg" } as unknown as Blob);
+    form.append("file", { uri, name, type: "image/jpeg" } as unknown as Blob);
   }
-  const r = await postForm(`${API_BASE}/api/v1/driver/drivers/me/office-portrait`, form, token);
+  const r = await postForm(`${API_BASE}/api/v1/driver${path}`, form, token);
   if (!r.ok) throw new Error(errMsg(r.body));
   return r.body as T;
 }

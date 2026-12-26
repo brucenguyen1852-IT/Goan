@@ -134,37 +134,3 @@ async def test_confirm_off_app_payment_warns_then_locks(db):
     )
     assert incident.severity is FraudSeverity.ACCOUNT_LOCKED
     assert driver_user.status is UserStatus.BANNED
-
-
-# --- 7.4 Tráo tài xế ------------------------------------------------------
-
-
-def test_selfie_threshold():
-    assert fraud_service.is_selfie_match(0.85) is True
-    assert fraud_service.is_selfie_match(0.84) is False
-
-
-async def test_selfie_mismatch_bans_driver_immediately(db):
-    driver_user, profile = await create_driver(db, escrow_balance=Decimal("2000000"))
-
-    outcome = await fraud_service.verify_driver_selfie(
-        db, driver_user, profile, "https://cdn.test/mismatch.jpg"
-    )
-
-    assert outcome.passed is False
-    assert driver_user.status is UserStatus.BANNED
-    assert profile.online_status is OnlineStatus.OFFLINE
-    # Toàn bộ quỹ bị giữ lại chờ admin review, không tự động hoàn.
-    assert profile.escrow_balance == Decimal("2000000")
-    incident = (await db.execute(select(FraudIncident))).scalars().first()
-    assert incident.fraud_type is FraudType.DRIVER_SWAP
-
-
-async def test_selfie_match_keeps_driver_active(db):
-    driver_user, profile = await create_driver(db)
-    outcome = await fraud_service.verify_driver_selfie(
-        db, driver_user, profile, "https://cdn.test/selfie-now.jpg"
-    )
-    assert outcome.passed is True
-    assert driver_user.status is UserStatus.ACTIVE
-    assert profile.next_selfie_check_at is not None

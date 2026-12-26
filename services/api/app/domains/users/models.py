@@ -122,6 +122,13 @@ class DriverProfile(Base, TimestampMixin):
     next_selfie_check_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Đã gọi mà chưa chụp xong. Còn giá trị thì không bật nhận chuyến lại được.
+    selfie_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    selfie_attempts: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
+    )
     escrow_refund_requested_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

@@ -48,6 +48,7 @@ from app.domains.ops.system_router import router as ops_system_router
 from app.domains.partners.driver_points import page_router as qr_point_page_router
 from app.domains.partners.driver_points import router as qr_points_router
 from app.domains.partners.ops_router import router as ops_partners_router
+from app.domains.partners.portal import page_router as partner_portal_router
 from app.domains.partners.router import router as partners_router
 from app.domains.payments.bank import public_router as bank_public_router
 from app.domains.payments.bank import router as bank_router
@@ -63,6 +64,7 @@ from app.domains.safety.ops_router import router as ops_safety_router
 from app.domains.safety.public_router import page_router as track_page_router
 from app.domains.safety.public_router import router as public_safety_router
 from app.domains.safety.router import router as safety_router
+from app.domains.site.router import page_router as site_router
 from app.domains.support.ops_router import chat_router as ops_chat_router
 from app.domains.support.ops_router import router as ops_support_router
 from app.domains.support.router import router as support_router
@@ -233,6 +235,8 @@ app.include_router(api_v2)
 app.include_router(ws_router)
 app.include_router(track_page_router)
 app.include_router(qr_point_page_router)
+app.include_router(partner_portal_router)
+app.include_router(site_router)
 
 
 @app.get("/health", tags=["ops"])

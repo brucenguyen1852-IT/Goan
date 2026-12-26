@@ -100,11 +100,11 @@ export interface User {
 export interface DriverProfile {
   id: string; user_id: string; license_number: string; license_years_experience: number | null;
   online_status: "offline" | "online" | "on_trip"; escrow_balance: string; escrow_target: string;
-  escrow_status: "accumulating" | "fulfilled"; rating_avg: string; total_trips: number; fraud_strikes: number; approval_status?: string;
+  escrow_status: "accumulating" | "fulfilled"; rating_avg: string; total_trips: number; fraud_strikes: number; approval_status?: string; selfie_required?: boolean;
 }
 export interface EkycResult { national_id_verified: boolean; national_id_masked: string | null }
 export interface GoOnlineResponse { online_status: string; qr_token: string }
-export interface SelfieCheckResult { passed: boolean; match_score: number; account_status: string }
+export interface SelfieCheckResult { status: "passed" | "retry" | "review" | "manual"; reason: string | null; attempts_left: number | null }
 export interface Wallet { driver_id: string; available_balance: string; pending_balance: string; updated_at: string }
 export interface WalletTransaction {
   id: string; trip_id: string | null; type: "trip_payout" | "escrow_hold" | "payout_withdrawal" | "incentive" | "cash_collected" | "debt_settlement";

@@ -26,6 +26,8 @@ NEW_COLUMNS = {
         "bank_bin": "VARCHAR(6)",
         "bank_account_no": "VARCHAR(20)",
         "bank_account_name": "VARCHAR(80)",
+        "selfie_requested_at": "DATETIME",
+        "selfie_attempts": "INTEGER NOT NULL DEFAULT 0",
     },
     "users": {
         "login_email": "VARCHAR(255)",
@@ -34,8 +36,14 @@ NEW_COLUMNS = {
     "partners": {
         "created_by_driver_id": "CHAR(32)",
         "scan_count": "INTEGER NOT NULL DEFAULT 0",
+        "portal_key_hash": "VARCHAR(64)",
     },
-    "bank_transfers": {"order_id": "CHAR(32)"},
+    "bank_transfers": {
+        "order_id": "CHAR(32)",
+        "handled_at": "DATETIME",
+        "handled_note": "VARCHAR(300)",
+        "handled_by": "CHAR(32)",
+    },
     "trips": {
         "promo_code": "VARCHAR(32)",
         "discount_amount": "NUMERIC(12, 0) NOT NULL DEFAULT 0",

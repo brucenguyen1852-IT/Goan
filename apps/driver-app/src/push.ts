@@ -50,6 +50,7 @@ export function usePushRegistration(signedIn: boolean): void {
     const sub = Notifications.addNotificationResponseReceivedListener((r) => {
       const data = r.notification.request.content.data as { type?: string; trip_id?: string; conversation_id?: string };
       if (data?.type === "trip_offer") router.navigate("/(tabs)");
+      else if (data?.type === "selfie_check") router.navigate("/selfie");
       else if (data?.conversation_id) router.push(`/chat/${data.conversation_id}`);
       else if (data?.trip_id) router.navigate(`/trip/${data.trip_id}`);
     });

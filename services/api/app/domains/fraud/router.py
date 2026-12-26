@@ -9,6 +9,7 @@ from app.core.constants import FraudReviewStatus, FraudType
 from app.core.exceptions import NotFoundError
 from app.database import get_db
 from app.deps import get_current_admin
+from app.domains.fraud import selfie
 from app.domains.fraud import service as fraud_service
 from app.domains.fraud.models import FraudIncident, FraudReviewQueue
 from app.domains.fraud.schemas import FraudIncidentOut, FraudReviewItemOut, ReviewDecision
@@ -56,6 +57,7 @@ async def decide_review_item(
     item.status = FraudReviewStatus.CONFIRMED if payload.confirmed else FraudReviewStatus.CLEARED
     item.reviewed_by = admin.id
     item.reviewed_at = datetime.now(timezone.utc)
+    await selfie.settle(db, item, confirmed=payload.confirmed)
 
     if payload.confirmed:
         profile = await users_repo.get_driver_profile_by_user(db, item.driver_id)

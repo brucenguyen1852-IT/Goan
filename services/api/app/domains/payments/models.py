@@ -113,6 +113,12 @@ class BankTransfer(Base):
         Uuid, ForeignKey("rider_orders.id"), nullable=True
     )
     matched: Mapped[bool] = mapped_column(default=False, nullable=False)
+    # Khoản không tự khớp được nhân viên xử lý tay (khớp đúng mã, hoặc trả lại khách).
+    handled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    handled_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    handled_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("staff_users.id"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

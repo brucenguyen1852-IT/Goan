@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
+import { LooseTransfers } from "./LooseTransfers";
 
 interface Row {
   driver_id: string;
@@ -66,6 +67,7 @@ export function FinancePage() {
         <div className={`stat${rows?.some((r) => r.blocked) ? " alert" : ""}`}><span className="stat-value">{rows?.filter((r) => r.blocked).length ?? 0}</span><span className="stat-label">Đang bị chặn nhận chuyến</span><span className="stat-sub">Nợ quá 500.000đ</span></div>
       </div>
       <ErrorText>{error}</ErrorText>
+      <LooseTransfers onChange={() => void load()} />
       <Card title="Tài xế đang nợ hoa hồng">
         {!rows ? (
           <Empty>Đang tải…</Empty>

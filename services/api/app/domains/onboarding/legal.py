@@ -56,7 +56,7 @@ _DOCS = {
         [
             (
                 "Dữ liệu thu thập",
-                "Số điện thoại, họ tên, email (nếu cung cấp), vị trí trong chuyến, lịch sử chuyến. Với tài xế: thêm CCCD, GPLX, ảnh chân dung.",
+                "Số điện thoại, họ tên, email (nếu cung cấp), vị trí trong chuyến, lịch sử chuyến. Với tài xế: thêm CCCD, GPLX, ảnh chân dung, ảnh selfie xác minh trong ca.",
             ),
             (
                 "Mục đích",
@@ -65,6 +65,10 @@ _DOCS = {
             (
                 "Bảo vệ",
                 "Số CCCD được mã hoá khi lưu. Ảnh giấy tờ lưu ở vùng riêng, chỉ nhân viên có quyền mới xem qua đường dẫn có thời hạn.",
+            ),
+            (
+                "So khuôn mặt tài xế",
+                "Selfie trong ca được so với ảnh chân dung ngay trên máy chủ GoAn, không gửi cho bên thứ ba. Khớp thì xoá ngay. Không khớp hoặc máy chưa so được thì nhân viên xem lại; ảnh chỉ được giữ khi đang chờ xem hoặc đã xác nhận có gian lận, tối đa 12 tháng sau khi xử lý.",
             ),
             (
                 "Chia sẻ",
@@ -76,7 +80,7 @@ _DOCS = {
             ),
             (
                 "Quyền của bạn",
-                "Bạn có thể yêu cầu xem, sửa hoặc xoá dữ liệu qua mục Hỗ trợ, trừ dữ liệu pháp luật yêu cầu lưu giữ.",
+                "Bạn có thể yêu cầu xem, sửa hoặc xoá dữ liệu qua mục Hỗ trợ, hoặc xoá tài khoản ở trang /xoa-tai-khoan mà không cần cài app, trừ dữ liệu pháp luật yêu cầu lưu giữ.",
             ),
         ],
     ),

@@ -17,6 +17,8 @@ interface HomeMode { home_lat: number | null; home_lng: number | null; home_addr
 
 /** Mở app mà đang có chuyến thì vào thẳng chuyến, đúng một lần: tài xế bấm lùi ra xem ca làm thì để yên. */
 let reopened = false;
+/** Lỡ tin nhắn gọi selfie (mất sóng, app đang tắt) thì mở màn chụp, một lần cho mỗi lượt gọi. */
+let selfieOpened = false;
 
 /** Việc đang làm của chuyến, nói bằng một câu ngắn trên thẻ mở lại chuyến. */
 function tripNow(t: Trip): { title: string; place: string | null } {
@@ -54,7 +56,7 @@ export default function Shift() {
       let p = await api.get<DriverProfile>("/drivers/me");
       if (p.online_status === "offline") setQr(null);
       // Mở lại app khi đang online: mã QR chỉ trả về lúc bật nhận chuyến, nên bật lại để lấy mã mới.
-      if (p.online_status === "online" && !useShift.getState().qrToken) {
+      if (p.online_status === "online" && !p.selfie_required && !useShift.getState().qrToken) {
         const pos = DEMO ? DRIVER_DEMO_START : await Location.getLastKnownPositionAsync().then((l) => l && { lat: l.coords.latitude, lng: l.coords.longitude }).catch(() => null);
         if (pos) {
           const r = await api.post<GoOnlineResponse>("/drivers/me/online", { lat: pos.lat, lng: pos.lng });
@@ -63,6 +65,8 @@ export default function Shift() {
         }
       }
       setProfile(p);
+      if (!p.selfie_required) selfieOpened = false;
+      else if (p.online_status === "online" && !selfieOpened) { selfieOpened = true; router.navigate("/selfie"); }
       const running = p.online_status === "on_trip" ? await api.get<Trip | null>("/trips/driving") : null;
       setTrip(running);
       if (running && !reopened) router.push(`/trip/${running.id}`);
@@ -149,6 +153,7 @@ export default function Shift() {
       setQr(r.qr_token);
       await refresh();
     } catch (e) {
+      if (e instanceof ApiError && e.code === "selfie_required") return router.navigate("/selfie");
       const msg = (e as Error).message;
       setError(msg.includes("eKYC") || msg.includes("duyệt") ? tr("Tài khoản chưa kích hoạt. Hoàn tất đăng ký trước khi nhận chuyến.") : msg);
       if (msg.includes("eKYC") || msg.includes("duyệt")) router.push("/onboarding");
@@ -313,8 +318,14 @@ export default function Shift() {
           </Pressable>
         ) : null}
         {profile && profile.fraud_strikes > 0 ? <Note tone="warning">{tr("Bạn có")} {profile.fraud_strikes}{tr("/3 lần vi phạm đã xác nhận. Đủ 3 lần tài khoản sẽ bị khoá.")}</Note> : null}
+        {profile?.selfie_required && !onTrip ? (
+          <View style={{ gap: 10 }}>
+            <Note tone="warning">{online ? tr("Chụp selfie xác minh để không bị tắt nhận chuyến.") : tr("Chụp selfie xác minh rồi bật nhận chuyến lại.")}</Note>
+            <Button variant="go" title={tr("Chụp selfie")} onPress={() => router.navigate("/selfie")} />
+          </View>
+        ) : null}
         {error ? <Note tone="danger">{error}</Note> : null}
-        {onTrip ? null : online ? <Button variant="secondary" title={tr("Tắt nhận chuyến")} loading={busy} onPress={goOffline} /> : <Button variant="go" title={tr("Bật nhận chuyến")} loading={busy} onPress={goOnline} />}
+        {onTrip || (profile?.selfie_required && !online) ? null : online ? <Button variant="secondary" title={tr("Tắt nhận chuyến")} loading={busy} onPress={goOffline} /> : <Button variant="go" title={tr("Bật nhận chuyến")} loading={busy} onPress={goOnline} />}
         </>}
       </View>
 

@@ -1,5 +1,6 @@
 import uuid
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -40,6 +41,7 @@ class DriverProfileOut(BaseModel):
     total_trips: int
     fraud_strikes: int
     approval_status: str = "approved"
+    selfie_required: bool = False
 
 
 class GoOnlineResponse(BaseModel):
@@ -62,11 +64,9 @@ class EkycResult(BaseModel):
     national_id_masked: str | None
 
 
-class SelfieCheckSubmit(BaseModel):
-    selfie_url: str
-
-
 class SelfieCheckResult(BaseModel):
-    passed: bool
-    match_score: float
-    account_status: UserStatus
+    """Không trả điểm giống nhau: đó là thước đo cho người đang thử ảnh giả."""
+
+    status: Literal["passed", "retry", "review", "manual"]
+    reason: str | None = None
+    attempts_left: int | None = None

@@ -16,6 +16,7 @@ from app.core.security import decrypt_national_id, mask_national_id
 from app.database import get_db
 from app.deps import require_permission
 from app.domains.iam.models import StaffUser
+from app.domains.users import erasure
 from app.domains.users.models import User
 
 router = APIRouter(prefix="/ops/users", tags=["ops-users"])
@@ -98,3 +99,30 @@ async def reveal_pii(
             decrypt_national_id(user.national_id_number) if user.national_id_number else None
         ),
     )
+
+
+class EraseCheckOut(BaseModel):
+    erased: bool
+    blockers: list[str]
+
+
+@router.get("/{user_id}/erase", response_model=EraseCheckOut)
+async def erase_check(
+    user_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    _: StaffUser = Depends(require_permission("user:account:erase")),
+) -> EraseCheckOut:
+    """Xem trước còn vướng gì, để nhân viên xử lý xong rồi mới bấm xoá."""
+    user = await _get_user(db, user_id)
+    return EraseCheckOut(erased=erasure.is_erased(user), blockers=await erasure.blockers(db, user))
+
+
+@router.post("/{user_id}/erase", status_code=204)
+async def erase_account(
+    user_id: uuid.UUID,
+    payload: RevealPiiRequest,
+    db: AsyncSession = Depends(get_db),
+    _: StaffUser = Depends(require_permission("user:account:erase")),
+) -> None:
+    """Xoá danh tính của tài khoản. Lý do bắt buộc và nằm lại trong nhật ký thao tác."""
+    await erasure.erase(db, await _get_user(db, user_id))

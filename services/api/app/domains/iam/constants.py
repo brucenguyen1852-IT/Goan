@@ -25,6 +25,7 @@ PERMISSIONS: dict[str, str] = {
     "audit:log:read": "Đọc nhật ký thao tác",
     # Người dùng app
     "user:profile:read": "Xem hồ sơ khách/tài xế (dữ liệu đã che)",
+    "user:account:erase": "Xoá tài khoản theo yêu cầu của khách hoặc tài xế (không khôi phục được)",
     # Dữ liệu cá nhân
     "pii:full:read": "Xem số điện thoại và CCCD đầy đủ (bắt buộc nhập lý do, bị ghi log)",
     # Vận hành chuyến

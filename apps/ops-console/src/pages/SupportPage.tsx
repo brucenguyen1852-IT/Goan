@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
+import { ERASE_SUBJECT, EraseBox } from "./EraseBox";
 
 /** API trả về hình dạng lạ (proxy chèn trang lỗi) không được làm trắng màn hình Console. */
 function asList<T>(value: unknown): T[] {
@@ -233,18 +234,15 @@ export function SupportPage() {
         {tickets.length === 0 ? (
           <Empty>Hàng đợi trống.</Empty>
         ) : (
-          <Table head={["Mã", "Vấn đề", "Ưu tiên", "SLA", ""]}>
+          <Table head={["Phiếu", "Hạn trả lời", ""]}>
             {tickets.map((t) => {
               const sla = slaLabel(t);
               return (
                 <tr key={t.id} className={chon?.id === t.id ? "on" : ""}>
-                  <td>{t.code}</td>
-                  <td>{t.subject}</td>
+                  <td>{t.subject}<div className="small muted">{t.code}</div></td>
                   <td>
                     <Badge kind={PRIORITY_KIND[t.priority] ?? "muted"}>{TEN_UU_TIEN[t.priority] ?? t.priority}</Badge>
-                  </td>
-                  <td>
-                    <Badge kind={sla.kind}>{sla.text}</Badge>
+                    <div><Badge kind={sla.kind}>{sla.text}</Badge></div>
                   </td>
                   <td>
                     <Button onClick={() => void mo(t)}>Mở</Button>
@@ -297,6 +295,7 @@ export function SupportPage() {
               <dd>{chon.reopened_count} lần</dd>
             </div>
           </dl>
+          {chon.subject === ERASE_SUBJECT ? <EraseBox userId={chon.subject_id} /> : null}
 
           <div className="chat">
             {messages.length === 0 ? (

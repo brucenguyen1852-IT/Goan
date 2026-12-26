@@ -31,7 +31,7 @@ function RealtimeBridge() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       router.navigate("/(tabs)");
     }
-    if (m.type === "selfie_check_required") router.push("/selfie");
+    if (m.type === "selfie_check_required") router.navigate("/selfie");
     if (m.type === "system_notice") {
       const kind = (m as { kind?: string }).kind;
       router.navigate(kind === "video_call" || kind === "application" ? "/onboarding" : "/(tabs)/account");

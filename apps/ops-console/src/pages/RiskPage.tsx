@@ -27,9 +27,12 @@ interface RiskItem {
   hold_payout: boolean;
   trip_ids: string[];
   evidence: Record<string, unknown>;
+  photos?: { label: string; url: string }[];
 }
 
 const EVIDENCE_LABEL: Record<string, string> = {
+  match_score: "Điểm so khuôn mặt",
+  threshold: "Ngưỡng coi là khớp",
   jump_m: "Quãng nhảy vị trí (m)",
   speed_kmh: "Tốc độ suy ra (km/h)",
   distance_m: "Khoảng cách khách – tài xế (m)",
@@ -116,7 +119,7 @@ export function RiskPage() {
           ))}
         </div>
         <span className="muted small">
-          Hệ thống không tự phạt. Mỗi lần xác nhận tính một lần vi phạm; đủ 3 lần tài khoản bị khoá.
+          Hệ thống không tự phạt. Mỗi lần xác nhận tính một lần vi phạm; đủ 3 lần tài khoản bị khoá. Riêng tráo người lái thì khoá ngay.
         </span>
       </div>
       <ErrorText>{error}</ErrorText>
@@ -148,6 +151,16 @@ export function RiskPage() {
           ) : (
             <>
               <p style={{ marginTop: 0 }}>{item.reason}</p>
+              {item.photos?.length ? (
+                <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
+                  {item.photos.map((p) => (
+                    <a key={p.label} href={p.url} target="_blank" rel="noreferrer" style={{ width: 200, textDecoration: "none" }}>
+                      <img src={p.url} alt={p.label} style={{ width: "100%", aspectRatio: "3 / 4", objectFit: "cover", borderRadius: 8, background: "var(--sunken)" }} />
+                      <span className="small muted">{p.label}</span>
+                    </a>
+                  ))}
+                </div>
+              ) : null}
               <dl className="facts">
                 <dt>Tài xế</dt>
                 <dd>{item.driver_name ?? "—"} <span className="muted">{item.driver_phone}</span></dd>
@@ -179,7 +192,11 @@ export function RiskPage() {
                     <Button kind="danger" disabled={busy || note.trim().length < 5} onClick={() => void decide(true)}>Xác nhận vi phạm</Button>
                     <Button disabled={busy || note.trim().length < 5} onClick={() => void decide(false)}>Không phải gian lận</Button>
                   </div>
-                  <p className="hint">Cả hai lựa chọn đều mở lại rút tiền cho tài xế với mục này.</p>
+                  <p className="hint">
+                    {item.kind === "driver_swap"
+                      ? "Xác nhận là khoá tài khoản ngay và giữ ký quỹ. Bỏ qua thì ảnh selfie bị xoá, tài xế nhận chuyến lại được và 24 giờ tới không bị hỏi lại."
+                      : "Cả hai lựa chọn đều mở lại rút tiền cho tài xế với mục này."}
+                  </p>
                 </div>
               ) : item.status === "pending" ? (
                 <p className="hint">Bạn xem được bằng chứng nhưng quyết định cần người có quyền duyệt phạt.</p>

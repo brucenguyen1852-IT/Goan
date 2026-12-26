@@ -282,7 +282,7 @@ Hiện chỉ liên kết ví, chưa trừ tiền chuyến.
 
 Phần mềm đã có và đang tắt. Cần mục 5, 7 và 9 xong trước, vì bán thẻ là nhận tiền trước của khách.
 
-**Bạn làm:** hỏi kế toán cách ghi doanh thu và hoá đơn khi bán thẻ, chốt chính sách hoàn tiền, rồi đặt `RIDER_STORE_OPEN=true`. Tự mua thử một thẻ rẻ nhất trước khi báo khách.
+**Bạn làm:** hỏi kế toán cách ghi doanh thu và hoá đơn khi bán thẻ, chốt chính sách hoàn tiền, rồi điền `BANK_BIN`, `BANK_ACCOUNT_NO`, `BANK_ACCOUNT_NAME`, `BANK_WEBHOOK_KEY` và đặt `RIDER_STORE_OPEN=true`. Thiếu một trong các dòng này (trừ tên chủ tài khoản) thì app vẫn không bán. Khách gõ sai mã hoặc chuyển thiếu thì khoản đó hiện ở Console, mục Công nợ tài xế. Tự mua thử một thẻ rẻ nhất trước khi báo khách.
 
 ## 14. Xác minh giấy tờ và hoá đơn VAT tự động
 
@@ -295,10 +295,8 @@ Làm tay vẫn chạy được ở quy mô vài chục tài xế. Chỉ nối kh
 
 ## 15. Website và Partner Portal
 
-- **Website:** một trang giới thiệu, link tải app, bảng giá, điều khoản. Tôi làm được ngay khi có tên miền và thông tin công ty. Hai chợ ứng dụng cũng cần nó.
-- **Partner Portal:** chưa nên làm. Khi có khoảng 10 quán hoặc gara gửi khách đều, hỏi họ muốn xem gì rồi mới dựng. Trước đó Console ở mục 11 là đủ.
-
----
+- **Website đã có:** `/gioi-thieu`, `/xoa-tai-khoan`, `/dieu-khoan`, `/bao-mat`. Chân trang tự hiện tên công ty, mã số thuế, hotline khi điền các dòng `COMPANY_*`. Còn thiếu tên miền và HTTPS (mục 1): hai chợ ứng dụng sẽ hỏi link này.
+- **Cổng cho quán, gara đã có:** Console, mục Mã QR quán, gara, bấm **Link cho quán** rồi gửi link cho chủ quán. Mức hoa hồng của từng quán sửa ở nút **Sửa**; chuyển tiền cho quán xong thì bấm **Đã chuyển tiền**.
 
 ## Bảng theo dõi
 
@@ -318,7 +316,7 @@ Làm tay vẫn chạy được ở quy mô vài chục tài xế. Chỉ nối kh
 | 12 | ZaloPay | Bạn (chờ 5) | Đăng ký đối tác |
 | 13 | Thẻ quà | Bạn (chờ 5, 7, 9) | Hỏi kế toán |
 | 14 | VNeID, VAT | Để sau | |
-| 15 | Website | Tôi (chờ 1, 5) | Trang giới thiệu |
+| 15 | Website | Bạn (chờ 1, 5) | Tên miền và thông tin công ty |
 
 ## Nguồn đã tra, 27/12/2026
 

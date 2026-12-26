@@ -297,9 +297,11 @@ async def confirm_off_app_payment(
 
     Dùng chung cho mọi tín hiệu nghi ngờ đã được người duyệt xác nhận (fake GPS, thông đồng,
     huỷ hàng loạt…): một lần xác nhận = một gậy, đủ ngưỡng thì khoá.
+    Riêng tráo tài xế thì khoá ngay lần đầu (SPEC 7.4): khách đang giao xe cho người lạ.
     """
+    swapped = fraud_type is FraudType.DRIVER_SWAP
     profile.fraud_strikes += 1
-    locked = profile.fraud_strikes >= settings.FRAUD_STRIKE_LOCK_THRESHOLD
+    locked = swapped or profile.fraud_strikes >= settings.FRAUD_STRIKE_LOCK_THRESHOLD
     if trip is not None:
         trip.insurance_voided = True
 
@@ -317,6 +319,8 @@ async def confirm_off_app_payment(
         user.status = UserStatus.BANNED
         profile.online_status = OnlineStatus.OFFLINE
         profile.active_qr_token = None
+    if swapped:
+        await escrow_service.lock_escrow_for_review(db, profile, reason="driver_swap")
     await db.commit()
     log_event(
         logger,
@@ -326,66 +330,6 @@ async def confirm_off_app_payment(
         locked=locked,
     )
     return incident
-
-
-# --- 7.4 Tráo tài xế ------------------------------------------------------
-
-
-@dataclass
-class SelfieCheckOutcome:
-    passed: bool
-    match_score: float
-
-
-def is_selfie_match(match_score: float, threshold: float | None = None) -> bool:
-    return match_score >= (settings.SELFIE_MATCH_THRESHOLD if threshold is None else threshold)
-
-
-async def verify_driver_selfie(
-    db: AsyncSession, user: User, profile: DriverProfile, selfie_url: str
-) -> SelfieCheckOutcome:
-    from app.integrations.ekyc import get_ekyc_provider
-
-    result = await get_ekyc_provider().match_face(
-        profile.ekyc_selfie_reference_url or "", selfie_url
-    )
-    now = datetime.now(timezone.utc)
-    profile.last_selfie_check_at = now
-
-    if is_selfie_match(result.match_score):
-        from app.domains.users.service import next_selfie_check_at
-
-        profile.next_selfie_check_at = next_selfie_check_at(now)
-        await db.commit()
-        return SelfieCheckOutcome(passed=True, match_score=result.match_score)
-
-    # Không khớp -> khoá vĩnh viễn ngay, giữ toàn bộ ký quỹ chờ admin review.
-    user.status = UserStatus.BANNED
-    profile.online_status = OnlineStatus.OFFLINE
-    profile.active_qr_token = None
-    profile.fraud_strikes += 1
-    db.add(
-        FraudIncident(
-            driver_id=profile.user_id,
-            fraud_type=FraudType.DRIVER_SWAP,
-            detected_by=FraudDetectedBy.SYSTEM,
-            severity=FraudSeverity.ACCOUNT_LOCKED,
-            penalty_amount=Decimal("0"),
-            details={
-                "match_score": result.match_score,
-                "threshold": settings.SELFIE_MATCH_THRESHOLD,
-            },
-        )
-    )
-    await escrow_service.lock_escrow_for_review(db, profile, reason="driver_swap")
-    await db.commit()
-    log_event(
-        logger,
-        "fraud_driver_swap",
-        driver_id=str(profile.user_id),
-        match_score=result.match_score,
-    )
-    return SelfieCheckOutcome(passed=False, match_score=result.match_score)
 
 
 async def _lock_if_strikes_exceeded(db: AsyncSession, profile: DriverProfile) -> None:

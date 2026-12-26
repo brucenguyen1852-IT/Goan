@@ -58,6 +58,13 @@ CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
 PORTRAIT_KIND = "office_portrait"
+PORTRAIT_PROBLEM = {
+    "no_face": "Không thấy rõ khuôn mặt. Nhìn thẳng, bỏ khẩu trang và kính râm rồi chụp lại",
+    "many_faces": "Trong ảnh có hơn một người. Chụp lại chỉ một mình tài xế",
+    "too_small": "Đứng quá xa. Đưa máy lại gần rồi chụp lại",
+    "too_dark": "Ảnh quá tối. Ra chỗ sáng hơn rồi chụp lại",
+    "unreadable": "Không đọc được ảnh này. Chụp lại dạng JPG",
+}
 DOC_TYPES = ("image/jpeg", "image/png", "image/webp", "image/heic")
 DOC_MAX_BYTES = 8 * 1024 * 1024
 OFFICE_STATUSES = ("video_verified", "appointment")
@@ -227,8 +234,17 @@ def _assert_at_office(app: DriverApplication) -> None:
 
 async def set_portrait(db: AsyncSession, app: DriverApplication, file: UploadFile) -> None:
     """Ảnh mới luôn phải được nhân viên xác nhận lại, kể cả khi ảnh trước đã xác nhận."""
+    from app.integrations.face import UNAVAILABLE, get_face_matcher
+
     _assert_at_office(app)
-    app.office_portrait, _ = await save_doc(app.user_id, PORTRAIT_KIND, file)
+    ref, _ = await save_doc(app.user_id, PORTRAIT_KIND, file)
+    path = DOC_ROOT / str(app.user_id) / ref.rsplit("/", 1)[-1]
+    # Ảnh này là gốc cho mọi lần selfie về sau: không rõ mặt thì phải chụp lại ngay tại văn phòng.
+    problem = await get_face_matcher().check(path)
+    if problem is not None and problem != UNAVAILABLE:
+        path.unlink(missing_ok=True)
+        raise AppError(PORTRAIT_PROBLEM.get(problem, PORTRAIT_PROBLEM["no_face"]))
+    app.office_portrait = ref
     app.office_portrait_at = datetime.now(timezone.utc)
     app.office_portrait_confirmed_at = None
     app.office_portrait_confirmed_by = None

@@ -174,7 +174,16 @@ class Settings(BaseSettings):
     ROUTE_DEVIATION_FACTOR: Decimal = Decimal("1.5")
     ROUTE_DEVIATION_PENALTY_MULTIPLIER: Decimal = Decimal("2")
     FRAUD_STRIKE_LOCK_THRESHOLD: int = 3
-    SELFIE_MATCH_THRESHOLD: float = 0.85
+    FACE_PROVIDER: str = "local"  # "mock" = luôn khớp, chỉ dùng cho test
+    # Cosine của SFace, số nhà làm mô hình công bố. Đây KHÔNG phải phần trăm giống nhau.
+    # Tên khác biến cũ SELFIE_MATCH_THRESHOLD: 0.85 còn sót trong .env mà áp vào thang này là ai cũng trượt.
+    FACE_MATCH_THRESHOLD: float = 0.363
+    SELFIE_MAX_ATTEMPTS: int = 3  # số lần chụp không khớp trước khi chuyển cho nhân viên
+    SELFIE_RESPONSE_MINUTES: int = 10  # quá hạn không chụp thì tắt nhận chuyến
+    SELFIE_AFTER_CLEAR_HOURS: int = (
+        24  # nhân viên đã xác nhận đúng người thì thôi hỏi lại chừng này
+    )
+    SELFIE_EVIDENCE_DAYS: int = 365  # giữ ảnh của vụ đã xác nhận gian lận
     SELFIE_CHECK_MIN_INTERVAL_MINUTES: int = 30
     SELFIE_CHECK_MAX_INTERVAL_MINUTES: int = 90
 
@@ -388,6 +397,10 @@ class Settings(BaseSettings):
     JSON_LOGS: bool = True
 
     # --- Quan sát hệ thống ---
+    # Lỗi máy chủ báo về email, gửi bằng SMTP ở trên. Trống ALERT_EMAIL = gửi về chính hộp thư SMTP_USER.
+    ALERTS_ENABLED: bool = True
+    ALERT_EMAIL: str = ""
+    ALERT_MAX_PER_DAY: int = 20
     SENTRY_DSN: str = ""  # trống = tắt, không cần cài sentry-sdk ở dev
     SENTRY_TRACES_SAMPLE_RATE: float = 0.1
     RELEASE: str = ""

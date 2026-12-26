@@ -56,6 +56,12 @@ class FarFromDropoffError(ConflictError):
     code = "far_from_dropoff"
 
 
+class SelfieRequiredError(ConflictError):
+    """Còn nợ một lần selfie xác minh: app mở màn hình chụp thay vì chỉ báo lỗi."""
+
+    code = "selfie_required"
+
+
 class FraudRejectedError(AppError):
     """Bị chặn bởi cơ chế chống gian lận (SPEC 7)."""
 
@@ -74,4 +80,23 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=exc.status_code,
             content={"error": {"code": exc.code, "message": exc.message, "details": exc.details}},
+        )
+
+    @app.exception_handler(Exception)
+    async def _handle_crash(request: Request, exc: Exception) -> JSONResponse:
+        """Lỗi không ai lường trước: báo người vận hành, trả người dùng một câu đọc được."""
+        from app.core import alerts
+
+        route = getattr(request.scope.get("route"), "path", None) or "đường dẫn lạ"
+        request_id = getattr(request.state, "request_id", None)
+        alerts.report(exc, f"{request.method} {route}", request_id)
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": {
+                    "code": "internal_error",
+                    "message": "GoAn đang gặp trục trặc, bạn thử lại sau ít phút nhé",
+                    "details": {"request_id": request_id} if request_id else {},
+                }
+            },
         )

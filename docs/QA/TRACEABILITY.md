@@ -101,7 +101,7 @@
 | PRD-FRD-02 | Chạy vòng: cước cap ở optimal × 1.5 | Kiến trúc §3.6 | `test_fraud.py` | ✅ |
 | PRD-FRD-03 | Phạt chạy vòng = phần vượt × đơn giá/km × 2 | Kiến trúc §3.6 | `test_fraud.py` | ✅ |
 | PRD-FRD-04 | Thanh toán ngoài app: chỉ **gắn cờ**, admin xác nhận mới xử lý | Kiến trúc §3.6 | `test_fraud.py` | ✅ |
-| PRD-FRD-05 | Tráo tài xế: selfie ngẫu nhiên, face-match < 0.85 → khoá | Kiến trúc §3.6 | `test_fraud.py` | ✅ |
+| PRD-FRD-05 | Tráo tài xế: selfie ngẫu nhiên lúc rảnh, so mặt trên máy chủ; lệch 3 lần → dừng nhận chuyến, nhân viên xác nhận mới khoá | Kiến trúc §3.6 | `test_selfie.py` | ✅ |
 | PRD-FRD-06 | QR động đổi mỗi phiên online | Kiến trúc §3.3 | `test_fraud.py` | ✅ |
 | PRD-FRD-07 | Phát hiện số tài khoản/link ví trong tin nhắn chat | Phân định §7.6 | — | ❌ **P2** |
 
@@ -243,6 +243,11 @@
 | Rút tiền | Cần tài khoản ngân hàng, kèm ticket cho kế toán | `test_driver_bank_and_points.py` |
 | Mã QR tài xế đưa quán, gara | Chỉ người tạo xoá được; người đưa mã được mời trước; mã gara chỉ tính cho chuyến đưa xe đi việc | `test_driver_bank_and_points.py` |
 | Chuyến đang chạy | Tài xế mở lại app thấy đúng chuyến | `test_driver_bank_and_points.py` |
+| Báo lỗi qua email | Thư không mang nội dung lỗi; một lỗi mỗi giờ một thư; Redis chết vẫn báo | `test_alerts.py` |
+| Xoá tài khoản | Gỡ sạch danh tính, giữ chuyến và tiền; còn nợ, còn ký quỹ hay còn chuyến thì không xoá; chỉ quản trị hệ thống làm được | `test_erasure.py` |
+| Cổng cho quán, gara | Link băm trong DB, cấp lại là link cũ chết; không lộ khách; đúng số hoa hồng | `test_site.py` |
+| Tiền về không tự khớp | Gắn mã đúng một lần; chuyển thiếu thì không phát hành thẻ | `test_loose_transfers.py` |
+| Trả hoa hồng cho quán | Chỉ đánh dấu đúng số vừa xem | `test_loose_transfers.py` |
 
 ## Việc còn nợ sau P1 (backend)
 

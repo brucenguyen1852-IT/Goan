@@ -143,6 +143,17 @@ def anonymize_expired_chat() -> int:
     return _run(run)
 
 
+@celery_app.task(name="app.workers.tasks.purge_selfie_evidence")
+def purge_selfie_evidence() -> int:
+    """Xoá ảnh khuôn mặt của các vụ đã xử lý quá hạn lưu."""
+    from app.domains.fraud import selfie
+
+    async def run(db):
+        return await selfie.purge_evidence(db)
+
+    return _run(run)
+
+
 @celery_app.task(name="app.workers.tasks.dispatch_scheduled_trips")
 def dispatch_scheduled_trips() -> int:
     """Chuyến hẹn giờ tới lúc thì bắt đầu tìm tài xế."""

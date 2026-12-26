@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.constants import OnlineStatus
-from app.core.exceptions import ConflictError
+from app.core.exceptions import ConflictError, SelfieRequiredError
 from app.core.logging import log_event
 from app.core.security import encrypt_national_id, generate_qr_token, mask_national_id
 from app.domains.fraud.models import DriverOnlineSession
@@ -89,12 +89,23 @@ async def go_online(
 
         if not await has_signed_current(db, profile.user_id):
             raise ConflictError("Cần ký hợp đồng hợp tác trước khi nhận chuyến")
+    from app.domains.fraud import selfie
+
+    if await selfie.is_blocked(db, profile.user_id):
+        raise ConflictError(
+            "GoAn đang xem lại ảnh selfie của bạn. Bạn nhận chuyến lại được ngay khi có kết quả"
+        )
+    if profile.selfie_requested_at is not None:
+        raise SelfieRequiredError("Cần chụp selfie xác minh trước khi nhận chuyến")
 
     now = datetime.now(timezone.utc)
     profile.active_qr_token = generate_qr_token()  # QR đổi mỗi phiên online (SPEC 7.1)
     profile.online_status = OnlineStatus.ONLINE
     profile.current_lat, profile.current_lng = lat, lng
-    profile.next_selfie_check_at = next_selfie_check_at(now)
+    if profile.next_selfie_check_at is None:
+        # Giữ mốc cũ: đặt lại mỗi lần bật thì cứ tắt rồi bật là né được mãi. Nghỉ qua đêm nên mốc
+        # đã trôi qua, và ca mới bắt đầu bằng một lần chụp.
+        profile.next_selfie_check_at = next_selfie_check_at(now)
     db.add(DriverOnlineSession(driver_id=profile.user_id, started_at=now))
     await db.commit()
 

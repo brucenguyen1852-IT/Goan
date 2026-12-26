@@ -2,6 +2,7 @@
 
 from celery import Celery
 from celery.schedules import crontab
+from celery.signals import task_failure
 
 from app.config import settings
 
@@ -76,8 +77,21 @@ celery_app.conf.beat_schedule = {
         "task": "app.workers.tasks.anonymize_expired_chat",
         "schedule": crontab(hour=4, minute=30),
     },
+    "purge-selfie-evidence": {
+        "task": "app.workers.tasks.purge_selfie_evidence",
+        "schedule": crontab(hour=4, minute=45),
+    },
     "process-escrow-refunds": {
         "task": "app.workers.tasks.process_escrow_refunds",
         "schedule": crontab(hour=3, minute=0),
     },
 }
+
+
+@task_failure.connect
+def _report_failure(sender=None, exception=None, **_: object) -> None:
+    """Job nền hỏng thì không ai thấy: không có màn hình nào quay, tiền chỉ lặng lẽ không về ví."""
+    from app.core import alerts
+
+    if exception is not None:
+        alerts.report_sync(exception, f"job nền {getattr(sender, 'name', '?').rsplit('.', 1)[-1]}")

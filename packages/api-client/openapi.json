@@ -1355,6 +1355,34 @@
         "title": "Body_ops_upload_portrait_api_v1_ops_driver_applications__app_id__portrait_post",
         "type": "object"
       },
+      "Body_selfie_check_api_v1_driver_drivers_me_selfie_check_post": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_selfie_check_api_v1_driver_drivers_me_selfie_check_post",
+        "type": "object"
+      },
+      "Body_selfie_check_api_v1_drivers_me_selfie_check_post": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_selfie_check_api_v1_drivers_me_selfie_check_post",
+        "type": "object"
+      },
       "Body_upload_driver_document_api_v1_driver_drivers_me_documents_post": {
         "properties": {
           "file": {
@@ -1786,6 +1814,21 @@
         "title": "ChecklistIn",
         "type": "object"
       },
+      "CloseTransferRequest": {
+        "properties": {
+          "note": {
+            "maxLength": 300,
+            "minLength": 5,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "CloseTransferRequest",
+        "type": "object"
+      },
       "CodeOut": {
         "properties": {
           "code": {
@@ -1802,6 +1845,28 @@
           "expires_in_hours"
         ],
         "title": "CodeOut",
+        "type": "object"
+      },
+      "CommissionPaidRequest": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Số vừa chuyển; phải đúng bằng số còn nợ",
+            "title": "Amount"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "title": "CommissionPaidRequest",
         "type": "object"
       },
       "CompanyOut": {
@@ -2479,6 +2544,11 @@
             "title": "Rating Avg",
             "type": "string"
           },
+          "selfie_required": {
+            "default": false,
+            "title": "Selfie Required",
+            "type": "boolean"
+          },
           "total_trips": {
             "title": "Total Trips",
             "type": "integer"
@@ -2700,6 +2770,27 @@
           }
         },
         "title": "EndCallIn",
+        "type": "object"
+      },
+      "EraseCheckOut": {
+        "properties": {
+          "blockers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "erased": {
+            "title": "Erased",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "erased",
+          "blockers"
+        ],
+        "title": "EraseCheckOut",
         "type": "object"
       },
       "ErrandEstimateRequest": {
@@ -4342,6 +4433,36 @@
         "title": "LoginEmailLink",
         "type": "object"
       },
+      "LooseTransferOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "amount",
+          "content",
+          "created_at"
+        ],
+        "title": "LooseTransferOut",
+        "type": "object"
+      },
       "MarkReadRequest": {
         "properties": {
           "message_id": {
@@ -4354,6 +4475,22 @@
           "message_id"
         ],
         "title": "MarkReadRequest",
+        "type": "object"
+      },
+      "MatchTransferRequest": {
+        "properties": {
+          "code": {
+            "description": "Mã TX… của tài xế hoặc MH… của đơn",
+            "maxLength": 20,
+            "minLength": 8,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "MatchTransferRequest",
         "type": "object"
       },
       "MeetCodeOut": {
@@ -5308,6 +5445,14 @@
             ],
             "title": "Address"
           },
+          "commission_owed": {
+            "title": "Commission Owed",
+            "type": "string"
+          },
+          "commission_rate": {
+            "title": "Commission Rate",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -5346,6 +5491,10 @@
               }
             ],
             "title": "Driver Phone"
+          },
+          "has_portal": {
+            "title": "Has Portal",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -5402,8 +5551,11 @@
           "lat",
           "lng",
           "active",
+          "has_portal",
           "scans",
           "trips",
+          "commission_rate",
+          "commission_owed",
           "print_url",
           "driver_id",
           "driver_name",
@@ -6617,6 +6769,19 @@
         "title": "PlanOut",
         "type": "object"
       },
+      "PortalLinkOut": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "PortalLinkOut",
+        "type": "object"
+      },
       "PortraitReviewIn": {
         "properties": {
           "match": {
@@ -7426,6 +7591,22 @@
             "title": "Address",
             "type": "string"
           },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate"
+          },
           "name": {
             "maxLength": 80,
             "minLength": 2,
@@ -8039,6 +8220,14 @@
             "title": "Occurrences",
             "type": "integer"
           },
+          "photos": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RiskPhoto"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -8077,6 +8266,24 @@
           "evidence"
         ],
         "title": "RiskItemOut",
+        "type": "object"
+      },
+      "RiskPhoto": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "RiskPhoto",
         "type": "object"
       },
       "RoleOut": {
@@ -8137,38 +8344,45 @@
         "type": "object"
       },
       "SelfieCheckResult": {
+        "description": "Không trả điểm giống nhau: đó là thước đo cho người đang thử ảnh giả.",
         "properties": {
-          "account_status": {
-            "$ref": "#/components/schemas/UserStatus"
+          "attempts_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempts Left"
           },
-          "match_score": {
-            "title": "Match Score",
-            "type": "number"
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           },
-          "passed": {
-            "title": "Passed",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "passed",
-          "match_score",
-          "account_status"
-        ],
-        "title": "SelfieCheckResult",
-        "type": "object"
-      },
-      "SelfieCheckSubmit": {
-        "properties": {
-          "selfie_url": {
-            "title": "Selfie Url",
+          "status": {
+            "enum": [
+              "passed",
+              "retry",
+              "review",
+              "manual"
+            ],
+            "title": "Status",
             "type": "string"
           }
         },
         "required": [
-          "selfie_url"
+          "status"
         ],
-        "title": "SelfieCheckSubmit",
+        "title": "SelfieCheckResult",
         "type": "object"
       },
       "SendMessageRequest": {
@@ -14066,13 +14280,13 @@
     },
     "/api/v1/driver/drivers/me/selfie-check": {
       "post": {
-        "description": "Selfie ngẫu nhiên chống tráo tài xế; không khớp -> khoá tài khoản ngay (SPEC 7.4).",
+        "description": "Selfie ngẫu nhiên chống tráo tài xế. Không khớp thì nhân viên xem lại, máy không tự khoá.",
         "operationId": "selfie_check_api_v1_driver_drivers_me_selfie_check_post",
         "requestBody": {
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/SelfieCheckSubmit"
+                "$ref": "#/components/schemas/Body_selfie_check_api_v1_driver_drivers_me_selfie_check_post"
               }
             }
           },
@@ -17086,13 +17300,13 @@
     "/api/v1/drivers/me/selfie-check": {
       "post": {
         "deprecated": true,
-        "description": "Selfie ngẫu nhiên chống tráo tài xế; không khớp -> khoá tài khoản ngay (SPEC 7.4).",
+        "description": "Selfie ngẫu nhiên chống tráo tài xế. Không khớp thì nhân viên xem lại, máy không tự khoá.",
         "operationId": "selfie_check_api_v1_drivers_me_selfie_check_post",
         "requestBody": {
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/SelfieCheckSubmit"
+                "$ref": "#/components/schemas/Body_selfie_check_api_v1_drivers_me_selfie_check_post"
               }
             }
           },
@@ -19985,6 +20199,193 @@
         ]
       }
     },
+    "/api/v1/ops/finance/loose-transfers": {
+      "get": {
+        "description": "Tiền đã vào tài khoản GoAn nhưng chưa biết của ai: gõ sai mã, chuyển thiếu, trả hai lần.",
+        "operationId": "loose_transfers_api_v1_ops_finance_loose_transfers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LooseTransferOut"
+                  },
+                  "title": "Response Loose Transfers Api V1 Ops Finance Loose Transfers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Loose Transfers",
+        "tags": [
+          "ops-finance"
+        ]
+      }
+    },
+    "/api/v1/ops/finance/loose-transfers/{transfer_id}/close": {
+      "post": {
+        "description": "Đã trả lại khách, hoặc tiền không liên quan. Không đụng tới ví hay đơn nào.",
+        "operationId": "close_transfer_api_v1_ops_finance_loose_transfers__transfer_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transfer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transfer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseTransferRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Close Transfer",
+        "tags": [
+          "ops-finance"
+        ]
+      }
+    },
+    "/api/v1/ops/finance/loose-transfers/{transfer_id}/match": {
+      "post": {
+        "description": "Gắn khoản tiền vào đúng mã. Kết quả giống hệt khi khách gõ đúng ngay từ đầu.",
+        "operationId": "match_transfer_api_v1_ops_finance_loose_transfers__transfer_id__match_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transfer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transfer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchTransferRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Match Transfer",
+        "tags": [
+          "ops-finance"
+        ]
+      }
+    },
+    "/api/v1/ops/finance/partners/{partner_id}/commission-paid": {
+      "post": {
+        "description": "Ghi nhận đã chuyển tiền hoa hồng cho quán. GoAn chuyển khoản tay, ở đây chỉ ghi sổ.",
+        "operationId": "commission_paid_api_v1_ops_finance_partners__partner_id__commission_paid_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "partner_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Partner Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommissionPaidRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Commission Paid",
+        "tags": [
+          "ops-finance"
+        ]
+      }
+    },
     "/api/v1/ops/fleet": {
       "get": {
         "description": "Ảnh chụp toàn đội tại một thời điểm: ai đang online, ai đang chạy chuyến nào.\n\nConsole gọi lại mỗi vài giây. Không kèm PII — bản đồ không cần số điện thoại; muốn liên hệ\nthì đi qua /ops/users/{id}/reveal-pii và để lại lý do.",
@@ -21278,6 +21679,94 @@
           }
         ],
         "summary": "Edit Qr Point",
+        "tags": [
+          "ops-partners"
+        ]
+      }
+    },
+    "/api/v1/ops/qr-points/{point_id}/portal": {
+      "delete": {
+        "operationId": "revoke_portal_link_api_v1_ops_qr_points__point_id__portal_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Point Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revoke Portal Link",
+        "tags": [
+          "ops-partners"
+        ]
+      },
+      "post": {
+        "description": "Cấp link xem số liệu cho chủ quán. Chỉ hiện một lần; cấp lại thì link cũ hết hiệu lực.",
+        "operationId": "create_portal_link_api_v1_ops_qr_points__point_id__portal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Point Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Portal Link",
         "tags": [
           "ops-partners"
         ]
@@ -23719,6 +24208,105 @@
           }
         ],
         "summary": "Read User",
+        "tags": [
+          "ops-users"
+        ]
+      }
+    },
+    "/api/v1/ops/users/{user_id}/erase": {
+      "get": {
+        "description": "Xem trước còn vướng gì, để nhân viên xử lý xong rồi mới bấm xoá.",
+        "operationId": "erase_check_api_v1_ops_users__user_id__erase_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EraseCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Erase Check",
+        "tags": [
+          "ops-users"
+        ]
+      },
+      "post": {
+        "description": "Xoá danh tính của tài khoản. Lý do bắt buộc và nằm lại trong nhật ký thao tác.",
+        "operationId": "erase_account_api_v1_ops_users__user_id__erase_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevealPiiRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Erase Account",
         "tags": [
           "ops-users"
         ]

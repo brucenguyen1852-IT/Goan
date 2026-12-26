@@ -30,9 +30,11 @@ from app.core.money import vnd
 from app.core.pii import mask_name, mask_phone
 from app.database import get_db
 from app.deps import require_permission
+from app.domains.fraud import selfie
 from app.domains.fraud.driver_router import TYPE_LABEL
 from app.domains.fraud.models import FraudReviewQueue
 from app.domains.iam.models import StaffUser
+from app.domains.onboarding.service import doc_url
 from app.domains.trips.models import Trip
 from app.domains.users.models import DriverProfile, User
 
@@ -201,6 +203,11 @@ async def overview(
 # --- Hàng chờ kiểm soát gian lận --------------------------------------------------------
 
 
+class RiskPhoto(BaseModel):
+    label: str
+    url: str
+
+
 class RiskItemOut(BaseModel):
     id: uuid.UUID
     kind: str
@@ -217,6 +224,7 @@ class RiskItemOut(BaseModel):
     hold_payout: bool
     trip_ids: list[str]
     evidence: dict
+    photos: list[RiskPhoto] = []
 
 
 class RiskDecision(BaseModel):
@@ -224,7 +232,17 @@ class RiskDecision(BaseModel):
     note: str = Field(min_length=5, max_length=500)
 
 
-_INTERNAL_KEYS = {"kind", "trip_id", "trip_ids", "hold_payout", "occurrences", "decision"}
+_INTERNAL_KEYS = {
+    "kind",
+    "trip_id",
+    "trip_ids",
+    "hold_payout",
+    "occurrences",
+    "decision",
+    "block_online",
+    "selfie",
+    "reference",
+}
 
 
 def _out(item: FraudReviewQueue, user: User | None, profile: DriverProfile | None) -> RiskItemOut:
@@ -247,6 +265,14 @@ def _out(item: FraudReviewQueue, user: User | None, profile: DriverProfile | Non
         hold_payout=bool(d.get("hold_payout")),
         trip_ids=trips,
         evidence={k: v for k, v in d.items() if k not in _INTERNAL_KEYS},
+        photos=[
+            RiskPhoto(label=label, url=doc_url(d[key]))
+            for key, label in (
+                ("reference", "Ảnh gốc tại văn phòng"),
+                ("selfie", "Selfie vừa chụp"),
+            )
+            if str(d.get(key) or "").startswith("private://driver-docs/")
+        ],
     )
 
 
@@ -300,6 +326,8 @@ async def risk_decide(
     item.details = details
     item.status = FraudReviewStatus.CONFIRMED if body.confirmed else FraudReviewStatus.CLEARED
     item.reviewed_at = datetime.now(timezone.utc)
+    was_blocked = bool(details.get("block_online"))
+    await selfie.settle(db, item, confirmed=body.confirmed)
 
     if body.confirmed and user is not None and profile is not None:
         kind = details.get("kind")
@@ -314,5 +342,7 @@ async def risk_decide(
         )
     else:
         await db.commit()
+        if was_blocked:
+            await selfie.tell_cleared(db, item.driver_id)
     await db.refresh(item)
     return _out(item, user, profile)

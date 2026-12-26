@@ -43,6 +43,8 @@ class Partner(Base, TimestampMixin):
     created_by_driver_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # Link riêng cho chủ quán xem số liệu (portal.py). Chỉ lưu bản băm.
+    portal_key_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     scan_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
 
 

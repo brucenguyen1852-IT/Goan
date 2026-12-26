@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ---
 
 GoAn — nền tảng lái hộ (marketplace 2 phía: khách có xe, tài xế lái hộ về nhà). Monorepo
-pnpm + turbo: **một** backend duy nhất phục vụ mọi frontend. Partner Portal và website chưa có.
+pnpm + turbo: **một** backend duy nhất phục vụ mọi frontend. Website (`domains/site`) và cổng quán, gara (`partners/portal.py`) là trang HTML do backend trả.
 
 | Thư mục | Vai trò |
 |---|---|
@@ -119,6 +119,16 @@ tự gõ. Số điện thoại khai lúc đó có `phone_verified=False`: chưa 
 quét mã định danh bằng VNeID của mình rồi gõ lại thông tin, máy chủ so với hồ sơ. Chưa nối API nào của Bộ Công an (cần hợp đồng), nên đừng ghi
 "xác thực tự động" ở giao diện. Ảnh văn phòng là ảnh gốc cho selfie mỗi ca, tài xế đã kích hoạt không tự thay được.
 
+**Selfie trong ca so khuôn mặt trên chính máy chủ** (`fraud/selfie.py`, `integrations/face.py`): model chạy ở tiến trình con để trả lại RAM.
+Chỉ gọi khi tài xế rảnh, không bao giờ giữa chuyến. Ba lần không khớp thì tạm dừng nhận chuyến chờ người xem, máy không tự khoá ai.
+Chưa phát hiện được ảnh chụp lại từ màn hình.
+
+**Xoá tài khoản là gỡ danh tính, không xoá dòng** (`users/erasure.py`): bảng mới chứa thông tin nhận ra được người thì phải thêm vào `erase()`.
+Trang `/xoa-tai-khoan` và app chỉ mở ticket tiêu đề "Yêu cầu xoá tài khoản"; Console nhận ra ticket bằng đúng tiêu đề đó.
+Trang công khai mới ngoài `/t/` phải thêm đường dẫn vào `deploy/Caddyfile`, không thì Caddy trả về Console.
+
+**Tiền về không tự khớp nằm ở Console, mục Công nợ tài xế** (`/ops/finance/loose-transfers`): gắn lại đúng mã hoặc ghi đã trả khách.
+
 **Tín hiệu gian lận không tự phạt.** Toạ độ và thời gian do app gửi là dữ liệu không đáng tin, phải
 đối chiếu với dấu vết máy chủ; nghi ngờ thì vào `FraudReviewQueue` chờ người xác nhận, trong lúc đó
 giữ thưởng/rút tiền (`fraud/guards.py`).
@@ -182,6 +192,9 @@ nhân sự nội bộ ở `staff_users` (email + mật khẩu + TOTP). Token n�
 `Depends(require_permission("domain:action:scope"))` — **đừng** kiểm tra tên vai trò trong code
 nghiệp vụ, vai trò chỉ là tập hợp quyền lưu ở DB và sửa được từ Console. Audit của nhân sự ghi
 vào `actor_staff_id` (khác khoá ngoại với `actor_id`).
+
+**Báo lỗi** (`core/alerts.py`): lỗi không lường trước ở API, job nền và vòng quét gửi email về `ALERT_EMAIL` (trống thì về `SMTP_USER`).
+Thư chỉ có loại lỗi, chỗ lỗi, mã tra cứu; không được thêm nội dung lỗi vì hay chứa số điện thoại.
 
 **Quan sát hệ thống**: `/metrics` (Prometheus) nằm ngoài OpenAPI và ngoài cùng chuỗi middleware.
 Nhãn `path` **phải** là template route — `core/metrics.route_label()` lo việc đó, đường dẫn lạ gom

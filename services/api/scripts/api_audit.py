@@ -223,14 +223,13 @@ def main():
         204,
         driver.post("/drivers/me/location", json={"lat": 10.777, "lng": 106.701}).status_code,
     )
-    r = driver.post("/drivers/me/selfie-check", json={"selfie_url": "https://cdn.test/ref.jpg"})
+    r = driver.post("/drivers/me/selfie-check", files={"file": ("s.jpg", b"x", "image/jpeg")})
     check(
         "users",
         "POST",
-        "/drivers/me/selfie-check",
-        200,
+        "/drivers/me/selfie-check (chưa tới lượt)",
+        409,
         r.status_code,
-        f"passed={r.json().get('passed')}",
     )
     r = driver.post("/drivers/me/location", json={"lat": 999, "lng": 106})
     check("users", "POST", "/drivers/me/location (toạ độ sai)", 422, r.status_code, "phải validate")

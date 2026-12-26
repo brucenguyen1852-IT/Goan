@@ -7,7 +7,7 @@ from app.database import get_db
 from app.deps import get_current_driver, get_current_user, get_driver_profile, get_redis
 from app.domains.auth import email_login
 from app.domains.auth.schemas import VietnamPhone
-from app.domains.fraud import service as fraud_service
+from app.domains.fraud import selfie as selfie_service
 from app.domains.users import service as users_service
 from app.domains.users.models import DriverProfile, User
 from app.domains.users.schemas import (
@@ -17,7 +17,6 @@ from app.domains.users.schemas import (
     GoOnlineResponse,
     LocationUpdate,
     SelfieCheckResult,
-    SelfieCheckSubmit,
     UserOut,
 )
 
@@ -142,7 +141,9 @@ async def verify_my_phone(
 async def my_driver_profile(
     profile: DriverProfile = Depends(get_driver_profile),
 ) -> DriverProfileOut:
-    return DriverProfileOut.model_validate(profile, from_attributes=True)
+    out = DriverProfileOut.model_validate(profile, from_attributes=True)
+    out.selfie_required = profile.selfie_requested_at is not None
+    return out
 
 
 @router.post("/drivers/me/ekyc", response_model=EkycResult)
@@ -194,16 +195,14 @@ async def update_location(
 
 @router.post("/drivers/me/selfie-check", response_model=SelfieCheckResult)
 async def selfie_check(
-    payload: SelfieCheckSubmit,
-    user: User = Depends(get_current_driver),
+    file: UploadFile = File(...),
     profile: DriverProfile = Depends(get_driver_profile),
     db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ) -> SelfieCheckResult:
-    """Selfie ngẫu nhiên chống tráo tài xế; không khớp -> khoá tài khoản ngay (SPEC 7.4)."""
-    outcome = await fraud_service.verify_driver_selfie(db, user, profile, payload.selfie_url)
-    return SelfieCheckResult(
-        passed=outcome.passed, match_score=outcome.match_score, account_status=user.status
-    )
+    """Selfie ngẫu nhiên chống tráo tài xế. Không khớp thì nhân viên xem lại, máy không tự khoá."""
+    outcome = await selfie_service.submit(db, redis, profile, file)
+    return SelfieCheckResult.model_validate(outcome, from_attributes=True)
 
 
 @router.post("/drivers/me/documents", status_code=status.HTTP_201_CREATED)
