@@ -10,7 +10,7 @@ export function FareBreakdownView({ fare, totalLabel = tr("Tạm tính"), footno
   const minApplied = Number(fare.final_fare) > Number(fare.subtotal);
   return (
     <View style={{ gap: 2 }}>
-      <KV k={tr("Phí nền (gồm bảo hiểm)")} v={formatVnd(fare.base_fee)} />
+      <KV k={tr("Phí nền")} v={formatVnd(fare.base_fee)} />
       <KV k={tr("Theo quãng đường")} v={formatVnd(fare.distance_fee)} />
       <KV k={tr("Theo thời gian")} v={formatVnd(fare.time_fee)} />
       {surcharge ? <KV k={tr("Phụ thu đón xa")} v={formatVnd(fare.pickup_surcharge)} /> : null}

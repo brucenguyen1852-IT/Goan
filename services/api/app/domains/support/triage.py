@@ -212,8 +212,8 @@ def draft_reply(item: TriageInput, topic: str, trip_code: str | None) -> str | N
     if topic == "damage":
         return (
             f"{hi} Em rất tiếc về tình trạng xe. Anh/chị gửi giúp em 2–3 ảnh chỗ hư hại và ảnh "
-            f"toàn thân xe. Em sẽ đối chiếu với ảnh tài xế chụp lúc nhận xe{trip} và chuyển hồ sơ "
-            "sang bảo hiểm chuyến đi."
+            f"toàn thân xe. Em sẽ đối chiếu với ảnh tài xế chụp lúc nhận xe{trip} rồi báo lại "
+            "hướng giải quyết."
         )
     if topic == "lost_item":
         return (
@@ -245,7 +245,7 @@ def follow_through_steps(tier: TriageTier, topic: str) -> list[str]:
     elif topic == "money":
         steps.append("Đối chiếu GPS và cước, chuyển tài chính nếu cần hoàn tiền")
     elif topic == "damage":
-        steps.append("Gửi hồ sơ ảnh cho đối tác bảo hiểm")
+        steps.append("Đối chiếu ảnh nhận và trả xe, chuyển người phụ trách bồi thường")
     elif topic == "complaint":
         steps.append("Chuyển Driver Ops xem lại đánh giá tài xế")
     return steps

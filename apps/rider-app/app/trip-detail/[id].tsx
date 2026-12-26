@@ -53,7 +53,7 @@ export default function TripDetail() {
         {Number(trip.discount_amount ?? 0) > 0 ? <KV k={tr("Cước chuyến")} v={formatVnd(trip.final_fare ?? trip.estimated_fare)} /> : null}
         {Number(trip.discount_amount ?? 0) > 0 ? <KV k={tr("Khuyến mãi {0}", trip.promo_code ?? "")} v={`−${formatVnd(trip.discount_amount)}`} /> : null}
         <KV k={paid ? tr("Đã trả tài xế") : tr("Ước tính")} v={formatVnd(paidAmount(trip))} total />
-        {paid ? <Text style={[type.caption, { marginTop: 6 }]}>{tr("Đã gồm bảo hiểm chuyến. Mã chuyến")} {trip.id.slice(0, 8).toUpperCase()}.</Text> : null}
+        {paid ? <Text style={[type.caption, { marginTop: 6 }]}>{tr("Mã chuyến")} {trip.id.slice(0, 8).toUpperCase()}.</Text> : null}
       </Card>
       <Text style={type.title}>{tr("Diễn biến chuyến")}</Text>
       <Card style={{ gap: 0, paddingBottom: 4 }}>

@@ -108,8 +108,21 @@ Dùng khi cần đưa dữ liệu về đúng trước lúc xảy ra sự cố (
    `recovery_target_time = '2026-12-25 21:30:00+07'`, `recovery_target_action = 'promote'`.
 4. Khởi động một Postgres tạm trên thư mục đó, kiểm tra số liệu, rồi mới đổi sang dùng.
 
-Các bản sao lưu vẫn nằm **cùng máy chủ** với dữ liệu. Máy chủ hỏng ổ là mất cả hai: cần chép
-`deploy/backup/` sang nơi khác (máy khác hoặc kho lưu trữ đám mây) mỗi ngày.
+## Chép bản sao lưu ra ngoài máy chủ
+
+Các bản sao lưu ở trên nằm **cùng máy chủ** với dữ liệu, và không có ảnh giấy tờ, biên bản xe, hai file `.env`
+(trong đó có khoá giải mã số CCCD). `pull-backup.sh` gộp tất cả, mã hoá rồi chép về máy đang chạy lệnh.
+**Chưa bật** (27/12/2026): chưa có khoá, chưa chạy lần nào với dữ liệu thật, chưa có lịch.
+
+```bash
+deploy/pull-backup.sh khoa     # một lần, tự đặt mật khẩu; quên mật khẩu là mất hết các bản
+deploy/pull-backup.sh chep     # chép một bản, giữ 30 bản mới nhất
+deploy/pull-backup.sh mo ~/GoAn-sao-luu/goan-<ngày>.tgz.enc /tmp/xem-thu
+```
+
+Đổi nơi cất bằng `GOAN_BACKUP_DEST`, ví dụ thư mục đồng bộ của một dịch vụ đám mây: file đã mã hoá trước khi ghi.
+Bản dump mới nhất quá 36 giờ thì lệnh báo lỗi, vì lúc đó sao lưu hằng ngày trên máy chủ đã ngừng.
+Bung ra rồi thì khôi phục cơ sở dữ liệu bằng `restore.sh` như trên.
 
 ## Đăng nhập bằng Gmail
 

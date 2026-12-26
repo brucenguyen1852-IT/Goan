@@ -298,7 +298,7 @@ export default function DriverTrip() {
           <SheetCard style={{ alignItems: "center", gap: 10, paddingVertical: 18 }}>
             <View style={{ padding: 10, borderRadius: 14, backgroundColor: "#FFFFFF" }}><QRCode value={qrToken} size={184} /></View>
             <Text selectable style={{ fontFamily: font.semibold, fontSize: 14, letterSpacing: 0.6, textAlign: "center", color: color.muted }}>{qrToken.slice(0, 16)}{"\n"}{qrToken.slice(16)}</Text>
-            <Text style={[type.caption, { textAlign: "center" }]}>{tr("Khách quét xong mới lái. Chưa quét thì không có cước và bảo hiểm.")}</Text>
+            <Text style={[type.caption, { textAlign: "center" }]}>{tr("Khách quét xong mới lái. Chưa quét thì không tính cước.")}</Text>
           </SheetCard>
         ) : null}
         {!over && trip.errand_note ? <Note>{tr("Khách dặn: {0}", trip.errand_note)}</Note> : null}
