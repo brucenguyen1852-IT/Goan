@@ -8,7 +8,7 @@ import logging
 from collections.abc import Callable, Coroutine
 from typing import Any
 
-from app.database import SessionFactory
+from app.database import SessionFactory, engine
 from app.domains.escrow import service as escrow_service
 from app.domains.fraud import service as fraud_service
 from app.domains.matching import service as matching_service
@@ -20,8 +20,16 @@ logger = logging.getLogger("goan.workers")
 
 def _run(coro_factory: Callable[..., Coroutine[Any, Any, Any]]) -> Any:
     async def runner() -> Any:
-        async with SessionFactory() as db:
-            return await coro_factory(db)
+        from app.redis_client import close_redis
+
+        # Mỗi job có vòng lặp riêng, mà kết nối gắn chặt với vòng lặp đã mở nó. Để lại trong pool thì
+        # job kế tiếp vớ phải kết nối của vòng lặp đã đóng và hỏng.
+        try:
+            async with SessionFactory() as db:
+                return await coro_factory(db)
+        finally:
+            await engine.dispose()
+            await close_redis()
 
     return asyncio.run(runner())
 
