@@ -3,7 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { IlloCard, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, reversePlace } from "@goan/mobile";
+import { IlloCard, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, type DriversAround, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, reversePlace } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider, type Place } from "@/store";
 
@@ -84,6 +84,7 @@ export default function Home() {
   const [name, setName] = useState<string | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [promos, setPromos] = useState<Promotion[]>([]);
+  const [around, setAround] = useState<DriversAround | null>(null);
   const [today, setToday] = useState<Promotion[]>([]);
 
   useEffect(() => {
@@ -121,6 +122,9 @@ export default function Home() {
   }, []));
 
   const here = pickup ?? fallback();
+  useFocusEffect(useCallback(() => {
+    if (pickup) api.get<DriversAround>(`/matching/around?lat=${pickup.lat}&lng=${pickup.lng}`).then(setAround).catch(() => setAround(null));
+  }, [pickup?.lat, pickup?.lng]));
   // Khối đầu trang là trời thật ở khu vực này: buổi nào, nắng hay mưa.
   const sky = useSky();
   const weather = useWeather((s) => s.weather);
@@ -215,6 +219,8 @@ export default function Home() {
           <ServiceTile title={tr("Đặt hộ")} illo="people" onPress={() => startSearch({ forOther: true })} />
           <ServiceTile title={tr("Ưu đãi")} illo="ticket" onPress={() => router.push("/promotions")} />
         </View>
+
+        <IlloCard title={tr("Tài xế quanh đây")} subtitle={around?.count ? tr("{0} tài xế đang online trong {1} km", around.count, around.radius_km) : tr("Xem trên bản đồ ai đang nhận chuyến gần bạn")} illo="steering" onPress={() => { tap(); router.push("/nearby"); }} />
 
         <IlloCard title={tr("Đưa xe đi việc")} subtitle={tr("Đăng kiểm, bảo dưỡng, rửa, sạc. Tài xế lấy xe và trả tận nơi.")} illo="car" onPress={() => { tap(); router.push("/errand"); }} />
 

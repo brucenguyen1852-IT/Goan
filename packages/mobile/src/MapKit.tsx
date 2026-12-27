@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import MapView, { Marker as BaseMarker, Polyline } from "react-native-maps";
+import MapView, { Circle, Marker as BaseMarker, Polyline } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Ellipse, Path } from "react-native-svg";
 import { Icon, type IconName } from "./Icon";
@@ -159,6 +159,25 @@ export function MeMarker({ at, active }: { at: LL; active: boolean }) {
         <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" }}><Icon name="steering" size={34} solid={active} /></View>
       </View>
     </GoMarker>
+  );
+}
+
+/** Bản đồ "Tài xế quanh đây" của khách: vòng tròn phạm vi, điểm đón và các tài xế đang rảnh. */
+export function DriversMap({ center, radiusKm, spots, bottom, nonce }: { center: LL; radiusKm: number; spots: LL[]; bottom: number; nonce: number }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <GoMap provider={MAP_PROVIDER} customMapStyle={MAP_STYLE} style={{ flex: 1 }}
+      fitTo={around(center, radiusKm / 111)} fitKey={`${center.lat.toFixed(4)},${center.lng.toFixed(4)},${nonce}`} fitPad={{ top: insets.top + 20, right: 8, bottom, left: 8 }}
+      initialRegion={{ ...pt(center), latitudeDelta: 0.07, longitudeDelta: 0.07 }}>
+      <Circle center={pt(center)} radius={radiusKm * 1000} fillColor="rgba(13,79,79,0.08)" strokeColor="rgba(13,79,79,0.45)" />
+      <PinMarker at={pt(center)} kind="pickup" title={tr("Điểm đón")} />
+      {/* Khoá theo toạ độ: máy chủ cố ý không cho biết ghim nào là của ai. */}
+      {spots.map((p) => (
+        <GoMarker key={`${p.lat},${p.lng}`} coordinate={pt(p)} title={tr("Tài xế đang rảnh")} zIndex={3}>
+          <View style={[{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFFFFF", borderWidth: 2, borderColor: "#0D4F4F", alignItems: "center", justifyContent: "center" }]}><Icon name="steering" size={26} /></View>
+        </GoMarker>
+      ))}
+    </GoMap>
   );
 }
 

@@ -47,6 +47,7 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "gps_history": ("rider",),
     "rate_trip": ("rider",),
     "report_private_deal": ("rider",),
+    "drivers_around": ("rider",),
     "retry_matching": ("rider",),
     "trip_timeline": ("rider",),
     "trip_passenger": ("rider",),

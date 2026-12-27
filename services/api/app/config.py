@@ -154,6 +154,10 @@ class Settings(BaseSettings):
     MATCHING_OFFER_TTL_SECONDS: int = 20
     MATCHING_CANDIDATE_POOL: int = 100  # số tài xế gần nhất đem ra lọc ở mỗi bán kính
     MATCHING_SWEEP_SECONDS: float = 3.0  # 0 = tắt vòng quét
+    # Bản đồ "Tài xế quanh đây" ở app khách. Khách thấy có người ở khoảng đó, không thấy đúng chỗ.
+    DRIVER_MAP_RADIUS_KM: int = 3
+    DRIVER_MAP_CELL_M: int = 200
+    DRIVER_MAP_MAX_PINS: int = 40
     # Tài xế nhận rồi huỷ trước khi tới nơi: tự tìm người khác, khách không phải đặt lại.
     REMATCH_ON_DRIVER_CANCEL: bool = True
     # Đang bật nhận chuyến mà app im lặng quá lâu (tắt máy, mất mạng) thì tự tắt giúp.

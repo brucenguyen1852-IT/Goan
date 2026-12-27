@@ -62,6 +62,9 @@ export interface CallState {
   offer: string | null; answer: string | null; end_reason: string | null; ring_seconds: number;
   ice_servers: { urls: string[]; username: string | null; credential: string | null }[];
 }
+/** Tài xế đang rảnh quanh một điểm. `spots` là vị trí gần đúng, không kèm danh tính. */
+export interface DriversAround { radius_km: number; count: number; spots: { lat: number; lng: number }[] }
+
 export interface WeatherNow {
   condition: "clear" | "partly" | "cloudy" | "fog" | "drizzle" | "rain" | "storm" | null;
   temp_c: number | null; sunrise: number | null; sunset: number | null;

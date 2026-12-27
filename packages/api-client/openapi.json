@@ -2575,6 +2575,32 @@
         "title": "DriverProfileOut",
         "type": "object"
       },
+      "DriversAround": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "radius_km": {
+            "title": "Radius Km",
+            "type": "integer"
+          },
+          "spots": {
+            "items": {
+              "$ref": "#/components/schemas/MapSpot"
+            },
+            "title": "Spots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "radius_km",
+          "count",
+          "spots"
+        ],
+        "title": "DriversAround",
+        "type": "object"
+      },
       "EditorIn": {
         "properties": {
           "email": {
@@ -4461,6 +4487,24 @@
           "created_at"
         ],
         "title": "LooseTransferOut",
+        "type": "object"
+      },
+      "MapSpot": {
+        "properties": {
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "title": "MapSpot",
         "type": "object"
       },
       "MarkReadRequest": {
@@ -17645,6 +17689,68 @@
         ]
       }
     },
+    "/api/v1/matching/around": {
+      "get": {
+        "deprecated": true,
+        "description": "Bản đồ \"Tài xế quanh đây\" của khách. Vị trí là gần đúng, không kèm danh tính.",
+        "operationId": "drivers_around_api_v1_matching_around_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "title": "Lat",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": true,
+            "schema": {
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "title": "Lng",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriversAround"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Drivers Around",
+        "tags": [
+          "matching"
+        ]
+      }
+    },
     "/api/v1/matching/heatmap": {
       "get": {
         "deprecated": true,
@@ -26129,6 +26235,67 @@
           }
         },
         "summary": "Legal Content",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/matching/around": {
+      "get": {
+        "description": "Bản đồ \"Tài xế quanh đây\" của khách. Vị trí là gần đúng, không kèm danh tính.",
+        "operationId": "drivers_around_api_v1_rider_matching_around_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "title": "Lat",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": true,
+            "schema": {
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "title": "Lng",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriversAround"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Drivers Around",
         "tags": [
           "rider"
         ]

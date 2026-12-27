@@ -280,6 +280,21 @@ def main():
         403,
         rider.get("/matching/heatmap").status_code,
     )
+    spot = {"lat": 10.7769, "lng": 106.7009}
+    check(
+        "matching",
+        "GET",
+        "/matching/around",
+        200,
+        rider.get("/matching/around", params=spot).status_code,
+    )
+    check(
+        "matching",
+        "GET",
+        "/matching/around (vai trò tài xế)",
+        403,
+        driver.get("/matching/around", params=spot).status_code,
+    )
 
     # ---------- trips: trọn vòng đời ----------
     print("\n--- TRIPS ---")

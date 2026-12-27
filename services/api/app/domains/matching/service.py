@@ -6,7 +6,10 @@
   hết giờ tìm. Ai nhận trước thắng. Vòng quét ở `sweeper.py` đẩy các đợt tiếp theo.
 """
 
+import hashlib
+import hmac
 import logging
+import math
 import time
 import uuid
 from collections.abc import Awaitable, Collection
@@ -28,7 +31,7 @@ from app.core.constants import (
     UserStatus,
 )
 from app.core.exceptions import AppError, ConflictError, NotFoundError, PermissionDeniedError
-from app.core.geo import haversine_km
+from app.core.geo import haversine_km, haversine_m
 from app.core.logging import log_event
 from app.core.money import vnd
 from app.core.timeutil import ensure_utc
@@ -113,6 +116,56 @@ async def find_nearby_drivers(
             eligible.sort(key=lambda d: d.distance_km)
             return eligible[:limit]
     return []
+
+
+async def drivers_on_map(
+    db: AsyncSession, redis: Redis, *, lat: float, lng: float
+) -> tuple[int, list[tuple[float, float]]]:
+    """Số tài xế đang rảnh quanh một điểm, và chỗ gần đúng của họ để vẽ lên bản đồ của khách.
+
+    Ai có tài khoản khách cũng hỏi được, nên không trả mã tài xế và không trả đúng toạ độ: không thì
+    đứng một chỗ là theo dõi được từng người, hoặc tìm tới tận nơi rủ đi riêng.
+    """
+    limit_m = settings.DRIVER_MAP_RADIUS_KM * 1000
+    raw = await redis.geosearch(
+        DRIVER_GEO_KEY,
+        longitude=lng,
+        latitude=lat,
+        radius=(limit_m + 2 * settings.DRIVER_MAP_CELL_M) / 1000,
+        unit="km",
+        sort="ASC",
+        withdist=True,
+    )
+    ids = [uuid.UUID(item[0]) for item in raw]
+    if not ids:
+        return 0, []
+    spots = [
+        _blurred(p.user_id, p.current_lat, p.current_lng)
+        for p in await users_repo.get_driver_profiles_by_user_ids(db, ids)
+        if _is_eligible(p) and p.current_lat is not None and p.current_lng is not None
+    ]
+    # Lọc và xếp theo chỗ ĐÃ LÀM MỜ. Lọc theo chỗ thật thì dịch điểm hỏi từng chút, xem lúc nào con
+    # số đổi, là dò ra đúng chỗ tài xế.
+    away = sorted((haversine_m(lat, lng, *spot), spot) for spot in spots)
+    inside = [spot for meters, spot in away if meters <= limit_m]
+    return len(inside), inside[: settings.DRIVER_MAP_MAX_PINS]
+
+
+def _blurred(driver_id: uuid.UUID, lat: float, lng: float) -> tuple[float, float]:
+    """Dời về một chỗ giả trong ô vuông chứa tài xế.
+
+    Chỗ giả cố định khi tài xế còn trong ô: rải ngẫu nhiên mỗi lần hỏi thì hỏi nhiều lần rồi lấy
+    trung bình là ra chỗ thật, mà ghim trên bản đồ cũng nhảy loạn.
+    """
+    step_lat = settings.DRIVER_MAP_CELL_M / 111_320
+    row = math.floor(lat / step_lat)
+    step_lng = step_lat / max(math.cos(math.radians(row * step_lat)), 0.1)
+    col = math.floor(lng / step_lng)
+    seed = hmac.new(
+        settings.JWT_SECRET.encode(), f"map:{driver_id}:{row}:{col}".encode(), hashlib.sha256
+    ).digest()
+    a, b = seed[0] / 256, seed[1] / 256
+    return round((row + a) * step_lat, 5), round((col + b) * step_lng, 5)
 
 
 def fits_home_mode(

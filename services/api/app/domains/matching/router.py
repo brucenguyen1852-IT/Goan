@@ -1,13 +1,14 @@
 import uuid
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.core.exceptions import NotFoundError
 from app.database import get_db
-from app.deps import get_current_driver, get_redis
+from app.deps import get_current_driver, get_current_rider, get_redis
 from app.domains.matching import service as matching_service
 from app.domains.partners import service as partners_service
 from app.domains.trips import repository as trips_repo
@@ -50,7 +51,6 @@ async def pending_offers(
 
     from sqlalchemy import select
 
-    from app.config import settings
     from app.core.constants import OnlineStatus, TripStatus
     from app.domains.trips.models import Trip
     from app.domains.users import repository as users_repo
@@ -87,6 +87,34 @@ async def pending_offers(
                 )
             )
     return out
+
+
+class MapSpot(BaseModel):
+    lat: float
+    lng: float
+
+
+class DriversAround(BaseModel):
+    radius_km: int
+    count: int
+    spots: list[MapSpot]
+
+
+@router.get("/around", response_model=DriversAround)
+async def drivers_around(
+    lat: float = Query(ge=-90, le=90),
+    lng: float = Query(ge=-180, le=180),
+    _: User = Depends(get_current_rider),
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+) -> DriversAround:
+    """Bản đồ "Tài xế quanh đây" của khách. Vị trí là gần đúng, không kèm danh tính."""
+    count, spots = await matching_service.drivers_on_map(db, redis, lat=lat, lng=lng)
+    return DriversAround(
+        radius_km=settings.DRIVER_MAP_RADIUS_KM,
+        count=count,
+        spots=[MapSpot(lat=a, lng=b) for a, b in spots],
+    )
 
 
 class HeatmapZone(BaseModel):
