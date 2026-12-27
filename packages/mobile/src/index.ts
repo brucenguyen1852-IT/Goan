@@ -31,6 +31,7 @@ export * from "./TabBar";
 export * from "./Account";
 export * from "./MapKit";
 export * from "./TripKit";
+export * from "./CrashScreen";
 export * from "./errand";
 export * from "./RideBack";
 export * from "./Call";

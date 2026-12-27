@@ -60,6 +60,7 @@
 | PRD-ESC-03 | Tài xế **không** đóng tiền trước | Kiến trúc §3.5 | `test_escrow.py` | ✅ |
 | PRD-ESC-04 | Phạt gian lận cho phép âm số dư (ghi công nợ, không chặn giao dịch) | Thanh toán §5 | `test_escrow.py` | ✅ |
 | PRD-ESC-05 | Hoàn quỹ chỉ khi ngưng hợp tác, chi trả sau 45 ngày | Kiến trúc §3.5 | `test_escrow.py` | ✅ |
+| PRD-ESC-06 | Đến hạn hoàn quỹ thì xét lại: đang chạy lại, bị giữ, còn nghi vấn hay quỹ âm thì không chi; chi rồi thì có phiếu cho kế toán | Rà soát ECC 27/12/2026 | `test_escrow.py` | ✅ |
 | PRD-ESC-06 | Hoàn quỹ cần duyệt hai cấp (maker–checker) | Phân định §2.3 | — | ❌ **P1** |
 
 ## C. Chuyến đi & Ghép chuyến
@@ -81,8 +82,9 @@
 | PRD-MATCH-07 | App tài xế im lặng quá 30 phút → tự tắt nhận chuyến | Rà soát 25/12/2026 | `test_matching_waves.py` QA-MATCH-29 | ✅ |
 | PRD-MATCH-08 | Khách xem tài xế đang rảnh trong 3 km; vị trí gần đúng, không dò ra được chỗ thật, không kèm danh tính | Yêu cầu 27/12/2026 | `test_drivers_on_map.py` | ✅ |
 | PRD-MATCH-09 | Khách của chuyến xem ảnh nhỏ của tài xế; không lộ ảnh gốc, hết 24 giờ sau chuyến thì ẩn, tài xế chưa ký đồng ý thì không hiện | Yêu cầu 27/12/2026 | `test_driver_photo.py` | ✅ |
-| PRD-MONEY-RACE | Thao tác đồng thời không nhân đôi tiền, không ghép trùng | Rà soát 25/12/2026 | `tests/postgres/test_tranh_chap.py` QA-RACE-01…05 (Postgres thật) | ✅ |
+| PRD-MONEY-RACE | Thao tác đồng thời không nhân đôi tiền, không ghép trùng | Rà soát 25/12/2026 | `tests/postgres/test_tranh_chap.py` QA-RACE-01…06 (Postgres thật) | ✅ |
 | PRD-SEC-23 | Token không vào log, số điện thoại ẩn sau chuyến, ảnh kiểm theo nội dung, khử trùng đặt chuyến | Rà soát 25/12/2026 | `test_hardening.py` QA-HARD-01…07 | ✅ |
+| PRD-SEC-24 | Người ngoài cuộc không xem, không sửa được chuyến, hội thoại, cuộc gọi, ví của người khác; endpoint mới tự được quét | Rà soát ECC 27/12/2026 | `test_ownership.py` | ✅ |
 | PRD-TRIP-07 | **`trip_events` — dấu vết đầy đủ vòng đời chuyến** | Kiến trúc §4 (bảng trip_events) | `test_trip_lifecycle.py` QA-LIFE-01…03, 22 | ✅ |
 | PRD-TRIP-08 | Mốc **tài xế đã tới điểm đón**, tách khỏi lúc nhận chuyến | Kiến trúc §3.3 | `test_trip_lifecycle.py` QA-LIFE-04…07 | ✅ |
 | PRD-TRIP-09 | **Đánh giá sau chuyến → trạng thái `rated`** | Kiến trúc §3.3 (state machine) | `test_trip_lifecycle.py` QA-LIFE-08…13 | ✅ |

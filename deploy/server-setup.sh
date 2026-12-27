@@ -73,10 +73,16 @@ find "$ROOT" -name '.DS_Store' -delete 2>/dev/null || true
 HTTP_BIND=80; HTTPS_BIND=443
 if ss -ltnp 2>/dev/null | grep -E ':(80|443)\s' | grep -vq docker-proxy; then
   # Chọn cổng còn trống (bỏ qua cổng chính GoAn đang giữ từ lần trước).
-  docker compose -f docker-compose.prod.yml stop caddy >/dev/null 2>&1 || true
   PREV="$(grep -s '^GOAN_HTTP_BIND=' .env | cut -d= -f2)"
   HTTP_BIND=""
-  for p in ${GOAN_PORT:-} $PREV 8088 8090 8188 8288 8388 9080 9180; do
+  # Caddy của GoAn đang chạy đúng cổng cũ thì giữ nguyên, không tắt: tắt trước khi dựng xong bản mới là
+  # hai app mất kết nối suốt vài phút mỗi lần cập nhật.
+  if [ -n "$PREV" ] && [ "${GOAN_PORT:-$PREV}" = "$PREV" ] && docker compose -f docker-compose.prod.yml port caddy 80 2>/dev/null | grep -q ":$PREV\$"; then
+    HTTP_BIND="$PREV"
+  else
+    docker compose -f docker-compose.prod.yml stop caddy >/dev/null 2>&1 || true
+  fi
+  [ -n "$HTTP_BIND" ] || for p in ${GOAN_PORT:-} $PREV 8088 8090 8188 8288 8388 9080 9180; do
     [ -z "$p" ] && continue
     if ! ss -ltnH "( sport = :$p )" 2>/dev/null | grep -q .; then HTTP_BIND="$p"; break; fi
   done

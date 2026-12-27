@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import FraudReviewStatus, FraudType
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError
 from app.database import get_db
 from app.deps import get_current_admin
 from app.domains.fraud import selfie
@@ -38,6 +38,7 @@ async def list_review_queue(
         select(FraudReviewQueue)
         .where(FraudReviewQueue.status == FraudReviewStatus.PENDING)
         .order_by(FraudReviewQueue.signal_score.desc())
+        .limit(200)
     )
     rows = (await db.execute(stmt)).scalars().all()
     return [FraudReviewItemOut.model_validate(r) for r in rows]
@@ -50,9 +51,11 @@ async def decide_review_item(
     admin: User = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
 ) -> FraudReviewItemOut:
-    item = await db.get(FraudReviewQueue, item_id)
+    item = await db.get(FraudReviewQueue, item_id, with_for_update=True)
     if item is None:
         raise NotFoundError("Không tìm thấy mục review")
+    if item.status is not FraudReviewStatus.PENDING:
+        raise ConflictError("Mục này đã được xử lý")
 
     item.status = FraudReviewStatus.CONFIRMED if payload.confirmed else FraudReviewStatus.CLEARED
     item.reviewed_by = admin.id

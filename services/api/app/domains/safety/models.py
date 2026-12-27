@@ -65,9 +65,11 @@ class SafetyAlert(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
     trip_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("trips.id", ondelete="SET NULL"), nullable=True
+        Uuid, ForeignKey("trips.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    raised_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
+    raised_by: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id"), nullable=False, index=True
+    )
     raised_by_role: Mapped[str] = mapped_column(String(10), nullable=False)  # rider | driver
     lat: Mapped[float | None] = mapped_column(Float, nullable=True)
     lng: Mapped[float | None] = mapped_column(Float, nullable=True)

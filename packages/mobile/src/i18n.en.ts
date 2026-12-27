@@ -1355,4 +1355,7 @@ export const EN: Record<string, string> = {
   "Bạn đang ở nhà. Chọn nơi muốn đến.": "You are at home. Choose where to go.",
   "Nhập địa chỉ nhà một lần, lần sau chỉ một chạm": "Enter your home address once, then it's one tap",
   "Đi nơi khác": "Go somewhere else",
+  "Màn hình này vừa gặp lỗi": "This screen ran into a problem",
+  "Chuyến đi và tin nhắn vẫn được lưu trên máy chủ. Bấm mở lại để tiếp tục.": "Your trip and messages are safe on our server. Tap reopen to continue.",
+  "Mở lại": "Reopen",
 };

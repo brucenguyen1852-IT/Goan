@@ -18,7 +18,9 @@ class EscrowTransaction(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
     driver_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
-    trip_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("trips.id"), nullable=True)
+    trip_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("trips.id"), nullable=True, index=True
+    )
     type: Mapped[EscrowTransactionType] = mapped_column(
         pg_enum(EscrowTransactionType, "escrow_transaction_type"), nullable=False
     )

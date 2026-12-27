@@ -124,7 +124,7 @@ class Message(Base):
     )
 
     sender_user_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     sender_staff_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("staff_users.id", ondelete="SET NULL"), nullable=True

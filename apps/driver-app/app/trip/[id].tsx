@@ -223,7 +223,7 @@ export default function DriverTrip() {
 
   function navigate() {
     if (!target) return;
-    Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}&travelmode=driving`);
+    Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}&travelmode=driving`).catch(() => undefined);
   }
 
   async function cancel() {

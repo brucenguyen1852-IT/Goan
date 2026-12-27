@@ -6,7 +6,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { CallHost, ChatWatch, useRealtime, useSession, color, statusBarStyle, useDisplayKey, LogoIntro } from "@goan/mobile";
+import { CallHost, ChatWatch, useRealtime, useSession, color, statusBarStyle, useDisplayKey, LogoIntro, CrashScreen } from "@goan/mobile";
 import "@/background"; // đăng ký task GPS nền trước khi hệ điều hành gọi lại
 import "@/alert";
 import { api } from "@/api";
@@ -59,13 +59,21 @@ function RealtimeBridge() {
   return null;
 }
 
+/** expo-router dùng hàm này thay cho màn hình bị lỗi. */
+export function ErrorBoundary({ retry }: { error: Error; retry: () => Promise<void> }) {
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => undefined); // lỗi ngay lúc mở app thì màn chờ vẫn đang che
+  }, []);
+  return <CrashScreen retry={retry} />;
+}
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({ Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, Montserrat_700Bold, Montserrat_800ExtraBold });
   const ready = useSession((s) => s.ready);
   const signedIn = useSession((s) => !!s.accessToken);
   const segments = useSegments();
   const router = useRouter();
-  usePushRegistration(signedIn);
+  usePushRegistration(signedIn && ready && fontsLoaded);
   useEffect(() => {
     useSession.getState().hydrate();
   }, []);

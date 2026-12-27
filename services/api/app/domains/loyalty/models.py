@@ -24,7 +24,7 @@ class RiderOrder(Base):
     code: Mapped[str] = mapped_column(String(12), unique=True, nullable=False)
     status: Mapped[str] = mapped_column(String(12), default="pending", nullable=False)
     promotion_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("promotions.id"), nullable=True
+        Uuid, ForeignKey("promotions.id"), nullable=True, index=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False

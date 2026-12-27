@@ -1,6 +1,7 @@
 """Exception nghiệp vụ + handler chuẩn hoá response lỗi."""
 
 from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 
@@ -80,6 +81,29 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=exc.status_code,
             content={"error": {"code": exc.code, "message": exc.message, "details": exc.details}},
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def _handle_bad_input(_: Request, exc: RequestValidationError) -> JSONResponse:
+        """Pydantic báo bằng tiếng Anh ("Field required"). Câu do mình viết trong validator thì giữ nguyên.
+
+        `detail` vẫn trả như khai trong OpenAPI, nhưng bỏ `input`: nó chép lại nguyên thứ người dùng gõ.
+        """
+        errors = [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()]
+        own = next((e["msg"] for e in errors if e["type"] == "value_error"), None)
+        fields = [str(e["loc"][-1]) for e in errors if e["loc"]]
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": {
+                    "code": "validation_error",
+                    "message": own.removeprefix("Value error, ")
+                    if own
+                    else "Thông tin chưa đủ hoặc chưa đúng, bạn kiểm tra lại giúp nhé",
+                    "details": {"fields": fields},
+                },
+                "detail": errors,
+            },
         )
 
     @app.exception_handler(Exception)

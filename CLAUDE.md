@@ -156,6 +156,9 @@ Nút theo bước ở app tài xế phải gửi vị trí mới bằng `reportS
 handler chuyển thành `{"error": {"code", "message", "details"}}` với thông điệp tiếng Việt.
 Đừng `raise HTTPException` trực tiếp.
 
+**Endpoint có `{id}` thì phải kiểm quyền sở hữu.** `tests/core/test_ownership.py` tự quét mọi endpoint của khách và tài xế bằng tài khoản
+người ngoài; thêm endpoint cần thân request thì khai mẫu hợp lệ trong `BODIES`, không thì test đỏ vì 422.
+
 **Phân quyền qua dependency**, không kiểm trong thân hàm: `get_current_rider` /
 `get_current_driver` / `get_current_admin` / `get_driver_profile` trong `app/deps.py`.
 

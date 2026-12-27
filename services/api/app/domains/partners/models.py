@@ -52,8 +52,12 @@ class PartnerCommission(Base):
     __tablename__ = "partner_commissions"
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    partner_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("partners.id"), nullable=False)
-    trip_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("trips.id"), nullable=False)
+    partner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("partners.id"), nullable=False, index=True
+    )
+    trip_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("trips.id"), nullable=False, index=True
+    )
     amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -68,7 +72,7 @@ class SatelliteZone(Base, TimestampMixin):
 
     id: Mapped[uuid.UUID] = uuid_pk()
     partner_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("partners.id"), nullable=True
+        Uuid, ForeignKey("partners.id"), nullable=True, index=True
     )
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     lat: Mapped[float] = mapped_column(Float, nullable=False)
@@ -85,9 +89,11 @@ class MarketingSubsidy(Base):
     __tablename__ = "marketing_subsidies"
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    trip_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("trips.id"), nullable=False)
+    trip_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("trips.id"), nullable=False, index=True
+    )
     zone_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("satellite_zones.id"), nullable=True
+        Uuid, ForeignKey("satellite_zones.id"), nullable=True, index=True
     )
     amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
     note: Mapped[str | None] = mapped_column(String(255), nullable=True)

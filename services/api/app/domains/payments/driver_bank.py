@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.core import alerts
 from app.core.constants import SETTLED_TRIP_STATUSES
 from app.core.exceptions import AppError, ConflictError
 from app.core.logging import log_event
@@ -160,8 +161,11 @@ async def withdraw_to_bank(db: AsyncSession, user: User, amount: Decimal) -> Non
             f"số {profile.bank_account_no}, chủ tài khoản {profile.bank_account_name}.",
         )
         await db.commit()
-    except Exception:  # pragma: no cover - phòng thủ: ví đã trừ, đừng báo lỗi để tài xế rút lần nữa
+    except (
+        Exception
+    ) as exc:  # pragma: no cover - phòng thủ: ví đã trừ, đừng báo lỗi để tài xế rút lần nữa
         await db.rollback()
+        alerts.report(exc, "rút tiền: ví đã trừ nhưng chưa mở được phiếu chuyển khoản")
         logger.exception("withdraw_ticket_failed driver_id=%s", user.id)
 
 

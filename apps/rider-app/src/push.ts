@@ -42,17 +42,30 @@ async function register(): Promise<void> {
   await api.post("/notifications/devices", { token, platform: Platform.OS });
 }
 
+const opened = new Set<string>();
+
 export function usePushRegistration(signedIn: boolean): void {
   const router = useRouter();
   useEffect(() => {
     if (!signedIn) return;
     register().catch(() => undefined);
-    const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+    const open = (r: Notifications.NotificationResponse) => {
+      if (opened.has(r.notification.request.identifier)) return;
+      opened.add(r.notification.request.identifier);
       const data = r.notification.request.content.data as { type?: string; trip_id?: string; conversation_id?: string };
       if (data?.type === "trip_offer") router.navigate("/(tabs)");
       else if (data?.conversation_id) router.push(`/chat/${data.conversation_id}`);
       else if (data?.trip_id) router.navigate(`/trip/${data.trip_id}`);
-    });
+    };
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    // App đang tắt hẳn: lúc người dùng bấm thông báo thì chưa có ai lắng nghe, phải hỏi lại hệ điều hành.
+    if (Platform.OS !== "web") {
+      Notifications.getLastNotificationResponseAsync().then((r) => {
+        if (!r) return;
+        open(r);
+        Notifications.clearLastNotificationResponseAsync().catch(() => undefined); // lần mở app sau không nhảy lại chỗ cũ
+      }).catch(() => undefined);
+    }
     return () => sub.remove();
   }, [signedIn, router]);
 }

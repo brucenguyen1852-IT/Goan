@@ -44,7 +44,7 @@ class Promotion(Base):
     per_user_limit: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     first_trip_only: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     owner_user_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("users.id"), nullable=True
+        Uuid, ForeignKey("users.id"), nullable=True, index=True
     )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     # Hiện ở mục "Voucher hôm nay" trên trang chủ app khách (nhân viên đặt hằng ngày trên Console).
@@ -88,8 +88,12 @@ class VoucherTransfer(Base):
     promotion_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("promotions.id"), nullable=False, index=True
     )
-    from_user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
-    to_user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
+    from_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id"), nullable=False, index=True
+    )
+    to_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id"), nullable=False, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -131,9 +135,11 @@ class ReferralReward(Base):
     referred_user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("users.id"), nullable=False
     )
-    trip_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("trips.id"), nullable=False)
+    trip_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("trips.id"), nullable=False, index=True
+    )
     reward_promotion_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("promotions.id"), nullable=False
+        Uuid, ForeignKey("promotions.id"), nullable=False, index=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

@@ -73,7 +73,7 @@ class SupportTicket(Base, TimestampMixin):
         Uuid, ForeignKey("trips.id", ondelete="SET NULL"), nullable=True
     )
     conversation_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("conversations.id", ondelete="SET NULL"), nullable=True
+        Uuid, ForeignKey("conversations.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
     category: Mapped[TicketCategory] = mapped_column(

@@ -18,7 +18,9 @@ class Payment(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
     trip_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("trips.id"), nullable=False)
-    rider_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
+    rider_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id"), nullable=False, index=True
+    )
     amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
     method: Mapped[PaymentMethod] = mapped_column(
         pg_enum(PaymentMethod, "payment_method"),
@@ -52,7 +54,9 @@ class WalletTransaction(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
     driver_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
-    trip_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("trips.id"), nullable=True)
+    trip_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("trips.id"), nullable=True, index=True
+    )
     type: Mapped[WalletTransactionType] = mapped_column(
         pg_enum(WalletTransactionType, "wallet_transaction_type"), nullable=False
     )
@@ -108,9 +112,11 @@ class BankTransfer(Base):
     provider_ref: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
     amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
     content: Mapped[str] = mapped_column(String(500), nullable=False)
-    driver_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"), nullable=True)
+    driver_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id"), nullable=True, index=True
+    )
     order_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("rider_orders.id"), nullable=True
+        Uuid, ForeignKey("rider_orders.id"), nullable=True, index=True
     )
     matched: Mapped[bool] = mapped_column(default=False, nullable=False)
     # Khoản không tự khớp được nhân viên xử lý tay (khớp đúng mã, hoặc trả lại khách).

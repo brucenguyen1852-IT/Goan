@@ -61,7 +61,7 @@ class Trip(Base, TimestampMixin):
     # Bảng giá hai phần đã chốt cho chuyến lúc đặt (null = biểu giá cũ). Tính lại cước lúc kết
     # thúc luôn dùng đúng bảng này, kể cả khi bảng đã hết hạn hoặc đã có bảng mới.
     fare_table_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("fare_tables.id"), nullable=True
+        Uuid, ForeignKey("fare_tables.id"), nullable=True, index=True
     )
     estimated_fare: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     final_fare: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
@@ -97,11 +97,11 @@ class Trip(Base, TimestampMixin):
     rated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     restaurant_partner_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("partners.id"), nullable=True
+        Uuid, ForeignKey("partners.id"), nullable=True, index=True
     )
     # Khách gọi lại tài xế quen từ một chuyến cũ: người này được mời trước.
     preferred_driver_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     insurance_voided: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
@@ -219,7 +219,9 @@ class TripRating(Base):
     trip_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("trips.id", ondelete="CASCADE"), unique=True, nullable=False
     )
-    rider_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
+    rider_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id"), nullable=False, index=True
+    )
     driver_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
     stars: Mapped[int] = mapped_column(Integer, nullable=False)
     comment: Mapped[str | None] = mapped_column(String(500), nullable=True)

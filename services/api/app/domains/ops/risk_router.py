@@ -318,7 +318,8 @@ async def risk_decide(
     from app.domains.fraud import service as fraud_service
     from app.domains.trips import repository as trips_repo
 
-    item = await db.get(FraudReviewQueue, item_id)
+    # Khoá dòng: hai người cùng bấm xác nhận thì tài xế chỉ được tính một lần vi phạm.
+    item = await db.get(FraudReviewQueue, item_id, with_for_update=True)
     if item is None:
         raise NotFoundError("Không tìm thấy mục cần duyệt")
     if item.status is not FraudReviewStatus.PENDING:

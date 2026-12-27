@@ -17,7 +17,9 @@ class FraudIncident(Base):
     __table_args__ = (Index("ix_fraud_incidents_driver_created", "driver_id", "created_at"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    trip_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("trips.id"), nullable=True)
+    trip_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("trips.id"), nullable=True, index=True
+    )
     driver_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
     fraud_type: Mapped[FraudType] = mapped_column(pg_enum(FraudType, "fraud_type"), nullable=False)
     detected_by: Mapped[FraudDetectedBy] = mapped_column(
@@ -40,7 +42,9 @@ class FraudReviewQueue(Base):
     __tablename__ = "fraud_review_queue"
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    driver_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
+    driver_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id"), nullable=False, index=True
+    )
     reason: Mapped[str] = mapped_column(String(255), nullable=False)
     signal_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     details: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
@@ -64,6 +68,8 @@ class DriverOnlineSession(Base):
     __tablename__ = "driver_online_sessions"
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    driver_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
+    driver_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id"), nullable=False, index=True
+    )
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

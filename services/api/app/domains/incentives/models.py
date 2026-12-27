@@ -27,9 +27,11 @@ class IncentiveAward(Base):
     program_code: Mapped[str] = mapped_column(String(32), nullable=False)
     period_key: Mapped[str] = mapped_column(String(16), nullable=False)  # 2026-12-13 / 2026-W50
     amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
-    trip_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("trips.id"), nullable=True)
+    trip_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("trips.id"), nullable=True, index=True
+    )
     wallet_transaction_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("wallet_transactions.id"), nullable=True
+        Uuid, ForeignKey("wallet_transactions.id"), nullable=True, index=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

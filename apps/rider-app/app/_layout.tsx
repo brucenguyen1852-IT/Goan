@@ -5,7 +5,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { CallHost, ChatWatch, useSession, color, statusBarStyle, useDisplayKey, useSky, LogoIntro } from "@goan/mobile";
+import { CallHost, ChatWatch, useSession, color, statusBarStyle, useDisplayKey, useSky, LogoIntro, CrashScreen } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider } from "@/store";
 import { usePushRegistration } from "@/push";
@@ -37,6 +37,14 @@ function useAuthGate(ready: boolean) {
       after.current = null;
     }
   }, [ready, signedIn, segments, router, path]);
+}
+
+/** expo-router dùng hàm này thay cho màn hình bị lỗi. */
+export function ErrorBoundary({ retry }: { error: Error; retry: () => Promise<void> }) {
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => undefined); // lỗi ngay lúc mở app thì màn chờ vẫn đang che
+  }, []);
+  return <CrashScreen retry={retry} />;
 }
 
 export default function RootLayout() {

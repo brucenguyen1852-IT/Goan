@@ -16,13 +16,16 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from app.core.constants import OnlineStatus, TripStatus
+from app.core.constants import OnlineStatus, TripStatus, UserStatus
 from app.core.exceptions import AppError
+from app.domains.escrow import service as escrow_service
 from app.domains.matching import service as matching
 from app.domains.payments import service as payments_service
 from app.domains.payments.models import DriverWallet, WalletTransaction
+from app.domains.support.models import SupportTicket
 from app.domains.trips import service as trips_service
 from app.domains.trips.models import Trip
+from app.domains.users import repository as users_repo
 from app.domains.users.models import DriverProfile, User
 from app.redis_client import TRIP_OFFER_KEY
 from tests.conftest import create_driver, create_rider, create_trip
@@ -178,3 +181,25 @@ async def test_hai_worker_cung_nha_tien_cho_thi_moi_khoan_chi_nha_mot_lan(factor
     async with factory() as db:
         w = await db.get(DriverWallet, driver.id)
     assert (w.available_balance, w.pending_balance) == (Decimal("50000"), Decimal("0"))
+
+
+async def test_hai_worker_cung_chi_hoan_ky_quy_thi_chi_mot_lan(factory):
+    """QA-RACE-06: chi hoàn ký quỹ hai lần là GoAn mất tiền thật. SQLite bỏ qua khoá dòng nên chỉ đỏ ở đây."""
+    async with factory() as db:
+        driver, _ = await create_driver(db, phone=_phone(), escrow_balance=Decimal("1000000"))
+        driver.status = UserStatus.SUSPENDED
+        await db.commit()
+        loaded = await users_repo.lock_driver_profile(db, driver.id)
+        due = (await escrow_service.request_refund(db, loaded)).scheduled_payout_date
+
+    async def pay(db):
+        return await escrow_service.process_due_refunds(db, now=due)
+
+    await _run(factory, pay, pay, pay)
+    async with factory() as db:
+        tickets = await db.scalar(
+            select(func.count(SupportTicket.id)).where(SupportTicket.subject_id == driver.id)
+        )
+        p = await db.scalar(select(DriverProfile).where(DriverProfile.user_id == driver.id))
+    assert p.escrow_balance == Decimal("0")
+    assert tickets == 1

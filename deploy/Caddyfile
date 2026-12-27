@@ -37,7 +37,11 @@ Disallow: /
 		request_body {
 			max_size 12MB
 		}
-		reverse_proxy api:8000
+		# Lúc cập nhật, API khởi động lại mất vài chục giây: giữ request lại chờ thay vì trả lỗi cho app.
+		reverse_proxy api:8000 {
+			lb_try_duration 45s
+			lb_try_interval 500ms
+		}
 	}
 
 	handle {
