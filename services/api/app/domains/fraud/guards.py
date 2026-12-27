@@ -39,6 +39,14 @@ def is_teleport(meters: float, speed_kmh: float) -> bool:
     return meters >= settings.GPS_JUMP_MIN_M and speed_kmh > settings.GPS_MAX_SPEED_KMH
 
 
+def _plain(details: dict) -> dict:
+    """Cột JSON không nhận Decimal, UUID, datetime."""
+    return {
+        k: v if isinstance(v, (int, float, str, bool, type(None))) else str(v)
+        for k, v in details.items()
+    }
+
+
 async def open_review(
     db: AsyncSession,
     *,
@@ -75,6 +83,13 @@ async def open_review(
                 if str(trip_id) not in trips:
                     trips.append(str(trip_id))
                 merged["trip_ids"] = trips[-20:]
+            # Dấu hiệu mới cùng loại nhưng khác chuyện: giữ lại cả hai, và nặng hơn thì phải giữ tiền.
+            merged["hold_payout"] = bool(merged.get("hold_payout")) or hold_payout
+            also = str(merged.get("also") or "")
+            if reason not in row.reason and reason not in also:
+                merged["also"] = "; ".join(x for x in (also, reason) if x)[:500]
+            for k, v in _plain(details).items():
+                merged.setdefault(k, v)
             row.details = merged
             row.signal_score = max(row.signal_score, score)
             await db.flush()
@@ -89,10 +104,7 @@ async def open_review(
             "trip_ids": [str(trip_id)] if trip_id else [],
             "hold_payout": hold_payout,
             "occurrences": 1,
-            **{
-                k: (str(v) if not isinstance(v, (int, float, str, bool, type(None))) else v)
-                for k, v in details.items()
-            },
+            **_plain(details),
         },
     )
     db.add(item)

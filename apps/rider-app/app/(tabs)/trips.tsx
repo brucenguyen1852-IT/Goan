@@ -112,14 +112,14 @@ export default function Trips() {
         pickup: { lat: t.pickup_lat, lng: t.pickup_lng, name: short(t.pickup_address), address: t.pickup_address ?? "" },
         errandStop: { lat: t.stop_lat!, lng: t.stop_lng!, name: short(t.stop_address ?? null), address: t.stop_address ?? "" },
         errandType: t.errand_type ?? "inspection",
-        garageToken: null,
+        garageToken: null, again: null,
       });
       return router.push("/errand");
     }
     setDraft({
       pickup: { lat: t.pickup_lat, lng: t.pickup_lng, name: short(t.pickup_address), address: t.pickup_address ?? "" },
       dropoff: { lat: t.dropoff_lat!, lng: t.dropoff_lng!, name: short(t.dropoff_address), address: t.dropoff_address ?? "" },
-      scheduledAt: null, forOther: false,
+      scheduledAt: null, forOther: false, again: null,
     });
     router.push("/quote");
   }

@@ -30,7 +30,7 @@ from app.core.money import vnd
 from app.core.pii import mask_name, mask_phone
 from app.database import get_db
 from app.deps import require_permission
-from app.domains.fraud import selfie
+from app.domains.fraud import private_deals, selfie
 from app.domains.fraud.driver_router import TYPE_LABEL
 from app.domains.fraud.models import FraudReviewQueue
 from app.domains.iam.models import StaffUser
@@ -242,10 +242,16 @@ _INTERNAL_KEYS = {
     "block_online",
     "selfie",
     "reference",
+    "message_id",
 }
 
 
-def _out(item: FraudReviewQueue, user: User | None, profile: DriverProfile | None) -> RiskItemOut:
+def _out(
+    item: FraudReviewQueue,
+    user: User | None,
+    profile: DriverProfile | None,
+    message: str | None = None,
+) -> RiskItemOut:
     d = dict(item.details or {})
     kind = d.get("kind") or FraudType.OFF_APP_PAYMENT.value
     trips = [t for t in (d.get("trip_ids") or ([d["trip_id"]] if d.get("trip_id") else [])) if t]
@@ -264,7 +270,10 @@ def _out(item: FraudReviewQueue, user: User | None, profile: DriverProfile | Non
         occurrences=int(d.get("occurrences", 1)),
         hold_payout=bool(d.get("hold_payout")),
         trip_ids=trips,
-        evidence={k: v for k, v in d.items() if k not in _INTERNAL_KEYS},
+        evidence={
+            **({"message": message} if message else {}),
+            **{k: v for k, v in d.items() if k not in _INTERNAL_KEYS},
+        },
         photos=[
             RiskPhoto(label=label, url=doc_url(d[key]))
             for key, label in (
@@ -291,7 +300,12 @@ async def risk_queue(
         .order_by(FraudReviewQueue.signal_score.desc(), FraudReviewQueue.created_at.desc())
         .limit(limit)
     )
-    return [_out(item, user, profile) for item, user, profile in (await db.execute(stmt)).all()]
+    rows = (await db.execute(stmt)).all()
+    said = await private_deals.message_bodies(db, [row[0] for row in rows])
+    return [
+        _out(item, user, profile, said.get(str((item.details or {}).get("message_id"))))
+        for item, user, profile in rows
+    ]
 
 
 @router.post("/risk/queue/{item_id}/decide", response_model=RiskItemOut)

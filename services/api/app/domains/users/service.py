@@ -251,6 +251,10 @@ async def update_location(
         await redis.set(key, json.dumps({"lat": lat, "lng": lng, "t": now}), ex=1800)
     profile.current_lat, profile.current_lng = lat, lng
     await db.commit()
+    from app.domains.fraud import private_deals
+
+    if await private_deals.check_position(db, redis, profile, lat, lng):
+        await db.commit()
     if profile.online_status is not OnlineStatus.OFFLINE:
         await redis.geoadd(DRIVER_GEO_KEY, (lng, lat, str(profile.user_id)))
 

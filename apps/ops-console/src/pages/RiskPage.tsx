@@ -42,6 +42,11 @@ const EVIDENCE_LABEL: Record<string, string> = {
   cancellations_24h: "Số chuyến đã huỷ trong 24 giờ",
   first_trip_riders_24h: "Khách mới dùng mã chuyến đầu (24 giờ)",
   rider_id: "Mã khách",
+  message: "Tài xế đã nhắn",
+  rider_note: "Khách kể",
+  venue: "Quán báo",
+  venue_note: "Quán kể",
+  also: "Dấu hiệu khác cùng lúc",
   reason_given: "Lý do tài xế ghi",
   decision: "Quyết định",
 };

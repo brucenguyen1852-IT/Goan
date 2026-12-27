@@ -22,6 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
+from app.core.constants import UserRole
 from app.core.exceptions import ConflictError, NotFoundError, PermissionDeniedError
 from app.core.logging import log_event
 from app.domains.chat.constants import (
@@ -36,6 +37,7 @@ from app.domains.chat.models import (
     Message,
     MessageAttachment,
 )
+from app.domains.fraud import private_deals
 from app.domains.iam.models import StaffUser
 from app.domains.users.models import User
 from app.integrations.storage import PresignedUpload, get_storage
@@ -267,6 +269,9 @@ async def send_message(
             return existing, False
 
     reason = detect_off_app_payment(body) if kind is MessageKind.TEXT else None
+    invite = kind is MessageKind.TEXT and private_deals.is_invite(body)
+    if invite:
+        reason = "Rủ đi riêng ngoài app"
     message = Message(
         conversation_id=conversation.id,
         kind=kind,
@@ -310,6 +315,17 @@ async def send_message(
             message_id=str(message.id),
             reason=reason,
         )
+    # Nhắn với hỗ trợ (không có chuyến) thì không phải rủ khách.
+    driver = sender_user if sender_user and sender_user.role is UserRole.DRIVER else None
+    if invite and driver is not None and conversation.trip_id is not None:
+        await private_deals.flag_message(
+            db,
+            driver_id=driver.id,
+            trip_id=conversation.trip_id,
+            message_id=message.id,
+        )
+        await db.commit()
+        await db.refresh(message)
     return message, True
 
 

@@ -3,6 +3,7 @@
 Toàn bộ logic nghiệp vụ nằm ở đây; router chỉ điều phối request/response.
 """
 
+import contextlib
 import logging
 import secrets
 import uuid
@@ -10,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
+from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,6 +42,7 @@ from app.core.security import generate_qr_token
 from app.core.timeutil import ensure_utc
 from app.domains.escrow import service as escrow_service
 from app.domains.fraud import guards as fraud_guards
+from app.domains.fraud import private_deals
 from app.domains.fraud import service as fraud_service
 from app.domains.iam.models import StaffUser
 from app.domains.loyalty import service as loyalty_service
@@ -260,6 +263,14 @@ async def create_trip(
             pickup_lat, pickup_lng = partner.lat, partner.lng
             pickup_address = pickup_address or partner.address
 
+    preferred_driver_id: uuid.UUID | None = None
+    if payload.rebook_trip_id is not None:
+        old = await trips_repo.get_trip(db, payload.rebook_trip_id)
+        # Chỉ người từng đi xong với nhau: không thì ai cũng réo được một tài xế bất kỳ.
+        if old is None or old.rider_id != rider.id or old.status not in SETTLED_TRIP_STATUSES:
+            raise NotFoundError("Không tìm thấy chuyến cũ để gọi lại tài xế")
+        preferred_driver_id = old.driver_id
+
     requested_at = datetime.now(timezone.utc)
     # Giá theo khung giờ của lúc đi thật, không phải lúc bấm đặt.
     time_band = await pricing_service.resolve_time_band_db(db, scheduled_at or requested_at)
@@ -306,6 +317,7 @@ async def create_trip(
         route_polyline=route.polyline,
         requested_at=requested_at,
         restaurant_partner_id=restaurant_partner_id,
+        preferred_driver_id=preferred_driver_id,
         idempotency_key=payload.idempotency_key,
         scheduled_at=scheduled_at,
     )
@@ -818,7 +830,12 @@ async def complete_trip(
         )
     await payments_service.credit_driver_wallet(db, driver.id, actual_payout, trip_id=trip.id)
 
-    await partners_service.record_trip_commission(db, trip)
+    commission = await partners_service.record_trip_commission(db, trip)
+    from app.domains.partners import driver_points
+
+    await driver_points.pay_owner_bonus(
+        db, trip, partner_commission=commission.amount if commission else Decimal("0")
+    )
 
     profile.total_trips += 1
     profile.online_status = OnlineStatus.ONLINE
@@ -970,6 +987,7 @@ async def cancel_trip(
     reason: str | None,
     *,
     on_behalf_of_ops: bool = False,
+    redis: Redis | None = None,
 ) -> Trip:
     """Huỷ chuyến. Khách huỷ muộn thì chịu phí huỷ, và phí đó ĐƯỢC TRẢ CHO TÀI XẾ.
 
@@ -1006,12 +1024,15 @@ async def cancel_trip(
     # chờ khách sốt ruột huỷ thì không có công nào cả. Chỉ thu khi tài xế đã ở gần điểm đón,
     # hoặc đã đi được ít nhất một nửa quãng tới điểm đón theo GPS.
     if charge_fee and trip.driver_id is not None:
-        charge_fee = await _driver_made_real_progress(db, trip)
+        charge_fee = await driver_made_real_progress(db, trip)
     # Khách trả tiền mặt cho tài xế: khi huỷ thì không có kênh nào để thu phí huỷ.
     if charge_fee and settings.PAYMENT_MODE == "cash_to_driver":
         charge_fee = False
 
     previous_status = trip.status
+    met = trip.driver_id is not None and (
+        previous_status is TripStatus.IN_PROGRESS or await driver_made_real_progress(db, trip)
+    )
     if charge_fee:
         trip.cancellation_fee = vnd(settings.CANCELLATION_FEE)
 
@@ -1049,6 +1070,9 @@ async def cancel_trip(
             )
 
     await db.commit()
+    if met and redis is not None and trip.driver_id is not None:
+        with contextlib.suppress(Exception):  # Redis hỏng không được làm hỏng việc huỷ chuyến
+            await private_deals.watch_called_off(redis, trip, trip.driver_id)
     await _notify_status(trip, db)
     log_event(
         logger,
@@ -1061,7 +1085,7 @@ async def cancel_trip(
     return trip
 
 
-async def _driver_made_real_progress(db: AsyncSession, trip: Trip) -> bool:
+async def driver_made_real_progress(db: AsyncSession, trip: Trip) -> bool:
     if trip.driver_id is None:
         return False
     profile = await _get_driver_profile(db, trip.driver_id)

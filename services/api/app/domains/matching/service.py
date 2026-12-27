@@ -189,10 +189,20 @@ async def _qr_owner(db: AsyncSession, trip: Trip) -> uuid.UUID | None:
     """Tài xế đã đưa mã QR cho quán, gara mà khách vừa quét để đặt chuyến này."""
     if trip.restaurant_partner_id is None:
         return None
+    from app.domains.fraud import private_deals
     from app.domains.partners.models import Partner
 
     partner = await db.get(Partner, trip.restaurant_partner_id)
-    return partner.created_by_driver_id if partner is not None else None
+    owner = partner.created_by_driver_id if partner is not None else None
+    if owner is not None and await private_deals.is_sidelined(db, owner):
+        return None
+    return owner
+
+
+async def _first_choices(db: AsyncSession, trip: Trip) -> list[uuid.UUID]:
+    """Ai được mời riêng trước mọi người: tài xế khách gọi lại, rồi tới người đã đưa mã cho quán."""
+    ordered = [trip.preferred_driver_id, await _qr_owner(db, trip)]
+    return list(dict.fromkeys(d for d in ordered if d is not None))
 
 
 async def send_wave(db: AsyncSession, redis: Redis, trip: Trip) -> list[NearbyDriver]:
@@ -214,10 +224,16 @@ async def send_wave(db: AsyncSession, redis: Redis, trip: Trip) -> list[NearbyDr
             only=only,
         )
 
-    # Đợt đầu của chuyến đặt qua mã QR: mời riêng tài xế đã đưa mã, nếu họ đang rảnh và ở gần. Họ bận
-    # hay bỏ qua thì đợt sau mời như thường, khách chờ thêm nhiều nhất một lượt trả lời.
-    owner = None if already else await _qr_owner(db, trip)
-    drivers = (await nearby(owner) if owner else []) or await nearby()
+    # Mời riêng người được ưu tiên nếu họ đang rảnh và ở gần, mỗi người một lượt trả lời. Bận thì bỏ
+    # qua ngay, và đã mời tới người ngoài rồi thì không quay lại mời riêng nữa.
+    drivers: list[NearbyDriver] = []
+    firsts = await _first_choices(db, trip)
+    if already <= {str(first) for first in firsts}:
+        for first in firsts:
+            drivers = await nearby(first)
+            if drivers:
+                break
+    drivers = drivers or await nearby()
     await redis.set(TRIP_WAVE_KEY.format(trip_id=trip.id), str(time.time()), ex=ttl)
     if not drivers:
         return []
@@ -246,7 +262,7 @@ async def send_wave(db: AsyncSession, redis: Redis, trip: Trip) -> list[NearbyDr
         await notifications.push_soon(
             db,
             d.driver_id,
-            title=title,
+            title="Khách quen gọi lại bạn" if d.driver_id == trip.preferred_driver_id else title,
             body=f"Cách bạn {km} km, cước khoảng {fare}đ. Mở app để nhận.",
             data={"type": "trip_offer", "trip_id": str(trip.id)},
         )
@@ -317,6 +333,7 @@ async def release_by_driver(
         raise PermissionDeniedError("Không có quyền huỷ chuyến này")
     previous = trip.status
     assert_transition(previous, TripStatus.MATCHING)
+    met = await trips_service.driver_made_real_progress(db, trip)
 
     profile = await users_repo.get_driver_profile_by_user(db, driver_user_id)
     if profile is not None and profile.online_status is OnlineStatus.ON_TRIP:
@@ -353,6 +370,10 @@ async def release_by_driver(
 
     await redis.delete(TRIP_LOCK_KEY.format(trip_id=trip.id))
     await decline_offer(redis, trip.id, driver_user_id)
+    if met:
+        from app.domains.fraud import private_deals
+
+        await private_deals.watch_called_off(redis, trip, driver_user_id)
     await notifications.notify_user(
         trip.rider_id,
         ServerEvent.TRIP_STATUS_CHANGED,

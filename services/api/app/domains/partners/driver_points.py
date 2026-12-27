@@ -9,6 +9,7 @@ cho tài xế là được mời TRƯỚC người khác `MATCHING_OFFER_TTL_SEC
 import logging
 import secrets
 import uuid
+from decimal import Decimal
 from html import escape
 from urllib.parse import quote
 
@@ -19,15 +20,23 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.core.constants import SETTLED_TRIP_STATUSES, DriverApprovalStatus, PartnerType
+from app.core.constants import (
+    SETTLED_TRIP_STATUSES,
+    DriverApprovalStatus,
+    PartnerType,
+    UserStatus,
+)
 from app.core.exceptions import ConflictError, NotFoundError, PermissionDeniedError
 from app.core.logging import log_event
+from app.core.money import vnd
 from app.database import get_db
 from app.deps import get_driver_profile
+from app.domains.fraud import private_deals
 from app.domains.partners.models import Partner
+from app.domains.payments import service as payments_service
 from app.domains.payments.banks import qr_svg
 from app.domains.trips.models import Trip
-from app.domains.users.models import DriverProfile
+from app.domains.users.models import DriverProfile, User
 
 logger = logging.getLogger("goan.partners")
 
@@ -53,6 +62,7 @@ class QrPointOut(BaseModel):
     print_url: str  # tờ in sẵn mã, mở bằng trình duyệt
     scans: int
     trips: int
+    bonus_percent: Decimal = Decimal("0")  # thưởng trên cước mỗi chuyến qua mã; 0 = không có
 
 
 def point_url(token: str) -> str:
@@ -70,7 +80,35 @@ def _out(p: Partner, trips: int = 0) -> QrPointOut:
         print_url=f"{url}/in",
         scans=p.scan_count,
         trips=trips,
+        bonus_percent=settings.DRIVER_POINT_BONUS_RATE * 100,
     )
+
+
+async def pay_owner_bonus(db: AsyncSession, trip: Trip, *, partner_commission: Decimal) -> Decimal:
+    """Thưởng người đưa mã cho chuyến vừa xong, dù chính họ hay người khác chạy.
+
+    Có khoản này thì đưa quán vào GoAn lời hơn giữ quán làm riêng: lúc bận vẫn có phần. Không trả
+    quá số GoAn thực giữ sau khi trừ giảm giá và hoa hồng quán, nên không chuyến nào lỗ vì thưởng.
+    """
+    rate = settings.DRIVER_POINT_BONUS_RATE
+    if rate <= 0 or trip.restaurant_partner_id is None or trip.final_fare is None:
+        return Decimal("0")
+    point = await db.get(Partner, trip.restaurant_partner_id)
+    owner_id = point.created_by_driver_id if point is not None else None
+    if owner_id is None or (trip.distance_km or 0) < settings.INCENTIVE_MIN_TRIP_KM:
+        return Decimal("0")
+    owner = await db.get(User, owner_id)
+    if owner is None or owner.status is not UserStatus.ACTIVE:
+        return Decimal("0")
+    if await private_deals.is_sidelined(db, owner_id):
+        return Decimal("0")
+    kept = (trip.platform_commission or Decimal("0")) - trip.discount_amount - partner_commission
+    amount = min(vnd(trip.final_fare * rate), vnd(kept))
+    if amount <= 0:
+        return Decimal("0")
+    await payments_service.credit_driver_incentive(db, owner_id, amount, trip_id=trip.id)
+    log_event(logger, "qr_point_bonus", driver_id=str(owner_id), amount=str(amount))
+    return amount
 
 
 @router.get("", response_model=list[QrPointOut])
@@ -249,6 +287,7 @@ small{display:block;margin-top:14px;color:#4C6664;font-size:14px;text-align:cent
 <section class="act"><div>
 <a class="go" href="__LINK__">Mở app GoAn</a>
 <a class="get" href="__APK__">Tải app cho Android</a>
+<small>Đặt trong app thì giá chốt trước và GoAn có hồ sơ chuyến để giải quyết khi cần. Đặt riêng bên ngoài thì không.</small>
 <small>Chưa có app thì tải xong hãy quét lại mã này. Bản iPhone đang được chuẩn bị.</small>
 </div></section>
 </body></html>"""

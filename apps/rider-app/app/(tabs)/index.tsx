@@ -134,18 +134,18 @@ export default function Home() {
     .slice(0, 2);
 
   function go(p: Place) {
-    setDraft({ dropoff: p, scheduledAt: null, forOther: false });
+    setDraft({ dropoff: p, scheduledAt: null, forOther: false, again: null });
     router.push("/quote");
   }
   function startSearch(opts: { later?: boolean; forOther?: boolean } = {}) {
-    setDraft({ scheduledAt: opts.later ? "pick" : null, forOther: !!opts.forOther });
+    setDraft({ scheduledAt: opts.later ? "pick" : null, forOther: !!opts.forOther, again: null });
     router.push("/search");
   }
   function rebook(t: Trip) {
     setDraft({
       pickup: { lat: t.pickup_lat, lng: t.pickup_lng, name: short(t.pickup_address), address: t.pickup_address ?? "" },
       dropoff: { lat: t.dropoff_lat!, lng: t.dropoff_lng!, name: short(t.dropoff_address), address: t.dropoff_address ?? "" },
-      scheduledAt: null, forOther: false,
+      scheduledAt: null, forOther: false, again: null,
     });
     router.push("/quote");
   }

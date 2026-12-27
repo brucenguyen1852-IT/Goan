@@ -41,14 +41,16 @@ SECTIONS: list[tuple[str, str]] = [
     (
         "5. Nghĩa vụ của tài xế",
         "Không sử dụng rượu bia, chất kích thích trước và trong khi làm việc. Có giấy phép lái xe "
-        "phù hợp còn hiệu lực. Giữ gìn xe và tài sản của khách. Không nhận thanh toán ngoài ứng "
-        "dụng. Đồng ý chụp ảnh chân dung ngẫu nhiên để xác minh đúng người đang làm việc.",
+        "phù hợp còn hiệu lực. Giữ gìn xe và tài sản của khách. Không thu của khách khoản nào ngoài "
+        "số tiền ứng dụng báo. Không rủ khách, quán hoặc gara gặp qua GoAn huỷ chuyến hay đặt riêng "
+        "ngoài ứng dụng; khách quen thì mời họ bấm gọi lại Bên B ngay trong ứng dụng. Đồng ý chụp ảnh chân dung ngẫu nhiên để xác minh đúng người đang làm việc.",
     ),
     (
         "6. Vi phạm và xử lý",
         "Vi phạm được ghi nhận kèm bằng chứng (lộ trình GPS, ảnh, tin nhắn, báo cáo của khách). "
         "Tuỳ mức độ: cảnh cáo, phạt trừ vào ký quỹ, hoặc khoá tài khoản; đủ 3 lần vi phạm đã xác "
-        "nhận thì khoá. Mọi quyết định phạt tiền do hai người khác nhau đề xuất và duyệt. Bên B "
+        "nhận thì khoá. Kéo khách hoặc quán đi riêng đã xác nhận thì còn mất quyền được mời trước ở "
+        f"nơi Bên B đưa mã QR trong {settings.PRIVATE_DEAL_SIDELINE_DAYS} ngày. Mọi quyết định phạt tiền do hai người khác nhau đề xuất và duyệt. Bên B "
         "được khiếu nại từng quyết định ngay trong ứng dụng.",
     ),
     (

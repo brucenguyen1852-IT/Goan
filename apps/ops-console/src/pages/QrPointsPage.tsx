@@ -31,6 +31,8 @@ interface QrPoint {
 const TYPE = { restaurant: "Quán", hotel: "Khách sạn", garage: "Gara", insurance: "Bảo hiểm" };
 const STATUS = [["active", "Đang dùng"], ["stopped", "Đã ngừng"], ["all", "Tất cả"]] as const;
 const PAGE = 100;
+/** Khách quét nhiều mà hầu như không ai đặt: nên gọi hỏi quán, có thể tài xế đang nhận khách riêng. */
+const leaky = (p: QrPoint) => p.active && p.scans >= 20 && p.trips < p.scans * 0.05;
 const vnd = (v: string) => `${Math.round(Number(v)).toLocaleString("vi-VN")}đ`;
 const count = (n: number) => n.toLocaleString("vi-VN");
 const day = (iso: string) =>
@@ -163,7 +165,7 @@ export function QrPointsPage() {
                   </div>
                 </td>
                 <td>{p.driver_id ? <>{p.driver_name ?? "Tài xế chưa có tên"}<div className="small muted">{p.driver_phone}</div></> : "GoAn ký"}<div className="small muted">{day(p.created_at)}</div></td>
-                <td style={{ whiteSpace: "nowrap" }}>{count(p.trips)} chuyến<div className="small muted">{count(p.scans)} lượt quét</div></td>
+                <td style={{ whiteSpace: "nowrap" }}>{count(p.trips)} chuyến<div className="small muted">{count(p.scans)} lượt quét</div>{leaky(p) ? <span title="Khách quét nhiều nhưng hầu như không đặt. Gọi hỏi quán xem khách có đang gọi riêng tài xế không."><Badge kind="warn">Nên gọi hỏi quán</Badge></span> : null}</td>
                 <td style={{ whiteSpace: "nowrap" }}>{p.type !== "restaurant" ? "Không có" : <>{Number(p.commission_rate).toLocaleString("vi-VN")}%<div className="small muted">{Number(p.commission_owed) ? `Còn nợ ${vnd(p.commission_owed)}` : "Không nợ"}</div>{canPay && Number(p.commission_owed) ? <Button disabled={busy} onClick={() => void paid(p)}>Đã chuyển tiền</Button> : null}</>}</td>
                 <td><Badge kind={p.active ? "ok" : "muted"}>{p.active ? "Đang dùng" : "Đã ngừng"}</Badge></td>
                 <td><div className="actions" style={{ whiteSpace: "nowrap" }}>

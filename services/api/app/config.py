@@ -194,7 +194,7 @@ class Settings(BaseSettings):
 
     # --- Hợp đồng hợp tác tài xế (ký điện tử trong app) ---
     DRIVER_CONTRACT_REQUIRED: bool = True  # chưa ký phiên bản hiện hành thì không bật nhận chuyến
-    DRIVER_CONTRACT_VERSION: str = "2026.12-2"
+    DRIVER_CONTRACT_VERSION: str = "2026.12-3"
 
     # --- Khuyến mãi & giới thiệu bạn (ngân sách marketing; tài xế KHÔNG bị trừ) ---
     # Nền tảng giữ 20% cước, trừ bảo hiểm 6%: chuyến 100.000đ còn 14.000đ. Mã 15.000đ thì chính
@@ -279,6 +279,14 @@ class Settings(BaseSettings):
 
     # --- Mã QR tài xế tự tạo để đưa quán, gara ---
     DRIVER_QR_POINTS_MAX: int = 20
+    # Thưởng người đưa mã, tính trên cước mỗi chuyến xong đặt qua mã đó, kể cả khi người khác chạy.
+    # Trích từ phần của GoAn, không bao giờ vượt số GoAn thực giữ. 0 = tắt.
+    DRIVER_POINT_BONUS_RATE: Decimal = Decimal("0")
+
+    # --- Kéo khách, quán đi riêng ngoài app (fraud/private_deals.py) ---
+    PRIVATE_DEAL_WATCH_HOURS: int = 3
+    PRIVATE_DEAL_RADIUS_M: int = 400
+    PRIVATE_DEAL_SIDELINE_DAYS: int = 90  # tạm mất quyền được mời trước và thưởng của mã
 
     # --- Link tải app hiển thị trong Console (trang Hệ thống) ---
     APP_RIDER_ANDROID_URL: str = (

@@ -112,6 +112,10 @@ mới chỉ **liên kết** ví (cần `ZALOPAY_*`), chưa thu cước chuyến 
 sau chuyến. Rút tiền ví mở ticket cho kế toán chuyển tay. Mã QR tài xế đưa quán, gara là `Partner` có `created_by_driver_id`
 (`partners/driver_points.py`, trang công khai `/t/q/{token}`); người tạo mã được mời trước một đợt.
 
+**Kéo khách, quán đi riêng** (`fraud/private_deals.py`): chỉ bắt chỗ có dấu (tin nhắn của tài xế, chuyến huỷ sau khi gặp mà tài xế vẫn tới điểm đến,
+khách hay quán báo), luôn vào hàng chờ người xem. Đã xác nhận thì mất quyền mời trước và thưởng của mã trong `PRIVATE_DEAL_SIDELINE_DAYS`. Giữ khách ở lại app
+bằng "Gọi lại" (`trips.preferred_driver_id`, app gửi `rebook_trip_id`) và thưởng người đưa mã (`DRIVER_POINT_BONUS_RATE`, mặc định 0 = tắt).
+
 **Đăng nhập Gmail là mã 6 số qua email** (`auth/email_login.py`), không phải OAuth. `User.login_email` đã xác nhận bằng mã, khác `User.email`
 tự gõ. Số điện thoại khai lúc đó có `phone_verified=False`: chưa xác minh thì không đăng nhập bằng số ấy được.
 

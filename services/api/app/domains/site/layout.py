@@ -35,6 +35,8 @@ button[disabled]{opacity:.55;cursor:default}
 .money{display:flex;flex-wrap:wrap;gap:18px 44px;margin:0 0 26px}.money dt{color:var(--soft);font-size:15px}.money dd{margin:0;font-weight:800;font-size:24px}
 table{width:100%;border-collapse:collapse;margin:6px 0 24px}th,td{text-align:left;padding:9px 12px 9px 0;font-weight:400;white-space:nowrap}
 td.bar{width:55%}td.bar i{display:block;height:12px;min-width:2px;border-radius:6px;background:var(--teal)}
+form{margin:0 0 28px}
+textarea{display:block;width:100%;min-height:104px;margin:6px 0 14px;padding:12px 14px;border:1.5px solid var(--soft);border-radius:12px;font:inherit;color:inherit}
 .foot{background:var(--deep);color:#BFD5D2;font-size:15px}
 .foot .wrap{padding-top:30px;padding-bottom:36px;display:flex;flex-wrap:wrap;gap:10px 28px}
 .foot a{color:#fff}.foot p{flex-basis:100%;margin:0}
@@ -72,6 +74,7 @@ def page(
     wide: bool = False,
     status: int = 200,
     private: bool = False,
+    form: bool = False,
 ) -> HTMLResponse:
     """`private`: trang chỉ dành cho người có link, không cho công cụ tìm kiếm và bộ nhớ đệm giữ lại."""
     head = f'<meta name="description" content="{escape(description, quote=True)}">'
@@ -86,13 +89,14 @@ def page(
 <footer class="foot"><div class="wrap"><a href="/gioi-thieu">Giới thiệu</a><a href="/dieu-khoan">Điều khoản sử dụng</a><a href="/bao-mat">Chính sách bảo mật</a><a href="/xoa-tai-khoan">Xoá tài khoản</a>{_contacts()}<p>{_company()}</p></div></footer>
 {f'<script nonce="{nonce}">{script}</script>' if script else ""}</body></html>"""
     scripts = f"script-src 'nonce-{nonce}'; connect-src 'self'; " if script else ""
+    allowed = "'self'" if form else "'none'"
     return HTMLResponse(
         html,
         status_code=status,
         headers={
             "Cache-Control": "no-store" if private or script else "public, max-age=600",
             "Content-Security-Policy": f"default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; {scripts}"
-            "form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+            f"form-action {allowed}; base-uri 'none'; frame-ancestors 'none'",
             **({"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer"} if private else {}),
         },
     )

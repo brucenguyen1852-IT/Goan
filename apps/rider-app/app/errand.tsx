@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Appear, Button, DEMO, DEMO_START, ERRAND_NAME, Field, H1, Icon, KV, Note, P, Screen, Section, StopDot, color, font, formatKm, formatTime, formatVnd, reversePlace, tap, tr, type, uuid, type ErrandEstimate, type ErrandType, type TripCreateResponse } from "@goan/mobile";
 import { api } from "@/api";
+import { AgainLine } from "@/again";
 import { useRider, type Place } from "@/store";
 
 const TYPES: ErrandType[] = ["inspection", "maintenance", "wash", "charging"];
@@ -25,7 +26,7 @@ const line = (p: Place) => (p.name && p.address && !p.address.startsWith(p.name)
 /** Đưa xe đi việc: chọn việc, chọn nơi, chọn giờ, thấy giá trọn gói rồi mới đặt. */
 export default function Errand() {
   const router = useRouter();
-  const { pickup: draft, errandStop, errandType, garageToken, vehicle, setDraft, resetDraft } = useRider();
+  const { pickup: draft, errandStop, errandType, garageToken, vehicle, again, setDraft, resetDraft } = useRider();
   const pickup = draft ?? (DEMO ? DEMO_START : null);
   const [note, setNote] = useState("");
   const [est, setEst] = useState<ErrandEstimate | null>(null);
@@ -64,7 +65,7 @@ export default function Errand() {
       }
       const at = { lat: pickup.lat, lng: pickup.lng };
       const res = await api.post<TripCreateResponse>("/trips", {
-        pickup: at, pickup_address: from, dropoff: at, dropoff_address: from, restaurant_partner_qr_token: garageToken, idempotency_key: idem,
+        pickup: at, pickup_address: from, dropoff: at, dropoff_address: from, restaurant_partner_qr_token: garageToken, rebook_trip_id: again?.tripId ?? null, idempotency_key: idem,
         vehicle: { model: vehicle.model, plate: vehicle.plate, gearbox: vehicle.gearbox },
         scheduled_at: when ? when.toISOString() : null,
         errand: { type: errandType, stop: { lat: errandStop.lat, lng: errandStop.lng }, stop_address: line(errandStop).slice(0, 255), note: note.trim() || null },
@@ -140,6 +141,7 @@ export default function Errand() {
           <P muted>{tr("Chờ quá {0} phút: {1}/phút, tối đa {2} phút. Tài xế đón xa hơn 5 km cộng 20.000đ.", est.free_wait_minutes, formatVnd(est.wait_fee_per_minute), est.max_wait_minutes)}</P>
         </Section>
       ) : null}
+      <AgainLine />
       {!vehicle ? <Note tone="warning">{tr("Thêm xe của bạn trước khi đặt để tài xế tìm đúng xe.")}</Note> : null}
       {error ? <Note tone="danger">{error}</Note> : null}
     </Screen>

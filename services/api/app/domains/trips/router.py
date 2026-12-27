@@ -14,6 +14,7 @@ from app.deps import (
     get_current_user,
     get_redis,
 )
+from app.domains.fraud import private_deals
 from app.domains.matching import service as matching_service
 from app.domains.trips import errands
 from app.domains.trips import events as trip_events
@@ -30,6 +31,7 @@ from app.domains.trips.schemas import (
     GpsPointOut,
     MeetCodeOut,
     PassengerOut,
+    PrivateDealReport,
     RateTripRequest,
     RateTripResponse,
     TripContactOut,
@@ -149,8 +151,20 @@ async def cancel_trip(
     if trips_service.can_rematch_after_driver_cancel(trip, user):
         trip = await matching_service.release_by_driver(db, redis, trip, user.id, payload.reason)
     else:
-        trip = await trips_service.cancel_trip(db, trip, user, payload.reason)
+        trip = await trips_service.cancel_trip(db, trip, user, payload.reason, redis=redis)
     return _out(trip, user)
+
+
+@router.post("/{trip_id}/report-private-deal", status_code=204, response_model=None)
+async def report_private_deal(
+    trip_id: uuid.UUID,
+    payload: PrivateDealReport,
+    rider: User = Depends(get_current_rider),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """Khách báo tài xế rủ huỷ app để đi riêng. Vào hàng chờ người xem, không tự phạt."""
+    trip = await trips_service.get_trip_for_user(db, trip_id, rider)
+    await private_deals.report_by_rider(db, trip, rider, payload.note)
 
 
 @router.post("/{trip_id}/verify-qr", response_model=TripOut)

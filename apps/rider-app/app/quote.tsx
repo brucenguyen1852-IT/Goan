@@ -4,6 +4,7 @@ import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Appear, Button, DEMO, DEMO_START, FareBreakdownView, Field, H1, MapButton, RoutePreview, Note, P, TIME_BAND_LABEL, color, font, formatKm, formatTime, formatVnd, parsePolyline, tap, type, uuid, reversePlace, type FareEstimate, type PromotionCheck, type TripCreateResponse, tr, Icon, Illo, StopDot } from "@goan/mobile";
 import { api } from "@/api";
+import { AgainLine } from "@/again";
 import { useRider } from "@/store";
 
 /** "Chợ Hàn" + "Bạch Đằng, Hải Châu…" → "Chợ Hàn, Bạch Đằng, Hải Châu…": tài xế cần cả tên chỗ lẫn đường. */
@@ -31,7 +32,7 @@ function slotsFor(day: 0 | 1): Date[] {
 export default function Quote() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { pickup: draftPickup, dropoff, partnerToken, promoCode, vehicle, scheduledAt, forOther, resetDraft, setDraft } = useRider();
+  const { pickup: draftPickup, dropoff, partnerToken, promoCode, vehicle, scheduledAt, forOther, again, resetDraft, setDraft } = useRider();
   const pickup = draftPickup ?? (DEMO ? DEMO_START : null);
   const [est, setEst] = useState<FareEstimate | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +91,7 @@ export default function Quote() {
       const res = await api.post<TripCreateResponse>("/trips", {
         pickup: { lat: pickup!.lat, lng: pickup!.lng }, pickup_address: from,
         dropoff: { lat: dropoff!.lat, lng: dropoff!.lng }, dropoff_address: fullAddress(dropoff!),
-        restaurant_partner_qr_token: partnerToken, idempotency_key: idem,
+        restaurant_partner_qr_token: partnerToken, rebook_trip_id: again?.tripId ?? null, idempotency_key: idem,
         promo_code: promo ? promo.promotion.code : null,
         vehicle: vehicle ? { model: vehicle.model, plate: vehicle.plate, gearbox: vehicle.gearbox } : null,
         passenger_name: other?.name || null, passenger_phone: other?.phone || null,
@@ -124,6 +125,7 @@ export default function Quote() {
             <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><StopDot kind="dropoff" /><Text numberOfLines={1} style={[type.bodyStrong, { flex: 1 }]}>{fullAddress(dropoff)}</Text><Pressable accessibilityRole="button" accessibilityLabel={tr("Chỉnh điểm đến trên bản đồ")} hitSlop={12} onPress={() => router.push({ pathname: "/pick-point", params: { k: "dropoff", from: "quote" } })}><Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.primaryDeep }}>{tr("Chỉnh")}</Text></Pressable></View>
           </View>
 
+          <AgainLine />
           <View style={{ flexDirection: "row", backgroundColor: color.border, borderRadius: 16, padding: 4 }}>
             {[{ k: false, t: tr("Đi ngay") }, { k: true, t: tr("Hẹn giờ") }].map((o) => (
               <Pressable key={o.t} accessibilityRole="button" accessibilityState={{ selected: later === o.k }} onPress={() => { tap(); setLater(o.k); }}

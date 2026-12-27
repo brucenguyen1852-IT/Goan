@@ -6962,6 +6962,24 @@
         "title": "PricingMe",
         "type": "object"
       },
+      "PrivateDealReport": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "PrivateDealReport",
+        "type": "object"
+      },
       "ProfileUpdate": {
         "properties": {
           "accept_terms": {
@@ -7676,6 +7694,11 @@
               }
             ],
             "title": "Address"
+          },
+          "bonus_percent": {
+            "default": "0",
+            "title": "Bonus Percent",
+            "type": "string"
           },
           "id": {
             "format": "uuid",
@@ -9668,6 +9691,18 @@
               }
             ],
             "title": "Promo Code"
+          },
+          "rebook_trip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rebook Trip Id"
           },
           "restaurant_partner_qr_token": {
             "anyOf": [
@@ -27504,6 +27539,58 @@
         ]
       }
     },
+    "/api/v1/rider/trips/{trip_id}/report-private-deal": {
+      "post": {
+        "description": "Khách báo tài xế rủ huỷ app để đi riêng. Vào hàng chờ người xem, không tự phạt.",
+        "operationId": "report_private_deal_api_v1_rider_trips__trip_id__report_private_deal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivateDealReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Report Private Deal",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
     "/api/v1/rider/trips/{trip_id}/retry-matching": {
       "post": {
         "description": "Tìm lại tài xế cho chuyến `no_driver_found`, giữ nguyên chuyến cũ.\n\nĐặt lại từ đầu sẽ tạo chuyến mới và mất liên kết với đối tác (QR nhà hàng) của lần đặt đầu.",
@@ -29395,6 +29482,59 @@
           }
         ],
         "summary": "Rate Trip",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/report-private-deal": {
+      "post": {
+        "deprecated": true,
+        "description": "Khách báo tài xế rủ huỷ app để đi riêng. Vào hàng chờ người xem, không tự phạt.",
+        "operationId": "report_private_deal_api_v1_trips__trip_id__report_private_deal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivateDealReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Report Private Deal",
         "tags": [
           "trips"
         ]

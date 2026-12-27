@@ -8,9 +8,10 @@ import {
   type Conversation, type Handover, type LL, type Trip, type TripContact,
 } from "@goan/mobile";
 import { api } from "@/api";
+import { bookAgain } from "@/again";
 import { useRider } from "@/store";
 
-const CANCEL_REASONS = lz(() => ([tr("Tài xế đến quá lâu"), tr("Tôi đổi kế hoạch"), tr("Đặt nhầm điểm đón"), tr("Lý do khác")]));
+const CANCEL_REASONS = lz(() => ([tr("Tài xế đến quá lâu"), tr("Tài xế rủ đi riêng ngoài app"), tr("Tôi đổi kế hoạch"), tr("Đặt nhầm điểm đón"), tr("Lý do khác")]));
 const RATE_TAGS = lz(() => ([tr("Lái êm"), tr("Đúng giờ"), tr("Lịch sự"), tr("Thạo đường"), tr("Giữ xe cẩn thận")]));
 const STAR_WORD = lz(() => ([tr("Rất tệ"), tr("Chưa tốt"), tr("Tạm được"), tr("Tốt"), tr("Rất tốt")]));
 
@@ -296,6 +297,13 @@ export default function TripScreen() {
           </SheetCard>
         ) : null}
 
+        {st === "rated" && driver?.name && !forOther ? (
+          <SheetCard>
+            <Text style={type.bodyStrong}>{tr("Muốn gặp lại {0}?", driver.name)}</Text>
+            <P muted>{tr("Đặt trong app, {0} được mời trước mọi người. Giá chốt sẵn, GoAn vẫn đứng ra khi có chuyện.", driver.name)}</P>
+            <Button variant="secondary" title={tr("Hẹn chuyến tới")} onPress={() => router.push(bookAgain(trip, driver.name!, true))} />
+          </SheetCard>
+        ) : null}
         {!done ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /></SheetCard> : null}
         {!done && trip.estimated_fare ? (
           <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 4 }}>
@@ -308,8 +316,8 @@ export default function TripScreen() {
       </TripSheet>
       {/* Khách trả tiền mặt cho tài xế nên máy chủ không thu phí huỷ. Bật thu qua app thì phải sửa câu này. */}
       <ReasonSheet open={cancelOpen} onClose={() => setCancelOpen(false)} title={tr("Huỷ chuyến?")} note={coming || arrived ? tr("Tài xế đang trên đường tới. Bạn không mất phí khi huỷ.") : tr("Bạn không mất phí khi huỷ.")}
-        reasons={searching ? CANCEL_REASONS.slice(1) : CANCEL_REASONS} value={reason} onChange={setReason} keep={tr("Giữ chuyến")} confirm={tr("Huỷ chuyến")} busy={busy}
-        onConfirm={() => run(async () => { await api.post(`/trips/${trip.id}/cancel`, { reason }, { idempotent: true }); setCancelOpen(false); })} />
+        reasons={searching ? CANCEL_REASONS.slice(2) : CANCEL_REASONS} value={reason} onChange={setReason} keep={tr("Giữ chuyến")} confirm={tr("Huỷ chuyến")} busy={busy}
+        onConfirm={() => run(async () => { if (reason === CANCEL_REASONS[1]) await api.post(`/trips/${trip.id}/report-private-deal`, {}).catch(() => undefined); await api.post(`/trips/${trip.id}/cancel`, { reason }, { idempotent: true }); setCancelOpen(false); })} />
     </View>
   );
 }

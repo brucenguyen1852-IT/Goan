@@ -13,9 +13,9 @@ export async function openPartner(token: string, scan: boolean): Promise<"/searc
   if (!useRider.getState().vehicle) await useRider.getState().syncProfile().catch(() => undefined);
   const place = { ...info.pickup, name: info.name, address: info.address ?? info.name };
   if (info.type === "garage") {
-    useRider.getState().setDraft({ errandStop: place, errandType: "maintenance", garageToken: token });
+    useRider.getState().setDraft({ errandStop: place, errandType: "maintenance", garageToken: token, again: null });
     return "/errand";
   }
-  useRider.getState().setDraft({ pickup: place, partnerToken: token });
+  useRider.getState().setDraft({ pickup: place, partnerToken: token, again: null });
   return "/search";
 }

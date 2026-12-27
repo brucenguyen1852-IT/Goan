@@ -21,7 +21,7 @@ router = APIRouter(prefix="/violations", tags=["violations"])
 TYPE_LABEL = {
     "ghost_trip": "Kết thúc chuyến khi khách chưa quét QR",
     "route_deviation": "Chạy vòng xa hơn lộ trình hợp lý",
-    "off_app_payment": "Nhận thanh toán ngoài ứng dụng",
+    "off_app_payment": "Đưa khách đi riêng hoặc thu tiền ngoài ứng dụng",
     "driver_swap": "Ảnh chân dung không khớp hồ sơ (người khác lái)",
     "gps_spoofing": "Dùng phần mềm giả lập vị trí",
     "collusion": "Tạo chuyến giả cùng khách quen để nhận thưởng",

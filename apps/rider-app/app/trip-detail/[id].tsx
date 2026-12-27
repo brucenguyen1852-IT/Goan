@@ -1,8 +1,9 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
-import { isErrand, serviceName, stopOf, tripPlace, paidAmount, Button, Card, H1, PersonCard, RouteLines, type TripContact, KV, RoutePreview, Note, P, Screen, TRIP_STATUS_LABEL, color, font, formatDate, formatKm, formatTime, formatVnd, parsePolyline, type, type Trip, type TripEvent, tr, lz } from "@goan/mobile";
+import { Pressable, Text, View } from "react-native";
+import { isErrand, serviceName, stopOf, tripPlace, paidAmount, BottomSheet, Button, Card, Field, tap, H1, PersonCard, RouteLines, type TripContact, KV, RoutePreview, Note, P, Screen, TRIP_STATUS_LABEL, color, font, formatDate, formatKm, formatTime, formatVnd, parsePolyline, type, type Trip, type TripEvent, tr, lz } from "@goan/mobile";
 import { api } from "@/api";
+import { bookAgain } from "@/again";
 
 const EVENT_LABEL: Record<string, string> = lz(() => ({
   created: tr("Tạo chuyến"), matching_started: tr("Bắt đầu tìm tài xế"), offer_sent: tr("Gửi lời mời cho tài xế"),
@@ -20,6 +21,11 @@ export default function TripDetail() {
   const [events, setEvents] = useState<TripEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [driver, setDriver] = useState<TripContact | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const [note, setNote] = useState("");
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
   useEffect(() => {
     api.get<TripContact>(`/trips/${id}/contact`).then(setDriver).catch(() => undefined);
     Promise.all([api.get<Trip>(`/trips/${id}`), api.get<TripEvent[]>(`/trips/${id}/events`)])
@@ -32,9 +38,30 @@ export default function TripDetail() {
   // Một số bước ghi hai lần (ví dụ QR được xác nhận lại): chỉ hiện một dòng cho các bước liền nhau giống nhau.
   const timeline = events.filter((e) => EVENT_LABEL[e.event_type]).filter((e, i, events) => i === 0 || events[i - 1]!.event_type !== e.event_type);
   const paid = !!trip.final_fare;
+  const finished = trip.status === "completed" || trip.status === "rated";
+
+  async function report() {
+    setBusy(true);
+    setReportError(null);
+    try {
+      await api.post(`/trips/${id}/report-private-deal`, { note: note.trim() || null });
+      tap("success");
+      setSent(true);
+      setReporting(false);
+    } catch (e) {
+      setReportError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <Screen back footer={<Button variant="secondary" title={tr("Báo cáo sự cố")} onPress={() => router.push({ pathname: "/ticket-new", params: { trip: trip.id } })} />}>
+    <Screen back footer={
+      <>
+        {finished && driver?.name ? <Button title={tr("Gọi lại {0}", driver.name)} onPress={() => { tap(); router.push(bookAgain(trip, driver.name!)); }} /> : null}
+        <Button variant="secondary" title={tr("Báo cáo sự cố")} onPress={() => router.push({ pathname: "/ticket-new", params: { trip: trip.id } })} />
+      </>
+    }>
       <View style={{ height: 190, borderRadius: 22, overflow: "hidden", backgroundColor: color.fog }}>
         <RoutePreview still work={isErrand(trip)} style={{ flex: 1 }} pickup={pickup} dropoff={dropoff} points={trip.route_polyline ? parsePolyline(trip.route_polyline) : null} />
       </View>
@@ -70,6 +97,18 @@ export default function TripDetail() {
           </View>
         ))}
       </Card>
+      {/* Để cuối trang và nhỏ: đặt cạnh tên tài xế thì thành buộc tội người lái tốt. */}
+      {sent ? <Note>{tr("GoAn đã nhận. Nhân viên sẽ xem lại chuyến này.")}</Note>
+        : trip.driver_id ? (
+          <Pressable accessibilityRole="button" onPress={() => setReporting(true)} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+            <Text style={[type.caption, { textDecorationLine: "underline" }]}>{tr("Báo tài xế rủ đi ngoài app")}</Text>
+          </Pressable>
+        ) : null}
+      <BottomSheet open={reporting} onClose={() => setReporting(false)} title={tr("Báo tài xế rủ đi ngoài app")} note={tr("Chuyến ngoài app không có giá chốt trước, không có hồ sơ khi xe gặp chuyện. Bạn báo thì không mất gì.")}>
+        <Field label={tr("Tài xế đã nói gì? (không bắt buộc)")} value={note} onChangeText={setNote} maxLength={300} />
+        {reportError ? <Note tone="danger">{reportError}</Note> : null}
+        <Button title={tr("Gửi cho GoAn")} loading={busy} onPress={report} />
+      </BottomSheet>
     </Screen>
   );
 }

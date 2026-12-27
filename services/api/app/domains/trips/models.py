@@ -99,6 +99,10 @@ class Trip(Base, TimestampMixin):
     restaurant_partner_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("partners.id"), nullable=True
     )
+    # Khách gọi lại tài xế quen từ một chuyến cũ: người này được mời trước.
+    preferred_driver_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     insurance_voided: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     # Đặt hộ người khác: người đi không phải người đặt. Người đi nhận mã PIN qua SMS và đọc

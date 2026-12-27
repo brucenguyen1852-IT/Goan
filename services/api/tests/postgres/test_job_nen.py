@@ -3,9 +3,12 @@
 import os
 
 import pytest
+from redis.asyncio import ConnectionPool
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from app import redis_client
+from app.config import settings
 from app.workers import tasks
 
 URL = os.environ.get("TEST_POSTGRES_URL", "")
@@ -17,6 +20,8 @@ def test_job_chay_lien_tiep_khong_dung_lai_ket_noi_cu(monkeypatch):
     production cứ hai lần chạy thì một lần hỏng, trong đó có job nhả tiền vào ví tài xế.
     SQLite không lộ lỗi này."""
     engine = create_async_engine(URL, pool_pre_ping=True)
+    # Pool Redis chung có thể còn kết nối từ bài thử trước, gắn với vòng lặp của bài đó.
+    monkeypatch.setattr(redis_client, "_pool", ConnectionPool.from_url(settings.REDIS_URL))
     monkeypatch.setattr(tasks, "engine", engine, raising=False)
     monkeypatch.setattr(tasks, "SessionFactory", async_sessionmaker(engine, class_=AsyncSession))
 

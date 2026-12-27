@@ -42,6 +42,9 @@ class TripCreate(BaseModel):
     # Có trường này = dịch vụ đưa xe đi việc; điểm trả xe luôn là điểm đón, `dropoff` bị bỏ qua.
     errand: ErrandIn | None = None
 
+    # Gọi lại đúng tài xế của một chuyến đã đi xong. Máy chủ tự tra ra người lái, app không gửi mã họ.
+    rebook_trip_id: uuid.UUID | None = None
+
     @field_validator("passenger_phone")
     @classmethod
     def _chuan_hoa_so(cls, v: str | None) -> str | None:
@@ -184,6 +187,10 @@ class CompleteTripResponse(BaseModel):
 
 class CancelTripRequest(BaseModel):
     reason: str | None = None
+
+
+class PrivateDealReport(BaseModel):
+    note: str | None = Field(default=None, max_length=300)
 
 
 class GpsPing(BaseModel):

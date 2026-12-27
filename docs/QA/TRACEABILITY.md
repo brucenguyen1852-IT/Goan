@@ -248,6 +248,9 @@
 | Cổng cho quán, gara | Link băm trong DB, cấp lại là link cũ chết; không lộ khách; đúng số hoa hồng | `test_site.py` |
 | Tiền về không tự khớp | Gắn mã đúng một lần; chuyển thiếu thì không phát hành thẻ | `test_loose_transfers.py` |
 | Trả hoa hồng cho quán | Chỉ đánh dấu đúng số vừa xem | `test_loose_transfers.py` |
+| Kéo khách, quán đi riêng | Chỉ khách của chuyến và quán có link báo được; dấu hiệu nặng đến sau vẫn giữ được tiền | `test_private_deals.py` |
+| Gọi lại tài xế quen | Chỉ gọi được người từng chở mình; họ không nhận thì chuyến đi tiếp cho người khác | `test_private_deals.py` |
+| Thưởng người đưa mã | Mặc định tắt; trích từ phần GoAn, không vượt số GoAn thực giữ; đã vi phạm thì không trả | `test_private_deals.py` |
 
 ## Việc còn nợ sau P1 (backend)
 

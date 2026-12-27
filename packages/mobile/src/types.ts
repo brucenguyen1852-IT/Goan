@@ -143,7 +143,7 @@ export interface TripTransfer {
 }
 export interface QrPoint {
   id: string; type: "restaurant" | "garage"; name: string; address: string | null;
-  url: string; print_url: string; scans: number; trips: number;
+  url: string; print_url: string; scans: number; trips: number; bonus_percent?: string;
 }
 export interface PartnerQrInfo { partner_id: string; name: string; address: string | null; pickup: Coordinate | null; type: string }
 

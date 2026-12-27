@@ -16,6 +16,7 @@ export default function QrPoints() {
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => { api.get<QrPoint[]>("/drivers/me/qr-points").then(setList).catch((e: Error) => { setError(e.message); setList((l) => l ?? []); }); }, []);
   useEffect(load, [load]);
+  const bonus = Number(list?.[0]?.bonus_percent ?? 0);
 
   const share = (p: QrPoint) => Share.share({ message: tr("Mã QR GoAn của {0}. Mở để in và dán cho khách quét:\n{1}", p.name, p.print_url) }).catch(() => undefined);
   const remove = (p: QrPoint) => Alert.alert(tr("Ngừng mã của {0}?", p.name), tr("Tờ đã in sẽ hết dùng được. Các chuyến đã chạy vẫn còn trong lịch sử."), [
@@ -30,6 +31,8 @@ export default function QrPoints() {
     <Screen back footer={<Button title={tr("Tạo mã cho quán, gara")} onPress={() => { tap(); setAdding(true); }} />}>
       <H1>{tr("Mã QR cho quán, gara")}</H1>
       <P>{tr("Đưa mã cho quán quen, gara quen. Khách quét là đặt được xe ngay tại đó. Bạn đang bật nhận chuyến và ở gần thì được mời trước người khác 20 giây.")}</P>
+      {bonus > 0 ? <Note>{tr("Mỗi chuyến xong qua mã của bạn, bạn được thưởng {0}% cước, kể cả khi người khác chạy.", String(bonus).replace(".", ","))}</Note> : null}
+      <P muted>{tr("Khách và quán đã dùng mã thì đặt tiếp trong app: khách quen bấm Gọi lại là bạn được mời trước. Rủ họ đi riêng là vi phạm, xác nhận rồi thì mất quyền mời trước 90 ngày.")}</P>
       {error ? <Note tone="danger">{error}</Note> : null}
       {list?.map((p) => (
         <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={tr("Mở mã của {0}", p.name)} onPress={() => { tap(); setBig(p); }}>
