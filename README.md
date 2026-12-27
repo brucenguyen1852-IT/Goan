@@ -9,7 +9,6 @@ goan/
 ├── services/
 │   └── api/                    Backend duy nhất — FastAPI modular monolith  ← NGUỒN SỰ THẬT
 ├── apps/
-│   ├── customer-web/           Web MVP cho khách
 │   └── ops-console/            Console vận hành nội bộ (IAM, duyệt tài xế, tra cứu chuyến)
 ├── packages/                   api-client, realtime-client, ui, shared (sẽ thêm dần)
 ├── docs/                       Tài liệu kiến trúc & kế hoạch

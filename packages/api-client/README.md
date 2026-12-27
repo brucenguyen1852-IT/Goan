@@ -25,7 +25,7 @@ pnpm --filter @goan/api-client generate
 
 ## Vì sao có package này
 
-Trước đây `apps/customer-web` viết tay đường dẫn API và đã lệch hoàn toàn khỏi backend:
+Trước đây web khách cũ viết tay đường dẫn API và đã lệch hoàn toàn khỏi backend:
 `/auth/otp/request` (frontend) vs `/auth/request-otp` (backend), `/trips/fare-estimate` vs
 `/pricing/estimate`, và một endpoint danh sách chuyến không hề tồn tại. Không ai phát hiện ra
 cho tới khi chạy thật. Sinh client từ OpenAPI khiến lỗi đó thành lỗi biên dịch.

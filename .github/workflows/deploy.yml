@@ -40,7 +40,7 @@ jobs:
         run: |
           rm -rf deploy/console && cp -r apps/ops-console/dist deploy/console
           tar czf /tmp/goan.tgz --exclude=node_modules --exclude=.git --exclude='**/.venv' \
-            --exclude='apps/rider-app' --exclude='apps/driver-app' --exclude='apps/customer-web' .
+            --exclude='apps/rider-app' --exclude='apps/driver-app' .
       - name: Khoá SSH
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}

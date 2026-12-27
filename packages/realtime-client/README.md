@@ -3,7 +3,7 @@
 Client WebSocket dùng chung cho web và React Native (P2-15).
 
 Không phụ thuộc DOM ngoài `WebSocket` — thứ mà cả trình duyệt lẫn React Native đều có sẵn.
-Vì thế cùng một mã chạy được ở `apps/ops-console`, `apps/customer-web` và app di động sau này;
+Vì thế cùng một mã chạy được ở `apps/ops-console` và hai app di động;
 và vì thế nó nhận `WebSocket` qua tham số để test cắm bản giả vào.
 
 ## Vì sao không dùng thẳng `new WebSocket(...)`

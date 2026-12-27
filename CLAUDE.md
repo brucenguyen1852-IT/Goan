@@ -10,7 +10,6 @@ pnpm + turbo: **một** backend duy nhất phục vụ mọi frontend. Website (
 | Thư mục | Vai trò |
 |---|---|
 | `services/api` | Backend FastAPI — **nguồn sự thật** của toàn hệ thống |
-| `apps/customer-web` | Web MVP cho khách (React + Vite + Zustand + axios) |
 | `apps/rider-app` · `apps/driver-app` | App khách và app tài xế (Expo + expo-router) |
 | `apps/ops-console` | Console vận hành nội bộ (React + Vite, đăng nhập 2FA, RBAC) |
 | `packages/api-client` | Client TS sinh từ OpenAPI — contract giữa backend và mọi frontend |
@@ -34,7 +33,7 @@ Backend chạy trong `services/api` với venv đã kích hoạt (`source .venv/
 | Smoke E2E (server thật) | `make -C services/api smoke` — 33 bước, một luồng nghiệp vụ |
 | Rà soát ngang API | `make -C services/api audit` — mọi endpoint, mọi vai trò, cả trường hợp phải bị từ chối |
 | Frontend | `pnpm build` · `pnpm typecheck` (turbo, từ thư mục gốc). `src/generated/` không commit nên clone mới phải chạy `pnpm --filter @goan/api-client generate` trước |
-| Một app | `pnpm --filter @goan/ops-console dev` (tương tự `customer-web`, `rider-app`, `driver-app`) |
+| Một app | `pnpm --filter @goan/ops-console dev` (tương tự `rider-app`, `driver-app`) |
 | Secret (SOPS + age) | `make -C services/api secrets-edit ENV=staging` · `secrets-decrypt` ghi ra `.env` |
 
 Dev nhanh không cần Postgres: đặt `DATABASE_URL=sqlite+aiosqlite:///./goan_dev.db` trong `.env`,
@@ -45,7 +44,6 @@ một lần). `init_db` không thêm cột vào bảng đã có, và `scripts/up
 liệt kê tay trong `NEW_COLUMNS`: SQLite dev cũ báo thiếu cột thì thêm vào đó hoặc dựng lại DB.
 `smoke`/`audit` cần server đang chạy ở cửa sổ khác; `audit` cần thêm
 `python -m scripts.create_admin 0900000000 "Quản trị viên"` lần đầu.
-`pnpm typecheck` bỏ qua `customer-web` (không có script này, lỗi kiểu chỉ lộ khi `build`), và
 `pnpm lint` hiện không phải cổng chất lượng: CI không chạy, repo chưa có cấu hình ESLint.
 
 ## Kiến trúc
@@ -209,15 +207,13 @@ trường, gói cài riêng từ `requirements-observability.txt`, thiếu gói 
 
 **Contract frontend–backend sinh tự động.** Backend đổi API → chạy `make -C services/api openapi`
 → commit `packages/api-client/openapi.json` (`src/generated/` thì **không** commit). CI có job
-riêng so bản sinh mới với bản đã commit, lệch là đỏ. Lý do: `apps/customer-web` từng tự đặt tên
+riêng so bản sinh mới với bản đã commit, lệch là đỏ. Lý do: web khách cũ (đã xoá) từng tự đặt tên
 endpoint và lệch hoàn toàn khỏi backend (`/auth/otp/request` vs `/auth/request-otp`) mà không ai
-biết cho tới lúc chạy thật. Lưu ý: `apps/customer-web` **hiện vẫn gọi axios thủ công**
-(`src/api/*.ts`) chứ chưa chuyển sang `@goan/api-client` — app mới thì dùng package, sửa app cũ
-thì đừng thêm đường dẫn viết tay.
+biết cho tới lúc chạy thật.
 
 **Refresh token xoay vòng**: mỗi lần refresh vô hiệu token cũ, dùng lại token đã tiêu là bị thu
 hồi cả phiên. Client chỉ được có đúng một lần refresh chạy tại một thời điểm — xem biến
-`refreshing` trong `apps/customer-web/src/api/client.ts`, đừng bỏ.
+`refreshing` trong `packages/mobile/src/api.ts`, đừng bỏ.
 
 **Hai app Expo dùng chung `packages/mobile`, và nó có vài luật riêng:**
 
