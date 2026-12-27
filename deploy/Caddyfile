@@ -13,6 +13,24 @@
 		respond 404
 	}
 
+	# /.git, /.env… không tồn tại ở đây. Trả 404 thay vì trang Console để máy quét khỏi tưởng là có.
+	@dotfiles path /.* /docker-compose* /wp-*
+	handle @dotfiles {
+		respond 404
+	}
+
+	# Chỉ trang giới thiệu và trang pháp lý được lên công cụ tìm kiếm; Console nội bộ và link theo dõi chuyến thì không.
+	handle /robots.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "User-agent: *
+Allow: /gioi-thieu
+Allow: /dieu-khoan
+Allow: /bao-mat
+Allow: /xoa-tai-khoan
+Disallow: /
+"
+	}
+
 	@backend path /api/* /ws /ws/* /health /ready /t/* /gioi-thieu /xoa-tai-khoan /dieu-khoan /bao-mat
 	handle @backend {
 		# Ảnh lớn nhất app gửi là 8 MB. Không chặn ở đây thì một request vài GB đủ làm hết bộ nhớ.

@@ -8,7 +8,9 @@ import asyncio
 import json
 import logging
 import os
+import shutil
 import sys
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -39,17 +41,22 @@ class FaceMatcher(Protocol):
         """Lý do ảnh không dùng làm ảnh gốc được, hoặc None nếu dùng được."""
         ...
 
+    async def thumbnail(self, photo: Path, target: Path) -> bool:
+        """Cắt ảnh vuông nhỏ quanh khuôn mặt vào `target`. False nếu không cắt được."""
+        ...
+
 
 class LocalFaceMatcher:
     def __init__(self) -> None:
         self._one_at_a_time = asyncio.Semaphore(1)
 
-    async def _run(self, *photos: Path) -> dict:
+    async def _run(self, *photos: Path, mode: tuple[str, ...] = ()) -> dict:
         async with self._one_at_a_time:
             process = await asyncio.create_subprocess_exec(
                 sys.executable,
                 "-I",
                 str(WORKER),
+                *mode,
                 *(str(p.resolve()) for p in photos),
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL,
@@ -84,6 +91,21 @@ class LocalFaceMatcher:
             alerts.report(exc, "kiểm tra ảnh chân dung")
             return UNAVAILABLE
 
+    async def thumbnail(self, photo: Path, target: Path) -> bool:
+        # Ghi ra tên tạm rồi đổi tên: đang ghi dở mà có người mở thì họ thấy ảnh hỏng.
+        part = target.with_name(f"{uuid.uuid4().hex}.jpg")
+        try:
+            if not (await self._run(photo, part, mode=("--thumb",))).get("ok"):
+                return False
+            part.replace(target)
+            return True
+        except Exception as exc:
+            logger.error("face_thumbnail_failed: %s", type(exc).__name__)
+            alerts.report(exc, "cắt ảnh tài xế cho khách xem")
+            return False
+        finally:
+            part.unlink(missing_ok=True)
+
 
 class MockFaceMatcher:
     """Cho test và dev không cài OpenCV. Luôn khớp, trừ khi test đặt `result`."""
@@ -97,6 +119,10 @@ class MockFaceMatcher:
 
     async def check(self, photo: Path) -> str | None:
         return self.problem
+
+    async def thumbnail(self, photo: Path, target: Path) -> bool:
+        await asyncio.to_thread(shutil.copyfile, photo, target)
+        return True
 
 
 _local = LocalFaceMatcher()

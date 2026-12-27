@@ -13,7 +13,7 @@ import { tr } from "./i18n";
 import { preciseFix } from "./location";
 import { MAP_PROVIDER, MAP_STYLE } from "./mapStyle";
 import { addressAt, type FoundPlace } from "./places";
-import { ART, Face, House, PinBody } from "./Scenery";
+import { ART, House, Person, PinBody } from "./Scenery";
 import { fetchRouteInfo, splitRoute, toCoords, type LL, type RouteInfo } from "./route";
 import { color, elevation, font, scheme, type } from "./theme";
 import { Button, tap } from "./ui";
@@ -43,7 +43,7 @@ export const around = (p: LL, half = 0.004): Pt[] => [{ latitude: p.lat - half, 
 const PIN = { width: 48, height: 58 };
 
 /**
- * Hai ghim khác nhau ở cả màu lẫn hình bên trong: điểm đón là ghim cổ vịt có mặt khách, điểm đến là ghim
+ * Hai ghim khác nhau ở cả màu lẫn hình bên trong: điểm đón là ghim cổ vịt có bóng người, điểm đến là ghim
  * cam có ngôi nhà. Người mù màu hay nhìn lướt lúc lái vẫn phân biệt được.
  */
 export type PinKind = "pickup" | "dropoff" | "work";
@@ -64,7 +64,7 @@ export function PinShape({ kind }: { kind: PinKind }) {
     <Svg width={PIN.width} height={PIN.height} viewBox="0 0 48 58">
       <Ellipse cx={24} cy={54.5} rx={7} ry={2.4} fill="#0A1018" opacity={0.22} />
       <PinBody x={24} y={54} s={0.92} fill={kind === "pickup" ? ART.tealLight : ART.road}>
-        {kind === "pickup" ? <Face x={32} y={28} s={0.74} /> : kind === "work" ? <Wrench /> : <House x={32} y={38.5} s={0.45} />}
+        {kind === "pickup" ? <Person x={32} y={27} s={0.95} /> : kind === "work" ? <Wrench /> : <House x={32} y={38.5} s={0.45} />}
       </PinBody>
     </Svg>
   );
@@ -88,15 +88,15 @@ const CAR = 76;
  */
 function CarShape() {
   const body = "M38 14C45.5 14 49.500 17 50.300 22C51 26.500 51.300 33 51.300 39S51 51 50.300 55C49.500 60 45.500 62.500 38 62.500S26.500 60 25.700 55C25 51 24.700 45 24.700 39S25 26.500 25.700 22C26.500 17 30.500 14 38 14Z";
-  const o = { stroke: ART.line, strokeWidth: 2.2, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
+  const o = { stroke: ART.line, strokeWidth: 1.3, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
   return (
     <Svg width={CAR} height={CAR} viewBox="0 0 76 76">
       <Path d="M30 20 17 0h42L46 20z" fill={ART.sun} opacity={0.45} />
       <Path d={body} fill="#FFFFFF" stroke="#FFFFFF" strokeWidth={6} />
-      <Path d="M25 29h-3.500a2 2 0 0 0-2 2v2.500a1.500 1.500 0 0 0 1.500 1.500h4zM51 29h3.500a2 2 0 0 1 2 2v2.500a1.500 1.500 0 0 1-1.500 1.500h-4z" fill={ART.main} {...o} />
-      <Path d={body} fill={ART.main} {...o} />
+      <Path d="M25 29h-3.500a2 2 0 0 0-2 2v2.500a1.500 1.500 0 0 0 1.500 1.500h4zM51 29h3.500a2 2 0 0 1 2 2v2.500a1.500 1.500 0 0 1-1.500 1.500h-4z" fill={ART.body} {...o} />
+      <Path d={body} fill={ART.body} {...o} />
       <Path d="M29.500 32c2.500-2.600 5.200-3.600 8.500-3.600s6 1 8.500 3.600l-1.800 6.500c-2-.8-4.200-1.200-6.700-1.200s-4.700.4-6.700 1.200z" fill={ART.glass} {...o} />
-      <Path d="M31.300 38.500c2-.8 4.200-1.200 6.700-1.200s4.700.4 6.700 1.200v11c-2 .7-4.200 1-6.700 1s-4.700-.3-6.700-1z" fill={ART.sun} {...o} />
+      <Path d="M31.300 38.500c2-.8 4.200-1.200 6.700-1.200s4.700.4 6.700 1.200v11c-2 .7-4.200 1-6.700 1s-4.700-.3-6.700-1z" fill={ART.roof} {...o} />
       <Path d="M31.300 49.500c2 .7 4.200 1 6.700 1s4.700-.3 6.700-1l1.300 4.700c-2.200 1.300-4.800 1.900-8 1.900s-5.800-.6-8-1.900z" fill={ART.glass} {...o} />
       <Path d="M29.500 20.800l3.600-2M46.500 20.800l-3.600-2" stroke={ART.glow} strokeWidth={3.2} strokeLinecap="round" />
       <Path d="M29.800 58.600l3 .9M46.200 58.600l-3 .9" stroke={ART.coral} strokeWidth={2.6} strokeLinecap="round" />

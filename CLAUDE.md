@@ -89,7 +89,8 @@ hai phần do Console xuất bản nằm ở DB (`pricing/tables.py`); sửa gi�
 
 **Tiền luôn là `Decimal`, đi qua `core/money.vnd()`** (ROUND_HALF_UP về đồng nguyên). Không
 dùng `float` ở bất kỳ đâu chạm tiền — có test riêng chặn việc này. Ra JSON, `Decimal` thành
-**chuỗi**; frontend hiển thị bằng `formatVnd()`, không ép về `number`.
+**chuỗi**; frontend hiển thị bằng `formatVnd()`, không ép về `number`. Tổng cước khách trả và số giảm theo %
+làm tròn tới `FARE_ROUND_TO` (nghìn đồng) trong `calculate_fare`; phần lẻ ghi ở `FareBreakdown.rounding`.
 
 **Tiền đang chạy theo `PAYMENT_MODE=cash_to_driver`**: khách trả thẳng tài xế, ví tài xế ghi
 `cash_collected` (trừ) và `trip_payout` (cộng), số âm là hoa hồng còn nợ GoAn; nợ quá
@@ -126,6 +127,7 @@ quét mã định danh bằng VNeID của mình rồi gõ lại thông tin, máy
 **Selfie trong ca so khuôn mặt trên chính máy chủ** (`fraud/selfie.py`, `integrations/face.py`): model chạy ở tiến trình con để trả lại RAM.
 Chỉ gọi khi tài xế rảnh, không bao giờ giữa chuyến. Ba lần không khớp thì tạm dừng nhận chuyến chờ người xem, máy không tự khoá ai.
 Chưa phát hiện được ảnh chụp lại từ màn hình.
+Vì vậy **không bao giờ đưa ảnh chân dung gốc cho khách**: thẻ tài xế dùng ảnh nhỏ cắt riêng (`onboarding.public_photo_url`), chỉ khi tài xế đã ký bản hợp đồng hiện hành.
 
 **Xoá tài khoản là gỡ danh tính, không xoá dòng** (`users/erasure.py`): bảng mới chứa thông tin nhận ra được người thì phải thêm vào `erase()`.
 Trang `/xoa-tai-khoan` và app chỉ mở ticket tiêu đề "Yêu cầu xoá tài khoản"; Console nhận ra ticket bằng đúng tiêu đề đó.
@@ -200,6 +202,9 @@ vào `actor_staff_id` (khác khoá ngoại với `actor_id`).
 **Báo lỗi** (`core/alerts.py`): lỗi không lường trước ở API, job nền và vòng quét gửi email về `ALERT_EMAIL` (trống thì về `SMTP_USER`).
 Thư chỉ có loại lỗi, chỗ lỗi, mã tra cứu; không được thêm nội dung lỗi vì hay chứa số điện thoại.
 
+**Gói Python ghim cả `starlette`** (`fastapi` 0.136.x cho phép bản vá): từ FastAPI 0.137 `include_router` giữ router lồng nhau, làm hỏng nhãn
+`/metrics` và vòng đánh dấu `deprecated` ở `app/main.py`. Workflow "An ninh gói" quét lỗ hổng hằng tuần, danh sách bỏ qua kèm lý do nằm trong đó.
+
 **Quan sát hệ thống**: `/metrics` (Prometheus) nằm ngoài OpenAPI và ngoài cùng chuỗi middleware.
 Nhãn `path` **phải** là template route — `core/metrics.route_label()` lo việc đó, đường dẫn lạ gom
 vào `unmatched`; đừng gắn nhãn bằng `request.url.path`. Sentry và OpenTelemetry bật theo biến môi
@@ -227,7 +232,8 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
   `lz(() => …)`, không thì không đổi theo ngôn ngữ và sáng/tối.
 - Biểu tượng chỉ lấy từ `Icon.tsx`: bản gốc vectơ ở `assets/icons/svg`, app dùng PNG kết xuất từ đó (`-mono` cho nút
   nền màu, `-on` cho mục đang chọn, `-lg` cho cỡ lớn). Hình lớn dùng `Illo.tsx`, cảnh và mảnh ghép ở `Scenery.tsx`, hình
-  trên bản đồ ở `MapKit.tsx`; tất cả chung màu `ART` và nét viền xanh đen. Không cài thêm bộ icon ngoài.
+  trên bản đồ ở `MapKit.tsx`, chung màu `ART`. Chỉ biểu tượng nhỏ có nét viền xanh đen; cảnh lớn là mảng phẳng không viền. Không vẽ mắt, má hồng,
+  miệng cười lên bất cứ hình nào. Không cài thêm bộ icon ngoài.
 - Màu thương hiệu lấy từ logo: xanh cổ vịt sâu `#0D4F4F` (`primary`, `brand`) và cam tươi `#F97316` (`accent`: tuyến đường, điểm
   đến, tiến độ). Không đặt chữ trắng lên cam (tương phản 2,8:1). Chữ đặt lên `primary` dùng `onPrimary`: ban ngày nút cổ vịt chữ
   trắng, ban đêm nút cam chữ đậm; nền đậm (`brand`, `danger`) dùng `onColor`. Xanh lá (`positive`) chỉ mang nghĩa tốt, xong, đang

@@ -1,4 +1,5 @@
-fastapi==0.115.6
+fastapi==0.136.3
+starlette==1.11.2
 uvicorn[standard]==0.34.0
 sqlalchemy[asyncio]==2.0.36
 asyncpg==0.30.0
@@ -6,7 +7,7 @@ geoalchemy2==0.16.0
 alembic==1.14.0
 pydantic==2.10.4
 pydantic-settings==2.7.0
-python-jose[cryptography]==3.3.0
+python-jose[cryptography]==3.5.0
 passlib[bcrypt]==1.7.4
 # GHIM CỨNG: passlib 1.7.4 không chạy được với bcrypt >= 5. Nó dò phiên bản qua
 # bcrypt.__about__ (đã bị xoá ở 5.0) rồi rơi vào nhánh dự phòng, và nhánh đó ném
@@ -19,14 +20,14 @@ opencv-python-headless==4.10.0.84
 numpy==2.2.1
 segno==1.6.6  # vẽ mã QR (VietQR của tài xế, tờ in cho quán)
 email-validator==2.2.0
-python-multipart==0.0.20
+python-multipart==0.0.37
 redis==5.2.1
 prometheus-client==0.26.0
 celery[redis]==5.4.0
 # GHIM CỨNG: kombu >= 5.6 đòi redis-py >= 6.1 (ta ghim 5.2.1) -> worker/beat chết ngay lúc khởi động.
 kombu==5.4.2
 httpx==0.28.1
-python-dotenv==1.0.1
+python-dotenv==1.2.5
 pytest==8.3.4
 pytest-asyncio==0.25.0
 aiosqlite==0.20.0

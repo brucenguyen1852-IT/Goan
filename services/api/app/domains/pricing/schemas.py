@@ -24,7 +24,8 @@ class FareBreakdown(BaseModel):
     pickup_surcharge: Decimal
     waiting_fee: Decimal = Decimal("0")  # phí chờ tại điểm đón, 100% về tài xế
     subtotal: Decimal
-    final_fare: Decimal  # sau khi áp cước tối thiểu
+    rounding: Decimal = Decimal("0")  # phần lẻ thêm hoặc bớt để tròn nghìn, có thể âm
+    final_fare: Decimal  # sau khi áp cước tối thiểu và làm tròn
     driver_payout: Decimal  # phần của tài xế + 100% phụ thu đón xa và phí chờ
     platform_commission: Decimal
     insurance_fee: Decimal

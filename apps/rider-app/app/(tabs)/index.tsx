@@ -3,7 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { IlloCard, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, type DriversAround, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, reversePlace } from "@goan/mobile";
+import { IlloCard, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, type DriversAround, type FareEstimate, haversineKm, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, reversePlace } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider, type Place } from "@/store";
 
@@ -76,6 +76,30 @@ function TodayVoucher({ p, onUse }: { p: Promotion; onUse: () => void }) {
   );
 }
 
+/** Đang ở trong bán kính này quanh nhà thì "về nhà" vô nghĩa. */
+const AT_HOME_KM = 0.3;
+
+/**
+ * Nút chính của cả app: người vừa uống xong, đứng ngoài đường lúc nửa đêm, chỉ cần đúng một việc. Có nhà rồi thì
+ * hiện địa chỉ và giá để bấm là đi; chưa có thì hỏi địa chỉ rồi ra giá luôn; đang ở nhà thì thành nút gọi tài xế.
+ */
+function TakeMeHome({ home, atHome, fare, onPress }: { home: Place | null; atHome: boolean; fare: string | null; onPress: () => void }) {
+  const title = atHome ? tr("Gọi tài xế lái hộ") : tr("Đưa tôi về nhà");
+  const sub = atHome ? tr("Bạn đang ở nhà. Chọn nơi muốn đến.") : home ? home.address || home.name : tr("Nhập địa chỉ nhà một lần, lần sau chỉ một chạm");
+  const price = !atHome && fare ? formatVnd(fare) : null;
+  return (
+    <Pressy accessibilityLabel={[title, sub, price].filter(Boolean).join(". ")} onPress={onPress}
+      style={{ minHeight: 84, borderRadius: 14, backgroundColor: color.primary, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 14 }}>
+      <Icon name={atHome ? "steering" : "home"} size={30} color={color.onPrimary} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ fontFamily: font.bold, fontSize: 21, lineHeight: 27, letterSpacing: -0.4, color: color.onPrimary }}>{title}</Text>
+        <Text numberOfLines={2} style={{ fontFamily: font.regular, fontSize: 13.5, lineHeight: 18, color: color.onPrimary, opacity: 0.85 }}>{sub}</Text>
+      </View>
+      {price ? <Text style={{ fontFamily: font.bold, fontSize: 17, color: color.onPrimary }}>{price}</Text> : <Icon name="chevron-right" size={20} color={color.onPrimary} />}
+    </Pressy>
+  );
+}
+
 export default function Home() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -125,6 +149,17 @@ export default function Home() {
   useFocusEffect(useCallback(() => {
     if (pickup) api.get<DriversAround>(`/matching/around?lat=${pickup.lat}&lng=${pickup.lng}`).then(setAround).catch(() => setAround(null));
   }, [pickup?.lat, pickup?.lng]));
+  const atHome = !!(home && pickup && haversineKm(pickup, home) < AT_HOME_KM);
+  // Giá thật từ máy chủ cho đúng quãng đường về nhà: biết trước giá thì bấm một cái là xong.
+  const [homeFare, setHomeFare] = useState<string | null>(null);
+  useEffect(() => {
+    setHomeFare(null);
+    if (!pickup || !home || atHome) return;
+    let gone = false;
+    api.post<FareEstimate>("/pricing/estimate", { pickup: { lat: pickup.lat, lng: pickup.lng }, dropoff: { lat: home.lat, lng: home.lng }, requested_at: null })
+      .then((e) => { if (!gone) setHomeFare(e.breakdown.final_fare); }).catch(() => undefined);
+    return () => { gone = true; };
+  }, [pickup?.lat, pickup?.lng, home?.lat, home?.lng, atHome]);
   // Khối đầu trang là trời thật ở khu vực này: buổi nào, nắng hay mưa.
   const sky = useSky();
   const weather = useWeather((s) => s.weather);
@@ -177,10 +212,11 @@ export default function Home() {
       </View>
       <View style={{ paddingHorizontal: 16, gap: 18, marginTop: -16 }}>
         <View style={{ backgroundColor: color.paper, borderRadius: 20, padding: 8, ...elevation() }}>
-          <Pressy accessibilityRole="search" accessibilityLabel={tr("Bạn muốn về đâu?")} onPress={() => startSearch()}
-            style={{ height: 56, borderRadius: 14, backgroundColor: color.field, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 14, paddingRight: 8 }}>
+          <TakeMeHome home={home} atHome={atHome} fare={homeFare} onPress={() => (atHome ? startSearch() : home ? go(home) : router.push({ pathname: "/search", params: { k: "home", go: "1" } }))} />
+          <Pressy accessibilityRole="search" accessibilityLabel={tr("Đi nơi khác")} onPress={() => startSearch()}
+            style={{ marginTop: 8, height: 52, borderRadius: 14, backgroundColor: color.field, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 14, paddingRight: 8 }}>
             <Icon name="search" size={23} />
-            <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.semibold, fontSize: 17, color: color.text }}>{tr("Bạn muốn về đâu?")}</Text>
+            <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.semibold, fontSize: 17, color: color.text }}>{tr("Đi nơi khác")}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={tr("Hẹn giờ")} onPress={() => { tap(); startSearch({ later: true }); }} style={{ height: 40, paddingHorizontal: 12, borderRadius: 11, backgroundColor: color.paper, flexDirection: "row", alignItems: "center", gap: 6 }}>
               <Icon name="clock" size={17} />
               <Text style={{ fontFamily: font.semibold, fontSize: 13.5, color: color.text }}>{tr("Bây giờ")}</Text>
@@ -214,7 +250,6 @@ export default function Home() {
         ) : null}
 
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <ServiceTile title={tr("Lái hộ")} illo="car" onPress={() => startSearch()} />
           <ServiceTile title={tr("Hẹn giờ")} illo="calendar" onPress={() => startSearch({ later: true })} />
           <ServiceTile title={tr("Đặt hộ")} illo="people" onPress={() => startSearch({ forOther: true })} />
           <ServiceTile title={tr("Ưu đãi")} illo="ticket" onPress={() => router.push("/promotions")} />

@@ -1344,7 +1344,7 @@
       "Body_ops_upload_portrait_api_v1_ops_driver_applications__app_id__portrait_post": {
         "properties": {
           "file": {
-            "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File",
             "type": "string"
           }
@@ -1358,7 +1358,7 @@
       "Body_selfie_check_api_v1_driver_drivers_me_selfie_check_post": {
         "properties": {
           "file": {
-            "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File",
             "type": "string"
           }
@@ -1372,7 +1372,7 @@
       "Body_selfie_check_api_v1_drivers_me_selfie_check_post": {
         "properties": {
           "file": {
-            "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File",
             "type": "string"
           }
@@ -1386,7 +1386,7 @@
       "Body_upload_driver_document_api_v1_driver_drivers_me_documents_post": {
         "properties": {
           "file": {
-            "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File",
             "type": "string"
           },
@@ -1405,7 +1405,7 @@
       "Body_upload_driver_document_api_v1_drivers_me_documents_post": {
         "properties": {
           "file": {
-            "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File",
             "type": "string"
           },
@@ -1424,7 +1424,7 @@
       "Body_upload_handover_photo_api_v1_driver_trips__trip_id__handover_photos_post": {
         "properties": {
           "file": {
-            "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File",
             "type": "string"
           }
@@ -1438,7 +1438,7 @@
       "Body_upload_handover_photo_api_v1_trips__trip_id__handover_photos_post": {
         "properties": {
           "file": {
-            "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File",
             "type": "string"
           }
@@ -1452,7 +1452,7 @@
       "Body_upload_office_portrait_api_v1_driver_drivers_me_office_portrait_post": {
         "properties": {
           "file": {
-            "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File",
             "type": "string"
           }
@@ -1466,7 +1466,7 @@
       "Body_upload_office_portrait_api_v1_drivers_me_office_portrait_post": {
         "properties": {
           "file": {
-            "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File",
             "type": "string"
           }
@@ -3159,6 +3159,11 @@
           },
           "platform_commission": {
             "title": "Platform Commission",
+            "type": "string"
+          },
+          "rounding": {
+            "default": "0",
+            "title": "Rounding",
             "type": "string"
           },
           "subtotal": {
@@ -9608,6 +9613,17 @@
             ],
             "title": "Phone"
           },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url"
+          },
           "rating_avg": {
             "anyOf": [
               {
@@ -10831,6 +10847,13 @@
       },
       "ValidationError": {
         "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
           "loc": {
             "items": {
               "anyOf": [

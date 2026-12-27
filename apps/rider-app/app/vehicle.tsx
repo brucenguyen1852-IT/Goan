@@ -20,7 +20,7 @@ export default function VehicleScreen() {
   async function submit() {
     const p = plate.trim().toUpperCase();
     if (!model.trim()) return setError(tr("Nhập dòng xe, ví dụ Toyota Vios."));
-    if (!PLATE.test(p)) return setError(tr("Biển số chưa đúng dạng, ví dụ 51K-123.45."));
+    if (!PLATE.test(p)) return setError(tr("Biển số chưa đúng dạng, ví dụ 43A-123.45."));
     setBusy(true);
     try {
       await saveVehicle({ model: model.trim(), plate: p, gearbox }, ename.trim() ? { name: ename.trim(), phone: ephone.replace(/\D/g, "") } : null);
@@ -36,7 +36,7 @@ export default function VehicleScreen() {
     <Screen back footer={<Button title={tr("Lưu")} onPress={submit} loading={busy} />}>
       <H1>{tr("Xe tài xế sẽ lái")}</H1>
       <Field label={tr("Dòng xe")} value={model} onChangeText={setModel} placeholder={tr("Ví dụ: Mazda CX-5")} />
-      <Field label={tr("Biển số")} value={plate} onChangeText={setPlate} autoCapitalize="characters" placeholder="51K-123.45" error={error} />
+      <Field label={tr("Biển số")} value={plate} onChangeText={setPlate} autoCapitalize="characters" placeholder="43A-123.45" error={error} />
       <View style={{ gap: 6 }}>
         <Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.text }}>{tr("Hộp số")}</Text>
         <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: 8 }}>

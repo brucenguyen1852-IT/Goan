@@ -75,6 +75,9 @@ export function MenuRow({ icon, title, subtitle, value, onPress, last, danger }:
 /** Tên hạng theo mã máy chủ trả về. */
 export const tierName = (r: Rank | null, key?: string | null) => tr(r?.tiers.find((t) => t.key === (key ?? r.tier))?.name ?? "Thành viên");
 
+/** Huy chương riêng của từng hạng; mã lạ thì dùng huy chương vàng. */
+export const tierMedal = (key?: string | null): IconName => (key === "member" || key === "silver" || key === "diamond" ? `medal-${key}` : "medal");
+
 /** Đầu trang Tài khoản: ảnh đại diện, tên (bấm vào sửa hồ sơ), số điện thoại, hạng. */
 export function AccountHeader({ name, phone, tier, tierIcon = "medal", onPress, onTier }: { name: string; phone?: string | null; tier: string; tierIcon?: IconName; onPress: () => void; onTier: () => void }) {
   return (
@@ -89,7 +92,7 @@ export function AccountHeader({ name, phone, tier, tierIcon = "medal", onPress, 
           <Text style={[type.body, { color: color.muted }]}>{maskPhone(phone)}</Text>
         </View>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={tierIcon === "medal" ? tr("Hạng {0}", tier) : tier} hitSlop={6} onPress={() => { tap(); onTier(); }}
+      <Pressable accessibilityRole="button" accessibilityLabel={tierIcon.startsWith("medal") ? tr("Hạng {0}", tier) : tier} hitSlop={6} onPress={() => { tap(); onTier(); }}
         style={({ pressed }) => [{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 7, height: 38, borderRadius: 19, paddingLeft: 10, paddingRight: 14, backgroundColor: color.paper }, elevation(), pressed && { opacity: 0.7 }]}>
         <Icon name={tierIcon} size={22} /><Text style={{ fontFamily: font.semibold, fontSize: 14.5, color: color.text }}>{tier}</Text>
       </Pressable>
@@ -111,7 +114,7 @@ export function RankCard({ rank, km, onPress }: { rank: Rank | null; km: number;
           <Text style={type.body}>{km > 0 ? tr("{0} km trong 12 tháng qua", km.toLocaleString("vi-VN")) : tr("trong 12 tháng qua")}</Text>
         </View>
         <View style={{ alignItems: "center" }}>
-          <Icon name="medal" size={92} />
+          <Icon name={tierMedal(rank?.tier ?? "member")} size={92} />
           <View style={{ marginTop: -8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 3, backgroundColor: color.sun }}><Text style={{ fontFamily: font.bold, fontSize: 13.5, color: "#1D2F28" }}>{tierName(rank)}</Text></View>
         </View>
       </View>

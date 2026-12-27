@@ -9,7 +9,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Platform, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
-import { ART, CarSide, Cloud, House, MoonArt, Star, SunFace, Tree } from "./Scenery";
+import { ART, CarSide, Cloud, House, MoonArt, Star, SunDisc, Tree } from "./Scenery";
 import { type Sky, useSky } from "./sky";
 import { color } from "./theme";
 
@@ -52,14 +52,14 @@ export function RoadScene({ width, sky: given }: { width: number; sky?: Sky }) {
         {clouds.map(([x, y, s], i) => <Drift key={`${c}${i}`} k={k} x={x} y={y} s={s} fill={cloud} fast={sky.windy || c === "storm"} back={i % 2 === 1} />)}
         {c === "storm" ? <Bolt k={k} /> : null}
         <Svg width={width} height={(GROUND + SKY) * k} viewBox={`0 ${-SKY} 390 ${GROUND + SKY}`}>
-          <Path d="M-4 100V54H26V36H60V62H80V46H110V100ZM226 100V68H248V52H276V100Z" fill={sky.far} stroke={ART.line} strokeWidth={2.4} strokeLinejoin="round" />
+          <Path d="M-4 100V54H26V36H60V62H80V46H110V100ZM226 100V68H248V52H276V100Z" fill={sky.far} />
           <Path d="M8 64h7v7H8zM36 46h7v7h-7zM36 60h7v7h-7zM47 60h7v7h-7zM88 56h6v7h-6zM98 70h6v7h-6zM256 62h6v7h-6z" fill={lights ? LAMP : "#FFFFFF"} opacity={lights ? 1 : 0.7} />
-          <Path d="M-6 140V94C40 82 90 92 140 90S250 82 300 88S370 86 398 90V140Z" fill={ART.hill} stroke={ART.line} strokeWidth={2.4} />
-          <Tree x={284} y={97} s={0.95} /><Tree x={16} y={97} s={0.8} />
-          <House x={332} y={98} s={1.25} lit={lights} />
+          <Path d="M-6 140V94C40 82 90 92 140 90S250 82 300 88S370 86 398 90V140Z" fill={deep ? "#1F5A5B" : ART.hill} />
+          <Tree x={284} y={99} s={0.95} /><Tree x={16} y={99} s={0.8} />
+          <House x={332} y={99.5} s={1.2} lit={lights} />
           <Tree x={378} y={99} s={0.85} />
-          <Rect x={-4} y={99} width={398} height={40} fill={deep ? "#4B6068" : ART.slate} stroke={ART.line} strokeWidth={2.4} />
-          <Path d="M-6 112H396" stroke={ART.cream} strokeWidth={3} strokeDasharray="18 14" strokeLinecap="round" />
+          <Rect x={-4} y={99} width={398} height={40} fill={deep ? "#4B6068" : ART.slate} />
+          <Path d="M-6 112H396" stroke={ART.cream} strokeWidth={2} strokeDasharray="18 14" />
           {wet ? <Path d="M20 107h46M300 106h40M96 109h22" stroke="#FFFFFF" strokeWidth={2.5} strokeLinecap="round" opacity={0.35} /> : null}
           <CarSide x={176} y={107} lights={lights} />
         </Svg>
@@ -105,7 +105,7 @@ function Piece({ k, x, y, r, style, children }: { k: number; x: number; y: numbe
   );
 }
 
-/** Mặt trời lắc lư và phồng nhẹ như đang thở, quầng nắng loang ra. */
+/** Mặt trời đứng yên, chỉ quầng nắng loang ra rất chậm. */
 function Sun({ k, at: [x, y, r] }: { k: number; at: [number, number, number] }) {
   const v = useLoop(3200, { swing: true, rest: 0.5 });
   const box = r * 2;
@@ -114,8 +114,8 @@ function Sun({ k, at: [x, y, r] }: { k: number; at: [number, number, number] }) 
       <Piece k={k} x={x} y={y} r={box} style={{ opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.6] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1.08] }) }] }}>
         <Circle r={r * 1.75} fill={ART.glow} opacity={0.5} /><Circle r={r * 1.4} fill={ART.glow} opacity={0.7} />
       </Piece>
-      <Piece k={k} x={x} y={y} r={box} style={{ transform: [{ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ["-9deg", "9deg"] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1.04] }) }] }}>
-        <SunFace x={0} y={0} s={r / 24} />
+      <Piece k={k} x={x} y={y} r={box} style={{ transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1.04] }) }] }}>
+        <SunDisc x={0} y={0} s={r / 24} />
       </Piece>
     </>
   );
@@ -149,7 +149,7 @@ function Bolt({ k }: { k: number }) {
   const v = useLoop(4800, { rest: 0.74 });
   return (
     <Piece k={k} x={262} y={52} r={34} style={{ opacity: v.interpolate({ inputRange: [0, 0.68, 0.7, 0.76, 0.78, 0.82, 0.95, 1], outputRange: [0, 0, 1, 1, 0.35, 1, 0, 0] }) }}>
-      <Path d="M-6 -26-20 4h10l-7 26 23-34h-11l9-22z" fill={LAMP} stroke={ART.line} strokeWidth={2} strokeLinejoin="round" />
+      <Path d="M-6 -26-20 4h10l-7 26 23-34h-11l9-22z" fill={LAMP} />
     </Piece>
   );
 }

@@ -98,10 +98,10 @@ def _sign_doc(ref: str, exp: int) -> str:
     ).hexdigest()[:32]
 
 
-def doc_url(ref: str) -> str:
-    """URL ký hạn 15 phút để nhân viên xem ảnh giấy tờ (riêng tư)."""
+def doc_url(ref: str, exp: int | None = None) -> str:
+    """URL ký hạn 15 phút để xem ảnh giấy tờ (riêng tư)."""
     rel = ref.removeprefix("private://driver-docs/")
-    exp = int(time.time()) + 900
+    exp = exp or int(time.time()) + 900
     return f"{settings.PUBLIC_BASE_URL.rstrip('/')}{settings.API_V1_PREFIX}/public/driver-doc/{rel}?e={exp}&s={_sign_doc(rel, exp)}"
 
 
@@ -115,6 +115,31 @@ def resolve_doc(rel: str, exp: int, sig: str) -> Path:
     if not path.is_file():
         raise NotFoundError("Không tìm thấy ảnh")
     return path
+
+
+async def public_photo_url(db: AsyncSession, driver_id: uuid.UUID) -> str | None:
+    """Ảnh nhỏ để khách của chuyến nhận mặt tài xế, cắt từ chân dung đã xác nhận ở văn phòng.
+
+    Không bao giờ đưa ảnh gốc: đó là ảnh đối chiếu selfie mỗi ca, bản nét lọt ra là có thể chụp lại
+    để qua mặt. Tài xế chưa ký bản hợp đồng đồng ý cho khách xem ảnh thì không có ảnh.
+    """
+    from app.domains.contracts import service as contracts
+    from app.integrations.face import get_face_matcher
+
+    app = await get_for_user(db, driver_id)
+    if app is None or not app.office_portrait or app.office_portrait_confirmed_at is None:
+        return None
+    if not await contracts.has_signed_current(db, driver_id):
+        return None
+    source = DOC_ROOT / str(driver_id) / app.office_portrait.rsplit("/", 1)[-1]
+    card = source.with_name(f"card-{source.stem}.jpg")
+    if not card.is_file() and (
+        not source.is_file() or not await get_face_matcher().thumbnail(source, card)
+    ):
+        return None
+    # Hạn làm tròn theo khung 15 phút: app hỏi lại liên tục mà URL đổi từng giây thì ảnh nhấp nháy.
+    exp = (int(time.time()) // 900 + 2) * 900
+    return doc_url(f"private://driver-docs/{driver_id}/{card.name}", exp)
 
 
 async def get_for_user(db: AsyncSession, user_id) -> DriverApplication | None:

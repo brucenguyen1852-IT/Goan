@@ -77,7 +77,7 @@ export default function Account() {
         </BrandBanner>
 
         <MenuGroup title={tr("Hỗ trợ và hợp tác")}>
-          <MenuRow icon="headset" title={tr("Nhắn CSKH")} subtitle={tr("Mở 24/7, phản hồi trong khoảng 5 phút")} onPress={() => router.push("/chat/support")} />
+          <MenuRow icon="headset" title={tr("Nhắn CSKH")} subtitle={tr("Nhắn GoAn, chúng tôi trả lời sớm nhất có thể")} onPress={() => router.push("/chat/support")} />
           <MenuRow icon="message-circle" title={tr("Gửi khiếu nại")} subtitle={tr("Phạt, khoá, ký quỹ, sự cố với khách")} onPress={() => router.push("/ticket-new")} />
           {recent.map((t) => (
             <MenuRow key={t.id} icon="list" title={t.subject} subtitle={`${t.code}, ${formatDate(t.created_at)}, ${chats.find((c) => c.id === t.conversation_id)?.unread_count ? tr("có tin mới") : STATUS[t.status] ?? t.status}`} onPress={() => (t.conversation_id ? router.push(`/chat/${t.conversation_id}`) : undefined)} />

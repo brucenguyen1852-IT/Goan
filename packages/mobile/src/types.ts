@@ -16,7 +16,7 @@ export interface OtpRequestResponse { phone: string; expires_in_sec: number; deb
 export interface FareBreakdown {
   base_fee: string; distance_fee: string; time_fee: string; pickup_surcharge: string;
   subtotal: string; final_fare: string; driver_payout: string; platform_commission: string;
-  insurance_fee: string; payment_gateway_fee: string; waiting_fee?: string;
+  insurance_fee: string; payment_gateway_fee: string; waiting_fee?: string; rounding?: string;
 }
 export interface FareEstimate {
   time_band: "normal" | "night" | "peak"; distance_km: string; duration_minutes: number;
@@ -54,7 +54,7 @@ export interface ErrandEstimate {
 /** Người ở đầu bên kia của chuyến. Số điện thoại chỉ có khi chuyến đang diễn ra. */
 export interface TripContact {
   name: string | null; phone: string | null; rating_avg: string | null; rating_count: number;
-  total_trips: number; years_experience: number | null;
+  total_trips: number; years_experience: number | null; photo_url?: string | null;
   can_call_in_app?: boolean;
 }
 export interface CallState {

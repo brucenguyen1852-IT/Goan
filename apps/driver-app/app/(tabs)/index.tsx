@@ -383,7 +383,7 @@ export default function Shift() {
           {qrToken ? <QRCode value={qrToken} size={260} /> : null}
           <Text selectable style={{ fontFamily: font.bold, fontSize: 18, letterSpacing: 0.8, textAlign: "center", color: color.ink }}>{qrToken?.slice(0, 16)}{"\n"}{qrToken?.slice(16)}</Text>
           <P muted>{tr("Đưa khách quét khi đã gặp khách và nhận chìa khoá. Không chụp hay gửi mã cho người khác.")}</P>
-          <Pressable accessibilityRole="button" onPress={() => setQrOpen(false)} style={{ minHeight: 48, paddingHorizontal: 24, borderRadius: 24, backgroundColor: color.field, justifyContent: "center" }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("Đóng")} onPress={() => setQrOpen(false)} style={{ minHeight: 48, paddingHorizontal: 24, borderRadius: 24, backgroundColor: color.field, justifyContent: "center" }}>
             <Icon name="x" size={22} />
           </Pressable>
         </SafeAreaView>

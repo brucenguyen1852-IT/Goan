@@ -968,7 +968,18 @@ async def contact_card(db: AsyncSession, trip: Trip, viewer: User) -> TripContac
     driver = await db.get(User, trip.driver_id)
     profile = await _get_driver_profile(db, trip.driver_id)
     rated = await trips_repo.count_ratings(db, trip.driver_id)
+    from app.domains.onboarding import service as onboarding_service
+
+    # Sau chuyến còn xem được trong thời hạn khiếu nại, rồi thôi: ảnh mặt không phải để lưu làm kỷ niệm.
+    ended = ensure_utc(trip.completed_at)
+    recent = ended is not None and datetime.now(timezone.utc) - ended < timedelta(
+        hours=settings.DRIVER_PHOTO_HOURS_AFTER_TRIP
+    )
+    photo = (
+        await onboarding_service.public_photo_url(db, trip.driver_id) if active or recent else None
+    )
     return TripContactOut(
+        photo_url=photo,
         name=driver.full_name if driver else None,
         phone=driver.phone if driver and active else None,
         # Chưa ai đánh giá thì đừng khoe 5,0 sao — đó là giá trị khởi tạo, không phải lời khen.

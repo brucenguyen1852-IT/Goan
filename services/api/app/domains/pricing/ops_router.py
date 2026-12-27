@@ -8,9 +8,10 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.core.constants import TimeBand
 from app.core.exceptions import AppError, PermissionDeniedError
-from app.core.money import vnd
+from app.core.money import round_to, vnd
 from app.core.timeutil import ensure_utc
 from app.database import get_db
 from app.deps import get_current_staff, require_permission
@@ -218,7 +219,11 @@ async def ops_preview_fare(
         raise AppError("Chọn bảng giá để thử")
     a, b = pricing_service.tariff_parts(t, payload.distance_km)
     f = pricing_service.band_factor(payload.time_band)
-    return PreviewOut(part_a=vnd(a * f), part_b=vnd(b * f), total=vnd(a * f) + vnd(b * f))
+    return PreviewOut(
+        part_a=vnd(a * f),
+        part_b=vnd(b * f),
+        total=round_to(vnd(a * f) + vnd(b * f), settings.FARE_ROUND_TO),
+    )
 
 
 @router.get("/editors", response_model=list[EditorOut])

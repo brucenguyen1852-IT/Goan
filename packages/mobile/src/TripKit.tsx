@@ -4,7 +4,7 @@
  * chữ lớn là bị cắt mất đúng lúc cần bấm nhất.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Animated, Easing, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, Easing, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { callSupported, startCall, useIncomingCalls } from "./Call";
 import { unreadOfTrip, useChats } from "./chats";
@@ -93,6 +93,10 @@ export function PersonCard({ who, role, tripId, onChat, children }: { who: TripC
   const inApp = !!tripId && !!who.can_call_in_app && callSupported();
   useIncomingCalls(inApp);
   const unread = useChats((s) => unreadOfTrip(s.list, tripId));
+  // Có ảnh thì cho to hơn: khách đứng ngoài quán ban đêm phải nhận ra đúng người trước khi giao xe.
+  const [broken, setBroken] = useState<string | null>(null);
+  const photo = who.photo_url && who.photo_url !== broken ? who.photo_url : null;
+  const side = photo ? 60 : 48;
   const name = who.name ?? (role === "driver" ? tr("Tài xế") : tr("Khách"));
   const facts = role === "driver"
     ? [who.total_trips > 0 ? tr("{0} chuyến", who.total_trips) : tr("Tài xế mới"), who.years_experience ? tr("{0} năm lái xe", who.years_experience) : null].filter(Boolean).join(", ")
@@ -100,8 +104,9 @@ export function PersonCard({ who, role, tripId, onChat, children }: { who: TripC
   return (
     <SheetCard>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: color.brand, alignItems: "center", justifyContent: "center" }}>
-          <Text allowFontScaling={false} style={{ fontFamily: font.semibold, fontSize: 17, color: "#FFFFFF" }}>{initials(name)}</Text>
+        <View style={{ width: side, height: side, borderRadius: side / 2, backgroundColor: color.brand, alignItems: "center", justifyContent: "center" }}>
+          <Text allowFontScaling={false} style={{ fontFamily: font.semibold, fontSize: photo ? 20 : 17, color: "#FFFFFF" }}>{initials(name)}</Text>
+          {photo ? <Image source={{ uri: photo }} onError={() => setBroken(photo)} accessibilityLabel={tr("Ảnh của {0}", name)} style={{ position: "absolute", width: side, height: side, borderRadius: side / 2 }} /> : null}
         </View>
         <View style={{ flex: 1, gap: 1 }}>
           <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 16.5, letterSpacing: -0.2, color: color.text }}>{name}</Text>

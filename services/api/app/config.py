@@ -198,7 +198,8 @@ class Settings(BaseSettings):
 
     # --- Hợp đồng hợp tác tài xế (ký điện tử trong app) ---
     DRIVER_CONTRACT_REQUIRED: bool = True  # chưa ký phiên bản hiện hành thì không bật nhận chuyến
-    DRIVER_CONTRACT_VERSION: str = "2026.12-3"
+    DRIVER_PHOTO_HOURS_AFTER_TRIP: int = 24  # số này ghi trong hợp đồng, đổi thì tăng version
+    DRIVER_CONTRACT_VERSION: str = "2026.12-4"
 
     # --- Khuyến mãi & giới thiệu bạn (ngân sách marketing; tài xế KHÔNG bị trừ) ---
     # Nền tảng giữ 20% cước, trừ bảo hiểm 6%: chuyến 100.000đ còn 14.000đ. Mã 15.000đ thì chính
@@ -243,6 +244,8 @@ class Settings(BaseSettings):
     # Biểu giá cũ: km giờ đêm 24.000 / giờ thường 20.000 = 1,2; cao điểm 27.000 / 20.000 = 1,35.
     FARE_NIGHT_FACTOR: Decimal = Decimal("1.2")
     FARE_PEAK_FACTOR: Decimal = Decimal("1.35")
+    # Khách trả tiền mặt nên cước và số giảm theo % làm tròn tới nghìn đồng gần nhất. 1 = không làm tròn.
+    FARE_ROUND_TO: Decimal = Decimal("1000")
     TRIP_COMPLETE_RADIUS_M: int = 300  # tài xế phải ở gần điểm đến khi bấm kết thúc
 
     # --- Duyệt tài xế ---

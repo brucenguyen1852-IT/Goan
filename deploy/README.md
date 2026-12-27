@@ -96,6 +96,21 @@ git pull && docker compose -f docker-compose.prod.yml up -d --build api worker b
 Migration chạy tự động khi `api` khởi động. Migration nào cũng phải `downgrade` được (quy ước
 trong CLAUDE.md), nên quay lui là đổi lại tag rồi dựng lại.
 
+## Quay lui khi bản mới hỏng
+
+1. GitHub → Actions → **Deploy** → Run workflow, dán mã commit của bản chạy tốt gần nhất vào ô `ref`.
+2. Bản hỏng **có thêm migration** thì phải hạ DB trước khi chạy bước 1. Mã cũ không biết migration mới nên `api` sẽ không
+   khởi động được. Trên máy chủ, sao lưu rồi hạ về đúng migration của bản cũ:
+
+```bash
+cd /opt/goan/deploy
+docker compose -f docker-compose.prod.yml exec -T postgres pg_dump -U goan -Fc goan > backup/truoc-khi-quay-lui.dump
+docker compose -f docker-compose.prod.yml exec api alembic downgrade <mã migration của bản cũ>
+```
+
+`downgrade` xoá cột và bảng mới thêm cùng dữ liệu trong đó, nên bản dump ở trên là bắt buộc. App trên điện thoại không
+quay lui theo: chạy lại workflow Mobile từ commit cũ nếu bản app cũng hỏng.
+
 ## Khôi phục theo thời điểm (PITR)
 
 Dùng khi cần đưa dữ liệu về đúng trước lúc xảy ra sự cố (xoá nhầm, chạy nhầm lệnh).

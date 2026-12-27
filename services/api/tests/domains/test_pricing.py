@@ -6,13 +6,19 @@ Bao phủ: giờ thường/đêm/cao điểm, có/không phụ thu đón xa, cư
 from datetime import datetime, timezone
 from decimal import Decimal
 
+import pytest
+
+from app.config import settings
 from app.core.constants import TimeBand
+from app.core.money import vnd
 from app.domains.pricing.constants import DEFAULT_FARE_RULES
 from app.domains.pricing.service import (
     calculate_fare,
     calculate_pickup_surcharge,
     resolve_time_band,
 )
+from app.domains.promotions import service as promo_service
+from app.domains.promotions.models import Promotion
 
 
 def _fare(distance: str, minutes: int, band: TimeBand, pickup_km: str | None = None):
@@ -168,3 +174,52 @@ def test_revenue_split_and_deductions_are_decimal_vnd():
 def test_driver_and_platform_share_do_not_exceed_fare():
     fare = _fare("11", 40, TimeBand.NIGHT)
     assert fare.driver_payout + fare.platform_commission <= fare.final_fare
+
+
+# --- Làm tròn nghìn đồng --------------------------------------------------
+
+
+@pytest.mark.money
+@pytest.mark.parametrize(
+    ("km", "exact", "final"),
+    [("6.87", "167400", "167000"), ("6.90", "168000", "168000"), ("6.875", "167500", "168000")],
+)
+def test_cuoc_tron_nghin_va_hai_phan_van_cong_dung(km, exact, final):
+    """QA-PRC-20. Đỏ khi khách tiền mặt bị báo giá lẻ, hoặc phần lẻ rơi mất khỏi sổ."""
+    f = _fare(km, 0, TimeBand.NORMAL)
+    assert f.subtotal == Decimal(exact)
+    assert f.final_fare == Decimal(final)
+    assert f.subtotal + f.rounding == f.final_fare
+    assert f.driver_payout + f.platform_commission == f.final_fare
+
+
+@pytest.mark.money
+def test_tron_nghin_khong_bot_phi_cho_cua_tai_xe():
+    """Phí chờ và phụ thu là 100% của tài xế: phần lẻ chỉ được dồn vào phần cước chia đôi bên."""
+    f = calculate_fare(
+        distance_km=Decimal("6.87"),
+        duration_minutes=0,
+        time_band=TimeBand.NORMAL,
+        driver_to_pickup_distance_km=Decimal("6"),
+        waiting_fee=Decimal("7300"),
+        driver_share_rate=Decimal("0.8"),
+    )
+    extra = f.pickup_surcharge + f.waiting_fee
+    assert f.waiting_fee == Decimal("7300")
+    assert f.final_fare % 1000 == 0
+    assert f.driver_payout == vnd((f.final_fare - extra) * Decimal("0.8")) + extra
+
+
+@pytest.mark.money
+def test_tat_lam_tron_bang_cau_hinh(monkeypatch):
+    monkeypatch.setattr(settings, "FARE_ROUND_TO", Decimal("1"))
+    f = _fare("6.87", 0, TimeBand.NORMAL)
+    assert (f.final_fare, f.rounding) == (Decimal("167400"), Decimal("0"))
+
+
+@pytest.mark.money
+def test_ma_giam_phan_tram_khong_de_khach_tra_tien_le():
+    """Đỏ khi cước tròn mà giảm 10% xong khách lại phải trả 213.300đ."""
+    promo = Promotion(code="X", percent_off=10, max_discount=Decimal("30000"))
+    assert promo_service.compute_discount(promo, Decimal("237000")) == Decimal("24000")
+    assert promo_service.compute_discount(promo, Decimal("900000")) == Decimal("30000")

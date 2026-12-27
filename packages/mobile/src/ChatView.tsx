@@ -244,7 +244,7 @@ export function ChatView({ api, id: given, role, onBack }: { api: Api; id: strin
   const seen = (m: Message) => !!conv?.peer_read_at && at(conv.peer_read_at) >= at(m.created_at);
 
   const title = support ? tr("CSKH GoAn") : conv?.peer_name ?? (role === "rider" ? tr("Tài xế") : tr("Khách"));
-  const sub = typing ? tr("Đang nhập…") : support ? tr("Trực 24/7, thường trả lời trong 5 phút") : role === "rider" ? tr("Tài xế của chuyến này") : tr("Khách của chuyến này");
+  const sub = typing ? tr("Đang nhập…") : support ? tr("Trả lời sớm nhất có thể") : role === "rider" ? tr("Tài xế của chuyến này") : tr("Khách của chuyến này");
 
   const who = (r: Row) => (r.t === "out" ? "me" : r.m.kind === "system" ? "sys" : r.m.sender_user_id === me ? "me" : r.m.sender_staff_id ? "staff" : "peer");
   const time = (r: Row) => (r.t === "out" ? r.o.at : r.m.created_at);

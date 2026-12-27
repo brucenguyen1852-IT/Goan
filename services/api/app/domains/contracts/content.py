@@ -56,7 +56,9 @@ SECTIONS: list[tuple[str, str]] = [
     (
         "7. Dữ liệu cá nhân",
         "Giấy tờ tuỳ thân được mã hoá và chỉ nhân sự có thẩm quyền được xem, mỗi lần xem đều được "
-        "ghi nhật ký. Vị trí của Bên B chỉ được thu thập khi đang bật nhận chuyến hoặc trong chuyến.",
+        "ghi nhật ký. Tên, ảnh chân dung thu nhỏ, số chuyến và điểm đánh giá của Bên B được cho khách của "
+        "chuyến xem để nhận đúng người; ảnh ẩn đi sau khi chuyến kết thúc "
+        f"{settings.DRIVER_PHOTO_HOURS_AFTER_TRIP} giờ. Vị trí của Bên B chỉ được thu thập khi đang bật nhận chuyến hoặc trong chuyến.",
     ),
     (
         "8. Chấm dứt",

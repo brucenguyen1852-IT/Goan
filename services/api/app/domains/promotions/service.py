@@ -13,7 +13,7 @@ from app.config import settings
 from app.core.constants import SETTLED_TRIP_STATUSES, TimeBand, UserRole, UserStatus
 from app.core.exceptions import AppError, NotFoundError
 from app.core.logging import log_event
-from app.core.money import vnd
+from app.core.money import round_to, vnd
 from app.core.phone import normalize_phone
 from app.core.timeutil import ensure_utc
 from app.domains.pricing import service as pricing_service
@@ -72,8 +72,10 @@ def compute_discount(
         d = pricing_service.tariff_fare(
             rule.tariff, distance_km, time_band
         ) - pricing_service.tariff_fare(mine, distance_km, time_band)
+        d = round_to(d, settings.FARE_ROUND_TO)
     elif promo.percent_off:
-        d = fare * Decimal(promo.percent_off) / Decimal(100)
+        # Cước đã tròn nghìn thì số giảm cũng phải tròn, không thì khách lại phải trả tiền lẻ.
+        d = round_to(fare * Decimal(promo.percent_off) / Decimal(100), settings.FARE_ROUND_TO)
         if promo.max_discount is not None:
             d = min(d, promo.max_discount)
     else:

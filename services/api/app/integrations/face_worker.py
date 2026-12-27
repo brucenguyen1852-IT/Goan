@@ -1,5 +1,7 @@
 """Chấm khuôn mặt trong tiến trình riêng: `python -I face_worker.py <ảnh gốc> [<selfie>]`.
 
+`--thumb <ảnh gốc> <ảnh ra>` thì cắt ảnh vuông nhỏ quanh khuôn mặt để khách nhận ra tài xế.
+
 In một dòng JSON: {"score": 0.61} | {"problem": "no_face", "on": "selfie"} | {"ok": true}.
 Chỉ được import thư viện chuẩn và OpenCV: file này chạy độc lập, không có `app` trong đường dẫn.
 """
@@ -15,6 +17,36 @@ LONGEST_SIDE = 640
 MIN_FACE_PX = 60  # trên ảnh đã thu về 640: nhỏ hơn là đứng quá xa, điểm không còn đáng tin
 RIVAL_FACE = 0.6  # khuôn mặt thứ hai to gần bằng: không biết ai là người đang xác minh
 MIN_BRIGHTNESS = 14
+THUMB_PX = 240
+
+
+def thumb(source: str, target: str) -> dict:
+    cv2: Any = importlib.import_module("cv2")
+
+    cv2.setNumThreads(1)
+    image = cv2.imread(source)
+    if image is None:
+        return {"problem": "unreadable"}
+    scale = LONGEST_SIDE / max(image.shape[:2])
+    image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    height, width = image.shape[:2]
+    detector = cv2.FaceDetectorYN.create(
+        str(MODELS / "face_detection_yunet_2023mar.onnx"), "", (width, height), 0.8
+    )
+    found = detector.detect(image)[1]
+    if found is None:
+        return {"problem": "no_face"}
+    face = max(found, key=lambda f: f[2] * f[3])
+    # Chừa chỗ cho tóc và vai: cắt sát mặt thì khó nhận ra người ngoài đời.
+    side = int(min(max(face[2], face[3]) * 1.9, height, width))
+    x = int(min(max(face[0] + face[2] / 2 - side / 2, 0), width - side))
+    y = int(min(max(face[1] + face[3] / 2 - side / 2, 0), height - side))
+    small = cv2.resize(
+        image[y : y + side, x : x + side], (THUMB_PX, THUMB_PX), interpolation=cv2.INTER_AREA
+    )
+    if not cv2.imwrite(target, small, [cv2.IMWRITE_JPEG_QUALITY, 80]):
+        return {"problem": "unwritable"}
+    return {"ok": True}
 
 
 def main(reference: str, selfie: str | None) -> dict:
@@ -64,4 +96,7 @@ def main(reference: str, selfie: str | None) -> dict:
 
 
 if __name__ == "__main__":
-    print(json.dumps(main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)))
+    if sys.argv[1] == "--thumb":
+        print(json.dumps(thumb(sys.argv[2], sys.argv[3])))
+    else:
+        print(json.dumps(main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)))

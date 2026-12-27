@@ -29,6 +29,7 @@
 | PRD-ERR-01 | Đưa xe đi việc: giá trọn gói theo quãng đường đã báo, phí chờ về tài xế và có trần, đổi giá không chạm chuyến đã đặt | Kế hoạch ít vốn §3 | `test_errands.py` | ✅ |
 | PRD-ERR-02 | Không kết thúc được chuyến khi chưa tới nơi làm việc; chỉ đúng tài xế, đúng chỗ mới báo được | Kế hoạch ít vốn §3 | `test_errands.py` | ✅ |
 | PRD-PAY-06 | Mọi phép tính tiền dùng `Decimal`, làm tròn về VNĐ nguyên | Thanh toán §7 | `test_pricing.py` | ✅ |
+| PRD-FARE-RND | Cước và số giảm theo % tròn nghìn đồng; hai phần chia vẫn cộng đúng bằng cước, phí chờ của tài xế không bị bớt | Yêu cầu 27/12/2026 | `test_pricing.py` QA-PRC-20 | ✅ |
 | PRD-PAY-07 | Idempotency: gửi trùng không tạo hai giao dịch | Thanh toán §7 | `test_idempotency.py` QA-IDM-01…07 | ✅ |
 | PRD-PAY-08 | Đối soát ngày: cước vs thanh toán, payout vs ví + ký quỹ | Thanh toán §9.1 | `test_payments.py` | ✅ |
 | PRD-PAY-09 | **Ledger double-entry**, không sửa số dư trực tiếp | Thanh toán §4, §9.3 | — | ❌ **P5** |
@@ -79,6 +80,7 @@
 | PRD-MATCH-06 | Tài xế nhả chuyến trước khi tới nơi → tự tìm người khác, vẫn đếm là một lần huỷ | Rà soát 25/12/2026 | `test_matching_waves.py` QA-MATCH-25…28 | ✅ |
 | PRD-MATCH-07 | App tài xế im lặng quá 30 phút → tự tắt nhận chuyến | Rà soát 25/12/2026 | `test_matching_waves.py` QA-MATCH-29 | ✅ |
 | PRD-MATCH-08 | Khách xem tài xế đang rảnh trong 3 km; vị trí gần đúng, không dò ra được chỗ thật, không kèm danh tính | Yêu cầu 27/12/2026 | `test_drivers_on_map.py` | ✅ |
+| PRD-MATCH-09 | Khách của chuyến xem ảnh nhỏ của tài xế; không lộ ảnh gốc, hết 24 giờ sau chuyến thì ẩn, tài xế chưa ký đồng ý thì không hiện | Yêu cầu 27/12/2026 | `test_driver_photo.py` | ✅ |
 | PRD-MONEY-RACE | Thao tác đồng thời không nhân đôi tiền, không ghép trùng | Rà soát 25/12/2026 | `tests/postgres/test_tranh_chap.py` QA-RACE-01…05 (Postgres thật) | ✅ |
 | PRD-SEC-23 | Token không vào log, số điện thoại ẩn sau chuyến, ảnh kiểm theo nội dung, khử trùng đặt chuyến | Rà soát 25/12/2026 | `test_hardening.py` QA-HARD-01…07 | ✅ |
 | PRD-TRIP-07 | **`trip_events` — dấu vết đầy đủ vòng đời chuyến** | Kiến trúc §4 (bảng trip_events) | `test_trip_lifecycle.py` QA-LIFE-01…03, 22 | ✅ |

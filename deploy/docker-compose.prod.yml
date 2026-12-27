@@ -95,6 +95,9 @@ services:
   api:
     build: ../services/api
     restart: unless-stopped
+    # Không cần quyền hệ thống nào: lỡ bị chiếm tiến trình thì cũng không leo ra được máy chủ.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     logging: *logging
     env_file: ../services/api/.env
     # Ảnh giấy tờ tài xế (var/private) phải sống qua mỗi lần build lại image.
@@ -118,6 +121,9 @@ services:
   worker:
     build: ../services/api
     restart: unless-stopped
+    # Không cần quyền hệ thống nào: lỡ bị chiếm tiến trình thì cũng không leo ra được máy chủ.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     logging: *logging
     env_file: ../services/api/.env
     # Job hết hạn lưu trữ xoá ảnh chat trên đĩa, nên phải thấy cùng thư mục với api.
@@ -132,6 +138,9 @@ services:
   beat:
     build: ../services/api
     restart: unless-stopped
+    # Không cần quyền hệ thống nào: lỡ bị chiếm tiến trình thì cũng không leo ra được máy chủ.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     logging: *logging
     env_file: ../services/api/.env
     command: celery -A app.workers.celery_app.celery_app beat --loglevel=info

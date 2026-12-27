@@ -1,7 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
-import { Card, H1, Icon, Note, P, Screen, Tag, color, font, tr, type, type Rank } from "@goan/mobile";
+import { Card, H1, Icon, Note, P, Screen, Tag, color, font, tr, tierMedal, type, type Rank } from "@goan/mobile";
 import { api } from "@/api";
 
 /** Các hạng và quyền lợi. Danh sách lấy từ máy chủ: máy chủ cũng là nơi áp quyền lợi đó. */
@@ -23,7 +23,7 @@ export default function RankScreen() {
         return (
           <Card key={t.key} style={mine ? { borderColor: color.primary, borderWidth: 2 } : undefined}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <View style={{ opacity: reached ? 1 : 0.45 }}><Icon name="medal" size={44} /></View>
+              <View style={{ opacity: reached ? 1 : 0.45 }}><Icon name={tierMedal(t.key)} size={44} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={type.title}>{tr(t.name)}</Text>
                 <Text style={type.caption}>{t.min_trips ? tr("Từ {0} chuyến", t.min_trips) : tr("Có ngay khi đăng ký")}</Text>

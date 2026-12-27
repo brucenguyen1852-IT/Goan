@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { Appear, Button, DEMO, DEMO_START, ERRAND_NAME, Field, H1, Icon, KV, Note, P, Screen, Section, StopDot, color, font, formatKm, formatTime, formatVnd, reversePlace, tap, tr, type, uuid, type ErrandEstimate, type ErrandType, type TripCreateResponse } from "@goan/mobile";
+import { Appear, Button, DEMO, DEMO_START, ERRAND_NAME, Field, H1, Icon, KV, Note, P, Screen, Section, StopDot, color, font, formatKm, formatTime, formatVnd, reversePlace, RoundingLine, tap, tr, type, uuid, type ErrandEstimate, type ErrandType, type TripCreateResponse } from "@goan/mobile";
 import { api } from "@/api";
 import { AgainLine } from "@/again";
 import { useRider, type Place } from "@/store";
@@ -137,6 +137,7 @@ export default function Errand() {
         <Section title={tr("Giá trọn gói")}>
           <KV k={tr("Cả đi và về trong {0}, chờ {1} phút", formatKm(est.included_km), est.free_wait_minutes)} v={formatVnd(est.breakdown.base_fee)} />
           {over > 0 ? <KV k={tr("Thêm {0}", formatKm(over))} v={formatVnd(est.breakdown.distance_fee)} /> : null}
+          <RoundingLine amount={Number(est.breakdown.rounding ?? 0)} />
           <KV k={tr("Tổng cho {0}", formatKm(est.distance_km))} v={formatVnd(est.breakdown.final_fare)} total />
           <P muted>{tr("Chờ quá {0} phút: {1}/phút, tối đa {2} phút. Tài xế đón xa hơn 5 km cộng 20.000đ.", est.free_wait_minutes, formatVnd(est.wait_fee_per_minute), est.max_wait_minutes)}</P>
         </Section>

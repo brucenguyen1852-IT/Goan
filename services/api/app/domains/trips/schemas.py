@@ -131,6 +131,7 @@ class TripContactOut(BaseModel):
     rating_count: int = 0
     total_trips: int = 0
     years_experience: int | None = None
+    photo_url: str | None = None  # ảnh nhỏ của tài xế, URL ký hạn, chỉ có quanh lúc chuyến chạy
     # Gọi được trong app không. Đặt hộ thì tài xế phải gọi số của người đi: họ không có app.
     can_call_in_app: bool = False
 

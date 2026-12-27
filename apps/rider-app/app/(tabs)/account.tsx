@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { AccountHeader, ActionGrid, ArtTile, BrandBanner, Icon, MenuGroup, MenuRow, RankCard, Screen, WeatherCredit, closeRealtime, color, font, langName, tap, themeName, tierName, tr, type, useDisplay, useSession, type Rank, type Trip, type User } from "@goan/mobile";
+import { AccountHeader, ActionGrid, ArtTile, BrandBanner, Icon, MenuGroup, MenuRow, RankCard, Screen, WeatherCredit, closeRealtime, color, font, langName, tap, themeName, tierMedal, tierName, tr, type, useDisplay, useSession, type Rank, type RiderStore, type Trip, type User } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider } from "@/store";
 
@@ -13,10 +13,13 @@ export default function Account() {
   const { theme, lang } = useDisplay();
   const [me, setMe] = useState<User | null>(null);
   const [rank, setRank] = useState<Rank | null>(null);
+  // Chưa mở bán thì không mời: bấm vào chỉ thấy nút mờ "Sắp mở bán". Đã mua rồi thì vẫn phải vào xem được.
+  const [store, setStore] = useState<RiderStore | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   useFocusEffect(useCallback(() => {
     api.get<User>("/users/me").then(setMe).catch(() => undefined);
     api.get<Rank>("/membership/rank").then(setRank).catch(() => undefined);
+    api.get<RiderStore>("/membership/store").then(setStore).catch(() => undefined);
     api.get<Trip[]>("/trips").then(setTrips).catch(() => undefined);
   }, []));
 
@@ -35,7 +38,7 @@ export default function Account() {
   return (
     <Screen tabs>
       <View style={{ gap: 24 }}>
-        <AccountHeader name={me?.full_name || tr("Khách GoAn")} phone={me?.phone} tier={tierName(rank)} onPress={() => router.push("/profile")} onTier={() => router.push("/rank")} />
+        <AccountHeader name={me?.full_name || tr("Khách GoAn")} phone={me?.phone} tier={tierName(rank)} tierIcon={tierMedal(rank?.tier ?? "member")} onPress={() => router.push("/profile")} onTier={() => router.push("/rank")} />
         <View style={{ gap: 12 }}>
           <RankCard rank={rank} km={km} onPress={() => router.push("/rank")} />
           <View style={{ flexDirection: "row", gap: 12 }}>
@@ -51,15 +54,15 @@ export default function Account() {
 
         <ActionGrid title={tr("Tiện ích và ưu đãi")} items={[
           { icon: "medal", label: tr("Hạng thành viên"), onPress: () => router.push("/rank") },
-          { icon: "star-solid", label: tr("Hội viên"), onPress: () => router.push("/membership") },
-          { icon: "gift", label: tr("Thẻ quà tặng"), onPress: () => router.push("/gift-cards") },
+          ...(store?.open || store?.membership ? [{ icon: "star-solid" as const, label: tr("Hội viên"), onPress: () => router.push("/membership") }] : []),
+          ...(store?.open ? [{ icon: "gift" as const, label: tr("Thẻ quà tặng"), onPress: () => router.push("/gift-cards") }] : []),
           { icon: "user-plus", label: tr("Giới thiệu bạn bè"), onPress: () => router.push("/referral") },
         ]} />
 
-        <BrandBanner accessibilityLabel={tr("Tặng một chuyến về nhà an toàn")} onPress={() => router.push("/gift-cards")}>
+        {store?.open ? <BrandBanner accessibilityLabel={tr("Tặng một chuyến về nhà an toàn")} onPress={() => router.push("/gift-cards")}>
           <Text style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 22, color: color.onColor }}>{tr("Tặng một chuyến về nhà an toàn")}</Text>
           <Text style={{ fontFamily: font.medium, fontSize: 13.5, lineHeight: 19, color: "rgba(255,255,255,0.78)" }}>{tr("Gửi thẻ quà cho người thân qua số điện thoại.")}</Text>
-        </BrandBanner>
+        </BrandBanner> : null}
 
         <MenuGroup title={tr("Hỗ trợ và hợp tác")}>
           <MenuRow icon="steering" title={tr("Trở thành người lái hộ")} onPress={() => router.push("/become-driver")} />

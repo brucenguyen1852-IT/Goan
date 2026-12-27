@@ -73,9 +73,8 @@ async def test_gia_bao_luc_dat_la_tron_goi_ca_di_lan_ve(db):
     assert trip.dropoff_address == "12 Lê Lợi"
     over = trip.distance_km - settings.ERRAND_INCLUDED_KM
     assert over > 0
-    assert fare.final_fare == settings.ERRAND_BASE_PRICE + (
-        over * settings.ERRAND_PRICE_PER_KM
-    ).quantize(Decimal("1"))
+    exact = settings.ERRAND_BASE_PRICE + over * settings.ERRAND_PRICE_PER_KM
+    assert abs(fare.final_fare - exact) <= settings.FARE_ROUND_TO / 2
     assert trip.time_band is TimeBand.NORMAL
 
 

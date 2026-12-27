@@ -1,6 +1,7 @@
 """Pricing service (SPEC 4) — toàn bộ logic tính tiền nằm ở đây, không ở router.
 
-Mọi phép tính dùng Decimal, làm tròn ROUND_HALF_UP về VNĐ nguyên.
+Mọi phép tính dùng Decimal, làm tròn ROUND_HALF_UP về VNĐ nguyên; riêng tổng khách trả làm tròn tới
+`FARE_ROUND_TO`.
 """
 
 import uuid
@@ -15,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.core.constants import TimeBand
 from app.core.geo import haversine_km
-from app.core.money import vnd
+from app.core.money import round_to, vnd
 from app.domains.pricing.constants import (
     DEFAULT_FARE_RULES,
     NORMAL_BAND_END_HOUR,
@@ -250,7 +251,9 @@ def calculate_fare(
 
     subtotal = vnd(base_fee + distance_fee + time_fee + pickup_surcharge)
     # Phí chờ cộng SAU cước tối thiểu: chờ lâu thì khách trả thêm kể cả chuyến ngắn.
-    final_fare = vnd(max(subtotal, rule.min_fare) + waiting_fee)
+    exact = vnd(max(subtotal, rule.min_fare) + waiting_fee)
+    # Phần lẻ do làm tròn nằm trong phần chia, nên tài xế và nền tảng cùng hưởng hoặc cùng chịu.
+    final_fare = round_to(exact, settings.FARE_ROUND_TO)
 
     # Phụ thu đón xa và phí chờ không nằm trong phần chia: 100% về tài xế,
     # vì đó là thời gian/quãng đường tài xế bỏ ra mà không chở khách.
@@ -268,6 +271,7 @@ def calculate_fare(
         pickup_surcharge=pickup_surcharge,
         waiting_fee=waiting_fee,
         subtotal=subtotal,
+        rounding=final_fare - exact,
         final_fare=final_fare,
         driver_payout=driver_payout,
         platform_commission=platform_commission,

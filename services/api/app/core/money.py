@@ -12,3 +12,10 @@ def vnd(value: Decimal | int | float | str) -> Decimal:
     if isinstance(value, float):
         value = str(value)
     return Decimal(value).quantize(VND, rounding=ROUND_HALF_UP)
+
+
+def round_to(value: Decimal, step: Decimal) -> Decimal:
+    """Làm tròn tới bội số gần nhất của `step`, nửa bước thì lên. Dùng cho số khách phải đếm bằng tiền mặt."""
+    if step <= 1:
+        return vnd(value)
+    return vnd((Decimal(value) / step).quantize(VND, rounding=ROUND_HALF_UP) * step)
