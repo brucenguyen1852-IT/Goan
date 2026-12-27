@@ -1,9 +1,3 @@
-/**
- * Người đang đăng nhập + danh sách quyền của họ.
- *
- * Menu và nút bấm ẩn/hiện theo `permissions` lấy từ `/ops/auth/me`. Đây chỉ là trải nghiệm
- * người dùng — backend vẫn kiểm quyền cho từng request. Ẩn nút không phải là phân quyền.
- */
 import {
   createContext,
   useCallback,
@@ -88,7 +82,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         device_label: navigator.userAgent.slice(0, 120),
       });
       setTokens(tokens.access_token, tokens.refresh_token);
-      // Token nhớ máy chỉ trả về đúng một lần, ngay sau khi bật.
       if (tokens.device_token) setDeviceToken(tokens.device_token);
       await loadMe();
     },
@@ -98,11 +91,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     const session = getSession();
     if (session) {
-      // Chỉ xoá token ở máy thì phiên vẫn sống tới hết 8 giờ ở phía backend.
       try {
         await api.post("/ops/auth/logout", { refresh_token: session.refreshToken });
       } catch {
-        /* backend không với tới được thì vẫn phải đăng xuất ở máy này */
       }
     }
     clearSession();

@@ -1,5 +1,3 @@
-"""Payments service (SPEC 9): thu tiền rider, ví tài xế (pending -> available), rút tiền, đối soát."""
-
 import logging
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
@@ -36,11 +34,6 @@ logger = logging.getLogger("goan.payments")
 async def get_or_create_wallet(
     db: AsyncSession, driver_id: uuid.UUID, *, lock: bool = False
 ) -> DriverWallet:
-    """`lock=True` khi sắp cộng/trừ số dư: khoá dòng ví tới hết transaction.
-
-    Chốt chuyến (API) và nhả tiền chờ (Celery) có thể chạm cùng một ví cùng lúc. Kiểu "đọc số dư
-    rồi ghi lại" không khoá thì bên ghi sau đè mất khoản của bên ghi trước.
-    """
     if lock:
         await db.flush()
         wallet = await db.get(DriverWallet, driver_id, with_for_update=True, populate_existing=True)
@@ -61,7 +54,6 @@ async def charge_trip(
     method: PaymentMethod = PaymentMethod.IN_APP_CARD,
     idempotency_key: str | None = None,
 ) -> Payment:
-    """Thu tiền rider. Idempotent theo trip: nếu đã có payment completed thì trả lại (SPEC 13)."""
     existing = (
         await db.execute(
             select(Payment).where(
@@ -75,7 +67,6 @@ async def charge_trip(
     if method is PaymentMethod.CASH_DISABLED:
         raise AppError("Không hỗ trợ tiền mặt")
     if method is PaymentMethod.CASH_TO_DRIVER:
-        # Khách trả thẳng cho tài xế: không qua cổng nào, ghi nhận là đã thu (người thu là tài xế).
         payment = Payment(
             trip_id=trip.id,
             rider_id=trip.rider_id,
@@ -118,7 +109,6 @@ async def charge_trip(
 async def credit_driver_wallet(
     db: AsyncSession, driver_id: uuid.UUID, amount: Decimal, *, trip_id: uuid.UUID | None = None
 ) -> WalletTransaction:
-    """Tiền vào pending_balance trước, giải phóng sau WALLET_HOLD_HOURS."""
     amount = vnd(amount)
     wallet = await get_or_create_wallet(db, driver_id, lock=True)
     wallet.pending_balance = vnd(wallet.pending_balance + amount)
@@ -137,11 +127,6 @@ async def credit_driver_wallet(
 async def credit_driver_incentive(
     db: AsyncSession, driver_id: uuid.UUID, amount: Decimal, *, trip_id: uuid.UUID | None = None
 ) -> WalletTransaction:
-    """Thưởng chương trình: ngân sách nền tảng, đi qua cùng cơ chế pending 24 giờ như thu nhập.
-
-    Loại giao dịch riêng (INCENTIVE) để đối soát ngày KHÔNG cộng nhầm vào "tiền chuyến vào ví"
-    — thưởng không đến từ cước nên không có dòng tương ứng ở phía khách trả.
-    """
     amount = vnd(amount)
     wallet = await get_or_create_wallet(db, driver_id, lock=True)
     wallet.pending_balance = vnd(wallet.pending_balance + amount)
@@ -160,11 +145,6 @@ async def credit_driver_incentive(
 async def record_cash_collected(
     db: AsyncSession, driver_id: uuid.UUID, amount: Decimal, *, trip_id: uuid.UUID
 ) -> WalletTransaction | None:
-    """Tài xế đã cầm tiền khách trả: trừ thẳng vào số dư khả dụng (có thể âm = công nợ).
-
-    Phần của tài xế vẫn được cộng như thường (pending 24 giờ). Sau 24 giờ ví tài xế thể hiện
-    đúng: phần của mình − tiền đã cầm = âm đúng bằng phần nền tảng giữ (hoa hồng, bảo hiểm…).
-    """
     amount = vnd(amount)
     if amount <= 0:
         return None
@@ -185,7 +165,6 @@ async def record_cash_collected(
 async def settle_driver_debt(
     db: AsyncSession, driver_id: uuid.UUID, amount: Decimal
 ) -> WalletTransaction:
-    """Ghi nhận tài xế đã nộp tiền công nợ (nhân viên xác nhận trên Console)."""
     amount = vnd(amount)
     if amount <= 0:
         raise AppError("Số tiền nộp phải lớn hơn 0")
@@ -203,7 +182,6 @@ async def settle_driver_debt(
 
 
 async def driver_balance(db: AsyncSession, driver_id: uuid.UUID) -> Decimal:
-    """Khả dụng + đang chờ. Âm nghĩa là tài xế đang nợ GoAn."""
     wallet = await db.get(DriverWallet, driver_id)
     if wallet is None:
         return Decimal("0")
@@ -211,7 +189,6 @@ async def driver_balance(db: AsyncSession, driver_id: uuid.UUID) -> Decimal:
 
 
 async def release_pending_balances(db: AsyncSession, *, now: datetime | None = None) -> int:
-    """Celery beat: chuyển pending -> available khi hết thời gian giữ tiền."""
     now = now or datetime.now(timezone.utc)
     stmt = select(WalletTransaction).where(
         WalletTransaction.type.in_(
@@ -220,7 +197,6 @@ async def release_pending_balances(db: AsyncSession, *, now: datetime | None = N
         WalletTransaction.released.is_(False),
         WalletTransaction.available_at <= now,
     )
-    # skip_locked: hai worker chạy trùng thì mỗi khoản chỉ được nhả một lần.
     stmt = stmt.order_by(WalletTransaction.driver_id).with_for_update(skip_locked=True)
     released = 0
     for tx in (await db.execute(stmt)).scalars().all():
@@ -249,8 +225,6 @@ async def withdraw(db: AsyncSession, driver_id: uuid.UUID, amount: Decimal) -> W
         )
     wallet = await get_or_create_wallet(db, driver_id)
     await db.flush()
-    # Trừ số dư bằng MỘT câu UPDATE có điều kiện. Kiểu "đọc số dư -> so sánh -> ghi" cũ cho
-    # phép bấm rút hai lần cùng lúc: cả hai cùng đọc thấy đủ tiền và cùng trừ -> rút gấp đôi.
     result = await db.execute(
         update(DriverWallet)
         .where(DriverWallet.driver_id == driver_id, DriverWallet.available_balance >= amount)
@@ -275,11 +249,6 @@ async def withdraw(db: AsyncSession, driver_id: uuid.UUID, amount: Decimal) -> W
 async def run_daily_reconciliation(
     db: AsyncSession, report_date: date | None = None
 ) -> ReconciliationReport:
-    """Đối soát ngày: fare vs payments, driver_payout vs wallet credit (SPEC 9.1).
-
-    Ngày là ngày dương lịch Việt Nam. Cắt theo UTC thì "ngày" chạy từ 7 giờ sáng tới 7 giờ sáng
-    hôm sau, số trên Console không bao giờ khớp sổ quỹ của kế toán.
-    """
     tz = ZoneInfo(settings.LOCAL_TZ)
     report_date = report_date or (datetime.now(tz).date() - timedelta(days=1))
     start = datetime.combine(report_date, time.min, tzinfo=tz).astimezone(timezone.utc)
@@ -334,9 +303,6 @@ async def run_daily_reconciliation(
         ).scalar_one()
     )
 
-    # Phí huỷ chuyến muộn cũng là tiền chạy qua hệ thống: khách trả, tài xế nhận. Chuyến bị
-    # huỷ nên không có final_fare, nhưng bỏ khoản này ra ngoài thì đối soát sẽ luôn lệch
-    # đúng bằng tổng phí huỷ trong ngày.
     total_cancellation_fee = vnd(
         (
             await db.execute(
@@ -349,7 +315,6 @@ async def run_daily_reconciliation(
         ).scalar_one()
     )
 
-    # Khuyến mãi: khách trả final_fare - discount_amount, phần giảm do nền tảng chịu.
     total_discount = vnd(
         (
             await db.execute(
@@ -363,7 +328,6 @@ async def run_daily_reconciliation(
     )
 
     fare_diff = vnd(total_fare + total_cancellation_fee - total_discount - total_payments)
-    # Tiền vào ví = driver_payout - phần trích ký quỹ, cộng phí huỷ được trả thẳng cho tài xế.
     payout_diff = vnd(
         total_payout + total_cancellation_fee - total_wallet_credit - total_escrow_accrual
     )

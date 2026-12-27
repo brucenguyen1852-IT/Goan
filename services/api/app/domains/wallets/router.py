@@ -14,8 +14,8 @@ public_router = APIRouter(prefix="/public/zalopay", tags=["public"])
 
 
 class ZaloPayOut(BaseModel):
-    available: bool  # máy chủ đã có khoá thương nhân
-    status: str  # none | pending | linked
+    available: bool
+    status: str
     masked_phone: str | None = None
 
 

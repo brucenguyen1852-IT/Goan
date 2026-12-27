@@ -1,8 +1,3 @@
-/**
- * Mã QR ở quán, gara. Phần lớn do tài xế tự tạo trong app: họ gõ tên và địa chỉ, mà hai dòng này hiện
- * trên trang mang tên GoAn, nên ở đây sửa được tên sai và ngừng được mã đặt bừa. Sửa tên không làm
- * đổi mã, tờ đã in vẫn dùng được.
- */
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
@@ -31,7 +26,6 @@ interface QrPoint {
 const TYPE = { restaurant: "Quán", hotel: "Khách sạn", garage: "Gara", insurance: "Bảo hiểm" };
 const STATUS = [["active", "Đang dùng"], ["stopped", "Đã ngừng"], ["all", "Tất cả"]] as const;
 const PAGE = 100;
-/** Khách quét nhiều mà hầu như không ai đặt: nên gọi hỏi quán, có thể tài xế đang nhận khách riêng. */
 const leaky = (p: QrPoint) => p.active && p.scans >= 20 && p.trips < p.scans * 0.05;
 const vnd = (v: string) => `${Math.round(Number(v)).toLocaleString("vi-VN")}đ`;
 const count = (n: number) => n.toLocaleString("vi-VN");
@@ -55,7 +49,7 @@ export function QrPointsPage() {
   const turn = useRef(0);
 
   const load = useCallback(async (offset = 0) => {
-    const mine = ++turn.current; // đổi bộ lọc nhanh: câu trả lời cũ về muộn không được đè câu mới
+    const mine = ++turn.current;
     try {
       const params = new URLSearchParams({ status, sort, q, limit: String(PAGE), offset: String(offset) });
       const r = await api.get<{ items: QrPoint[]; total: number }>(`/ops/qr-points?${params}`);
@@ -82,7 +76,6 @@ export function QrPointsPage() {
     }
   }
 
-  /** Link chỉ hiện đúng lúc cấp: máy chủ giữ bản băm nên không xem lại được. */
   async function portal(p: QrPoint) {
     if (p.has_portal && !window.confirm(`"${p.name}" đã có link xem số liệu. Cấp link mới thì link cũ hết dùng được. Tiếp tục?`)) return;
     setBusy(true);
@@ -97,7 +90,6 @@ export function QrPointsPage() {
     }
   }
 
-  /** GoAn chuyển khoản tay cho quán; nút này chỉ ghi sổ, nên phải chuyển xong rồi mới bấm. */
   async function paid(p: QrPoint) {
     if (!window.confirm(`Bạn đã chuyển ${vnd(p.commission_owed)} cho "${p.name}"? Trang của quán sẽ ghi là đã trả.`)) return;
     setBusy(true);

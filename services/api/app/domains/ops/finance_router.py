@@ -1,9 +1,3 @@
-"""Console: công nợ tài xế khi khách trả tiền mặt/chuyển khoản thẳng cho tài xế.
-
-Tài xế cầm toàn bộ tiền khách trả; phần của GoAn (hoa hồng, bảo hiểm…) thành số âm trên ví tài
-xế. Nhân viên tài chính xem danh sách nợ và ghi nhận khi tài xế nộp tiền.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -132,9 +126,6 @@ async def settle(
     )
 
 
-# --- Tiền về mà không tự khớp --------------------------------------------------------------
-
-
 class LooseTransferOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -153,7 +144,6 @@ class CloseTransferRequest(BaseModel):
 
 
 async def _loose_transfer(db: AsyncSession, transfer_id: uuid.UUID) -> BankTransfer:
-    # Khoá dòng: hai người cùng bấm thì người sau phải thấy khoản đã xử lý, không cộng tiền hai lần.
     row = await db.scalar(
         select(BankTransfer).where(BankTransfer.id == transfer_id).with_for_update()
     )
@@ -225,9 +215,6 @@ async def close_transfer(
     await db.commit()
 
 
-# --- Hoa hồng cho quán ----------------------------------------------------------------------
-
-
 class CommissionPaidRequest(BaseModel):
     amount: Decimal = Field(gt=0, description="Số vừa chuyển; phải đúng bằng số còn nợ")
 
@@ -248,7 +235,6 @@ async def commission_paid(
         )
     )
     owed = sum((r.amount for r in rows), Decimal("0"))
-    # Có chuyến mới chen vào giữa lúc xem và lúc bấm: không được đánh dấu trả khoản chưa trả.
     if owed != vnd(body.amount):
         raise ConflictError("Số còn nợ vừa thay đổi. Tải lại trang rồi kiểm tra lại")
     now = datetime.now(timezone.utc)

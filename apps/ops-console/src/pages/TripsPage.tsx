@@ -4,12 +4,9 @@ import { useAuth } from "@/auth/useAuth";
 import { RouteMap } from "@/components/RouteMap";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 
-/** API trả về hình dạng lạ (proxy chèn trang lỗi, gateway trả HTML) không được làm trắng
- * màn hình Console. Thà hiện danh sách rỗng còn hơn để người vận hành nhìn tab trắng. */
 function asList<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : [];
 }
-
 
 interface OpsTrip {
   id: string;
@@ -56,7 +53,6 @@ interface GpsPoint {
 
 const VIEC: Record<string, string> = { inspection: "Đăng kiểm", maintenance: "Bảo dưỡng", wash: "Rửa xe", charging: "Sạc điện" };
 
-/** Đưa xe đi việc: điểm trả trùng điểm đón nên phải ghi rõ việc và nơi làm. */
 function errandLabel(t: { service?: string; errand_type?: string | null; stop_address?: string | null }): string | null {
   if (t.service !== "errand") return null;
   return `${VIEC[t.errand_type ?? ""] ?? "Đưa xe đi việc"}: ${t.stop_address ?? "—"} (trả xe về chỗ đón)`;
@@ -64,7 +60,6 @@ function errandLabel(t: { service?: string; errand_type?: string | null; stop_ad
 
 const TRANG_THAI_XAU = ["cancelled_by_rider", "cancelled_by_driver", "no_driver_found"];
 
-/** Tiền từ backend là chuỗi (Decimal), không ép sang number rồi tính. */
 function vnd(value: string | null): string {
   if (!value) return "—";
   return `${Number(value).toLocaleString("vi-VN")}đ`;
@@ -136,7 +131,6 @@ export function TripsPage() {
   useEffect(() => {
     void load();
   }, [load]);
-  // Gõ xong mới tìm, không gọi máy chủ theo từng phím.
   useEffect(() => {
     const t = setTimeout(() => setQuery(search.trim()), 350);
     return () => clearTimeout(t);
@@ -207,7 +201,6 @@ function Who({ name, phone }: { name?: string | null; phone?: string | null }) {
   return <><div>{name}</div><div className="muted small">{phone}</div></>;
 }
 
-/** Mọi thứ về một chuyến ở một chỗ: khách đang chờ máy thì không ai muốn mở ba màn hình. */
 function TripPanel({ trip, canAssign, canCancel, onClose, onChanged }: { trip: OpsTrip; canAssign: boolean; canCancel: boolean; onClose: () => void; onChanged: (t: OpsTrip) => void }) {
   const [gps, setGps] = useState<GpsPoint[]>([]);
   const [handover, setHandover] = useState<Handover[]>([]);

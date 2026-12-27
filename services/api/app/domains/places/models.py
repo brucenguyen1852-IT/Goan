@@ -1,5 +1,3 @@
-"""Địa chỉ quen của khách: Nhà, Công ty, và các nơi hay đi (quán, nhà bạn)."""
-
 import uuid
 from datetime import datetime, timezone
 
@@ -18,7 +16,7 @@ class SavedPlace(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
-    kind: Mapped[str] = mapped_column(String(10), nullable=False)  # home | work | other
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
     label: Mapped[str] = mapped_column(String(60), nullable=False)
     address: Mapped[str] = mapped_column(String(255), nullable=False)
     lat: Mapped[float] = mapped_column(Float, nullable=False)

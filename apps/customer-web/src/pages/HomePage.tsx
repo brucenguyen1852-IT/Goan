@@ -8,11 +8,8 @@ import { createTrip, getFareEstimate } from "@/api/trips";
 import { useTripStore } from "@/store/tripStore";
 import { formatVnd, type FareEstimate, type GeoPoint } from "@/types";
 
-// TODO: thay bằng ô tìm kiếm địa chỉ có autocomplete (Goong Places / Mapbox Search).
-// Toạ độ mẫu đặt ở TP.HCM cho khớp với dữ liệu seed của backend — đội tài xế mẫu đứng
-// quanh Quận 1, nếu để toạ độ Hà Nội thì matching sẽ luôn trả "không tìm thấy tài xế".
-const DEMO_PICKUP: GeoPoint = { lat: 10.7769, lng: 106.7009 }; // Quận 1, TP.HCM
-const DEMO_DROPOFF: GeoPoint = { lat: 10.81, lng: 106.66 }; // Thảo Điền, TP. Thủ Đức
+const DEMO_PICKUP: GeoPoint = { lat: 10.7769, lng: 106.7009 };
+const DEMO_DROPOFF: GeoPoint = { lat: 10.81, lng: 106.66 };
 
 const TIME_BAND_LABEL: Record<string, string> = {
   normal: "Giờ thường",

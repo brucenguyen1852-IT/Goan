@@ -1,12 +1,3 @@
-/**
- * Trang web tí hon lo phần âm thanh của cuộc gọi: micro, WebRTC, tiếng chuông.
- *
- * Vì sao đặt trong WebView chứ không dùng react-native-webrtc: thư viện đó không có trong Expo Go,
- * mà iPhone đang thử bằng Expo Go. Trang này không tải gì từ mạng; lời chào nối (SDP) đi qua app.
- *
- * Nhận lệnh qua `goan({...})`, trả lời bằng `out({...})`. Gom đủ đường mạng rồi mới gửi SDP một
- * lần, nên mỗi chiều chỉ cần đúng một lời nhắn.
- */
 export type EngineCommand =
   | { t: "start"; role: "caller" | "callee"; ice: { urls: string[]; username?: string | null; credential?: string | null }[] }
   | { t: "remote"; sdp: string }
@@ -50,7 +41,6 @@ export const CALL_PAGE = `<!doctype html><meta charset="utf-8"><audio id="a" aut
   function gathered() {
     return new Promise(function (done) {
       if (pc.iceGatheringState === "complete") return done();
-      // Mạng có một đường dò không trả lời là "complete" tới rất muộn: có gì dùng nấy.
       var t = setTimeout(done, 2500);
       pc.addEventListener("icegatheringstatechange", function () {
         if (pc.iceGatheringState === "complete") { clearTimeout(t); done(); }

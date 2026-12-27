@@ -1,8 +1,5 @@
 import type { TripStatus } from "@/types";
 
-// Nhãn bám đúng enum TripStatus của backend (app/core/constants.py).
-// Thêm trạng thái mới ở backend mà quên ở đây thì TypeScript sẽ báo lỗi biên dịch,
-// nhờ Record<TripStatus, …> yêu cầu đủ mọi khoá.
 const STATUS_LABELS: Record<TripStatus, { label: string; color: string }> = {
   requested: { label: "Đang gửi yêu cầu", color: "bg-white/10 text-white/70" },
   matching: { label: "Đang tìm tài xế", color: "bg-accent/20 text-accent" },

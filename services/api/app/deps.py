@@ -1,5 +1,3 @@
-"""Dependencies dùng chung (SPEC 2)."""
-
 import uuid
 from collections.abc import Awaitable, Callable
 
@@ -17,7 +15,6 @@ from app.domains.iam.models import StaffUser
 from app.domains.users.models import DriverProfile, User
 from app.redis_client import get_redis as _get_redis
 
-# Bearer scheme: trên Swagger UI chỉ cần bấm Authorize và dán access_token lấy từ /auth/verify-otp.
 bearer_scheme = HTTPBearer(
     auto_error=False, description="Dán access_token từ /api/v1/auth/verify-otp"
 )
@@ -70,10 +67,6 @@ async def get_driver_profile(
     return profile
 
 
-# --- Nhân sự nội bộ (Console) ---------------------------------------------------------
-# Token nội bộ mang role="staff" và `sub` là id trong bảng staff_users, không phải users.
-# Nhờ vậy token của khách/tài xế không bao giờ đi lọt vào endpoint /ops, và ngược lại.
-
 STAFF_ROLE = "staff"
 
 
@@ -95,11 +88,6 @@ async def get_current_staff(
 
 
 def require_permission(permission: str) -> Callable[..., Awaitable[StaffUser]]:
-    """Dùng làm dependency: `staff = Depends(require_permission("iam:staff:write"))`.
-
-    Thiếu quyền thì trả 403 kèm ĐÚNG mã quyền còn thiếu, để người vận hành biết phải xin gì
-    thay vì đoán.
-    """
 
     async def _check(staff: StaffUser = Depends(get_current_staff)) -> StaffUser:
         from app.domains.iam import service as iam_service

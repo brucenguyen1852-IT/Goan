@@ -95,7 +95,6 @@ def upgrade() -> None:
     op.create_index("ix_staff_roles_staff_user_id", "staff_roles", ["staff_user_id"])
     op.create_index("ix_staff_roles_role_id", "staff_roles", ["role_id"])
 
-    # Thao tác của nhân sự nội bộ không dùng chung khoá ngoại với users.
     op.add_column("audit_logs", sa.Column("actor_staff_id", sa.Uuid(), nullable=True))
     op.create_foreign_key(
         "fk_audit_logs_actor_staff",

@@ -1,5 +1,3 @@
-"""FastAPI entrypoint: mount routers, lifespan (DB/Redis pool), health check."""
-
 import asyncio
 import contextlib
 import logging
@@ -117,12 +115,6 @@ async def lifespan(app_: FastAPI):
 
 app = FastAPI(title=settings.APP_NAME, version="1.0.0", lifespan=lifespan)
 
-# Thứ tự quan trọng: Starlette chạy middleware theo chiều NGƯỢC với thứ tự add_middleware.
-# Thêm sau = chạy trước. Vậy chuỗi thực thi là:
-#   Metrics -> RequestId -> RateLimit -> Idempotency -> Audit -> router
-# Metrics ngoài cùng để con số đo được đúng bằng thứ khách chờ, gồm cả request bị rate limit
-# chặn và request được idempotency phát lại; RequestId kế tiếp để mọi thứ phía sau (kể cả log
-# của rate limit) đều có mã tra cứu; Audit trong cùng để thấy status code cuối cùng.
 app.add_middleware(AuditMiddleware)
 app.add_middleware(IdempotencyMiddleware)
 app.add_middleware(RateLimitMiddleware)
@@ -187,8 +179,6 @@ for r in (
 ):
     api.include_router(r)
 
-# Bề mặt cũ (không tiền tố nhóm) — vẫn chạy, đánh dấu deprecated để client cũ có thời gian
-# chuyển sang /rider, /driver, /partner, /public. Xem app/api/__init__.py.
 for route in api.routes:
     if isinstance(route, APIRoute) and route.name in AUDIENCES:
         route.deprecated = True
@@ -259,11 +249,11 @@ async def ready(response: Response) -> dict:
     try:
         async with engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
-    except Exception as exc:  # pragma: no cover
+    except Exception as exc:
         status["database"] = f"error: {type(exc).__name__}"
     try:
         await get_redis().ping()
-    except Exception as exc:  # pragma: no cover
+    except Exception as exc:
         status["redis"] = f"error: {type(exc).__name__}"
 
     status["ready"] = status["database"] == "ok" and status["redis"] == "ok"
@@ -272,15 +262,8 @@ async def ready(response: Response) -> dict:
     return status
 
 
-# Không đưa vào OpenAPI: /metrics phục vụ Prometheus, không phải client — thêm vào schema chỉ
-# làm bẩn api-client sinh tự động.
 @app.get("/metrics", tags=["ops"], include_in_schema=False)
 async def metrics(request: Request) -> Response:
-    """Số liệu cho Prometheus scrape.
-
-    Không có PII trong nhãn, nhưng /metrics vẫn để lộ danh sách đường dẫn và tần suất gọi —
-    đặt METRICS_TOKEN ở production để chỉ Prometheus đọc được.
-    """
     if not settings.METRICS_ENABLED:
         raise NotFoundError("Số liệu đang tắt")
     if settings.METRICS_TOKEN and (

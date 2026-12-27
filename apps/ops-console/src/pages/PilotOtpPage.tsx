@@ -1,8 +1,3 @@
-/**
- * Mã đăng nhập giai đoạn chạy thử: máy chủ chưa gửi SMS thật, mã mới cấp hiện ở đây để nhân
- * viên đọc cho người đang đăng nhập. Có SMS thật thì trang tự báo đã tắt.
- * Xem trang này cần quyền xem dữ liệu cá nhân đầy đủ, và mỗi lần mở đều được ghi nhật ký.
- */
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { Card, Empty, ErrorText, Table } from "@goan/ui";

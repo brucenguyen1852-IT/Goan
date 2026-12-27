@@ -1,9 +1,3 @@
-"""Tài khoản ngân hàng của tài xế và mã VietQR để khách trả cước.
-
-Tiền đi thẳng từ khách sang tài xế, GoAn không giữ và không biết tiền đã về hay chưa: mã chỉ điền
-sẵn số tiền cho khỏi gõ nhầm, tài xế vẫn là người nhìn điện thoại xác nhận.
-"""
-
 import logging
 import re
 import uuid
@@ -34,8 +28,6 @@ logger = logging.getLogger("goan.payments")
 
 router = APIRouter(tags=["payments"])
 
-# Mã trả cước chỉ mở trong lúc hai bên còn đứng cạnh nhau (dư ra cho lúc mất sóng). Để mãi thì khách
-# giữ được số tài khoản và tên thật của mọi tài xế từng gặp.
 TRANSFER_VISIBLE = timedelta(hours=12)
 
 
@@ -49,7 +41,6 @@ class BankAccountOut(BaseModel):
     bank_name: str | None = None
     account_no: str | None = None
     account_name: str | None = None
-    # Tên chủ tài khoản có khớp tên tài xế không. Khác tên thì khách dễ ngại chuyển.
     name_matches: bool = True
     banks: list[Bank]
 
@@ -69,7 +60,7 @@ class TripTransferOut(BaseModel):
     account_no: str | None = None
     account_name: str | None = None
     note: str | None = None
-    qr_image: str | None = None  # data URI, app hiện thẳng không cần tải thêm
+    qr_image: str | None = None
 
 
 def _out(profile: DriverProfile) -> BankAccountOut:
@@ -101,11 +92,9 @@ async def set_bank_account(
 ) -> BankAccountOut:
     if payload.bank_bin not in BANKS:
         raise AppError("Ngân hàng này chưa nhận chuyển khoản qua VietQR")
-    # Người gõ hay chép kèm khoảng trắng, dấu chấm. Tài khoản số đẹp, tài khoản ảo có chữ cái.
     account_no = re.sub(r"[\s.\-]", "", payload.account_no).upper()
     if not re.fullmatch(r"[0-9A-Z]{5,19}", account_no):
         raise AppError("Số tài khoản gồm 5 đến 19 chữ số hoặc chữ cái")
-    # Tên trên tài khoản ngân hàng luôn viết hoa không dấu.
     account_name = fold_name(payload.account_name).upper()
     if not re.fullmatch(r"[A-Z][A-Z ]{2,}", account_name):
         raise AppError("Tên chủ tài khoản chỉ gồm chữ cái, như in trên app ngân hàng")
@@ -138,10 +127,6 @@ async def delete_bank_account(
 
 
 async def withdraw_to_bank(db: AsyncSession, user: User, amount: Decimal) -> None:
-    """Rút tiền: trừ ví rồi mở phiếu cho kế toán chuyển khoản tay (chưa có cổng chi tự động).
-
-    Trước đây lệnh rút chỉ trừ số dư, không màn hình nào trong Console báo có người cần được chuyển.
-    """
     from app.domains.payments import service as payments_service
     from app.domains.support import service as support_service
     from app.domains.support.constants import TicketCategory
@@ -161,9 +146,7 @@ async def withdraw_to_bank(db: AsyncSession, user: User, amount: Decimal) -> Non
             f"số {profile.bank_account_no}, chủ tài khoản {profile.bank_account_name}.",
         )
         await db.commit()
-    except (
-        Exception
-    ) as exc:  # pragma: no cover - phòng thủ: ví đã trừ, đừng báo lỗi để tài xế rút lần nữa
+    except Exception as exc:
         await db.rollback()
         alerts.report(exc, "rút tiền: ví đã trừ nhưng chưa mở được phiếu chuyển khoản")
         logger.exception("withdraw_ticket_failed driver_id=%s", user.id)

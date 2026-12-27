@@ -5,7 +5,6 @@ import { api } from "@/api";
 
 interface DebtPayment { configured: boolean; debt: string; amount: string; transfer_note: string; bank_bin: string | null; account_no: string | null; account_name: string | null; qr_image_url: string | null }
 
-/** Nộp công nợ bằng chuyển khoản VietQR. Tiền về, máy chủ tự ghi nhận; màn này hỏi lại mỗi 5 giây. */
 export default function Debt() {
   const [info, setInfo] = useState<DebtPayment | null>(null);
   const [paid, setPaid] = useState(false);

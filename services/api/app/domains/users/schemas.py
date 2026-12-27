@@ -17,7 +17,6 @@ class UserOut(BaseModel):
     national_id_masked: str | None = None
     avatar_url: str | None = None
     email: str | None = None
-    # Gmail đã chứng minh bằng mã, dùng để đăng nhập (khác `email` tự gõ).
     login_email: str | None = None
     phone_verified: bool = True
     terms_accepted: bool = False
@@ -46,7 +45,7 @@ class DriverProfileOut(BaseModel):
 
 class GoOnlineResponse(BaseModel):
     online_status: OnlineStatus
-    qr_token: str  # tài xế render QR này, rider quét để bắt đầu chuyến (SPEC 7.1)
+    qr_token: str
 
 
 class LocationUpdate(BaseModel):

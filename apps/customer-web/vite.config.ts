@@ -12,7 +12,6 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      // Trong dev, proxy thẳng sang backend FastAPI để tránh vướng CORS
       "/api": { target: "http://localhost:8000", changeOrigin: true },
       "/ws": { target: "ws://localhost:8000", ws: true },
     },

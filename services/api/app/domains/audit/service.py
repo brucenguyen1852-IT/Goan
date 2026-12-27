@@ -1,5 +1,3 @@
-"""Ghi audit log. Tách khỏi middleware để service khác cũng gọi trực tiếp được."""
-
 from __future__ import annotations
 
 import logging
@@ -13,7 +11,6 @@ from app.domains.audit.models import AuditLog
 
 logger = logging.getLogger("goan.audit")
 
-# Không bao giờ ghi nguyên văn các trường này vào audit log.
 SENSITIVE_FIELDS = frozenset(
     {
         "password",
@@ -32,13 +29,12 @@ SENSITIVE_FIELDS = frozenset(
         "pin",
         "idempotency_key",
         "account_no",
-        "sdp",  # lời chào WebRTC có địa chỉ mạng của máy người dùng
+        "sdp",
     }
 )
 REDACTED = "***"
 MAX_PAYLOAD_BYTES = 8_000
 
-# Suy ra loại/định danh tài nguyên từ đường dẫn: /api/v1/trips/{uuid}/complete -> (trip, uuid)
 _RESOURCE_RE = re.compile(r"/api/v1/(?P<type>[a-z-]+)/(?P<id>[0-9a-fA-F-]{8,36})(?:/|$)")
 _SINGULAR = {
     "trips": "trip",
@@ -50,7 +46,6 @@ _SINGULAR = {
 
 
 def redact(value: Any, _depth: int = 0) -> Any:
-    """Che đệ quy các trường nhạy cảm. Giới hạn độ sâu để payload lồng nhau không làm treo."""
     if _depth > 6:
         return REDACTED
     if isinstance(value, dict):

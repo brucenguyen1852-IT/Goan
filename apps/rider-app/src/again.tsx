@@ -2,10 +2,6 @@ import { Pressable, Text, View } from "react-native";
 import { Icon, color, isErrand, tap, tr, type, type Trip } from "@goan/mobile";
 import { useRider } from "@/store";
 
-/**
- * Đặt tiếp với đúng tài xế của một chuyến đã xong. Khách muốn gặp lại người quen là lý do chính để
- * xin số riêng, nên app phải làm được việc đó. Trả về màn cần tới.
- */
 export function bookAgain(trip: Trip, name: string, later = false): "/errand" | "/search" {
   const again = { tripId: trip.id, name };
   const place = (lat: number, lng: number, address: string | null) => ({ lat, lng, name: (address ?? "").split(",")[0]!, address: address ?? "" });
@@ -18,12 +14,10 @@ export function bookAgain(trip: Trip, name: string, later = false): "/errand" | 
     });
     return "/errand";
   }
-  // Vào thẳng từ thông báo thì trang chủ chưa kịp lấy vị trí: tạm dùng điểm đón cũ, màn giá cho sửa.
   useRider.getState().setDraft({ again, pickup: useRider.getState().pickup ?? from, scheduledAt: later ? "pick" : null, forOther: false });
   return "/search";
 }
 
-/** Dòng nhắc ở màn đặt: ai được mời trước, và bỏ chọn được. */
 export function AgainLine() {
   const { again, setDraft } = useRider();
   if (!again) return null;

@@ -1,15 +1,3 @@
-/**
- * Bảng giá hai phần.
- *
- * - Phần A: số km đầu tính trọn gói một giá.
- * - Phần B: đơn giá mỗi km sau; từ mốc km (nếu đặt) trở đi nhân thêm hệ số.
- * - Giá 2: giá mặc định, không thời hạn, không áp voucher.
- * - Giá 1: chương trình có thời hạn, trong thời gian đó mọi chuyến tính theo Giá 1 và được áp
- *   voucher; hết hạn tự quay về Giá 2.
- *
- * Sửa giá cần vai trò Quản lý giá VÀ có tên trong danh sách người được sửa giá (cuối trang).
- * Bảng đã xuất bản không sửa — muốn đổi giá thì soạn bảng mới; chuyến đã đặt giữ bảng cũ.
- */
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { api } from "@/api/client";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
@@ -36,13 +24,11 @@ interface Editor { staff_id: string; email: string; full_name: string; added_at:
 
 const vnd = (v: string | number | null | undefined) => (v === null || v === undefined || v === "" ? "—" : `${Math.round(Number(v)).toLocaleString("vi-VN")}đ`);
 const num = (v: string | null) => (v === null ? "—" : Number(v).toLocaleString("vi-VN"));
-/** Máy chủ dev (SQLite) trả giờ không kèm múi — coi là UTC, như Postgres trả thật. */
 const asDate = (iso: string) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`);
 const vnDate = (iso: string | null) => (iso ? asDate(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
 const toLocalInput = (iso: string | null) => (iso ? new Date(asDate(iso).getTime() + 7 * 3600_000).toISOString().slice(0, 16) : "");
 const fromLocalInput = (v: string) => (v ? new Date(`${v}:00+07:00`).toISOString() : null);
 
-/** Cùng công thức với máy chủ, chỉ để xem trước khi gõ. Số chốt luôn do máy chủ tính. */
 function fare(t: { a_km: string; a_price: string; b_price_per_km: string; b_until_km: string; b_factor: string }, km: number, factor: number) {
   const aKm = Number(t.a_km), a = Number(t.a_price), b = Number(t.b_price_per_km), until = t.b_until_km ? Number(t.b_until_km) : null, f = Number(t.b_factor || "1");
   if (!aKm || !a || !b) return null;

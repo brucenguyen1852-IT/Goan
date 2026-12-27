@@ -1,8 +1,3 @@
-/**
- * Công nợ tài xế: giai đoạn khách trả thẳng cho tài xế (tiền mặt/chuyển khoản), tài xế giữ
- * toàn bộ tiền cước; phần của GoAn ghi thành số âm trên ví. Trang này để xem ai đang nợ bao nhiêu
- * và ghi nhận khi tài xế nộp tiền. Nợ quá hạn mức thì tài xế tự bị chặn bật nhận chuyến.
- */
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";

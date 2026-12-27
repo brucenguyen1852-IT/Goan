@@ -23,7 +23,6 @@ async def start_link(db: AsyncSession, user: User) -> str:
     link = await db.get(WalletLink, user.id)
     if link is not None and link.status == "linked":
         raise ConflictError("Tài khoản đã liên kết ZaloPay")
-    # ZaloPay buộc mã mở đầu bằng ngày theo giờ Việt Nam.
     day = (datetime.now(timezone.utc) + timedelta(hours=7)).strftime("%y%m%d")
     trans_id = f"{day}_{uuid.uuid4().hex[:20]}"
     url = await zalopay.bind(trans_id, str(user.id))
@@ -36,7 +35,6 @@ async def start_link(db: AsyncSession, user: User) -> str:
 
 
 async def refresh(db: AsyncSession, link: WalletLink) -> None:
-    """Hỏi thẳng ZaloPay trạng thái thật. Không tin nội dung callback hay lời app nói."""
     a = await zalopay.query(link.app_trans_id)
     if a is None:
         return
@@ -54,7 +52,6 @@ async def refresh(db: AsyncSession, link: WalletLink) -> None:
 async def current_link(db: AsyncSession, user_id: uuid.UUID) -> WalletLink | None:
     link = await db.get(WalletLink, user_id)
     if link is not None and link.status == "pending" and zalopay.configured():
-        # Callback có thể không tới. ZaloPay bận thì vẫn mở được trang thanh toán.
         with contextlib.suppress(AppError):
             await refresh(db, link)
     return link
@@ -73,7 +70,6 @@ async def unlink(db: AsyncSession, user: User) -> None:
     link = await db.get(WalletLink, user.id)
     if link is None:
         return
-    # Huỷ bên ZaloPay trước: xoá ở mình mà bên kia còn hiệu lực thì khách tưởng đã huỷ.
     if link.status == "linked" and link.binding_id:
         await zalopay.unbind(str(user.id), link.binding_id)
     await db.delete(link)

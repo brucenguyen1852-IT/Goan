@@ -1,8 +1,3 @@
-"""State machine chuyến đi (SPEC 5.1) — bảng transition, không dùng if-else lồng nhau.
-
-Ràng buộc cốt lõi chống đơn ma: `in_progress` CHỈ đến được từ `qr_verified`.
-"""
-
 from app.core.constants import TripStatus
 from app.core.exceptions import InvalidTransitionError
 
@@ -11,7 +6,6 @@ ALLOWED_TRANSITIONS: dict[TripStatus, frozenset[TripStatus]] = {
     TripStatus.MATCHING: frozenset(
         {TripStatus.MATCHED, TripStatus.NO_DRIVER_FOUND, TripStatus.CANCELLED_BY_RIDER}
     ),
-    # -> MATCHING: tài xế nhận rồi huỷ trước khi tới nơi, hệ thống tìm người khác cho khách.
     TripStatus.MATCHED: frozenset(
         {
             TripStatus.MATCHING,
@@ -34,7 +28,7 @@ ALLOWED_TRANSITIONS: dict[TripStatus, frozenset[TripStatus]] = {
     TripStatus.RATED: frozenset(),
     TripStatus.CANCELLED_BY_RIDER: frozenset(),
     TripStatus.CANCELLED_BY_DRIVER: frozenset(),
-    TripStatus.NO_DRIVER_FOUND: frozenset({TripStatus.MATCHING}),  # cho phép retry tìm tài xế
+    TripStatus.NO_DRIVER_FOUND: frozenset({TripStatus.MATCHING}),
 }
 
 

@@ -35,11 +35,9 @@ def upgrade() -> None:
             op.execute(f"ALTER TYPE trip_event_type ADD VALUE IF NOT EXISTS '{value}'")
     for column in COLUMNS:
         op.add_column("trips", column.copy())
-    # Chuyến đã đặt trước ngày đổi mức chia vẫn theo 58% của hợp đồng cũ.
     op.execute("UPDATE trips SET driver_share_rate = 0.5800")
 
 
 def downgrade() -> None:
-    # Giá trị enum của Postgres không gỡ được; để lại không ảnh hưởng gì.
     for column in reversed(COLUMNS):
         op.drop_column("trips", column.name)

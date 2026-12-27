@@ -1,7 +1,3 @@
-/**
- * Mọi thứ vẽ TRÊN bản đồ của GoAn, dùng chung hai app: ghim đón/đến, xe chạy mượt và quay đầu theo
- * hướng đi, đường đi có viền, bản đồ xem trước, và màn kéo bản đồ để chỉnh điểm.
- */
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import MapView, { Circle, Marker as BaseMarker, Polyline } from "react-native-maps";
@@ -21,7 +17,6 @@ import { Button, tap } from "./ui";
 export type Pt = { latitude: number; longitude: number };
 interface Pad { top: number; right: number; bottom: number; left: number }
 
-// Bộ chuyển bản đồ (maps.native / maps.web) có thêm vài thuộc tính so với thư viện gốc.
 export const GoMap = MapView as unknown as ComponentType<{
   style?: StyleProp<ViewStyle>; children?: ReactNode; initialRegion?: object; provider?: unknown; customMapStyle?: unknown;
   showsUserLocation?: boolean; scrollEnabled?: boolean; zoomEnabled?: boolean; pointerEvents?: string;
@@ -31,24 +26,15 @@ export const GoMarker = BaseMarker as unknown as ComponentType<{
   coordinate: Pt; title?: string; children?: ReactNode; anchor?: "center" | "bottom"; size?: { width: number; height: number }; live?: boolean; zIndex?: number;
 }>;
 
-// `dash` (px) là thuộc tính riêng của hai bộ chuyển.
 const Lane = Polyline as unknown as ComponentType<{ coordinates: Pt[]; strokeColor: string; strokeWidth: number; dash: [number, number] }>;
 
 export const pt = (p: LL): Pt => ({ latitude: p.lat, longitude: p.lng });
-/** Hai góc của một ô vuông quanh điểm — đưa vào `fitTo` để đặt điểm đó giữa bản đồ. */
 export const around = (p: LL, half = 0.004): Pt[] => [{ latitude: p.lat - half, longitude: p.lng - half }, { latitude: p.lat + half, longitude: p.lng + half }];
-
-/* ---------- Ghim ---------- */
 
 const PIN = { width: 48, height: 58 };
 
-/**
- * Hai ghim khác nhau ở cả màu lẫn hình bên trong: điểm đón là ghim cổ vịt có bóng người, điểm đến là ghim
- * cam có ngôi nhà. Người mù màu hay nhìn lướt lúc lái vẫn phân biệt được.
- */
 export type PinKind = "pickup" | "dropoff" | "work";
 
-/** Cờ lê trong ghim "nơi làm việc" (gara, trạm đăng kiểm): để ngôi nhà ở đó là tưởng xe đã về nhà. */
 function Wrench() {
   const d = "M24.5 35.5 L32.5 27.5 M37.6 20.6 a6 6 0 1 0 2.8 2.8";
   return (
@@ -78,14 +64,8 @@ export function PinMarker({ at, kind, title }: { at: Pt; kind: PinKind; title?: 
   );
 }
 
-/* ---------- Xe ---------- */
-
 const CAR = 76;
 
-/**
- * Xe nhìn từ trên xuống, đầu xe hướng lên (0 độ = hướng bắc). Chùm đèn pha cho biết xe đang quay về
- * đâu ngay cả khi bản đồ thu nhỏ; cùng màu thân, kính, đèn với xe trong bộ biểu tượng.
- */
 function CarShape() {
   const body = "M38 14C45.5 14 49.500 17 50.300 22C51 26.500 51.300 33 51.300 39S51 51 50.300 55C49.500 60 45.500 62.500 38 62.500S26.500 60 25.700 55C25 51 24.700 45 24.700 39S25 26.500 25.700 22C26.500 17 30.500 14 38 14Z";
   const o = { stroke: ART.line, strokeWidth: 1.3, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
@@ -109,10 +89,6 @@ function bearing(a: LL, b: LL): number {
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
-/**
- * Trượt đều từ vị trí cũ sang vị trí mới thay vì nhảy. GPS tới 1–3 giây một lần: nhảy từng nấc thì
- * khách không biết xe đang chạy hay app đang đơ. Quay đầu xe theo góc ngắn nhất.
- */
 function useGlide(target: LL): LL & { heading: number } {
   const [now, setNow] = useState({ ...target, heading: 0 });
   const cur = useRef(now);
@@ -122,7 +98,6 @@ function useGlide(target: LL): LL & { heading: number } {
     const from = cur.current;
     const m = haversineKm(from, target) * 1000;
     if (m < 1) return;
-    // Dưới 5 m là GPS rung: dời xe nhưng giữ nguyên hướng, không để xe quay tại chỗ.
     const to = m < 5 ? from.heading : bearing(from, target);
     const turn = ((to - from.heading + 540) % 360) - 180;
     const put = (k: number) => {
@@ -151,7 +126,6 @@ export function CarMarker({ at, title }: { at: LL; title?: string }) {
   );
 }
 
-/** Tài xế đang rảnh: vô lăng của bộ biểu tượng. Đậm khi đang nhận chuyến, xám khi nghỉ. */
 export function MeMarker({ at, active }: { at: LL; active: boolean }) {
   return (
     <GoMarker coordinate={pt(at)} title={tr("Bạn")} zIndex={3}>
@@ -162,7 +136,6 @@ export function MeMarker({ at, active }: { at: LL; active: boolean }) {
   );
 }
 
-/** Bản đồ "Tài xế quanh đây" của khách: vòng tròn phạm vi, điểm đón và các tài xế đang rảnh. */
 export function DriversMap({ center, radiusKm, spots, bottom, nonce }: { center: LL; radiusKm: number; spots: LL[]; bottom: number; nonce: number }) {
   const insets = useSafeAreaInsets();
   return (
@@ -171,7 +144,6 @@ export function DriversMap({ center, radiusKm, spots, bottom, nonce }: { center:
       initialRegion={{ ...pt(center), latitudeDelta: 0.07, longitudeDelta: 0.07 }}>
       <Circle center={pt(center)} radius={radiusKm * 1000} fillColor="rgba(13,79,79,0.08)" strokeColor="rgba(13,79,79,0.45)" />
       <PinMarker at={pt(center)} kind="pickup" title={tr("Điểm đón")} />
-      {/* Khoá theo toạ độ: máy chủ cố ý không cho biết ghim nào là của ai. */}
       {spots.map((p) => (
         <GoMarker key={`${p.lat},${p.lng}`} coordinate={pt(p)} title={tr("Tài xế đang rảnh")} zIndex={3}>
           <View style={[{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFFFFF", borderWidth: 2, borderColor: "#0D4F4F", alignItems: "center", justifyContent: "center" }]}><Icon name="steering" size={26} /></View>
@@ -181,7 +153,6 @@ export function DriversMap({ center, radiusKm, spots, bottom, nonce }: { center:
   );
 }
 
-/** Nhãn khu đông khách trên bản đồ ca làm. */
 export function ZoneMarker({ at, name, note }: { at: Pt; name: string; note: string }) {
   return (
     <GoMarker coordinate={at} title={name}>
@@ -196,9 +167,6 @@ export function ZoneMarker({ at, name, note }: { at: Pt; name: string; note: str
   );
 }
 
-/* ---------- Đường đi ---------- */
-
-/** Con đường cam vạch kẻ trắng của logo, viền đậm như nét của bộ biểu tượng. */
 export function RouteLine({ points, tone = "main" }: { points: Pt[]; tone?: "main" | "approach" | "done" | "next" }) {
   if (points.length < 2) return null;
   const dark = scheme() === "dark";
@@ -215,10 +183,6 @@ export function RouteLine({ points, tone = "main" }: { points: Pt[]; tone?: "mai
 
 export interface LiveRoute { done: Pt[]; left: Pt[]; km: number; min: number; road: boolean }
 
-/**
- * Đường từ xe tới đích, cập nhật khi xe chạy. Chỉ hỏi lại máy chủ bản đồ khi xe rời khỏi đường hơn
- * 120 m (đi đường khác), không hỏi theo từng lần GPS.
- */
 export function useLiveRoute(from: LL | null, to: LL | null, initial?: RouteInfo | null): LiveRoute | null {
   const key = to ? `${to.lat},${to.lng}` : "";
   const [info, setInfo] = useState<{ key: string; r: RouteInfo } | null>(null);
@@ -231,8 +195,7 @@ export function useLiveRoute(from: LL | null, to: LL | null, initial?: RouteInfo
     if (asked.current.key === key && Date.now() - asked.current.at < 20_000) return;
     asked.current = { key, at: Date.now() };
     fetchRouteInfo(from, to).then((r) => setInfo({ key, r }));
-    // Xét lại theo vị trí xe; bộ chặn 20 giây ở trên giữ cho không hỏi dồn.
-  }, [lost, key, from?.lat, from?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lost, key, from?.lat, from?.lng]);
   return useMemo(() => {
     if (!base || !cut) return null;
     const whole = splitRoute(base.points, base.points[0]!).leftKm || 1;
@@ -241,7 +204,6 @@ export function useLiveRoute(from: LL | null, to: LL | null, initial?: RouteInfo
   }, [base, cut]);
 }
 
-/** Bản đồ xem trước một tuyến: trang báo giá, chi tiết chuyến, lời mời chuyến. */
 export function RoutePreview({ pickup, dropoff, points, car, badge, style, still, pad, work, children }: { work?: boolean; pickup: LL; dropoff: LL | null; points?: LL[] | null; car?: LL | null; badge?: string | null; style?: StyleProp<ViewStyle>; still?: boolean; pad?: Pad; children?: ReactNode }) {
   const line = points && points.length > 1 ? toCoords(points) : dropoff ? [pt(pickup), pt(dropoff)] : [];
   const mid = line.length > 2 ? line[Math.floor(line.length / 2)]! : null;
@@ -278,12 +240,6 @@ export function MapButton({ icon, label, text, onPress, style }: { icon: IconNam
   );
 }
 
-/* ---------- Chỉnh điểm trên bản đồ ---------- */
-
-/**
- * Ghim đứng yên giữa khung, người dùng kéo bản đồ bên dưới. Dễ hơn kéo ghim: ngón tay không che
- * mất đúng chỗ đang cần nhìn. Đón đúng cổng là việc GPS không tự làm được.
- */
 export function PointPicker({ start, kind, title, confirm, onPick, onBack }: { start: LL; kind: PinKind; title: string; confirm: string; onPick: (p: FoundPlace) => void | Promise<void>; onBack: () => void }) {
   const insets = useSafeAreaInsets();
   const [focus, setFocus] = useState({ p: start, n: 0 });

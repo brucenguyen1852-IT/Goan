@@ -1,16 +1,3 @@
-"""Nạp danh mục quyền + 12 vai trò, và tạo tài khoản nội bộ đầu tiên.
-
-    python -m scripts.seed_iam                                  # chỉ nạp vai trò/quyền
-    python -m scripts.seed_iam admin@goan.vn "Nguyễn Văn A"      # + tạo super_admin
-
-Chạy lại nhiều lần không sao: chỉ bổ sung thứ còn thiếu, không ghi đè quyền mà người vận hành
-đã tự chỉnh từ Console.
-
-Mật khẩu sinh ngẫu nhiên và URI TOTP chỉ in ra MỘT LẦN ở đây. Không có endpoint nào đọc lại
-được bí mật TOTP — đọc lại được nghĩa là chiếm được một tài khoản admin là vượt được 2FA của
-tất cả mọi người.
-"""
-
 import asyncio
 import secrets
 import sys

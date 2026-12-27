@@ -4,12 +4,9 @@ import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 
-/** API trả về hình dạng lạ (proxy chèn trang lỗi, gateway trả HTML) không được làm trắng
- * màn hình Console. Thà hiện danh sách rỗng còn hơn để người vận hành nhìn tab trắng. */
 function asList<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : [];
 }
-
 
 interface OpsDriver {
   driver_id: string;
@@ -55,8 +52,6 @@ export function DriversPage() {
   }, [load]);
 
   async function act(driverId: string, action: "approve" | "reject" | "lock" | "unlock") {
-    // Từ chối, khoá, mở khoá đều bắt buộc có lý do — backend từ chối request thiếu lý do,
-    // và lý do được ghi vĩnh viễn vào nhật ký thao tác.
     let body: Record<string, string> = {};
     if (action !== "approve") {
       const reason = window.prompt("Lý do (ít nhất 10 ký tự, sẽ được ghi vào nhật ký):");
@@ -135,7 +130,6 @@ export function DriversPage() {
                 {can("pii:full:read") && (
                   <Button onClick={() => void revealPii(d.driver_id)}>Xem PII</Button>
                 )}
-                {/* Không duyệt thẳng: kích hoạt bằng mã ở mục Hồ sơ đăng ký. */}
                 {can("driver:profile:read") && d.approval_status !== "approved" && (
                   <Link className="small" to="/registrations">Xem hồ sơ đăng ký</Link>
                 )}

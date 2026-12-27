@@ -1,5 +1,3 @@
-"""Structured JSON logging (SPEC 12 — Phase 7 hardening)."""
-
 import json
 import logging
 import re
@@ -23,11 +21,6 @@ _TOKEN_IN_URL = re.compile(r"([?&](?:token|access_token)=)[^&\s\"]+")
 
 
 class RedactTokenFilter(logging.Filter):
-    """WebSocket mang access token trong query (?token=…) và uvicorn ghi nguyên đường dẫn ra log.
-
-    Ai đọc được log là đăng nhập được thay người dùng, nên che ngay ở nguồn.
-    """
-
     def filter(self, record: logging.LogRecord) -> bool:
         text = record.getMessage()
         if "token=" in text:
@@ -61,7 +54,6 @@ def setup_logging() -> None:
         if settings.JSON_LOGS
         else logging.Formatter("%(levelname)s %(name)s %(message)s")
     )
-    # Gắn request_id vào mọi log record (import muộn để tránh vòng lặp import).
     from app.core.observability import RequestIdLogFilter
 
     handler.addFilter(RequestIdLogFilter())

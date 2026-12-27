@@ -1,11 +1,3 @@
-"""Mã QR tài xế tự tạo để đưa cho quán, gara.
-
-Tài xế quen quán nào thì tạo mã cho quán đó, in ra dán ở bàn hoặc quầy. Khách quét là điểm đón (quán)
-hoặc nơi làm việc (gara) đã điền sẵn. Không tốn tiền quảng cáo và không đổi cách chia cước: phần thưởng
-cho tài xế là được mời TRƯỚC người khác `MATCHING_OFFER_TTL_SECONDS` giây khi đang rảnh ở gần đó
-(`matching/service.py`).
-"""
-
 import logging
 import secrets
 import uuid
@@ -41,7 +33,6 @@ from app.domains.users.models import DriverProfile, User
 logger = logging.getLogger("goan.partners")
 
 router = APIRouter(prefix="/drivers/me/qr-points", tags=["partners"])
-# Nằm dưới /t/ vì Caddy đã chuyển tiếp /t/* về backend; đường khác sẽ rơi vào trang Console.
 page_router = APIRouter(tags=["public"])
 
 
@@ -58,11 +49,11 @@ class QrPointOut(BaseModel):
     type: PartnerType
     name: str
     address: str | None
-    url: str  # nội dung của mã QR
-    print_url: str  # tờ in sẵn mã, mở bằng trình duyệt
+    url: str
+    print_url: str
     scans: int
     trips: int
-    bonus_percent: Decimal = Decimal("0")  # thưởng trên cước mỗi chuyến qua mã; 0 = không có
+    bonus_percent: Decimal = Decimal("0")
 
 
 def point_url(token: str) -> str:
@@ -85,11 +76,6 @@ def _out(p: Partner, trips: int = 0) -> QrPointOut:
 
 
 async def pay_owner_bonus(db: AsyncSession, trip: Trip, *, partner_commission: Decimal) -> Decimal:
-    """Thưởng người đưa mã cho chuyến vừa xong, dù chính họ hay người khác chạy.
-
-    Có khoản này thì đưa quán vào GoAn lời hơn giữ quán làm riêng: lúc bận vẫn có phần. Không trả
-    quá số GoAn thực giữ sau khi trừ giảm giá và hoa hồng quán, nên không chuyến nào lỗ vì thưởng.
-    """
     rate = settings.DRIVER_POINT_BONUS_RATE
     if rate <= 0 or trip.restaurant_partner_id is None or trip.final_fare is None:
         return Decimal("0")
@@ -145,7 +131,6 @@ async def create_qr_point(
         settings.DRIVER_APPROVAL_REQUIRED
         and profile.approval_status is not DriverApprovalStatus.APPROVED
     ):
-        # Tên và địa chỉ này hiện trên trang mang tên GoAn: chỉ người đã qua xét duyệt được tạo.
         raise PermissionDeniedError("Hồ sơ được duyệt xong là bạn tạo được mã QR cho quán, gara")
     count = await db.scalar(
         select(func.count())
@@ -204,14 +189,12 @@ async def _find(db: AsyncSession, token: str) -> Partner | None:
 _HEADERS = {
     "Cache-Control": "no-store",
     "X-Robots-Tag": "noindex",
-    # Trang chỉ có chữ và hình tĩnh; tên quán do tài xế gõ nên chặn hẳn script cho chắc.
     "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:",
 }
 
 
 @page_router.get("/t/q/{token}", response_class=HTMLResponse, include_in_schema=False)
 async def point_page(token: str, db: AsyncSession = Depends(get_db)) -> HTMLResponse:
-    """Trang mở ra khi quét bằng camera của máy: có app thì vào thẳng, chưa có thì tải."""
     p = await _find(db, token)
     garage = p is not None and p.type is PartnerType.GARAGE
     if p is not None:
@@ -240,7 +223,6 @@ async def point_page(token: str, db: AsyncSession = Depends(get_db)) -> HTMLResp
 
 @page_router.get("/t/q/{token}/in", response_class=HTMLResponse, include_in_schema=False)
 async def point_poster(token: str, db: AsyncSession = Depends(get_db)) -> HTMLResponse:
-    """Tờ A6 để in và dán. Không đếm lượt quét: đây là lúc in, không phải khách quét."""
     p = await _find(db, token)
     if p is None:
         raise NotFoundError("Mã QR này đã ngừng dùng")

@@ -6,8 +6,6 @@ import { useAuthStore } from "@/store/authStore";
 export function ProfilePage() {
   const navigate = useNavigate();
   const phone = useAuthStore((s) => s.phone);
-  // Đăng xuất phải gọi backend: chỉ xoá token trong máy thì refresh token vẫn sống 30 ngày
-  // ở phía server và ai lấy được vẫn dùng tiếp được.
   async function handleLogout() {
     await logoutRemote();
     navigate("/login", { replace: true });
@@ -21,8 +19,6 @@ export function ProfilePage() {
         <p className="text-sm text-white/60">Số điện thoại</p>
         <p className="font-medium">{phone}</p>
       </div>
-
-      {/* TODO: thêm mục Phương thức thanh toán đã lưu, Hỗ trợ khách hàng, Điều khoản dịch vụ */}
 
       <Button variant="ghost" fullWidth onClick={handleLogout}>
         Đăng xuất

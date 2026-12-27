@@ -79,7 +79,6 @@ async def update_me(
         user.email = payload.email.lower()
     if payload.accept_terms and user.terms_accepted_at is None:
         user.terms_accepted_at = datetime.now(timezone.utc)
-    # Xe và người liên hệ khẩn cấp: gửi chuỗi rỗng để xoá.
     for field in (
         "vehicle_model",
         "vehicle_plate",

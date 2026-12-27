@@ -1,9 +1,3 @@
-"""Nâng DB SQLite chạy thử lên schema mới mà không mất dữ liệu (thêm bảng + cột còn thiếu).
-
-Production dùng Alembic (`alembic upgrade head`); script này chỉ cho máy dev dùng init_db.
-Chạy: python -m scripts.upgrade_dev_db
-"""
-
 import asyncio
 
 from sqlalchemy import inspect, text
@@ -65,7 +59,7 @@ NEW_COLUMNS = {
 
 async def main() -> None:
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)  # chỉ tạo bảng còn thiếu
+        await conn.run_sync(Base.metadata.create_all)
         existing = await conn.run_sync(
             lambda sync: {t: {c["name"] for c in inspect(sync).get_columns(t)} for t in NEW_COLUMNS}
         )

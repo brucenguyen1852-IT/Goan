@@ -1,14 +1,3 @@
-/**
- * Bản đồ trên điện thoại — thay cho `react-native-maps` (Metro chuyển hướng import về file này).
- *
- * - App cài thật (APK / bản build riêng): MapLibre + nền vector của GoAn (mapBase.ts), KHÔNG cần
- *   khoá Google Maps, không phát sinh phí.
- * - Đang chạy trong Expo Go (thử nhanh trên iPhone/Android): Expo Go không có MapLibre, nên
- *   dùng lại react-native-maps gốc (Apple Maps trên iPhone, Google Maps của Expo Go trên Android).
- *
- * Chỉ cài đặt đúng phần app dùng: MapView (region / initialRegion, tắt kéo-zoom, showsUserLocation),
- * Marker (chấm màu hoặc view tuỳ chỉnh), Polyline (tự canh khung vừa tuyến), Circle (bán kính mét).
- */
 import { Children, isValidElement, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import Constants, { ExecutionEnvironment } from "expo-constants";
@@ -20,10 +9,7 @@ interface Region extends LatLng { latitudeDelta: number; longitudeDelta: number 
 
 const IN_EXPO_GO = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
-// Nạp trễ: chỉ require thư viện của nhánh đang dùng. MapLibre không có trong Expo Go — require
-// nó ở đó là app đỏ màn hình ngay lúc mở.
 const ORIGINAL: Any = IN_EXPO_GO ? require("react-native-maps") : null;
 const ML: Any = IN_EXPO_GO ? null : require("@maplibre/maplibre-react-native");
 
@@ -56,26 +42,21 @@ interface MapProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   provider?: Any;
   customMapStyle?: Any;
-  /** Thu phóng cho thấy đủ các điểm này, chỉ khi `fitKey` đổi — không giật lại lúc người dùng đang kéo. */
   fitTo?: LatLng[];
   fitKey?: string;
-  /** Lề khi canh khung: chừa chỗ cho thẻ và nút nằm đè lên bản đồ. */
   fitPad?: Pad;
   onMapReady?: () => void;
-  /** Người dùng tự kéo hoặc phóng bản đồ (không gọi khi app tự di chuyển). */
   onUserPan?: () => void;
-  /** Bản đồ dừng lại: toạ độ đúng giữa khung. */
   onCenterChange?: (c: LatLng) => void;
 }
 interface Pad { top: number; right: number; bottom: number; left: number }
 
-const MIN_SPAN = 0.0035; // khoảng 380 m
+const MIN_SPAN = 0.0035;
 const FIT_PAD: Pad = { top: 110, right: 52, bottom: 64, left: 52 };
 function boundsOf(pts: LatLng[]): [number, number, number, number] | null {
   if (pts.length < 2) return null;
   const lat = pts.map((p) => p.latitude), lng = pts.map((p) => p.longitude);
   let [w, s, e, n] = [Math.min(...lng), Math.min(...lat), Math.max(...lng), Math.max(...lat)];
-  // Xe sát điểm đón: không phóng to tới mức chỉ còn thấy một mái nhà.
   const grow = (MIN_SPAN - Math.max(e - w, n - s)) / 2;
   if (grow > 0) { w -= grow; e += grow; s -= grow; n += grow; }
   return [w, s, e, n];
@@ -87,15 +68,12 @@ export default function MapView(props: MapProps) {
   }
   const r = props.region ?? props.initialRegion ?? { latitude: 16.0544, longitude: 108.2022, latitudeDelta: 0.04, longitudeDelta: 0.04 };
   const auto = props.fitKey === undefined ? lineBounds(props.children) : null;
-  // Camera chỉ đổi khi thứ cần nhìn thật sự đổi. Dựng lại mỗi lần render thì bản đồ tự giật về
-  // chỗ cũ trong lúc người dùng đang kéo xem.
   const cameraKey = props.fitKey ?? (auto ? auto.join() : `${r.latitude},${r.longitude}`);
   const camera = useMemo(() => {
     const fit = props.fitTo ? boundsOf(props.fitTo) : null;
     if (fit) return { bounds: fit, padding: props.fitPad ?? FIT_PAD, duration: 500 };
     if (auto) return { bounds: auto, padding: { top: 48, right: 48, bottom: 48, left: 48 }, duration: 400 };
     return { center: lngLat(r), zoom: zoomFor(r.longitudeDelta), duration: props.region ? 300 : 0 };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraKey]);
   const mapStyle = useMemo(() => goanMapStyle(scheme() === "dark"), [scheme()]);
   const interactive = props.scrollEnabled !== false;
@@ -125,7 +103,6 @@ export default function MapView(props: MapProps) {
   );
 }
 
-/** Bản đồ gốc trong Expo Go: canh khung bằng lệnh fitToCoordinates. */
 function ExpoGoMap({ fitTo, fitKey, fitPad, onUserPan, onCenterChange, ...props }: MapProps) {
   const Original = ORIGINAL.default;
   const ref = useRef<Any>(null);
@@ -137,7 +114,6 @@ function ExpoGoMap({ fitTo, fitKey, fitPad, onUserPan, onCenterChange, ...props 
     if (fitKey === undefined) return;
     const t = setTimeout(() => fit(true), 200);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey]);
   return <Original ref={ref} userInterfaceStyle={scheme()} {...props} showsMyLocationButton={false} toolbarEnabled={false} rotateEnabled={false} pitchEnabled={false}
     onPanDrag={onUserPan} onRegionChangeComplete={onCenterChange ? (r: Region) => onCenterChange({ latitude: r.latitude, longitude: r.longitude }) : undefined} onMapReady={() => { fit(false); props.onMapReady?.(); }} />;
@@ -145,9 +121,7 @@ function ExpoGoMap({ fitTo, fitKey, fitPad, onUserPan, onCenterChange, ...props 
 
 interface MarkerProps {
   coordinate: LatLng; title?: string; description?: string; pinColor?: string; children?: ReactNode;
-  /** "bottom": mũi ghim chạm đúng toạ độ. Cần `size` để Apple Maps tính độ lệch. */
   anchor?: "center" | "bottom"; size?: { width: number; height: number };
-  /** Hình bên trong thay đổi liên tục (xe đang xoay hướng). */
   live?: boolean; zIndex?: number;
 }
 
@@ -157,7 +131,6 @@ export function Marker(props: MarkerProps) {
 
 function ExpoGoMarker({ anchor = "center", size, live, children, ...rest }: MarkerProps) {
   const Original = ORIGINAL.Marker;
-  // Chụp lại hình ghim liên tục rất tốn pin: chỉ theo dõi lúc mới vẽ, trừ marker động.
   const [fresh, setFresh] = useState(true);
   useEffect(() => { const t = setTimeout(() => setFresh(false), 1200); return () => clearTimeout(t); }, []);
   if (!children) return <Original {...rest} />;
@@ -171,7 +144,6 @@ function ExpoGoMarker({ anchor = "center", size, live, children, ...rest }: Mark
 
 function LibreMarker(props: MarkerProps) {
   const id = useId();
-  // Marker là view thật nằm trên bản đồ nên xoay và đổi hình được ngay; ghim chấm thì vẽ tại đây.
   const body: ReactElement = isValidElement(props.children) ? (props.children as ReactElement) : (
     <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: props.pinColor ?? "#0D4F4F", borderWidth: 3, borderColor: "#FFFFFF" }} />
   );

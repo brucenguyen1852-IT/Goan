@@ -11,8 +11,6 @@ import { useTripTrackingSocket } from "@/hooks/useTripTrackingSocket";
 import { useTripStore } from "@/store/tripStore";
 import { formatVnd, type TripStatus } from "@/types";
 
-// Backend chỉ cho huỷ ở các trạng thái này (app/domains/trips/state_machine.py).
-// Sau khi quét QR thì chuyến đã chạy, huỷ phải qua CSKH.
 const CANCELLABLE_STATUSES = new Set<TripStatus>([
   "requested",
   "matching",
@@ -27,10 +25,8 @@ export function TripTrackingPage() {
   const activeTrip = useTripStore((s) => s.activeTrip);
   const driverLocation = useTripStore((s) => s.driverLocation);
 
-  // Kết nối WebSocket để nhận cập nhật vị trí tài xế + trạng thái chuyến real-time
   useTripTrackingSocket(tripId ?? null);
 
-  // Polling dự phòng (mỗi 5s) — đảm bảo trạng thái đúng ngay cả khi WebSocket rớt kết nối tạm thời
   const { data: trip } = useQuery({
     queryKey: ["trip", tripId],
     queryFn: () => getTrip(tripId as string),
@@ -62,8 +58,6 @@ export function TripTrackingPage() {
     }
   }
 
-  // Bản web MVP chưa có camera quét QR nên nhập tay mã trên máy tài xế.
-  // App React Native sẽ thay bằng quét camera thật.
   async function handleVerifyQr() {
     if (!tripId) return;
     setActionError(null);

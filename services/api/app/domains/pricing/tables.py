@@ -1,10 +1,3 @@
-"""Quản lý bảng giá hai phần (Giá 1 / Giá 2) và danh sách người được sửa giá.
-
-Ai sửa được giá: phải có quyền `pricing:rule:write` (vai trò Quản lý giá) VÀ có tên trong
-`pricing_editors`. Có quyền mà không có tên vẫn bị từ chối — đó là điểm khác với các quyền khác,
-vì giá chạm trực tiếp vào doanh thu của mọi chuyến.
-"""
-
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -135,7 +128,6 @@ async def delete_draft(db: AsyncSession, table_id: uuid.UUID) -> None:
 
 
 async def publish(db: AsyncSession, by: StaffUser, table_id: uuid.UUID) -> FareTable:
-    """Xuất bản. Giá 2 mới thay Giá 2 cũ ngay; Giá 1 không được chồng thời gian Giá 1 khác."""
     t = await get_table(db, table_id)
     if t.status != "draft":
         raise ConflictError("Bảng giá này không còn ở trạng thái nháp")
@@ -172,8 +164,6 @@ async def publish(db: AsyncSession, by: StaffUser, table_id: uuid.UUID) -> FareT
 
 
 async def retire(db: AsyncSession, table_id: uuid.UUID) -> FareTable:
-    """Dừng Giá 1 trước hạn. Giá 2 chỉ được thay bằng cách xuất bản Giá 2 khác — không để hệ
-    thống rơi về biểu giá cũ vì ai đó bấm nhầm."""
     t = await get_table(db, table_id)
     if t.status != "active":
         raise ConflictError("Bảng giá này không đang chạy")

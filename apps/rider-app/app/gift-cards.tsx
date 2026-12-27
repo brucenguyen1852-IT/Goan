@@ -4,7 +4,6 @@ import { Pressable, Text, View } from "react-native";
 import { BrandBanner, Button, H1, MenuRow, Note, P, Screen, Section, color, font, formatDate, formatVnd, tap, tr, type, type Promotion, type RiderOrder, type RiderStore } from "@goan/mobile";
 import { api } from "@/api";
 
-/** Mua thẻ quà tặng. Thẻ là voucher cá nhân nên gửi tặng bằng chức năng chuyển voucher sẵn có. */
 export default function GiftCards() {
   const router = useRouter();
   const [store, setStore] = useState<RiderStore | null>(null);

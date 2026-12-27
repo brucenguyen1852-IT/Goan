@@ -1,5 +1,3 @@
-"""Tài xế: chế độ về nhà — chỉ nhận cuốc có điểm đến gần nhà, dùng giới hạn số lần mỗi ngày."""
-
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends
@@ -91,7 +89,7 @@ async def set_home_mode(
         raise AppError("Bán kính không hợp lệ")
     if profile.home_lat is None or profile.home_lng is None:
         raise ConflictError("Lưu địa chỉ nhà trước khi bật chế độ về nhà")
-    if profile.home_mode_radius_km:  # đang bật, chỉ đổi bán kính: không tính thêm lượt
+    if profile.home_mode_radius_km:
         profile.home_mode_radius_km = payload.radius_km
         await db.commit()
         return _out(profile)

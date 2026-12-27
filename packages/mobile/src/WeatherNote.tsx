@@ -1,4 +1,3 @@
-/** Biểu tượng thời tiết sau nhiệt độ và lời nhắc theo trời, dùng ở đầu trang chủ hai app. */
 import { useEffect, useRef } from "react";
 import { AccessibilityInfo, Animated, Easing, Text, View } from "react-native";
 import { Icon } from "./Icon";
@@ -6,7 +5,6 @@ import { spin } from "./RoadScene";
 import { type Sky, useWeather, weatherCare, weatherIcon } from "./sky";
 import { color, elevation, font } from "./theme";
 
-/** Nhún nhẹ để mắt để ý tới; mặt trời thì xoay. Bật Giảm chuyển động thì đứng yên. */
 export function WeatherIcon({ sky, size = 24 }: { sky: Sky; size?: number }) {
   const weather = useWeather((s) => s.weather);
   const name = weatherIcon(weather, sky.part);
@@ -32,7 +30,6 @@ export function WeatherIcon({ sky, size = 24 }: { sky: Sky; size?: number }) {
   );
 }
 
-/** Lời nhắc trên nền trời của app khách. Nền mờ để chữ đọc được khi mây trôi qua phía sau. */
 export function WeatherCare({ sky }: { sky: Sky }) {
   const text = weatherCare(useWeather((s) => s.weather), sky.part, "rider");
   if (!text) return null;
@@ -43,7 +40,6 @@ export function WeatherCare({ sky }: { sky: Sky }) {
   );
 }
 
-/** Dải thời tiết trên bản đồ của app tài xế. */
 export function WeatherStrip({ sky }: { sky: Sky }) {
   const weather = useWeather((s) => s.weather);
   const text = weatherCare(weather, sky.part, "driver");

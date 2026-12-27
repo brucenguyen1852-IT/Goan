@@ -5,7 +5,6 @@ import { api } from "@/api";
 
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
 
-/** Tài khoản nhận tiền: khách quét mã chuyển cước vào đây, GoAn chuyển tiền rút vào đây. */
 export default function Bank() {
   const [acc, setAcc] = useState<BankAccount | null>(null);
   const [bin, setBin] = useState<string | null>(null);
@@ -24,7 +23,6 @@ export default function Bank() {
   useEffect(() => {
     api.get<BankAccount>("/drivers/me/bank-account").then((a) => {
       fill(a);
-      // Chưa có tài khoản: điền sẵn tên tài xế, viết hoa không dấu như ngân hàng.
       if (!a.account_name) api.get<User>("/users/me").then((u) => setName((n) => n || plain(u.full_name).toUpperCase())).catch(() => undefined);
     }).catch((e: Error) => setError(e.message));
   }, []);

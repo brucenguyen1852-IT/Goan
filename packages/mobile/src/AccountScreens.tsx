@@ -1,4 +1,3 @@
-/** Các trang con của mục Tài khoản giống nhau ở hai app: bảo mật, hiển thị, điều khoản, công ty. */
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Image, Linking, Pressable, Text, View } from "react-native";
@@ -15,7 +14,6 @@ import { BottomSheet } from "./TripKit";
 import type { Company, LegalDoc, Ticket, User } from "./types";
 import { Button, Card, Field, H1, Note, P, Row, Screen, Section, Tag, tap } from "./ui";
 
-/** Đổi ngôn ngữ (`?k=lang`) hoặc chế độ sáng, tối (`?k=theme`). */
 export function DisplayScreen() {
   const theme = useLocalSearchParams<{ k?: string }>().k === "theme";
   return (
@@ -33,7 +31,6 @@ export function SecurityScreen({ api, role }: { api: Api; role: "rider" | "drive
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Tấm nhập mã dùng chung: liên kết Gmail, hoặc xác minh số điện thoại.
   const [sheet, setSheet] = useState<"gmail" | "phone" | null>(null);
   const [value, setValue] = useState("");
   const [sent, setSent] = useState(false);

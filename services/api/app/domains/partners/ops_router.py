@@ -1,6 +1,3 @@
-"""Console: mã QR đang đặt ở quán, gara. Tên và địa chỉ do tài xế gõ nhưng hiện trên trang mang tên
-GoAn, nên nhân viên phải sửa được tên sai và ngừng được mã đặt bừa."""
-
 import uuid
 from datetime import datetime
 from decimal import Decimal
@@ -37,25 +34,24 @@ class OpsQrPointOut(BaseModel):
     lat: float | None
     lng: float | None
     active: bool
-    has_portal: bool  # đã cấp link xem số liệu cho chủ quán
+    has_portal: bool
     scans: int
-    trips: int  # chuyến đã chạy xong đặt qua mã này
-    commission_rate: Decimal  # % cước; chỉ quán được hưởng
-    commission_owed: Decimal  # đã ghi nhận, chưa chuyển cho quán
+    trips: int
+    commission_rate: Decimal
+    commission_owed: Decimal
     print_url: str
-    driver_id: uuid.UUID | None  # trống = đối tác do GoAn ký
+    driver_id: uuid.UUID | None
     driver_name: str | None
-    driver_phone: str | None  # đã che
+    driver_phone: str | None
     created_at: datetime
 
 
 class OpsQrPointList(BaseModel):
     items: list[OpsQrPointOut]
-    total: int  # số mã khớp bộ lọc, có thể nhiều hơn số dòng trả về
+    total: int
 
 
 def _done():
-    """Số chuyến xong của từng mã, tính ngay trong câu truy vấn để sắp xếp được."""
     return (
         select(func.count())
         .select_from(Trip)
@@ -143,7 +139,7 @@ class QrPointEdit(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     address: str = Field(min_length=3, max_length=255)
     active: bool
-    commission_rate: Decimal | None = Field(default=None, ge=0, le=20)  # trống = giữ nguyên
+    commission_rate: Decimal | None = Field(default=None, ge=0, le=20)
 
     @field_validator("name", "address", mode="before")
     @classmethod
@@ -178,7 +174,7 @@ async def edit_qr_point(
     if payload.commission_rate is not None:
         if payload.commission_rate > 0 and p.type is not PartnerType.RESTAURANT:
             raise ConflictError("Hoa hồng chỉ tính cho quán, gara và khách sạn không có")
-        p.commission_rate = payload.commission_rate  # chỉ áp cho chuyến kết thúc từ giờ
+        p.commission_rate = payload.commission_rate
     await db.commit()
     await db.refresh(p)
     trips, owed = (
@@ -186,7 +182,6 @@ async def edit_qr_point(
     ).one()
     out = _out(p, trips, owed, driver)
     if stopped and driver is not None:
-        # Mã biến mất khỏi app tài xế: phải nói, không họ vẫn để tờ giấy hỏng ở quán.
         await notifications.send_push(
             db,
             driver.id,

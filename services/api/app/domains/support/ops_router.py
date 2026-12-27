@@ -1,10 +1,3 @@
-"""Support Desk cho Console: hàng đợi, nhận việc, chuyển tay, kết luận, chat 3 bên (P2-08…P2-10).
-
-Ranh giới quyền ở đây không phải chi tiết kỹ thuật mà là quy định vận hành:
-`support:conversation:read_own` cho agent thấy đúng việc của mình,
-`support:conversation:read_all` mới mở cả hàng đợi và lịch sử chat của người khác.
-"""
-
 import uuid
 
 from fastapi import APIRouter, Depends, Query
@@ -48,9 +41,6 @@ READ_ALL = "support:conversation:read_all"
 
 def _read_all(staff: StaffUser) -> bool:
     return iam_service.has_permission(staff, READ_ALL)
-
-
-# --- Hàng đợi -------------------------------------------------------------------------
 
 
 @router.get("/queue", response_model=list[TicketOut])
@@ -183,9 +173,6 @@ async def ticket_events(
     return [TicketEventOut.model_validate(e) for e in rows]
 
 
-# --- Vòng đời -------------------------------------------------------------------------
-
-
 @router.post("/tickets/{ticket_id}/claim", response_model=TicketOut)
 async def claim_ticket(
     ticket_id: uuid.UUID,
@@ -234,8 +221,6 @@ async def reply_ticket(
         raise NotFoundError("Ticket này không có hội thoại đi kèm")
 
     conversation = await chat_service.get_conversation(db, ticket.conversation_id)
-    # Agent chưa ở trong hội thoại thì vào trước, để khách thấy tin hệ thống báo có người
-    # nhận việc chứ không phải bỗng dưng có người lạ nhắn tin.
     await chat_service.agent_join(db, conversation, staff)
     message, created = await chat_service.send_message(
         db, conversation, body=body.body, sender_staff=staff, client_msg_id=body.client_msg_id
@@ -272,9 +257,6 @@ async def reopen_ticket(
     return TicketOut.model_validate(await service.reopen(db, ticket, reason=body.reason))
 
 
-# --- Trực ca --------------------------------------------------------------------------
-
-
 @router.post("/presence", response_model=PresenceOut)
 async def set_presence(
     body: PresenceRequest,
@@ -286,9 +268,6 @@ async def set_presence(
         db, staff, status=body.status, team=body.team, max_chats=body.max_chats
     )
     return PresenceOut.model_validate(presence)
-
-
-# --- Bảng SLA và hiệu suất (P2-19) ----------------------------------------------------
 
 
 @router.get("/stats", response_model=SupportStatsOut)
@@ -306,9 +285,6 @@ async def support_stats(
 
     since = datetime.now(timezone.utc) - timedelta(days=days)
     return SupportStatsOut.model_validate(await service.performance(db, since=since))
-
-
-# --- Mẫu trả lời (P2-10) --------------------------------------------------------------
 
 
 @router.get("/canned-responses", response_model=list[CannedResponseOut])
@@ -337,9 +313,6 @@ async def upsert_canned(
         is_active=body.is_active,
     )
     return CannedResponseOut.model_validate(mau)
-
-
-# --- Chat 3 bên và tra cứu (P2-06, P2-18) ---------------------------------------------
 
 
 @chat_router.post("/conversations/{conversation_id}/join", response_model=ConversationOut)

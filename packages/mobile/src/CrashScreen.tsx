@@ -4,10 +4,6 @@ import { tr } from "./i18n";
 import { color, font } from "./theme";
 import { Button } from "./ui";
 
-/**
- * Hiện khi một màn hình bị lỗi lúc vẽ. Không có nó thì cả app trắng trang, đúng lúc đang chạy xe
- * hoặc đang chờ tài xế, và người dùng chỉ còn cách tắt hẳn app.
- */
 export function CrashScreen({ retry }: { retry: () => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: color.paper, justifyContent: "center", padding: 24, gap: 12 }}>

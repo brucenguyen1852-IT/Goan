@@ -1,9 +1,7 @@
 import { Platform } from "react-native";
 
-/** iOS dùng Apple Maps (chạy được cả trong Expo Go); Android dùng Google Maps với kiểu tối giản. */
 export const MAP_PROVIDER: "google" | undefined = Platform.OS === "android" ? "google" : undefined;
 
-/** Kiểu bản đồ Google tối giản: nền xám nhạt, đường trắng, ẩn POI để tuyến đường nổi bật. */
 export const MAP_STYLE = [
   { elementType: "geometry", stylers: [{ color: "#f2f2f0" }] },
   { elementType: "labels.icon", stylers: [{ visibility: "off" }] },

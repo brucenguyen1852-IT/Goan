@@ -1,16 +1,3 @@
-/**
- * Voucher — Marketing tạo (quyền `pricing:promo:write`), người sửa giá duyệt (vai trò Quản lý
- * giá + có tên trong danh sách). Voucher chỉ chạy sau khi được duyệt, và khi đã có bảng giá hai
- * phần thì chỉ áp trong thời gian Giá 1.
- *
- * Phần giảm do nền tảng chịu: tài xế vẫn nhận đủ phần của mình trên cước gộp, đối soát ngày
- * trừ tổng tiền giảm khi so cước với tiền đã thu. Mã giới thiệu và voucher thưởng giới thiệu do
- * hệ thống tự sinh nên không hiện ở đây.
- *
- * Voucher hôm nay: mã gắn "Hiện ở trang chủ" và đang trong giờ áp dụng sẽ nằm ngay trang chủ app
- * khách. Đặt hằng ngày bằng cách tạo mã cho một ngày (giờ bắt đầu – kết thúc) hoặc nhân bản mã
- * hôm qua sang ngày mai.
- */
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "@/api/client";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
@@ -50,10 +37,9 @@ interface FareTable { id: string; kind: string; name: string; status: string; st
 
 const vnd = (v: string | number | null) => (v === null ? "—" : `${Math.round(Number(v)).toLocaleString("vi-VN")}đ`);
 
-const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10); // ngày theo giờ Việt Nam
+const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 const addDay = (d: string, n: number) => new Date(new Date(`${d}T00:00:00Z`).getTime() + n * 86400_000).toISOString().slice(0, 10);
 const at = (d: string, hm: string) => new Date(`${d}T${hm}:00+07:00`).toISOString();
-/** Máy chủ dev (SQLite) trả giờ không kèm múi — coi là UTC, như Postgres trả thật. */
 const asDate = (iso: string) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`);
 const vnDate = (iso: string) => asDate(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
 const liveNow = (p: OpsPromotion) => p.approval_status === "approved" && p.is_active && (!p.starts_at || asDate(p.starts_at) <= new Date()) && (!p.ends_at || asDate(p.ends_at) >= new Date());
@@ -132,7 +118,6 @@ export function PromotionsPage() {
     }
   }
 
-  /** Nhân bản sang ngày mai: giữ mức giảm, giới hạn, giờ trong ngày; đổi mã. */
   async function copyToTomorrow(p: OpsPromotion) {
     const base = p.starts_at ? new Date(new Date(p.starts_at).getTime() + 7 * 3600_000).toISOString().slice(0, 10) : today();
     const day = addDay(base, 1);

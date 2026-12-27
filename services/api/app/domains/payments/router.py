@@ -62,7 +62,6 @@ async def withdraw(
 ) -> WithdrawResponse:
     if user.role is not UserRole.ADMIN and user.id != driver_id:
         raise PermissionDeniedError("Không có quyền rút tiền của tài xế khác")
-    # Tiền rút do kế toán chuyển tay: thiếu số tài khoản thì số dư đã trừ mà không biết chuyển đi đâu.
     if settings.PAYMENT_MODE == "cash_to_driver" and user.role is UserRole.DRIVER:
         await driver_bank.withdraw_to_bank(db, user, payload.amount)
     else:

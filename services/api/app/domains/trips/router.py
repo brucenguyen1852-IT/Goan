@@ -49,7 +49,6 @@ router = APIRouter(prefix="/trips", tags=["trips"])
 
 
 def _out(trip: Trip, viewer: User) -> TripOut:
-    """Khách không thấy phần chia của tài xế và hoa hồng nền tảng — đó là chuyện giữa GoAn và tài xế."""
     out = TripOut.model_validate(trip)
     if viewer.id == trip.rider_id:
         out.driver_payout = None
@@ -65,7 +64,6 @@ async def create_trip(
     redis: Redis = Depends(get_redis),
 ) -> TripCreateResponse:
     trip, estimate = await trips_service.create_trip(db, rider, payload)
-    # Chuyến hẹn giờ: Celery beat bắt đầu tìm tài xế khi gần tới giờ (dispatch_due_scheduled).
     if not trips_service.is_future_scheduled(trip):
         await matching_service.start_matching(db, redis, trip)
     return TripCreateResponse(trip=TripOut.model_validate(trip), estimate=estimate)
@@ -128,8 +126,6 @@ async def trip_driver_location(
     from app.domains.users import repository as users_repo
 
     trip = await trips_service.get_trip_for_user(db, trip_id, user)
-    # Vị trí tài xế chỉ hiện trong lúc chuyến đang diễn ra. Hết chuyến mà khách vẫn xem được
-    # là lộ nơi tài xế ở/đi — rủi ro an toàn thật cho tài xế.
     if trip.driver_id is None or trip.status not in trips_service.ACTIVE_TRIP_STATUSES:
         return {"lat": None, "lng": None}
     profile = await users_repo.get_driver_profile_by_user(db, trip.driver_id)
@@ -276,9 +272,6 @@ async def gps_ping(
     )
 
 
-# --- Vòng đời chuyến: các bước còn thiếu ---------------------------------
-
-
 @router.post("/{trip_id}/arrived", response_model=TripOut)
 async def driver_arrived(
     trip_id: uuid.UUID,
@@ -367,8 +360,6 @@ async def trip_timeline(
     rows = await trip_events.list_for_trip(db, trip.id)
     return [TripEventOut.model_validate(r) for r in rows]
 
-
-# --- Điều phối viên (Live Ops) -------------------------------------------
 
 ops_router = APIRouter(prefix="/ops/trips", tags=["ops"])
 

@@ -1,18 +1,10 @@
 #!/usr/bin/env python3
-"""Xuất OpenAPI schema của backend ra file JSON.
-
-Đây là contract duy nhất giữa backend và mọi frontend. CI so file sinh ra với file đã commit;
-lệch nhau nghĩa là ai đó đổi API mà chưa sinh lại client.
-
-    python scripts/export_openapi.py ../../packages/api-client/openapi.json
-"""
 
 import json
 import os
 import pathlib
 import sys
 
-# Dùng SQLite để import app không cần Postgres.
 os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///./_openapi_tmp.db")
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))

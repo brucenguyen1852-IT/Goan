@@ -3,12 +3,9 @@ import { Badge, Button, Card, ErrorText, Table } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 
-/** API trả về hình dạng lạ (proxy chèn trang lỗi, gateway trả HTML) không được làm trắng
- * màn hình Console. Thà hiện danh sách rỗng còn hơn để người vận hành nhìn tab trắng. */
 function asList<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : [];
 }
-
 
 interface Role {
   code: string;

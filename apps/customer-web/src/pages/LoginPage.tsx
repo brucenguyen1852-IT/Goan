@@ -24,7 +24,6 @@ export function LoginPage() {
     setLoading(true);
     try {
       const res = await requestOtp(phone);
-      // Ở môi trường dev backend trả kèm debug_otp để khỏi phải dựng SMS thật.
       navigate("/otp", { state: { phone, debugOtp: res.debug_otp } });
     } catch (err) {
       setError(apiMessage(err, "Không gửi được mã OTP. Vui lòng thử lại sau."));

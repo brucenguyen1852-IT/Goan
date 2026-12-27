@@ -1,7 +1,3 @@
-/**
- * Tổng quan: trả lời trong 5 giây "hôm nay chạy thế nào, có gì cần tôi xử lý ngay không".
- * Số liệu lấy từ /ops/overview, tự làm mới mỗi 30 giây.
- */
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "@/api/client";

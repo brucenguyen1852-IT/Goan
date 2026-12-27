@@ -1,9 +1,3 @@
-"""Gửi mã đăng nhập qua email bằng SMTP (mặc định là một hộp thư Gmail có mật khẩu ứng dụng).
-
-Không tốn phí: Gmail thường gửi được khoảng 500 thư mỗi ngày. Trống `SMTP_USER`/`SMTP_PASSWORD`
-nghĩa là chưa bật; app hỏi `/auth/methods` rồi mới hiện nút.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -50,9 +44,7 @@ def _send(msg: EmailMessage) -> None:
 
 async def send_code(to: str, code: str) -> None:
     try:
-        # smtplib chặn luồng: chạy ở luồng phụ để không đứng cả máy chủ trong lúc chờ Gmail.
         await asyncio.to_thread(_send, _message(to, code))
     except (OSError, smtplib.SMTPException) as exc:
-        # Không ghi địa chỉ nhận: lỗi của SMTP hay nhắc lại nó.
         logger.error("email_send_failed kind=%s", type(exc).__name__)
         raise EmailError("Chưa gửi được thư, vui lòng thử lại sau ít phút") from exc

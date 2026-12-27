@@ -1,5 +1,3 @@
-"""Router maker–checker cho Console."""
-
 import uuid
 
 from fastapi import APIRouter, Depends, Query, status
@@ -21,8 +19,6 @@ from app.domains.iam.models import StaffUser
 router = APIRouter(prefix="/ops/approvals", tags=["ops-approvals"])
 
 
-# Không dùng require_permission ở đây: quyền cần có phụ thuộc vào `kind` trong body, nên
-# service kiểm tra sau khi đã biết loại đề nghị (xem PERMISSION_PAIRS).
 @router.post("", response_model=ApprovalOut, status_code=status.HTTP_201_CREATED)
 async def create_approval(
     body: ApprovalCreateRequest,

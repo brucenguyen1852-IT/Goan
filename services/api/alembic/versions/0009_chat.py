@@ -19,7 +19,6 @@ conversation_status = sa.Enum("open", "closed", name="conversation_status")
 member_role = sa.Enum("rider", "driver", "agent", name="member_role")
 message_kind = sa.Enum("text", "image", "system", name="message_kind")
 
-# Tham chiếu kiểu đã tạo — xem ghi chú ở 0003 về việc sa.Enum lặng lẽ tạo lại kiểu.
 conversation_kind_ref = postgresql.ENUM(name="conversation_kind", create_type=False)
 conversation_status_ref = postgresql.ENUM(name="conversation_status", create_type=False)
 member_role_ref = postgresql.ENUM(name="member_role", create_type=False)
@@ -96,8 +95,6 @@ def upgrade() -> None:
         sa.Column(
             "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
         ),
-        # Khử trùng ở tầng DB: kiểm tra ở tầng ứng dụng chỉ giảm số lần chạm tới đây, không
-        # thay thế được nó khi hai request chạy song song.
         sa.UniqueConstraint("conversation_id", "client_msg_id", name="uq_message_client_id"),
     )
     op.create_index("ix_messages_conv_created", "messages", ["conversation_id", "created_at"])

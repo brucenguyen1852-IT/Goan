@@ -23,9 +23,7 @@ jobs:
       # Bỏ qua có lý do:
       #   python-jose GHSA-3qf3-8w2g-rqmx  nhầm thuật toán khi khoá là khoá công khai; GoAn chỉ nhận HS256 với khoá bí mật
       #   ecdsa GHSA-wj6h-64fc-37mp        chỉ ảnh hưởng lúc ký ECDSA; GoAn không ký ECDSA
-      #   pytest GHSA-6w46-j5rx-g56g       công cụ kiểm thử, không phục vụ khách
       - run: >-
           pip-audit -r services/api/requirements.txt
           --ignore-vuln GHSA-3qf3-8w2g-rqmx --ignore-vuln PYSEC-2026-4298
           --ignore-vuln GHSA-wj6h-64fc-37mp --ignore-vuln PYSEC-2026-1325
-          --ignore-vuln GHSA-6w46-j5rx-g56g --ignore-vuln PYSEC-2026-1845

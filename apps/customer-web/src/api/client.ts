@@ -13,14 +13,6 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
-// Backend rút access token xuống 15 phút, nên đăng xuất khi gặp 401 là không dùng được:
-// người dùng sẽ bị văng ra giữa chuyến. Ở đây tự làm mới token rồi phát lại request.
-//
-// Backend xoay vòng refresh token: mỗi lần refresh trả về refresh token MỚI và vô hiệu
-// token cũ. Vì vậy chỉ được có ĐÚNG MỘT lần refresh chạy tại một thời điểm — nếu hai
-// request cùng gặp 401 và cùng gọi refresh, request thứ hai sẽ dùng token đã tiêu và bị
-// backend coi là tái sử dụng → thu hồi toàn bộ phiên. Biến `refreshing` bên dưới đảm bảo
-// mọi request cùng chờ chung một lần refresh.
 let refreshing: Promise<string | null> | null = null;
 
 async function refreshAccessToken(): Promise<string | null> {
@@ -57,7 +49,6 @@ apiClient.interceptors.response.use(
   }
 );
 
-/** Lấy thông điệp tiếng Việt do backend trả về, thay vì hiện lỗi kỹ thuật cho người dùng. */
 export function apiMessage(err: unknown, fallback: string): string {
   const axiosErr = err as AxiosError<ApiError>;
   return axiosErr?.response?.data?.error?.message ?? fallback;

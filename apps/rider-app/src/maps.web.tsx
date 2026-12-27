@@ -1,9 +1,4 @@
 import { tr } from "@goan/mobile";
-/**
- * Bản thay react-native-maps khi chạy trên trình duyệt: nhúng bản đồ OpenStreetMap theo vùng
- * đang xem. Marker/Polyline/Circle không vẽ được lên iframe nên bỏ qua trên web — đủ để thử
- * luồng nghiệp vụ; bản đồ đầy đủ chạy trên iOS/Android.
- */
 import { createElement, type ReactNode } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 

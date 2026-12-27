@@ -1,5 +1,3 @@
-"""Model trips + trip_gps_logs (SPEC 3.3, 3.4)."""
-
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -58,8 +56,6 @@ class Trip(Base, TimestampMixin):
         pg_enum(TimeBand, "time_band"), default=TimeBand.NORMAL, nullable=False
     )
 
-    # Bảng giá hai phần đã chốt cho chuyến lúc đặt (null = biểu giá cũ). Tính lại cước lúc kết
-    # thúc luôn dùng đúng bảng này, kể cả khi bảng đã hết hạn hoặc đã có bảng mới.
     fare_table_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("fare_tables.id"), nullable=True, index=True
     )
@@ -72,12 +68,9 @@ class Trip(Base, TimestampMixin):
     driver_payout: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     insurance_fee: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     cancellation_fee: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"), nullable=False)
-    # Khuyến mãi: final_fare giữ nguyên cước gộp (để tính phần tài xế), khách trả
-    # final_fare - discount_amount. Phần giảm do nền tảng chịu.
     promo_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
     discount_amount: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"), nullable=False)
 
-    # Trợ cấp vùng mới lấy từ ngân sách marketing, KHÔNG trừ vào payout/commission (SPEC 6.4)
     pickup_surcharge_subsidized: Mapped[Decimal] = mapped_column(
         Money, default=Decimal("0"), nullable=False
     )
@@ -89,8 +82,6 @@ class Trip(Base, TimestampMixin):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancellation_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    # Tài xế bấm "đã tới điểm đón". Trước đây không có mốc này nên app khách hiển thị
-    # "tài xế đã đến" ngay khi tài xế mới nhận chuyến và còn cách 3km.
     driver_arrived_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -99,32 +90,25 @@ class Trip(Base, TimestampMixin):
     restaurant_partner_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("partners.id"), nullable=True, index=True
     )
-    # Khách gọi lại tài xế quen từ một chuyến cũ: người này được mời trước.
     preferred_driver_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     insurance_voided: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
-    # Đặt hộ người khác: người đi không phải người đặt. Người đi nhận mã PIN qua SMS và đọc
-    # cho tài xế khi gặp — thay cho việc quét QR, vì người đặt không có mặt ở điểm đón.
     passenger_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
     passenger_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
     passenger_pin: Mapped[str | None] = mapped_column(String(8), nullable=True)
     passenger_pin_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
-    # Xe tài xế sẽ lái (chụp lại lúc đặt; khách đổi xe sau đó không làm sai chuyến cũ).
     vehicle_model: Mapped[str | None] = mapped_column(String(60), nullable=True)
     vehicle_plate: Mapped[str | None] = mapped_column(String(20), nullable=True)
     vehicle_gearbox: Mapped[str | None] = mapped_column(String(10), nullable=True)
 
-    # Phí chờ: tính một lần lúc chuyến bắt đầu, từ mốc tài xế báo đã tới.
     waiting_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     waiting_fee: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"), nullable=False)
 
-    # Đặt trước: chuyến nằm ở `requested` tới gần giờ hẹn mới bắt đầu tìm tài xế.
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    # "ride" = lái hộ; "errand" = đưa xe đi việc rồi trả về chỗ cũ (xem errands.py).
     service: Mapped[str] = mapped_column(
         String(16), default="ride", server_default="ride", nullable=False
     )
@@ -145,13 +129,10 @@ class Trip(Base, TimestampMixin):
         Money, default=Decimal("0"), server_default="0", nullable=False
     )
 
-    # Phần tài xế chốt lúc đặt: đổi mức chia sau này không làm đổi chuyến đã đặt. Null = mức hiện hành.
     driver_share_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 4), nullable=True)
 
-    # Link theo dõi chuyến cho người nhà (không đăng nhập). Chuỗi ngẫu nhiên, không đoán được.
     share_token: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
-    # Idempotency cho POST /trips và /complete (SPEC 13)
     idempotency_key: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
 
 
@@ -169,16 +150,6 @@ class TripGpsLog(Base):
 
 
 class TripEvent(Base):
-    """Dấu vết vòng đời của MỘT chuyến (SPEC 4).
-
-    Vì sao tách khỏi `audit_logs`: audit_logs ghi theo request HTTP nên bỏ sót mọi thứ hệ
-    thống tự làm — chuyến hết hạn matching do Celery beat, tài xế bị cờ gian lận, trạng thái
-    đổi trong một transaction dài. Khi khách khiếu nại "sao chuyến của tôi bị huỷ", CSKH cần
-    một dòng thời gian đầy đủ của chuyến đó, không phải log của các lời gọi API.
-
-    Chỉ ghi thêm, không sửa, không xoá.
-    """
-
     __tablename__ = "trip_events"
     __table_args__ = (Index("ix_trip_events_trip_created", "trip_id", "created_at"),)
 
@@ -206,12 +177,6 @@ class TripEvent(Base):
 
 
 class TripRating(Base):
-    """Khách đánh giá tài xế sau chuyến (SPEC 3.3 — trạng thái cuối `rated`).
-
-    Một chuyến chỉ đánh giá được một lần: ràng buộc UNIQUE trên trip_id, không dựa vào tầng
-    ứng dụng kiểm tra — hai request song song sẽ cùng vượt qua kiểm tra ở tầng ứng dụng.
-    """
-
     __tablename__ = "trip_ratings"
     __table_args__ = (Index("ix_trip_ratings_driver", "driver_id"),)
 

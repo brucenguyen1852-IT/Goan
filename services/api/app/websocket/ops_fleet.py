@@ -1,14 +1,3 @@
-"""Đẩy trạng thái đội xe cho Console theo thời gian thực (P1-09).
-
-Vì sao gom 3 giây một lần chứ không đẩy theo từng điểm GPS: 500 tài xế ping mỗi 2 giây là
-250 message/giây cho MỖI người đang mở Console. Điều phối viên không đọc nổi tốc độ đó, và
-trình duyệt cũng không vẽ lại kịp. Gom lại thành một ảnh chụp mỗi 3 giây thì tải xuống bằng
-một phần trăm, mà cảm giác "đang sống" vẫn nguyên.
-
-Chỉ chạy khi có ít nhất một Console đang mở. Người cuối cùng đóng tab thì vòng lặp tự dừng —
-không ai xem thì không việc gì phải truy vấn DB ba giây một lần suốt đêm.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -41,7 +30,6 @@ ACTIVE_TRIP_STATUSES = (
 
 
 async def build_snapshot() -> dict[str, Any]:
-    """Cùng dữ liệu với `GET /ops/fleet`, và cũng KHÔNG kèm PII: bản đồ không cần số điện thoại."""
     async with SessionFactory() as db:
         profiles = list(
             (
@@ -78,8 +66,6 @@ async def build_snapshot() -> dict[str, Any]:
 
 
 class OpsFleetBroadcaster:
-    """Một vòng lặp duy nhất cho tất cả Console đang mở, không phải mỗi tab một vòng."""
-
     def __init__(self) -> None:
         self._clients: set[WebSocket] = set()
         self._task: asyncio.Task | None = None
@@ -106,8 +92,6 @@ class OpsFleetBroadcaster:
                 task, self._task = self._task, None
                 task.cancel()
         if task is not None:
-            # Chờ nó dừng HẲN, không chỉ gửi tín hiệu huỷ: một truy vấn DB đang dở sẽ chạy tiếp
-            # tới điểm await kế tiếp và có thể chạm vào phiên đã đóng.
             with contextlib.suppress(asyncio.CancelledError):
                 await task
 
@@ -120,7 +104,6 @@ class OpsFleetBroadcaster:
         self._clients.clear()
 
     async def broadcast_once(self) -> int:
-        """Gửi một ảnh chụp cho mọi Console đang mở. Trả về số client nhận được."""
         if not self._clients:
             return 0
         message = {"type": ServerEvent.OPS_FLEET_UPDATE.value, "data": await build_snapshot()}
@@ -130,8 +113,6 @@ class OpsFleetBroadcaster:
                 await websocket.send_json(message)
                 sent += 1
             except Exception:
-                # Tab đã đóng mà chưa kịp báo: bỏ ra khỏi danh sách, không để một client chết
-                # làm hỏng lượt gửi của những người còn lại.
                 self._clients.discard(websocket)
         return sent
 
@@ -139,7 +120,7 @@ class OpsFleetBroadcaster:
         while True:
             try:
                 await self.broadcast_once()
-            except Exception:  # pragma: no cover - vòng lặp nền không được chết vì một lỗi
+            except Exception:
                 logger.warning("Lỗi khi đẩy trạng thái đội xe", exc_info=True)
             await asyncio.sleep(settings.OPS_FLEET_PUSH_SECONDS)
 

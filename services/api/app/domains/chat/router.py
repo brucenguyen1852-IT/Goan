@@ -1,5 +1,3 @@
-"""Router hội thoại cho khách và tài xế."""
-
 import uuid
 from datetime import datetime
 
@@ -123,9 +121,6 @@ async def mark_read(
     if member.last_read_at != before:
         await delivery.announce_read(db, member)
     return await _out(db, conversation, user)
-
-
-# --- Tệp đính kèm (P2-12) -------------------------------------------------------------
 
 
 @router.post("/attachments", response_model=UploadOut, status_code=status.HTTP_201_CREATED)

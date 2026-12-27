@@ -1,8 +1,3 @@
-"""Seed dữ liệu mẫu tối thiểu để test end-to-end: 2 rider + 3 driver + 1 partner (SPEC 12).
-
-Chạy: python -m scripts.seed
-"""
-
 import asyncio
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -23,9 +18,6 @@ from app.domains.partners.models import Partner, SatelliteZone
 from app.domains.pricing.constants import DEFAULT_FARE_RULES
 from app.domains.pricing.models import PricingRule
 from app.domains.users.models import DriverProfile, User
-
-# Nạp TOÀN BỘ model, không chỉ vài model script này dùng: SQLAlchemy cần thấy đủ bảng để
-# phân giải khoá ngoại. Thiếu một bảng là NoReferencedTableError ngay lúc mở phiên đầu tiên.
 from app.models_registry import Base  # noqa: F401
 
 RIDERS = [
@@ -56,8 +48,6 @@ async def seed() -> None:
                 DriverProfile(
                     user_id=user.id,
                     license_number=f"B2-{phone[-6:]}",
-                    # Tài xế mẫu coi như đã qua bước duyệt hồ sơ của Driver Ops (P1-10),
-                    # để smoke test và bản demo chạy được ngay.
                     approval_status=DriverApprovalStatus.APPROVED,
                     license_years_experience=5,
                     ekyc_selfie_reference_url="https://cdn.goan.vn/seed/selfie.jpg",
@@ -130,7 +120,6 @@ async def seed() -> None:
 
 
 async def _push_drivers_to_redis_geo(db) -> None:
-    """Đưa tài xế seed vào Redis GEO để matching tìm thấy ngay mà không cần gọi /drivers/me/online."""
     from app.redis_client import DRIVER_GEO_KEY, get_redis
 
     stmt = select(DriverProfile).where(DriverProfile.online_status == OnlineStatus.ONLINE)

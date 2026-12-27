@@ -39,5 +39,5 @@ class FraudReviewItemOut(BaseModel):
 
 
 class ReviewDecision(BaseModel):
-    confirmed: bool  # True = xác nhận gian lận -> cảnh cáo/khoá; False = bỏ qua
-    trip_id: uuid.UUID | None = None  # chuyến liên quan sẽ bị void bảo hiểm
+    confirmed: bool
+    trip_id: uuid.UUID | None = None

@@ -1,6 +1,5 @@
 import { Component, type ReactNode } from "react";
 
-/** Một trang lỗi lúc vẽ không được làm trắng cả Console: người trực còn SOS và ticket phải xem. */
 export class CrashBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
 

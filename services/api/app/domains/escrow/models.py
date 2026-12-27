@@ -1,5 +1,3 @@
-"""escrow_transactions (SPEC 3.5, 8) — audit trail đủ để đối soát với tài khoản ngân hàng tách bạch."""
-
 import uuid
 from datetime import datetime
 from decimal import Decimal

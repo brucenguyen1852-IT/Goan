@@ -1,5 +1,3 @@
-"""JWT + hashing + mã hoá CCCD at-rest (SPEC 13)."""
-
 import base64
 import hashlib
 import hmac
@@ -51,16 +49,10 @@ def _create_token(
 
 
 def new_jti() -> str:
-    """Định danh duy nhất của một token. Dùng để đánh dấu refresh token đã tiêu."""
     return secrets.token_urlsafe(16)
 
 
 def new_token_family() -> str:
-    """Một 'họ' token = một lần đăng nhập trên một thiết bị.
-
-    Mọi refresh token sinh ra từ lần đăng nhập đó mang cùng family. Phát hiện tái sử dụng
-    thì thu hồi cả họ — tức là đá thiết bị đó ra, không ảnh hưởng thiết bị khác.
-    """
     return secrets.token_urlsafe(16)
 
 
@@ -82,7 +74,6 @@ def create_refresh_token(
     family: str | None = None,
     expires_delta: timedelta | None = None,
 ) -> str:
-    """`expires_delta` để phiên nội bộ sống 8 giờ thay vì 30 ngày như app khách/tài xế."""
     return _create_token(
         subject,
         role,
@@ -104,18 +95,12 @@ def decode_token(token: str, *, expected_type: str = ACCESS_TOKEN) -> dict[str, 
 
 
 def generate_qr_token() -> str:
-    """QR động của tài xế, đổi mỗi phiên online (SPEC 7.1)."""
     return secrets.token_urlsafe(24)
 
 
 def generate_otp(length: int | None = None) -> str:
     n = length or settings.OTP_LENGTH
     return "".join(secrets.choice("0123456789") for _ in range(n))
-
-
-# --- Mã hoá CCCD at-rest ---------------------------------------------------
-# MVP dùng XOR-with-HMAC-keystream (deterministic, đủ để không lưu plaintext và
-# vẫn tra cứu được). Production nên chuyển sang pgcrypto hoặc KMS envelope encryption.
 
 
 def _keystream(nonce: bytes, length: int) -> bytes:
@@ -144,7 +129,6 @@ def decrypt_national_id(token: str) -> str:
 
 
 def mask_national_id(value: str | None) -> str | None:
-    """Chỉ hiển thị 4 số cuối, không bao giờ log plaintext."""
     if not value:
         return None
     return "*" * max(0, len(value) - 4) + value[-4:]

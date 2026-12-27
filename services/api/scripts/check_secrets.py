@@ -1,19 +1,3 @@
-"""Chặn secret lọt vào repo (P0-11).
-
-Chạy trong CI và trong `make check`. Ba thứ bị chặn:
-
-  1. File .env dạng chữ thường được git theo dõi. `.env.example` là ngoại lệ có chủ đích —
-     nó chứa giá trị mẫu, và giá trị mẫu phải nhìn ra ngay là mẫu.
-  2. File khoá riêng (age, ssh, pem) bị commit nhầm.
-  3. Giá trị trông như secret thật nằm trong file được theo dõi.
-
-Nguyên tắc: thà báo nhầm và bắt người ta giải thích, còn hơn để một khoá thật trôi vào lịch sử
-git — đã vào lịch sử thì xoá file không đủ, phải đổi khoá và viết lại lịch sử.
-
-    python scripts/check_secrets.py            # quét file git đang theo dõi
-    python scripts/check_secrets.py --staged   # chỉ quét file đang staged (dùng cho pre-commit)
-"""
-
 import re
 import subprocess
 import sys
@@ -21,15 +5,12 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
-# File .env được phép có mặt trong repo.
 ALLOWED_ENV = {".env.example"}
 
 FORBIDDEN_NAMES = re.compile(
     r"(^|/)(\.env(\.[a-z]+)?|.*\.age|.*\.pem|id_rsa|id_ed25519|.*key\.txt)$"
 )
 
-# Giá trị trông như secret thật. Cố tình rộng: báo nhầm thì giải thích một câu, bỏ sót thì
-# phải đổi khoá và viết lại lịch sử git.
 SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
         "Khoá riêng age/PGP/SSH",
@@ -44,7 +25,6 @@ SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("Token Slack", re.compile(r"xox[baprs]-[0-9A-Za-z-]{10,}")),
 ]
 
-# Giá trị mẫu được phép: phải nhìn ra ngay là mẫu.
 PLACEHOLDERS = re.compile(
     r"(change-me|dev-only|example|localhost|127\.0\.0\.1|goan:goan|user:pass|<[^>]+>|xxx+)",
     re.IGNORECASE,
@@ -53,8 +33,6 @@ PLACEHOLDERS = re.compile(
 SKIP_SUFFIXES = (".enc", ".lock", ".png", ".jpg", ".pdf", ".xlsx", ".ico", ".woff", ".woff2")
 SKIP_DIRS = ("node_modules/", "dist/", ".venv/", "htmlcov/")
 
-# Chính file này chứa các mẫu nhận dạng secret, nên nó luôn tự khớp với chính mình. Bỏ qua
-# đúng nó, không bỏ qua cả thư mục scripts/ — script khác vẫn phải bị quét.
 SELF = "services/api/scripts/check_secrets.py"
 
 

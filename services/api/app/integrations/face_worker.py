@@ -1,11 +1,3 @@
-"""Chấm khuôn mặt trong tiến trình riêng: `python -I face_worker.py <ảnh gốc> [<selfie>]`.
-
-`--thumb <ảnh gốc> <ảnh ra>` thì cắt ảnh vuông nhỏ quanh khuôn mặt để khách nhận ra tài xế.
-
-In một dòng JSON: {"score": 0.61} | {"problem": "no_face", "on": "selfie"} | {"ok": true}.
-Chỉ được import thư viện chuẩn và OpenCV: file này chạy độc lập, không có `app` trong đường dẫn.
-"""
-
 import importlib
 import json
 import sys
@@ -14,8 +6,8 @@ from typing import Any
 
 MODELS = Path(__file__).parent / "face_models"
 LONGEST_SIDE = 640
-MIN_FACE_PX = 60  # trên ảnh đã thu về 640: nhỏ hơn là đứng quá xa, điểm không còn đáng tin
-RIVAL_FACE = 0.6  # khuôn mặt thứ hai to gần bằng: không biết ai là người đang xác minh
+MIN_FACE_PX = 60
+RIVAL_FACE = 0.6
 MIN_BRIGHTNESS = 14
 THUMB_PX = 240
 
@@ -37,7 +29,6 @@ def thumb(source: str, target: str) -> dict:
     if found is None:
         return {"problem": "no_face"}
     face = max(found, key=lambda f: f[2] * f[3])
-    # Chừa chỗ cho tóc và vai: cắt sát mặt thì khó nhận ra người ngoài đời.
     side = int(min(max(face[2], face[3]) * 1.9, height, width))
     x = int(min(max(face[0] + face[2] / 2 - side / 2, 0), width - side))
     y = int(min(max(face[1] + face[3] / 2 - side / 2, 0), height - side))
@@ -50,7 +41,7 @@ def thumb(source: str, target: str) -> dict:
 
 
 def main(reference: str, selfie: str | None) -> dict:
-    cv2: Any = importlib.import_module("cv2")  # khai kiểu của OpenCV sai ở nhiều hàm
+    cv2: Any = importlib.import_module("cv2")
 
     cv2.setNumThreads(1)
     detector = cv2.FaceDetectorYN.create(
@@ -61,7 +52,7 @@ def main(reference: str, selfie: str | None) -> dict:
     )
 
     def feature(path: str):
-        image = cv2.imread(path)  # tự xoay theo EXIF; HEIC thì trả None
+        image = cv2.imread(path)
         if image is None:
             return None, "unreadable"
         scale = LONGEST_SIDE / max(image.shape[:2])

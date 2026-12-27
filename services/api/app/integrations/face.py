@@ -1,9 +1,3 @@
-"""So khuôn mặt selfie với ảnh gốc, chạy ngay trên máy chủ (YuNet + SFace của OpenCV).
-
-Mỗi lần chấm là một tiến trình con rồi tắt: mô hình chiếm khoảng 90 MB, máy chủ chỉ có 2 GB mà vài
-chục phút mới chấm một lần. Ảnh do người dùng gửi có làm sập bộ giải mã thì API cũng không sập theo.
-"""
-
 import asyncio
 import json
 import logging
@@ -27,8 +21,6 @@ UNAVAILABLE = "unavailable"
 
 @dataclass(frozen=True)
 class FaceResult:
-    """Có `score` thì so được. Không có thì `problem` nói vì sao, `on` nói ảnh nào hỏng."""
-
     score: float | None = None
     problem: str | None = None
     on: str | None = None
@@ -37,13 +29,9 @@ class FaceResult:
 class FaceMatcher(Protocol):
     async def compare(self, reference: Path, selfie: Path) -> FaceResult: ...
 
-    async def check(self, photo: Path) -> str | None:
-        """Lý do ảnh không dùng làm ảnh gốc được, hoặc None nếu dùng được."""
-        ...
+    async def check(self, photo: Path) -> str | None: ...
 
-    async def thumbnail(self, photo: Path, target: Path) -> bool:
-        """Cắt ảnh vuông nhỏ quanh khuôn mặt vào `target`. False nếu không cắt được."""
-        ...
+    async def thumbnail(self, photo: Path, target: Path) -> bool: ...
 
 
 class LocalFaceMatcher:
@@ -60,7 +48,6 @@ class LocalFaceMatcher:
                 *(str(p.resolve()) for p in photos),
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL,
-                # Ảnh nén nhỏ mà bung ra hàng tỉ điểm ảnh sẽ ăn hết RAM máy chủ.
                 env={**os.environ, "OPENCV_IO_MAX_IMAGE_PIXELS": "60000000"},
             )
             try:
@@ -92,7 +79,6 @@ class LocalFaceMatcher:
             return UNAVAILABLE
 
     async def thumbnail(self, photo: Path, target: Path) -> bool:
-        # Ghi ra tên tạm rồi đổi tên: đang ghi dở mà có người mở thì họ thấy ảnh hỏng.
         part = target.with_name(f"{uuid.uuid4().hex}.jpg")
         try:
             if not (await self._run(photo, part, mode=("--thumb",))).get("ok"):
@@ -108,8 +94,6 @@ class LocalFaceMatcher:
 
 
 class MockFaceMatcher:
-    """Cho test và dev không cài OpenCV. Luôn khớp, trừ khi test đặt `result`."""
-
     def __init__(self, result: FaceResult | None = None, problem: str | None = None) -> None:
         self.result = result or FaceResult(score=0.9)
         self.problem = problem
@@ -133,8 +117,3 @@ def get_face_matcher() -> FaceMatcher:
     if _override is not None:
         return _override
     return MockFaceMatcher() if settings.FACE_PROVIDER == "mock" else _local
-
-
-def set_face_matcher(matcher: FaceMatcher | None) -> None:
-    global _override
-    _override = matcher

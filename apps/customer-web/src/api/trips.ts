@@ -15,8 +15,6 @@ export async function createTrip(params: {
   pickup_address: string;
   dropoff_address: string;
 }): Promise<CreateTripResponse> {
-  // Idempotency-Key: mất sóng giữa chừng, người dùng bấm lại thì backend phát lại kết quả cũ
-  // thay vì tạo chuyến thứ hai.
   const { data } = await apiClient.post<CreateTripResponse>("/trips", params, {
     headers: { "Idempotency-Key": crypto.randomUUID() },
   });
@@ -37,7 +35,6 @@ export async function cancelTrip(tripId: string, reason?: string): Promise<Trip>
   return data;
 }
 
-/** Khách quét mã QR trên máy tài xế — không qua bước này thì chuyến không thể bắt đầu. */
 export async function verifyQr(tripId: string, qrToken: string): Promise<Trip> {
   const { data } = await apiClient.post<Trip>(`/trips/${tripId}/verify-qr`, { qr_token: qrToken });
   return data;

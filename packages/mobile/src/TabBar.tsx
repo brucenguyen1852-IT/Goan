@@ -1,11 +1,3 @@
-/**
- * Thanh menu dưới đáy: mép trên lượn ôm theo dáng từng biểu tượng (mái nhà, mặt đồng hồ, bóng chat, hình
- * người…), biểu tượng nhô nửa người lên khỏi thanh. Mục đang chọn đổi sang biểu tượng đặc và chữ đậm.
- * Giữa thanh có thể có nút tròn cho việc chính của app (khách: đặt lái hộ).
- *
- * Phần nhô nằm trong khung của thanh và lề trên âm: để tràn ra ngoài khung thì Android không nhận chạm.
- * Dùng làm `tabBar` của <Tabs> (expo-router).
- */
 import { Fragment, memo, useState } from "react";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,11 +9,6 @@ import { tap } from "./ui";
 
 type Route = { key: string; name: string };
 type Emitter = { emit: (e: { type: "tabPress"; target: string; canPreventDefault: true }) => { defaultPrevented: boolean } };
-/**
- * expo-router 58 đưa cho thanh tab `emitter` + `navigateToTab(key)` thay cho `navigation` cũ.
- * Nhận cả hai kiểu để không gãy khi đổi phiên bản — từng có lỗi thật: chỉ đọc `navigation`
- * (không còn được truyền vào) nên bấm tab không chuyển trang.
- */
 type Props = {
   state: { index: number; routes: Route[] };
   descriptors: Record<string, { options: { title?: string; tabBarAccessibilityLabel?: string } }>;
@@ -30,12 +17,9 @@ type Props = {
   navigation?: Emitter & { navigate: (name: string) => void };
 };
 
-/** Cỡ vẽ của biểu tượng, độ lùi của viền, chiều cao phần thanh phẳng, bề ngang nút giữa. */
 const DRAW = 37, HALO = 7.5, BASE = 58, ACTION = 52, GAP = 7;
-/** Tâm biểu tượng thấp hơn mép thanh chừng này. */
 const SINK = 6;
 
-/** Dáng ngoài của biểu tượng trong khung 64, và ô vuông [x, y, cạnh] mà tệp PNG được cắt theo. */
 const CLOCK = "M32 8A24 24 0 1 1 32 56A24 24 0 1 1 32 8Z";
 const SHAPES: Partial<Record<IconName, [d: string, box: readonly [number, number, number]]>> = {
   home: ["M9 32C7.5 30.5 8 28 10 26.5L29.5 11C31 9.8 33 9.8 34.5 11L54 26.5C56 28 56.5 30.5 55 32L49.5 33V52C49.5 55 47 57 44 57H20C17 57 14.5 55 14.5 52V33Z", [6.45, 8.01, 51.1]],
@@ -46,10 +30,9 @@ const SHAPES: Partial<Record<IconName, [d: string, box: readonly [number, number
   wallet: ["M10 27C10 23 12 21 15 20L41 11C42.8 10.3 44.8 11.4 45.2 13.2L47 20C50 21 52 23.500 52 27L55 32V42L52 44V46C52 50 49 53 45 53H17C13 53 10 50 10 46Z", [7.2, 6.57, 50.6]],
 };
 
-/** Mặt thanh: hợp của dải phẳng và dáng các biểu tượng nới ra `HALO`. Lớp dưới nhỉnh hơn 1,2 làm nét viền. */
 const Surface = memo(function Surface({ width, height, peak, at, middle, paper, edge, fade }: {
   width: number; height: number; peak: number; at: { x: number; icon: IconName }[]; middle: number | null; paper: string; edge: string;
-  /** Màu nền trang: chữ cuộn tới thanh thì mờ dần, không hiện lem nhem giữa các hình. Bỏ trống khi dưới là bản đồ. */ fade?: string;
+  fade?: string;
 }) {
   const layer = (fill: string, grow: number) => (
     <G>
@@ -78,7 +61,6 @@ function Item({ focused, icon, label, badge, peak, onPress }: { focused: boolean
   );
 }
 
-/** Số tin chưa đọc, gắn ở góc trên phải của biểu tượng. */
 export function Badge({ n }: { n: number }) {
   if (!n) return null;
   return (
@@ -88,7 +70,7 @@ export function Badge({ n }: { n: number }) {
   );
 }
 
-export function AppTabBar(all: Props & { icons: Record<string, IconName>; badges?: Record<string, number>; /** Tab có bản đồ phủ kín phía sau. */ maps?: string[]; action?: { label: string; icon: IconName; onPress: () => void } }) {
+export function AppTabBar(all: Props & { icons: Record<string, IconName>; badges?: Record<string, number>; maps?: string[]; action?: { label: string; icon: IconName; onPress: () => void } }) {
   const { state, descriptors, icons, action } = all;
   const emitter = all.emitter ?? all.navigation;
   const go = (r: Route) => (all.navigateToTab ? all.navigateToTab(r.key) : all.navigation?.navigate(r.name));

@@ -1,15 +1,7 @@
-/**
- * Bản đồ đội xe (P1-16).
- *
- * Dùng Leaflet + nền OpenStreetMap: chạy được ngay, không cần khoá API và không cần hợp đồng
- * với ai. Đổi sang Goong (bản đồ Việt Nam, tên đường sát thực tế hơn) chỉ là đổi URL tile và
- * thêm khoá — không phải viết lại màn hình.
- */
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import type { FleetDriver } from "@/pages/FleetPage";
 
-// Đà Nẵng — thị trường đầu tiên.
 const CENTER: [number, number] = [16.0544, 108.2022];
 
 const ICONS: Record<string, L.DivIcon> = {
@@ -45,8 +37,6 @@ export function FleetMap({ drivers }: { drivers: FleetDriver[] }) {
       seen.add(driver.driver_id);
       const position: [number, number] = [driver.lat, driver.lng];
       const existing = markers.current.get(driver.driver_id);
-      // Di chuyển marker đã có thay vì xoá rồi vẽ lại: vẽ lại làm bản đồ nhấp nháy mỗi 3 giây
-      // và làm mất popup mà điều phối viên đang mở.
       if (existing) {
         existing.setLatLng(position);
         existing.setIcon(ICONS[driver.online_status] ?? ICONS.online);

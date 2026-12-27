@@ -1,5 +1,3 @@
-"""Exception nghiệp vụ + handler chuẩn hoá response lỗi."""
-
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -16,11 +14,6 @@ class AppError(Exception):
 
 
 class SignupRequiredError(AppError):
-    """Số điện thoại chưa có tài khoản: app chuyển sang bước đăng ký (họ tên, email, điều khoản).
-
-    OTP chưa bị tiêu, nên app gửi lại đúng mã đó kèm thông tin đăng ký.
-    """
-
     status_code = status.HTTP_400_BAD_REQUEST
     code = "signup_required"
 
@@ -46,26 +39,18 @@ class ConflictError(AppError):
 
 
 class InvalidTransitionError(ConflictError):
-    """Chuyển trạng thái chuyến không hợp lệ (SPEC 5.1)."""
-
     code = "invalid_trip_transition"
 
 
 class FarFromDropoffError(ConflictError):
-    """Bấm kết thúc khi còn xa điểm đến: app hỏi tài xế lý do rồi gửi lại."""
-
     code = "far_from_dropoff"
 
 
 class SelfieRequiredError(ConflictError):
-    """Còn nợ một lần selfie xác minh: app mở màn hình chụp thay vì chỉ báo lỗi."""
-
     code = "selfie_required"
 
 
 class FraudRejectedError(AppError):
-    """Bị chặn bởi cơ chế chống gian lận (SPEC 7)."""
-
     status_code = status.HTTP_403_FORBIDDEN
     code = "fraud_rejected"
 
@@ -85,10 +70,6 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _handle_bad_input(_: Request, exc: RequestValidationError) -> JSONResponse:
-        """Pydantic báo bằng tiếng Anh ("Field required"). Câu do mình viết trong validator thì giữ nguyên.
-
-        `detail` vẫn trả như khai trong OpenAPI, nhưng bỏ `input`: nó chép lại nguyên thứ người dùng gõ.
-        """
         errors = [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()]
         own = next((e["msg"] for e in errors if e["type"] == "value_error"), None)
         fields = [str(e["loc"][-1]) for e in errors if e["loc"]]
@@ -108,7 +89,6 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def _handle_crash(request: Request, exc: Exception) -> JSONResponse:
-        """Lỗi không ai lường trước: báo người vận hành, trả người dùng một câu đọc được."""
         from app.core import alerts
 
         route = getattr(request.scope.get("route"), "path", None) or "đường dẫn lạ"

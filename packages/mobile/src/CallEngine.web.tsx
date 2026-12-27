@@ -1,4 +1,3 @@
-/** Chạy `callPage` trên trình duyệt, trong một iframe ẩn: cùng mã với bản điện thoại. */
 import { createElement, forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { CALL_PAGE, type EngineCommand, type EngineEvent } from "./callPage";
 

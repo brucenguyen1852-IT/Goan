@@ -5,7 +5,6 @@ import { api } from "@/api";
 
 export default function PhoneScreen() {
   const router = useRouter();
-  // Demo: điền sẵn số mẫu của backend để không lỡ tay đăng nhập bằng số thật.
   const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);

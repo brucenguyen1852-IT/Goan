@@ -1,9 +1,3 @@
-"""Hạng thành viên tính từ chuyến đã đi; thẻ quà và gói hội viên phát hành thành voucher cá nhân.
-
-Dùng lại hệ thống voucher thay vì làm ví số dư: nền tảng đã thu tiền trước, khi khách dùng thì phần
-giảm do nền tảng chịu nên tài xế vẫn nhận đủ, và sổ đối soát không cần thêm loại bút toán.
-"""
-
 import logging
 import secrets
 import uuid
@@ -28,7 +22,6 @@ from app.domains.users.models import User
 logger = logging.getLogger("goan.loyalty")
 
 GIFT = "gift_card"
-MEMBERSHIP = "membership"
 _ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
@@ -40,9 +33,6 @@ def _dong(amount: Decimal) -> str:
     return f"{int(amount):,}đ".replace(",", ".")
 
 
-# --- Hạng -----------------------------------------------------------------------------
-
-
 @dataclass
 class Rank:
     tier: MemberTier
@@ -51,11 +41,6 @@ class Rank:
 
 
 async def rank_of(db: AsyncSession, user_id: uuid.UUID) -> Rank:
-    """Hạng theo số chuyến hoàn thành trong 12 tháng gần nhất, tính lúc hỏi nên không bao giờ lệch.
-
-    Chuyến dưới `REFERRAL_MIN_TRIP_KM` không tính, cùng ngưỡng với mã giới thiệu: không thì đặt vài
-    chuyến 200 m là lên hạng.
-    """
     since = datetime.now(timezone.utc) - timedelta(days=settings.MEMBER_WINDOW_DAYS)
     trips = int(
         await db.scalar(
@@ -82,12 +67,7 @@ async def has_priority_support(db: AsyncSession, user: User) -> bool:
     return user.role is UserRole.RIDER and (await rank_of(db, user.id)).tier.priority_support
 
 
-# --- Cửa hàng ---------------------------------------------------------------------------
-
-
 def store_open() -> bool:
-    """Chỉ bán khi chủ dự án đã bật VÀ tiền về tự khớp được. Thiếu webhook thì khách trả tiền xong
-    không nhận được gì."""
     return bool(
         settings.RIDER_STORE_OPEN
         and settings.BANK_BIN
@@ -97,7 +77,6 @@ def store_open() -> bool:
 
 
 async def active_membership(db: AsyncSession, user_id: uuid.UUID) -> Promotion | None:
-    """Gói hội viên hết hạn muộn nhất, còn hạn."""
     return await db.scalar(
         select(Promotion)
         .where(
@@ -121,11 +100,9 @@ async def create_order(
             raise AppError("Mệnh giá thẻ không hợp lệ")
         price = vnd(amount)
     else:
-        # Giá gói lấy ở máy chủ, không nhận từ app.
         price = vnd(settings.MEMBERSHIP_PRICE)
         if await active_membership(db, user.id) is not None:
             raise ConflictError("Gói hội viên của bạn còn hạn. Hết hạn rồi mua tiếp nhé")
-    # Mở lại màn mua thì dùng tiếp đơn đang chờ: mã chuyển khoản không đổi, khách không trả nhầm mã cũ.
     waiting = await db.scalar(
         select(RiderOrder)
         .where(
@@ -146,11 +123,6 @@ async def create_order(
 
 
 async def pay_order(db: AsyncSession, code: str, amount: Decimal) -> RiderOrder | None:
-    """Tiền đã về với mã đơn này: phát hành voucher. Trả None khi không khớp (webhook ghi lại để xử lý tay).
-
-    Không xét đơn đã cũ hay cửa hàng đã đóng: tiền đã nhận thì phải giao hàng. Trả thiếu thì không
-    phát hành. Đơn đã giao rồi mà có thêm tiền thì cũng để người xem lại, không phát hành lần hai.
-    """
     order = await db.scalar(select(RiderOrder).where(RiderOrder.code == code).with_for_update())
     if order is None or order.status != "pending" or amount < order.amount:
         return None
@@ -163,7 +135,6 @@ async def pay_order(db: AsyncSession, code: str, amount: Decimal) -> RiderOrder 
             title=f"Thẻ quà tặng {value}",
             description="Dùng một lần cho một chuyến. Tặng được cho người khác qua số điện thoại.",
             amount_off=order.amount,
-            # Chuyến phải từ mệnh giá trở lên: thẻ dùng một lần, không để khách mất phần dư.
             min_fare=order.amount,
             per_user_limit=1,
             total_limit=1,
@@ -171,7 +142,6 @@ async def pay_order(db: AsyncSession, code: str, amount: Decimal) -> RiderOrder 
             ends_at=now + timedelta(days=settings.GIFT_CARD_VALID_DAYS),
         )
     else:
-        # Hai đơn cùng được trả (hai máy): gói sau nối tiếp gói trước, khách không mất ngày nào.
         current = await active_membership(db, order.user_id)
         start = ensure_utc(current.ends_at) if current and current.ends_at else now
         promo = Promotion(

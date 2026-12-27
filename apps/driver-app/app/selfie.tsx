@@ -6,7 +6,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Button, Note, color, font, type SelfieCheckResult, tr } from "@goan/mobile";
 import { uploadSelfie } from "@/upload";
 
-/** Câu nói với tài xế cho từng kết quả. Không hiện điểm giống nhau: máy chủ cũng không gửi về. */
 function explain(r: SelfieCheckResult): { tone: "neutral" | "warning" | "danger"; text: string } {
   if (r.status === "passed") return { tone: "neutral", text: tr("Đúng là bạn rồi. Cảm ơn bạn, tiếp tục nhận chuyến nhé.") };
   if (r.status === "manual") return { tone: "neutral", text: tr("Máy chưa so được ảnh, nhân viên GoAn sẽ xem giúp. Bạn vẫn nhận chuyến bình thường.") };
@@ -21,10 +20,6 @@ function explain(r: SelfieCheckResult): { tone: "neutral" | "warning" | "danger"
   }
 }
 
-/**
- * Selfie ngẫu nhiên trong ca (máy chủ gọi khi tài xế đang rảnh). Để sau được, nhưng quá 10 phút thì
- * máy chủ tắt nhận chuyến cho tới khi chụp.
- */
 export default function Selfie() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);

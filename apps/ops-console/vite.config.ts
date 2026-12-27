@@ -9,7 +9,6 @@ export default defineConfig({
   },
   server: {
     port: 5174,
-    // Console và app khách chạy song song lúc dev; proxy thẳng sang backend để khỏi vướng CORS.
     proxy: {
       "/api": { target: "http://localhost:8000", changeOrigin: true },
     },

@@ -5,7 +5,6 @@ import { BrandBanner, Button, H1, Icon, KV, Note, P, Screen, Section, color, fon
 import { api } from "@/api";
 import { useRider } from "@/store";
 
-/** Gói hội viên trả trước theo tháng: giảm giá một số chuyến. */
 export default function Membership() {
   const router = useRouter();
   const setDraft = useRider((s) => s.setDraft);

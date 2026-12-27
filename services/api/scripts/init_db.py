@@ -1,10 +1,3 @@
-"""Tạo schema trực tiếp từ metadata — CHỈ dùng cho môi trường dev/thử API (vd: SQLite).
-
-Production dùng `alembic upgrade head` trên PostgreSQL + PostGIS.
-
-Chạy: python -m scripts.init_db
-"""
-
 import asyncio
 
 from app.config import settings

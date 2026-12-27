@@ -1,10 +1,3 @@
-"""Token thiết bị để gửi push (P2-13).
-
-Một người dùng có nhiều thiết bị, và mỗi lần cài lại app là một token mới trong khi token cũ
-chết vĩnh viễn. Vì thế bảng này lưu theo TOKEN chứ không theo người: gỡ một token hỏng không
-được đụng tới các máy khác của cùng người đó.
-"""
-
 import uuid
 from datetime import datetime
 

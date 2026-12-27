@@ -7,7 +7,6 @@ import { api } from "@/api";
 interface HomeMode { home_lat: number | null; home_lng: number | null; home_address: string | null; radius_km: number | null; uses_today: number; uses_left: number; radii_km: number[] }
 type Hit = { lat: number; lng: number; name: string; address: string };
 
-/** Chế độ về nhà: chỉ nhận cuốc có điểm đến gần nhà, tối đa 2 lần mỗi ngày, nhận được một cuốc là tự tắt. */
 export default function HomeModeScreen() {
   const [m, setM] = useState<HomeMode | null>(null);
   const [pick, setPick] = useState(3);

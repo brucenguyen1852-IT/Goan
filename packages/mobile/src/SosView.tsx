@@ -6,10 +6,6 @@ import type { SosResult } from "./types";
 import { color, font } from "./theme";
 import { Button, H1, Note, P, Screen } from "./ui";
 
-/**
- * SOS dùng chung cho app khách và app tài xế: báo thẳng về Console (người trực thấy ngay,
- * kèm vị trí), mở phiếu khẩn, và nhắn người liên hệ khẩn cấp kèm link theo dõi chuyến.
- */
 export function SosView({ api, tripId, contact, locate, onSafe, role }: {
   api: Api; tripId: string; contact?: string | null; role: "rider" | "driver";
   locate: () => Promise<{ lat: number; lng: number } | null>; onSafe: () => void;
@@ -25,7 +21,6 @@ export function SosView({ api, tripId, contact, locate, onSafe, role }: {
       const pos = await locate().catch(() => null);
       const r = await api.post<SosResult>(`/trips/${tripId}/sos`, { ...(pos ?? {}), emergency_phone: contact || null });
       setSent(r);
-      // Nhắn thêm từ chính máy mình: tin nhắn tổng đài có thể chậm hoặc chưa bật, tin từ số quen thì người nhà mở ngay.
       if (contact) {
         const where = pos ? tr(" Vị trí: https://maps.google.com/?q={0},{1}", pos.lat, pos.lng) : "";
         const track = r.share_url ? tr(" Theo dõi chuyến: {0}", r.share_url) : "";

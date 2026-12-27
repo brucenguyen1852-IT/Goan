@@ -1,8 +1,3 @@
-/**
- * Khối dùng chung cho màn chuyến của hai app: bản đồ phía trên, tấm thông tin cuộn được phía
- * dưới, nút hành động chính luôn dính đáy. Nút chính nằm trong phần cuộn thì máy nhỏ hoặc cỡ
- * chữ lớn là bị cắt mất đúng lúc cần bấm nhất.
- */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Animated, Easing, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -20,10 +15,6 @@ import { color, font, type } from "./theme";
 import type { Trip, TripContact } from "./types";
 import { Button, H1, P, tap, StopDot } from "./ui";
 
-/**
- * Bản đồ chuyến. Mặc định bám theo xe và phần đường còn lại; người dùng kéo xem chỗ khác thì thôi
- * bám cho tới khi bấm "Theo xe".
- */
 export function TripMap({ trip, car, carTitle, focus, live, onBack }: { trip: Trip; car: LL | null; carTitle: string; focus: "pickup" | "route"; live?: LiveRoute | null; onBack: () => void }) {
   const insets = useSafeAreaInsets();
   const [follow, setFollow] = useState(true);
@@ -32,11 +23,10 @@ export function TripMap({ trip, car, carTitle, focus, live, onBack }: { trip: Tr
   const pickup = { latitude: trip.pickup_lat, longitude: trip.pickup_lng };
   const stop = stopOf(trip);
   const dropoff = stop ? pt(stop) : null;
-  const route = useMemo(() => (trip.route_polyline ? toCoords(parsePolyline(trip.route_polyline)) : dropoff ? [pickup, dropoff] : []), [trip.route_polyline, trip.dropoff_lat]); // eslint-disable-line react-hooks/exhaustive-deps
+  const route = useMemo(() => (trip.route_polyline ? toCoords(parsePolyline(trip.route_polyline)) : dropoff ? [pickup, dropoff] : []), [trip.route_polyline, trip.dropoff_lat]);
   const toPickup = focus === "pickup" && !!car;
   const riding = focus === "route" && !!car && !!live;
   const points = car && live ? [pt(car), ...live.left] : toPickup ? [pt(car), pickup] : [pickup, ...(dropoff ? [dropoff] : []), ...route];
-  // Canh lại sau mỗi ~60 m xe chạy, không theo từng lần GPS.
   const step = follow && car ? `${Math.round(car.lat / 0.0006)},${Math.round(car.lng / 0.0006)}` : "";
   const held = useRef("");
   if (follow || !held.current) held.current = `${focus}-${!!car}-${!!live}-${again}-${step}`;
@@ -56,7 +46,6 @@ export function TripMap({ trip, car, carTitle, focus, live, onBack }: { trip: Tr
   );
 }
 
-/** Tấm thông tin dưới bản đồ. Phần giữa cuộn, `footer` luôn thấy. */
 export function TripSheet({ children, footer, ratio = 0.58 }: { children: ReactNode; footer?: ReactNode; ratio?: number }) {
   const insets = useSafeAreaInsets();
   return (
@@ -71,7 +60,6 @@ export function SheetCard({ children, style }: { children: ReactNode; style?: ob
   return <View style={[{ backgroundColor: color.paper, borderRadius: 20, padding: 14, gap: 12 }, style]}>{children}</View>;
 }
 
-/** Bốn chặng của chuyến. Đoạn đã qua tô đậm: nhìn một cái là biết đang ở đâu. */
 export function TripSteps({ step, errand }: { step: 0 | 1 | 2 | 3; errand?: boolean }) {
   const names = errand ? [tr("Tài xế tới"), tr("Nhận xe"), tr("Làm việc"), tr("Trả xe")] : [tr("Tài xế tới"), tr("Nhận xe"), tr("Trên đường"), tr("Tới nơi")];
   return (
@@ -88,12 +76,10 @@ export function TripSteps({ step, errand }: { step: 0 | 1 | 2 | 3; errand?: bool
 
 const initials = (name: string) => name.trim().split(/\s+/).slice(-2).map((w) => w[0]?.toUpperCase() ?? "").join("");
 
-/** Thẻ người ở đầu bên kia: tên, uy tín, nút gọi và nhắn đặt ngay cạnh. */
 export function PersonCard({ who, role, tripId, onChat, children }: { who: TripContact; role: "driver" | "rider"; tripId?: string; onChat?: () => void; children?: ReactNode }) {
   const inApp = !!tripId && !!who.can_call_in_app && callSupported();
   useIncomingCalls(inApp);
   const unread = useChats((s) => unreadOfTrip(s.list, tripId));
-  // Có ảnh thì cho to hơn: khách đứng ngoài quán ban đêm phải nhận ra đúng người trước khi giao xe.
   const [broken, setBroken] = useState<string | null>(null);
   const photo = who.photo_url && who.photo_url !== broken ? who.photo_url : null;
   const side = photo ? 60 : 48;
@@ -132,7 +118,6 @@ function RoundButton({ icon, label, onPress, fill }: { icon: IconName; label: st
   );
 }
 
-/** Hàng thao tác phụ (Chia sẻ, SOS, Chỉ đường…). */
 export function QuickActions({ items }: { items: { icon: IconName; label: string; onPress: () => void; danger?: boolean }[] }) {
   return (
     <View style={{ flexDirection: "row", gap: 8 }}>
@@ -147,7 +132,6 @@ export function QuickActions({ items }: { items: { icon: IconName; label: string
   );
 }
 
-/** Dòng đón → đến. `back`: xong việc thì xe quay về chỗ cũ. */
 export function RouteLines({ from, to, back }: { from: string; to: string; back?: boolean }) {
   return (
     <View style={{ flexDirection: "row", gap: 12 }}>
@@ -166,7 +150,6 @@ export function RouteLines({ from, to, back }: { from: string; to: string; back?
   );
 }
 
-/** Đang tìm tài xế: vạch chạy qua lại đều, chậm. Bật Giảm chuyển động thì vạch đứng yên. */
 export function SearchBar() {
   const v = useRef(new Animated.Value(0)).current;
   const w = useRef(new Animated.Value(300)).current;
@@ -189,7 +172,6 @@ export function SearchBar() {
   );
 }
 
-/** Tấm trượt từ đáy có tiêu đề, dùng cho mọi câu hỏi trong chuyến. */
 export function BottomSheet({ open, onClose, title, note, children }: { open: boolean; onClose: () => void; title: string; note?: string; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
@@ -206,7 +188,6 @@ export function BottomSheet({ open, onClose, title, note, children }: { open: bo
   );
 }
 
-/** Chọn một lý do rồi xác nhận (huỷ chuyến). */
 export function ReasonSheet({ open, onClose, title, note, reasons, value, onChange, confirm, keep, busy, onConfirm }: { open: boolean; onClose: () => void; title: string; note: string; reasons: string[]; value: string | null; onChange: (r: string) => void; confirm: string; keep: string; busy?: boolean; onConfirm: () => void }) {
   return (
     <BottomSheet open={open} onClose={onClose} title={title} note={note}>
@@ -225,7 +206,6 @@ export function ReasonSheet({ open, onClose, title, note, reasons, value, onChan
   );
 }
 
-/** Dòng tiền lớn cuối chuyến. */
 export function PayLine({ label, amount, discount }: { label: string; amount: string | number; discount?: string | number | null }) {
   return (
     <SheetCard style={{ gap: 2 }}>

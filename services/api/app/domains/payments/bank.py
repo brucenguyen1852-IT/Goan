@@ -1,10 +1,3 @@
-"""Tài xế nộp công nợ bằng chuyển khoản VietQR, tiền về tự khớp qua webhook ngân hàng.
-
-Nội dung chuyển khoản mang mã riêng của tài xế ("GOAN TX1A2B3C"). Dịch vụ báo biến động số dư
-(định dạng SePay) gọi webhook; máy chủ đọc mã, ghi nhận nộp nợ cho đúng tài xế. Mỗi giao dịch
-ngân hàng chỉ ghi một lần.
-"""
-
 from __future__ import annotations
 
 import hmac
@@ -89,7 +82,6 @@ async def debt_payment(
 async def _pay_rider_order(
     db: AsyncSession, code: str, ref: str, amount: Decimal, content: str
 ) -> dict:
-    """Khách trả tiền thẻ quà tặng hoặc gói hội viên. Ghi giao dịch và phát hành trong một transaction."""
     from app.domains.loyalty import service as loyalty
 
     order = await loyalty.pay_order(db, code, amount)

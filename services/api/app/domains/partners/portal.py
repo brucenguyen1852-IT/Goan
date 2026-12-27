@@ -1,10 +1,3 @@
-"""Cổng cho quán, gara: một link riêng, mở là thấy số liệu. Không tài khoản, không mật khẩu.
-
-Chủ quán cần đúng ba điều: khách có quét không, có chuyến không, GoAn còn nợ hoa hồng bao nhiêu. Bắt họ
-nhớ thêm một mật khẩu thì không ai mở. Đổi lại, link là chìa khoá: chỉ lưu bản băm, cấp lại là link cũ
-chết, và trang không có thông tin nào của khách hay tài xế.
-"""
-
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -47,7 +40,6 @@ def _vnd(amount: Decimal) -> str:
 
 
 def _months(now: datetime) -> list[tuple[int, int]]:
-    """Các tháng gần nhất theo giờ Việt Nam, mới nhất trước."""
     local = now + VN
     index = local.year * 12 + local.month - 1
     return [((index - i) // 12, (index - i) % 12 + 1) for i in range(MONTHS)]
@@ -71,7 +63,6 @@ def _dead_link() -> HTMLResponse:
 async def venue_report(
     key: str, note: str = Form(default="", max_length=1000), db: AsyncSession = Depends(get_db)
 ) -> HTMLResponse:
-    """Quán báo tài xế rủ làm riêng. Người đưa mã không biết ai đã báo cho tới khi có người xem."""
     partner = await _find(db, key)
     if partner is None:
         return _dead_link()

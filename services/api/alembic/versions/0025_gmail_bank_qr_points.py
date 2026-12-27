@@ -18,7 +18,6 @@ def upgrade() -> None:
     if op.get_bind().dialect.name == "postgresql":
         op.execute("ALTER TYPE partner_type ADD VALUE IF NOT EXISTS 'garage'")
     op.add_column("users", sa.Column("login_email", sa.String(255), nullable=True))
-    # Mọi tài khoản đang có đều tạo bằng OTP nên số điện thoại đã được chứng minh.
     op.add_column(
         "users",
         sa.Column("phone_verified", sa.Boolean(), nullable=False, server_default=sa.true()),
@@ -43,7 +42,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Giá trị enum của Postgres không gỡ được; để lại không ảnh hưởng gì.
     op.drop_index("ix_partners_created_by_driver_id", table_name="partners")
     op.drop_constraint("fk_partners_created_by_driver_id_users", "partners", type_="foreignkey")
     op.drop_column("partners", "scan_count")

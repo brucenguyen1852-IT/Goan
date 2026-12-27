@@ -4,7 +4,6 @@ import { Modal, Pressable, Text, View } from "react-native";
 import { Button, Empty, Field, H1, Note, P, Screen, color, font, formatDate, formatVnd, type, type Violation, type Violations, tr, Icon } from "@goan/mobile";
 import { api } from "@/api";
 
-/** Vi phạm và xử lý: xem lý do, mức xử lý, tiền phạt; khiếu nại từng quyết định (mở ticket CSKH). */
 export default function ViolationsScreen() {
   const [data, setData] = useState<Violations | null>(null);
   const [error, setError] = useState<string | null>(null);

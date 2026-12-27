@@ -56,7 +56,6 @@ async def pending_offers(
     from app.domains.users import repository as users_repo
     from app.redis_client import TRIP_DECLINED_KEY, TRIP_OFFER_KEY
 
-    # Được mời hai chuyến rồi nhận một: chuyến kia không được chen lên giữa lúc đang đi đón khách.
     profile = await users_repo.get_driver_profile_by_user(db, driver.id)
     if profile is None or profile.online_status is not OnlineStatus.ONLINE:
         return []

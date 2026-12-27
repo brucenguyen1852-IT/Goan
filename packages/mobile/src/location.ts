@@ -1,9 +1,3 @@
-/**
- * Lấy vị trí đủ chính xác để đặt ghim đón. `getCurrentPositionAsync` mức Balanced trên iOS chỉ
- * chính xác khoảng 100 m (dựa vào Wi-Fi/trạm phát) — ghim lệch sang nhà bên cạnh là tài xế đứng
- * sai cổng. Ở đây theo dõi GPS ở mức cao nhất và nhận điểm đầu tiên có sai số dưới `goodM` mét;
- * quá `timeoutMs` thì lấy điểm tốt nhất đã có.
- */
 import * as Location from "expo-location";
 import { Platform } from "react-native";
 

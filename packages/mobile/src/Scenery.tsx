@@ -1,21 +1,15 @@
-/**
- * Hình vẽ lớn của GoAn: mảng màu phẳng, không viền đen, không mặt cười. Viền đậm và nét hoạt hình chỉ
- * hợp với biểu tượng nhỏ; phóng to thành cảnh thì trông như truyện tranh thiếu nhi, trong khi khách giao
- * cả chiếc xe cho mình. Các mảnh ở đây ghép thành cảnh trang chủ (`RoadScene`) và nền thẻ, banner (`Hills`).
- */
 import { type ReactNode } from "react";
 import Svg, { G, Circle, Path, Rect } from "react-native-svg";
 
 export const ART = {
   line: "#111827", main: "#F59E0B", deep: "#D97706", sun: "#FCD34D", glow: "#FEF3C7", road: "#F97316", teal: "#0D4F4F", tealLight: "#2A8C88",
-  /** Xe của khách: không dùng vàng cam, nhìn thành taxi. */ body: "#3FA7A0", bodyDeep: "#22706D", roof: "#A9DDD6",
-  /** Tường, mái, kính của cảnh lớn. */ wall: "#F6F1E7", wallShade: "#E4DCCB", window: "#D5E8EA", tyre: "#20303A", glow2: "#FFD58A",
+  body: "#3FA7A0", bodyDeep: "#22706D", roof: "#A9DDD6",
+  wall: "#F6F1E7", wallShade: "#E4DCCB", window: "#D5E8EA", tyre: "#20303A", glow2: "#FFD58A",
   tree: "#4FA08B", hill: "#9ACDB9", hillFar: "#6FB3A2", cream: "#FFFBEB", sand: "#FEF3C7", glass: "#E0F2FE", steel: "#CBD5E1", slate: "#475569", coral: "#F26D5B", skin: "#F7CFA9", hair: "#4B3B32", blush: "#FB928E",
 } as const;
 interface At { x: number; y: number; s?: number }
 const at = ({ x, y, s = 1 }: At) => `translate(${x} ${y}) scale(${s})`;
 
-/** Ngôi nhà một tầng lầu, mái dốc; đêm thì cửa sổ lên đèn. Gốc toạ độ ở giữa chân nhà. */
 export function House({ lit, ...p }: At & { lit?: boolean }) {
   const win = lit ? ART.glow2 : ART.window;
   return (
@@ -40,7 +34,6 @@ export function Tree({ fill = ART.tree, ...p }: At & { fill?: string }) {
   );
 }
 
-/** Mặt trời: một đĩa sáng, tâm ở gốc, bán kính 16. Quầng nắng do cảnh vẽ thêm. */
 export function SunDisc(p: At) {
   return <G transform={at(p)}><Circle r={16} fill="#FFC54D" /></G>;
 }
@@ -65,12 +58,10 @@ export function Cloud({ fill, ...p }: At & { fill: string }) {
   );
 }
 
-/** Bóng người trong xe: chỉ đầu và vai, không vẽ mặt. */
 function Rider({ x, shirt }: { x: number; shirt: string }) {
   return <G><Path d={`M${x - 6.500} 25.500C${x - 6.200} 21.500 ${x - 3.500} 20 ${x} 20S${x + 6.200} 21.500 ${x + 6.500} 25.500Z`} fill={shirt} /><Circle cx={x + 0.4} cy={16.3} r={3.5} fill={ART.tyre} /></G>;
 }
 
-/** Xe nhìn ngang, đầu quay phải: tài xế cầm lái, chủ xe ngồi sau. Gốc ở mặt đường, giữa xe. */
 export function CarSide({ lights, ...p }: At & { lights?: boolean }) {
   return (
     <G transform={at(p)}><G transform="translate(-68 -52)">
@@ -88,7 +79,6 @@ export function CarSide({ lights, ...p }: At & { lights?: boolean }) {
   );
 }
 
-/** Xe nhìn từ phía sau trên đường về, gốc ở giữa bánh. */
 export function CarFront(p: At) {
   return (
     <G transform={at(p)}><G transform="translate(-32 -54)">
@@ -102,10 +92,6 @@ export function CarFront(p: At) {
   );
 }
 
-/**
- * Góc phải của thẻ thương hiệu: con đường uốn qua đồi về tới nhà, xe đang trên đường. Khung 170x140,
- * bám mép phải dưới của thẻ, luôn hiện trọn chân đồi nên không có mép bị cắt đứng.
- */
 export function Hills({ width, height }: { width: number; height: number | "100%" }) {
   return (
     <Svg width={width} height={height} viewBox="0 0 170 140" preserveAspectRatio="xMaxYMax meet">
@@ -122,12 +108,10 @@ export function Hills({ width, height }: { width: number; height: number | "100%
   );
 }
 
-/** Bóng người (đầu và vai) trong ghim điểm đón, tâm ở gốc, bán kính chừng 10. */
 export function Person(p: At) {
   return <G transform={at(p)}><Circle cy={-4.2} r={5} fill={ART.teal} /><Path d="M-9 9C-9 3.500 -5 2.300 0 2.300S9 3.500 9 9Z" fill={ART.teal} /></G>;
 }
 
-/** Ghim của biểu tượng `map-pin`, mũi ở gốc toạ độ; quầng trắng bên ngoài để nổi trên mọi nền bản đồ. */
 export function PinBody({ fill, children, ...p }: At & { fill: string; children?: ReactNode }) {
   const d = "M32 7C19.8 7 10 16.8 10 28.5C10 42.5 27.5 55.5 30.8 57.8C31.5 58.3 32.5 58.3 33.2 57.8C36.5 55.5 54 42.5 54 28.5C54 16.8 44.2 7 32 7Z";
   return (

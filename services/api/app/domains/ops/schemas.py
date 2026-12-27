@@ -1,5 +1,3 @@
-"""Schema cho Console vận hành (P1-09, P1-10, P1-11)."""
-
 import uuid
 from datetime import datetime
 from decimal import Decimal
@@ -86,7 +84,6 @@ class OpsTripOut(BaseModel):
     errand_type: str | None = None
     errand_note: str | None = None
     stop_address: str | None = None
-    # Tên và số đã che: đủ để đối chiếu với người đang gọi tới, không đủ để chép danh bạ.
     rider_name: str | None = None
     rider_phone_masked: str | None = None
     driver_name: str | None = None

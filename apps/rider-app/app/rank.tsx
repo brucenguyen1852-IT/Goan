@@ -4,7 +4,6 @@ import { Text, View } from "react-native";
 import { Card, H1, Icon, Note, P, Screen, Tag, color, font, tr, tierMedal, type, type Rank } from "@goan/mobile";
 import { api } from "@/api";
 
-/** Các hạng và quyền lợi. Danh sách lấy từ máy chủ: máy chủ cũng là nơi áp quyền lợi đó. */
 export default function RankScreen() {
   const [rank, setRank] = useState<Rank | null>(null);
   const [error, setError] = useState<string | null>(null);

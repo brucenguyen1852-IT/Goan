@@ -1,5 +1,3 @@
-"""fraud_incidents + fraud_review_queue (SPEC 3.6, 7)."""
-
 import uuid
 from datetime import datetime
 from decimal import Decimal
@@ -36,9 +34,6 @@ class FraudIncident(Base):
 
 
 class FraudReviewQueue(Base):
-    """Tín hiệu nghi ngờ (vd: tỷ lệ online/đơn bất thường) — admin review thủ công,
-    KHÔNG tự động phạt (SPEC 7.3)."""
-
     __tablename__ = "fraud_review_queue"
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -63,8 +58,6 @@ class FraudReviewQueue(Base):
 
 
 class DriverOnlineSession(Base):
-    """Ghi nhận số giờ online để tính tỷ lệ online/đơn (SPEC 7.3)."""
-
     __tablename__ = "driver_online_sessions"
 
     id: Mapped[uuid.UUID] = uuid_pk()

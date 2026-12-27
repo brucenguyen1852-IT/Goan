@@ -1,7 +1,3 @@
-/**
- * Tuỳ chọn hiển thị của người dùng (giao diện sáng/tối, ngôn ngữ), đọc ĐỒNG BỘ lúc app khởi động
- * để màn đầu tiên đã đúng màu, đúng chữ, không nháy.
- */
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
@@ -23,7 +19,6 @@ function write(key: string, v: string): void {
     if (Platform.OS === "web") globalThis.localStorage?.setItem(key, v);
     else SecureStore.setItem(key, v);
   } catch {
-    /* lưu không được thì lần mở sau dùng mặc định */
   }
 }
 

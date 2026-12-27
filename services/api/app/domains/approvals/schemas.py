@@ -1,5 +1,3 @@
-"""Schema cho maker–checker."""
-
 import uuid
 from datetime import datetime
 from decimal import Decimal

@@ -4,7 +4,6 @@ import { Pressable, Text, View } from "react-native";
 import { Button, Field, H1, Note, P, Screen, color, font, formatDate, formatTime, type, type Contract, type User, tr, Icon } from "@goan/mobile";
 import { api } from "@/api";
 
-/** Hợp đồng hợp tác: đọc toàn văn, ký bằng họ tên đúng hồ sơ. Ký xong mới bật nhận chuyến được. */
 export default function ContractScreen() {
   const router = useRouter();
   const [c, setC] = useState<Contract | null>(null);

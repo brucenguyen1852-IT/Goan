@@ -1,5 +1,3 @@
-"""Khung chung của các trang công khai mang tên GoAn: chữ, màu, đầu trang và chân trang."""
-
 from html import escape
 
 from fastapi.responses import HTMLResponse
@@ -76,7 +74,6 @@ def page(
     private: bool = False,
     form: bool = False,
 ) -> HTMLResponse:
-    """`private`: trang chỉ dành cho người có link, không cho công cụ tìm kiếm và bộ nhớ đệm giữ lại."""
     head = f'<meta name="description" content="{escape(description, quote=True)}">'
     if private:
         head = '<meta name="robots" content="noindex">'

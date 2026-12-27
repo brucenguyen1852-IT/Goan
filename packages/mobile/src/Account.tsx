@@ -1,8 +1,3 @@
-/**
- * Khối dùng chung cho trang Tài khoản của hai app: thẻ thành viên (kiểu thẻ ngân hàng) và
- * dòng mục có biểu tượng. Thẻ chỉ có một hình trang trí là con đường trong logo — không
- * quầng sáng, không đốm màu.
- */
 import { useState, type ReactNode } from "react";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import { Icon, type IconName } from "./Icon";
@@ -14,47 +9,11 @@ import { formatVnd } from "./format";
 import type { DriverProfile, Rank } from "./types";
 import { Button, Pressy, s as ui, tap } from "./ui";
 
-/** "0901000111" → "0901 ••• 111": đủ để nhận ra số của mình, không lộ hết khi người khác nhìn. */
 export const maskPhone = (p?: string | null) => {
   const d = (p ?? "").replace(/\D/g, "").replace(/^84/, "0");
   return d.length >= 9 ? `${d.slice(0, 4)} ••• ${d.slice(-3)}` : d;
 };
 
-export function MemberCard({ name, phone, tier, stats, onPress }: { name: string; phone?: string | null; tier: string; stats: [string, string][]; onPress?: () => void }) {
-  // Lấy bề rộng thật của khung chứa: lề trang mỗi app một khác, trừ cứng 32 là thẻ tràn mép phải.
-  const [w, setW] = useState(useWindowDimensions().width - 40);
-  const h = Math.round(w / 1.62);
-  return (
-    <View onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-    <Pressable accessibilityRole={onPress ? "button" : undefined} disabled={!onPress} onPress={() => { tap(); onPress?.(); }}
-      style={({ pressed }) => [{ width: w, height: h, borderRadius: 22, overflow: "hidden", backgroundColor: color.brand }, elevation(), pressed && { opacity: 0.92 }]}>
-      <View pointerEvents="none" style={{ position: "absolute", right: 0, bottom: 0 }}><Hills width={h * 0.74} height={h * 0.61} /></View>
-      <View style={{ flex: 1, padding: 20, justifyContent: "space-between" }}>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text allowFontScaling={false} style={{ fontFamily: "Montserrat_800ExtraBold", fontSize: 22, letterSpacing: -0.4, color: "#FFFFFF" }}>Go<Text style={{ color: "#FB8A3C" }}>An</Text></Text>
-          <View style={{ borderWidth: 1, borderColor: "rgba(255,255,255,0.45)", borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 12.5, color: "#FFFFFF" }}>{tier}</Text>
-          </View>
-        </View>
-        <View style={{ gap: 2 }}>
-          <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 21, letterSpacing: -0.3, color: "#FFFFFF", maxWidth: w * 0.62 }}>{name}</Text>
-          <Text style={{ fontFamily: font.medium, fontSize: 14.5, letterSpacing: 1, color: "rgba(255,255,255,0.72)" }}>{maskPhone(phone)}</Text>
-        </View>
-        <View style={{ flexDirection: "row", gap: 18 }}>
-          {stats.map(([label, value]) => (
-            <View key={label}>
-              <Text style={{ fontFamily: font.bold, fontSize: 17, color: "#FFFFFF" }}>{value}</Text>
-              <Text style={{ fontFamily: font.medium, fontSize: 12, color: "rgba(255,255,255,0.65)" }}>{label}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-    </Pressable>
-    </View>
-  );
-}
-
-/** Một dòng mục: biểu tượng, tên, mô tả ngắn hoặc giá trị bên phải, mũi tên. */
 export function MenuRow({ icon, title, subtitle, value, onPress, last, danger }: { icon: IconName; title: string; subtitle?: string; value?: ReactNode; onPress: () => void; last?: boolean; danger?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={() => { tap(); onPress(); }}
@@ -72,13 +31,10 @@ export function MenuRow({ icon, title, subtitle, value, onPress, last, danger }:
   );
 }
 
-/** Tên hạng theo mã máy chủ trả về. */
 export const tierName = (r: Rank | null, key?: string | null) => tr(r?.tiers.find((t) => t.key === (key ?? r.tier))?.name ?? "Thành viên");
 
-/** Huy chương riêng của từng hạng; mã lạ thì dùng huy chương vàng. */
 export const tierMedal = (key?: string | null): IconName => (key === "member" || key === "silver" || key === "diamond" ? `medal-${key}` : "medal");
 
-/** Đầu trang Tài khoản: ảnh đại diện, tên (bấm vào sửa hồ sơ), số điện thoại, hạng. */
 export function AccountHeader({ name, phone, tier, tierIcon = "medal", onPress, onTier }: { name: string; phone?: string | null; tier: string; tierIcon?: IconName; onPress: () => void; onTier: () => void }) {
   return (
     <View style={{ gap: 14 }}>
@@ -100,7 +56,6 @@ export function AccountHeader({ name, phone, tier, tierIcon = "medal", onPress, 
   );
 }
 
-/** Tiến trình lên hạng: số chuyến lớn, thanh tiến độ, nút xem quyền lợi. */
 export function RankCard({ rank, km, onPress }: { rank: Rank | null; km: number; onPress: () => void }) {
   const now = rank?.tiers.find((t) => t.key === rank.tier);
   const next = rank?.tiers.find((t) => t.key === rank.next_tier);
@@ -127,7 +82,6 @@ export function RankCard({ rank, km, onPress }: { rank: Rank | null; km: number;
   );
 }
 
-/** Bản của RankCard cho tài xế: số chuyến đã chạy, điểm đánh giá, tiến độ ký quỹ. */
 export function DriverCard({ profile, onPress }: { profile: DriverProfile | null; onPress: () => void }) {
   const have = Number(profile?.escrow_balance ?? 0), goal = Number(profile?.escrow_target ?? 0);
   const part = goal > 0 ? Math.min(1, have / goal) : 0;
@@ -153,7 +107,6 @@ export function DriverCard({ profile, onPress }: { profile: DriverProfile | null
   );
 }
 
-/** Ô lớn nửa hàng có hình ở góc (Xe của tôi, Liên hệ khẩn cấp). */
 export function ArtTile({ title, value, illo, onPress }: { title: string; value: string; illo: IlloName; onPress: () => void }) {
   return (
     <View style={{ flex: 1 }}>
@@ -166,7 +119,6 @@ export function ArtTile({ title, value, illo, onPress }: { title: string; value:
   );
 }
 
-/** Lưới hai cột: hình bên trái, tên bên phải. */
 export function ActionGrid({ title, items }: { title: string; items: { icon: IconName; label: string; onPress: () => void }[] }) {
   return (
     <View style={{ gap: 10 }}>
@@ -185,7 +137,6 @@ export function ActionGrid({ title, items }: { title: string; items: { icon: Ico
   );
 }
 
-/** Nhóm dòng cài đặt nằm thẳng trên nền trang, không bọc thẻ. */
 export function MenuGroup({ title, children }: { title: string; children: ReactNode }) {
   return <View><Text accessibilityRole="header" style={[type.title, { marginBottom: 6 }]}>{title}</Text>{children}</View>;
 }

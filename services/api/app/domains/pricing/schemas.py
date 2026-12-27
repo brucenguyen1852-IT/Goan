@@ -22,11 +22,11 @@ class FareBreakdown(BaseModel):
     distance_fee: Decimal
     time_fee: Decimal
     pickup_surcharge: Decimal
-    waiting_fee: Decimal = Decimal("0")  # phí chờ tại điểm đón, 100% về tài xế
+    waiting_fee: Decimal = Decimal("0")
     subtotal: Decimal
-    rounding: Decimal = Decimal("0")  # phần lẻ thêm hoặc bớt để tròn nghìn, có thể âm
-    final_fare: Decimal  # sau khi áp cước tối thiểu và làm tròn
-    driver_payout: Decimal  # phần của tài xế + 100% phụ thu đón xa và phí chờ
+    rounding: Decimal = Decimal("0")
+    final_fare: Decimal
+    driver_payout: Decimal
     platform_commission: Decimal
     insurance_fee: Decimal
     payment_gateway_fee: Decimal
@@ -42,12 +42,12 @@ class FareEstimateRequest(BaseModel):
 class ErrandEstimateRequest(BaseModel):
     pickup: Coordinate
     stop: Coordinate
-    requested_at: datetime | None = None  # giờ hẹn; để trống = đi ngay
+    requested_at: datetime | None = None
 
 
 class ErrandEstimateResponse(BaseModel):
-    distance_km: Decimal  # cả đi lẫn về
-    duration_minutes: int  # chỉ tính lúc lái, chưa gồm chờ
+    distance_km: Decimal
+    duration_minutes: int
     breakdown: FareBreakdown
     route_polyline: str | None = None
     included_km: Decimal
@@ -57,7 +57,7 @@ class ErrandEstimateResponse(BaseModel):
     max_wait_minutes: int
     open_hour: int
     close_hour: int
-    available: bool  # giờ chọn có nằm trong khung phục vụ không
+    available: bool
 
 
 class FareEstimateResponse(BaseModel):
@@ -65,6 +65,5 @@ class FareEstimateResponse(BaseModel):
     distance_km: Decimal
     duration_minutes: int
     breakdown: FareBreakdown
-    route_polyline: str | None = None  # "lat,lng;lat,lng;…" theo đường bộ để app vẽ
-    # "promo" = đang chạy Giá 1 (được áp voucher), "standard" = Giá 2, None = biểu giá cũ.
+    route_polyline: str | None = None
     fare_kind: str | None = None

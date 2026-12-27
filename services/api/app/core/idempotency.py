@@ -1,18 +1,3 @@
-"""Idempotency-Key dùng chung cho mọi POST chạm tiền (SPEC 13).
-
-Mạng di động ở VN chập chờn: app tài xế bấm "Hoàn thành chuyến", mất sóng, người dùng bấm lại.
-Nếu không khử trùng thì khách bị trừ tiền hai lần. Trước đây mỗi endpoint tự lo (tạo chuyến,
-kết thúc chuyến); giờ gom về một chỗ để endpoint mới không thể quên.
-
-Cơ chế:
-  1. SETNX khoá theo (user, method, path, key). Giành được khoá thì xử lý thật.
-  2. Xử lý xong, lưu (status, body) vào Redis 24h.
-  3. Request trùng sau đó phát lại đúng response cũ, kèm header Idempotent-Replay: true.
-  4. Request trùng khi bản gốc CÒN ĐANG CHẠY thì trả 409 — không xử lý song song.
-
-Chỉ khoá theo user để hai người dùng khác nhau vô tình trùng key không ảnh hưởng nhau.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -36,21 +21,20 @@ logger = logging.getLogger("goan.idempotency")
 IDEMPOTENCY_HEADER = "Idempotency-Key"
 REPLAY_HEADER = "Idempotent-Replay"
 
-# Các endpoint bắt buộc khử trùng: tạo ra tiền hoặc bản ghi không thể hoàn tác.
 PROTECTED_SUFFIXES: tuple[str, ...] = (
     "/complete",
     "/cancel",
     "/withdraw",
     "/request-refund",
     "/accept",
-    "/appeal",  # mở ticket khiếu nại — gửi lại do mất sóng không được thành hai ticket
-    "/transfer",  # chuyển voucher: bấm lại do mất sóng không được chuyển hai lần
+    "/appeal",
+    "/transfer",
 )
 PROTECTED_EXACT: tuple[str, ...] = (
     "/api/v1/trips",
     "/api/v1/support/tickets",
     "/api/v1/membership/orders",
-    "/api/v1/drivers/me/qr-points",  # bấm lại do mất sóng không được thành hai mã cho một quán
+    "/api/v1/drivers/me/qr-points",
 )
 MAX_CACHED_BODY = 64_000
 
@@ -58,8 +42,6 @@ MAX_CACHED_BODY = 64_000
 def is_protected(method: str, path: str) -> bool:
     if method != "POST":
         return False
-    # Quy về đường dẫn gốc: app gọi /api/v1/rider/trips, so khớp thẳng thì đặt chuyến không hề
-    # được khử trùng (từng có lỗi thật).
     if canonical_path(path).rstrip("/") in PROTECTED_EXACT:
         return True
     return path.endswith(PROTECTED_SUFFIXES)
@@ -107,7 +89,6 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
             redis = get_redis()
             cached = await redis.get(key)
         except Exception:
-            # Redis hỏng thì không chặn nghiệp vụ — mất khử trùng còn hơn mất dịch vụ.
             logger.warning("Redis không sẵn sàng, bỏ qua idempotency", exc_info=True)
             return await call_next(request)
 
@@ -133,14 +114,11 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
 
         try:
             response = await call_next(request)
-            # call_next luôn trả StreamingResponse; cần gom body để vừa cache vừa trả lại.
             chunks: list[bytes] = []
             async for chunk in cast(StreamingResponse, response).body_iterator:
                 chunks.append(chunk if isinstance(chunk, bytes) else str(chunk).encode())
             body = b"".join(chunks)
-            # Chỉ ghi nhớ kết quả thành công. Lỗi 4xx/5xx phải cho phép thử lại.
             if 200 <= response.status_code < 300 and len(body) <= MAX_CACHED_BODY:
-                # response không phải JSON thì không cache, vẫn trả về bình thường
                 with contextlib.suppress(ValueError, TypeError):
                     await redis.set(
                         key,

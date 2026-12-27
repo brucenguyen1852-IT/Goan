@@ -1,14 +1,3 @@
-"""Đăng nhập, đăng ký bằng Gmail: gửi mã 6 số vào hộp thư, ai đọc được thư thì là chủ hộp thư.
-
-Ba ràng buộc:
-
-- `User.email` là chữ khách tự gõ, chưa ai kiểm, nên KHÔNG dùng để đăng nhập. Chỉ `login_email`
-  (đã chứng minh bằng mã) mới mở được tài khoản.
-- Số điện thoại khai lúc đăng ký bằng Gmail là số CHƯA xác minh (`phone_verified=False`). Số đã có
-  tài khoản thì không được gắn vào, và người cầm số đó không bị đưa vào tài khoản của người khai.
-- Chỉ báo "chưa có tài khoản" sau khi mã đúng, không thì ai cũng dò được Gmail nào đang dùng GoAn.
-"""
-
 import logging
 from datetime import datetime, timezone
 
@@ -43,10 +32,6 @@ def enabled() -> bool:
 
 
 def canonical(email: str) -> str:
-    """Gmail bỏ qua dấu chấm và phần sau dấu cộng: `a.b+x@gmail.com` và `ab@gmail.com` là một hộp thư.
-
-    Không gộp thì một người mở được vô số tài khoản để lấy ưu đãi khách mới.
-    """
     local, _, domain = email.strip().lower().rpartition("@")
     if domain == "googlemail.com":
         domain = "gmail.com"
@@ -57,11 +42,6 @@ def canonical(email: str) -> str:
     if not local:
         raise AppError("Địa chỉ Gmail chưa đúng")
     return f"{local}@{domain}"
-
-
-def mask(email: str) -> str:
-    local, _, domain = email.partition("@")
-    return f"{local[:2]}***@{domain}"
 
 
 def _identity(login_email: str) -> str:
@@ -89,7 +69,6 @@ async def request_code(redis: Redis, email: str) -> str:
 
 
 async def _consume_daily_budget(redis: Redis) -> None:
-    """Gmail khoá gửi cả ngày khi vượt hạn mức, nên dừng sớm hơn một chút và nói rõ lối khác."""
     day = datetime.now(timezone.utc).strftime("%Y%m%d")
     key = f"email:sent:{day}"
     try:
@@ -135,11 +114,9 @@ async def verify_and_login(
         await auth_service.spend_otp(redis, identity)
         return user, await auth_service.issue_tokens(redis, user)
 
-    # Mã đúng nhưng chưa có tài khoản: KHÔNG tiêu mã, app hỏi thêm thông tin rồi gửi lại cùng mã.
     if not (full_name and full_name.strip() and phone and accept_terms):
         raise SignupRequiredError("Gmail này chưa có tài khoản. Điền thông tin để đăng ký")
     if await users_repo.get_user_by_phone(db, phone) is not None:
-        # Đếm như một lần nhập sai: không thì một mã dò được hàng loạt số đang dùng GoAn.
         await auth_service.count_failed_attempt(redis, identity)
         raise ConflictError(
             "Số này đã có tài khoản GoAn. Đăng nhập bằng số điện thoại, rồi liên kết Gmail ở mục "
@@ -205,7 +182,6 @@ async def unlink(db: AsyncSession, user: User) -> User:
 
 
 async def verify_phone(db: AsyncSession, redis: Redis, user: User, *, phone: str, otp: str) -> User:
-    """Chứng minh số điện thoại khai lúc đăng ký bằng Gmail (hoặc sửa lại số gõ nhầm)."""
     if user.phone_verified:
         raise ConflictError("Số điện thoại của bạn đã được xác minh")
     await auth_service.check_otp(redis, phone, otp)
@@ -225,7 +201,6 @@ async def verify_phone(db: AsyncSession, redis: Redis, user: User, *, phone: str
 
 
 async def _tell_owner(db: AsyncSession, user: User, what: str) -> None:
-    """Kẻ mượn máy vài phút có thể gắn Gmail của họ vào để quay lại sau: chủ máy phải thấy ngay."""
     from app.domains.notifications import service as notifications
 
     await notifications.push_soon(

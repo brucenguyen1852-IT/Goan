@@ -3,11 +3,6 @@ interface MapPlaceholderProps {
   label?: string;
 }
 
-/**
- * Placeholder cho bản đồ — trong triển khai thật, thay thế bằng SDK bản đồ
- * (Goong Maps / Mapbox GL cho VN, hoặc Google Maps) hiển thị vị trí hiện tại,
- * điểm đón/trả, và vị trí tài xế real-time (qua useTripTrackingSocket).
- */
 export function MapPlaceholder({ className = "", label = "Bản đồ" }: MapPlaceholderProps) {
   return (
     <div

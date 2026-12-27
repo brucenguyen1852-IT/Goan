@@ -138,4 +138,3 @@ def downgrade() -> None:
     op.drop_table("driver_contract_signatures")
     op.drop_column("trips", "discount_amount")
     op.drop_column("trips", "promo_code")
-    # Postgres không xoá được một giá trị enum; 'incentive' để lại vô hại.

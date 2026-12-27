@@ -4,7 +4,6 @@ import { Share, Text, View } from "react-native";
 import { Button, H1, Note, P, Screen, color, font, formatVnd, type, type Referral, tr, Icon } from "@goan/mobile";
 import { api } from "@/api";
 
-/** Giới thiệu bạn bè: mã riêng của khách, chia sẻ, đếm số bạn đã đi chuyến đầu. */
 export default function ReferralScreen() {
   const [r, setR] = useState<Referral | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +20,6 @@ export default function ReferralScreen() {
     try {
       await Share.share({ message });
     } catch {
-      /* người dùng đóng bảng chia sẻ */
     }
   }
 

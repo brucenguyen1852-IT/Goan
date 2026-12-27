@@ -31,12 +31,10 @@ interface Item {
   label: string;
   title?: string;
   icon: string;
-  /** Một quyền, hoặc danh sách (có một trong số đó là đủ), hoặc null = ai cũng thấy. */
   permission: string | string[] | null;
   element: ReactElement;
 }
 
-/** Menu dựng theo quyền, chia theo công việc: mỗi mục chỉ hiện khi người đăng nhập có quyền. */
 const GROUPS: { name: string; items: Item[] }[] = [
   {
     name: "Vận hành",
@@ -122,7 +120,6 @@ function useRiskCount(enabled: boolean) {
   return n;
 }
 
-/** Số cảnh báo SOS chưa có người nhận. Hỏi mỗi 10 giây; có cảnh báo mới thì kêu một tiếng ngắn. */
 function useSosCount(enabled: boolean) {
   const [n, setN] = useState(0);
   useEffect(() => {
@@ -158,7 +155,6 @@ function beep() {
     o.start();
     o.stop(ctx.currentTime + 0.6);
   } catch {
-    // Trình duyệt chặn âm thanh khi chưa có thao tác nào: bỏ qua, banner vẫn hiện.
   }
 }
 
@@ -236,7 +232,6 @@ export function App() {
             {visible.map((item) => (
               <Route key={item.to} path={item.to} element={item.element} />
             ))}
-            {/* Vào thẳng đường dẫn không có quyền thì đưa về trang đầu tiên được phép. Backend vẫn là nơi chặn thật. */}
             <Route path="*" element={<Navigate to={home} replace />} />
           </Routes>
         </main>

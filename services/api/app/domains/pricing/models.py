@@ -1,5 +1,3 @@
-"""pricing_rules + peak_periods (SPEC 4.1), bảng giá hai phần và danh sách người được sửa giá."""
-
 import uuid
 from datetime import datetime
 from decimal import Decimal
@@ -28,8 +26,6 @@ class PricingRule(Base, TimestampMixin):
 
 
 class PeakPeriod(Base, TimestampMixin):
-    """Khung giờ cao điểm đặc biệt (giao thừa, lễ Tết...) — service kiểm tra overlap."""
-
     __tablename__ = "peak_periods"
     __table_args__ = (Index("ix_peak_periods_range", "start_at", "end_at"),)
 
@@ -41,26 +37,11 @@ class PeakPeriod(Base, TimestampMixin):
 
 
 class FareTable(Base, TimestampMixin):
-    """Bảng giá hai phần (bảng giá mới, thay biểu giá phí nền + km + phút khi đã xuất bản).
-
-    - Phần A: `a_km` km đầu tính trọn gói `a_price`.
-    - Phần B: mỗi km sau tính `b_price_per_km`; nếu có `b_until_km` thì từ km đó trở đi đơn giá
-      nhân thêm `b_factor` (vd 0,8 để chuyến xa rẻ hơn).
-    Hai loại:
-    - `standard` (Giá 2): giá mặc định, không thời hạn, KHÔNG áp voucher. Tại một thời điểm chỉ
-      một bảng `standard` đang chạy.
-    - `promo` (Giá 1): có `starts_at`/`ends_at`, trong khoảng đó mọi chuyến tính theo bảng này
-      và được áp voucher; hết hạn thì tự quay về Giá 2. Các bảng `promo` đã xuất bản không được
-      chồng thời gian lên nhau.
-    Trạng thái: draft → active (xuất bản) → retired. Bảng đã xuất bản không sửa được — muốn đổi
-    giá thì tạo bảng mới; chuyến cũ vẫn trỏ về đúng bảng đã tính cho nó (`trips.fare_table_id`).
-    """
-
     __tablename__ = "fare_tables"
     __table_args__ = (Index("ix_fare_tables_kind_status", "kind", "status"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    kind: Mapped[str] = mapped_column(String(16), nullable=False)  # standard | promo
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     a_km: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
     a_price: Mapped[Decimal] = mapped_column(Money, nullable=False)
@@ -82,9 +63,6 @@ class FareTable(Base, TimestampMixin):
 
 
 class PricingEditor(Base):
-    """Danh sách nhân sự được chỉ định sửa giá. Có quyền `pricing:rule:write` thôi chưa đủ —
-    phải có tên ở đây. Chỉ người có `pricing:editor:manage` (quản trị hệ thống) thêm/bớt."""
-
     __tablename__ = "pricing_editors"
 
     staff_id: Mapped[uuid.UUID] = mapped_column(

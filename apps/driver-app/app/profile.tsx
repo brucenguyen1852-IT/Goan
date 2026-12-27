@@ -13,7 +13,6 @@ export default function Profile() {
   useEffect(() => {
     api.get<User>("/users/me").then((u) => { setMe(u); setName(u.full_name ?? ""); setEmail(u.email ?? ""); }).catch((e: Error) => setError(e.message));
   }, []);
-  // Tên đã đối chiếu CCCD tại văn phòng thì máy chủ không cho tự đổi.
   const locked = !!me?.national_id_verified;
 
   async function save() {

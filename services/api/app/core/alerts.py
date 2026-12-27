@@ -1,16 +1,3 @@
-"""Báo lỗi máy chủ về email người vận hành, dùng chính hộp thư gửi mã đăng nhập.
-
-Không cần tài khoản Sentry hay dịch vụ trả phí. Ba ràng buộc:
-
-- Thư KHÔNG chứa nội dung lỗi: thông điệp của database hay nhắc lại số điện thoại, toạ độ vừa ghi.
-  Chỉ có loại lỗi, chỗ xảy ra và mã tra cứu để tìm trong log.
-- Cùng một lỗi chỉ báo một lần mỗi giờ, cả ngày không quá `ALERT_MAX_PER_DAY` thư: lỗi lặp nghìn lần
-  mà gửi nghìn thư thì Gmail khoá luôn việc gửi mã đăng nhập.
-- Báo lỗi hỏng thì chỉ ghi log. Nó không được làm hỏng thêm thứ gì.
-
-Máy chủ tắt hẳn thì không tự gửi được: cần một dịch vụ bên ngoài gọi `/ready` đều đặn.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -43,7 +30,6 @@ def enabled() -> bool:
 
 
 def _place(exc: BaseException) -> str:
-    """Dòng code của GoAn gần chỗ nổ nhất; khung của thư viện không giúp tìm lỗi."""
     frames = traceback.extract_tb(exc.__traceback__)
     ours = [f for f in frames if f.filename.startswith(APP_DIR)] or list(frames)
     if not ours:
@@ -53,7 +39,6 @@ def _place(exc: BaseException) -> str:
 
 
 def _admit(fingerprint: str) -> int | None:
-    """Số lần lỗi này đã bị nén từ thư trước, hoặc None nếu chưa tới lượt gửi."""
     import redis
 
     try:
@@ -70,7 +55,6 @@ def _admit(fingerprint: str) -> int | None:
                 return None
             return int(r.getdel(f"alert:held:{fingerprint}") or 0)  # type: ignore[arg-type]
     except redis.RedisError:
-        # Redis chết là lúc cần báo nhất: nhớ tạm trong tiến trình.
         now = time.monotonic()
         if now - _local_seen.get(fingerprint, -REPEAT_SECONDS) < REPEAT_SECONDS:
             return None
@@ -104,7 +88,6 @@ def _compose(kind: str, where: str, place: str, request_id: str | None, held: in
 
 
 def deliver(kind: str, where: str, place: str, request_id: str | None) -> bool:
-    """Bản đồng bộ, cho Celery và luồng phụ. Trả True nếu đã gửi thư."""
     try:
         if not enabled():
             return False
@@ -124,7 +107,6 @@ def report_sync(exc: BaseException, where: str) -> bool:
 
 
 def report(exc: BaseException, where: str, request_id: str | None = None) -> None:
-    """Gửi ở luồng phụ, không bắt request đang lỗi phải chờ Gmail."""
     if not enabled():
         return
     task = asyncio.create_task(

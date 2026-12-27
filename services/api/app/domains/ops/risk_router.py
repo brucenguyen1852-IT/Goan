@@ -1,11 +1,3 @@
-"""Console: trang tổng quan và hàng chờ kiểm soát gian lận.
-
-Hàng chờ gom mọi tín hiệu nghi ngờ do `fraud/guards.py` ghi lại (fake GPS, thông đồng, huỷ
-hàng loạt, lạm dụng mã, nhận tiền mặt ngoài app). Hệ thống không tự phạt: người có quyền
-`risk:penalty:approve` xem bằng chứng rồi xác nhận (thành một lần vi phạm) hoặc bỏ qua (mở lại
-rút tiền). Bắt buộc ghi lý do; lý do và người quyết định được lưu cùng mục.
-"""
-
 from __future__ import annotations
 
 import uuid
@@ -45,9 +37,6 @@ VN = timedelta(hours=7)
 def _vn_day_start(now: datetime) -> datetime:
     local = (now + VN).date()
     return datetime(local.year, local.month, local.day, tzinfo=timezone.utc) - VN
-
-
-# --- Tổng quan -------------------------------------------------------------------------
 
 
 class DayPoint(BaseModel):
@@ -152,7 +141,7 @@ async def overview(
                 SupportTicket.status.notin_((TicketStatus.RESOLVED, TicketStatus.CLOSED))
             )
         )
-    except Exception:  # pragma: no cover - phòng khi module CSKH tắt
+    except Exception:
         tickets_open = 0
 
     days: list[DayPoint] = []
@@ -198,9 +187,6 @@ async def overview(
         last_7_days=days,
         hourly_today=hourly,
     )
-
-
-# --- Hàng chờ kiểm soát gian lận --------------------------------------------------------
 
 
 class RiskPhoto(BaseModel):
@@ -318,7 +304,6 @@ async def risk_decide(
     from app.domains.fraud import service as fraud_service
     from app.domains.trips import repository as trips_repo
 
-    # Khoá dòng: hai người cùng bấm xác nhận thì tài xế chỉ được tính một lần vi phạm.
     item = await db.get(FraudReviewQueue, item_id, with_for_update=True)
     if item is None:
         raise NotFoundError("Không tìm thấy mục cần duyệt")
@@ -337,7 +322,7 @@ async def risk_decide(
         "confirmed": body.confirmed,
         "at": datetime.now(timezone.utc).isoformat(),
     }
-    details["hold_payout"] = False  # quyết định xong thì thôi giữ tiền vì mục này
+    details["hold_payout"] = False
     item.details = details
     item.status = FraudReviewStatus.CONFIRMED if body.confirmed else FraudReviewStatus.CLEARED
     item.reviewed_at = datetime.now(timezone.utc)

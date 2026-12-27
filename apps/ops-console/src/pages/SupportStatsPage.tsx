@@ -1,11 +1,3 @@
-/**
- * Bảng SLA và hiệu suất agent (P2-19).
- *
- * Bốn chỉ số ở tài liệu phân định §7.5. Quy ước hiển thị quan trọng nhất ở đây: chỉ số rỗng
- * hiện là "—", KHÔNG phải 0. "Chưa có số liệu" và "phản hồi tức thì" là hai chuyện khác nhau,
- * và biến cái đầu thành số 0 là nói dối bằng biểu đồ — đúng loại nói dối mà người đọc báo cáo
- * không có cách nào phát hiện.
- */
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { Badge, Card, Empty, ErrorText, Table } from "@goan/ui";

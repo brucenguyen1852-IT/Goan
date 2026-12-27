@@ -1,5 +1,3 @@
-"""Hằng số cho thông báo đẩy."""
-
 from enum import Enum
 
 

@@ -1,18 +1,3 @@
-"""Ticket hỗ trợ, dấu vết xử lý, mẫu trả lời, trạng thái trực của agent — P2-08…P2-10.
-
-Ba quyết định về cấu trúc, mỗi cái đều là câu trả lời cho một câu hỏi sẽ được hỏi thật:
-
-1. **`code` hiển thị cho khách tách khỏi `id`.** Khách gọi điện đọc "GA-260904-0042", không
-   đọc UUID. Không có mã ngắn thì tổng đài phải bắt khách đọc 36 ký tự hex qua điện thoại.
-
-2. **`ticket_events` chỉ ghi thêm.** Câu hỏi "vì sao ticket này nằm 3 ngày mới xong" chỉ trả
-   lời được nếu từng bước chuyển tay đều còn dấu vết, kể cả bước làm sai.
-
-3. **`agent_presence` giữ `active_chats` dạng số đếm sẵn.** Hàng đợi CSKH phải chọn người
-   trong vài mili-giây mỗi khi có ticket mới; JOIN đếm lại toàn bộ ticket đang mở cho từng
-   agent ở mỗi lần phân là cách làm chậm đúng chỗ đông người nhất.
-"""
-
 import uuid
 from datetime import datetime, timezone
 
@@ -43,8 +28,6 @@ from app.domains.support.constants import (
     TicketTeam,
 )
 
-# JSONB trên Postgres, JSON trên SQLite (dev/test) — cùng một khai báo, không rẽ nhánh ở
-# chỗ dùng.
 JSON_TYPE = JSON().with_variant(JSONB(), "postgresql")
 
 
@@ -52,7 +35,6 @@ class SupportTicket(Base, TimestampMixin):
     __tablename__ = "support_tickets"
     __table_args__ = (
         UniqueConstraint("code", name="uq_support_tickets_code"),
-        # Hàng đợi CSKH và job quét quá hạn đều lọc theo đúng cặp này.
         Index("ix_support_tickets_status_sla", "status", "sla_due_at"),
         Index("ix_support_tickets_team_status", "team", "status"),
         Index("ix_support_tickets_agent", "assigned_agent_id"),
@@ -92,8 +74,6 @@ class SupportTicket(Base, TimestampMixin):
         Uuid, ForeignKey("staff_users.id", ondelete="SET NULL"), nullable=True
     )
 
-    # Ba mốc đo chất lượng CSKH (phân định §7.5). Để rỗng nghĩa là chưa xảy ra, không phải
-    # là bằng 0 — nên không được gán mặc định.
     first_response_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -105,8 +85,6 @@ class SupportTicket(Base, TimestampMixin):
 
 
 class TicketEvent(Base):
-    """Dấu vết từng bước xử lý. Chỉ ghi thêm, không sửa không xoá."""
-
     __tablename__ = "ticket_events"
     __table_args__ = (Index("ix_ticket_events_ticket", "ticket_id", "created_at"),)
 
@@ -114,7 +92,6 @@ class TicketEvent(Base):
     ticket_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("support_tickets.id", ondelete="CASCADE"), nullable=False
     )
-    # Rỗng = hệ thống tự làm (job quét quá hạn, job trả ticket của agent đã offline).
     actor_staff_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("staff_users.id", ondelete="SET NULL"), nullable=True
     )
@@ -122,17 +99,12 @@ class TicketEvent(Base):
         pg_enum(TicketEventType, "ticket_event_type"), nullable=False
     )
     payload: Mapped[dict | None] = mapped_column(JSON_TYPE, nullable=True)
-    # Mốc sinh ở Python chứ không dùng func.now(): trên Postgres now() trả về thời điểm bắt
-    # đầu transaction, nên nhiều sự kiện ghi trong cùng một transaction sẽ trùng mốc và không
-    # còn xếp được thứ tự — đúng thứ mà bảng dấu vết này tồn tại để làm.
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
     )
 
 
 class CannedResponse(Base, TimestampMixin):
-    """Mẫu trả lời theo đội, gọi bằng gõ tắt `/hoantien` (P2-10)."""
-
     __tablename__ = "canned_responses"
     __table_args__ = (
         UniqueConstraint("team", "shortcut", name="uq_canned_team_shortcut"),
@@ -148,8 +120,6 @@ class CannedResponse(Base, TimestampMixin):
 
 
 class AgentPresence(Base, TimestampMixin):
-    """Trạng thái trực của một agent. Một dòng cho mỗi nhân sự CSKH."""
-
     __tablename__ = "agent_presence"
     __table_args__ = (
         UniqueConstraint("agent_id", name="uq_agent_presence_agent"),
@@ -166,5 +136,4 @@ class AgentPresence(Base, TimestampMixin):
     )
     active_chats: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     max_chats: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
-    # Mốc cuối cùng agent còn dấu hiệu sống. Job bàn giao ca dựa vào đây.
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

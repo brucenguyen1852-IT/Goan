@@ -1,5 +1,3 @@
-"""Tệp ảnh chat trên đĩa máy chủ: tải lên và xem bằng URL ký hạn, không cần đăng nhập."""
-
 import asyncio
 
 from fastapi import APIRouter, Query, Request, status
@@ -23,7 +21,6 @@ async def put_chat_file(
     storage = local_storage()
     limit = storage.check_put(key, expires, signature)
     data = bytearray()
-    # Đọc từng khúc và dừng ngay khi quá cỡ: Content-Length là do client tự khai.
     async for chunk in request.stream():
         data += chunk
         if len(data) > limit:

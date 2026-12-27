@@ -13,7 +13,6 @@ export default function Account() {
   const { theme, lang } = useDisplay();
   const [me, setMe] = useState<User | null>(null);
   const [rank, setRank] = useState<Rank | null>(null);
-  // Chưa mở bán thì không mời: bấm vào chỉ thấy nút mờ "Sắp mở bán". Đã mua rồi thì vẫn phải vào xem được.
   const [store, setStore] = useState<RiderStore | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   useFocusEffect(useCallback(() => {

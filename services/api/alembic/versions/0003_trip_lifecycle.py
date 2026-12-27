@@ -33,9 +33,6 @@ trip_event_type = sa.Enum(
 )
 trip_actor_type = sa.Enum("rider", "driver", "admin", "system", name="trip_actor_type")
 
-# Tham chiếu tới kiểu ĐÃ được tạo ở trên. Bắt buộc dùng postgresql.ENUM(create_type=False):
-# sa.Enum(create_type=False) im lặng bỏ qua cờ này — dialect_impl vẫn create_type=True — nên
-# CREATE TABLE sẽ phát lại CREATE TYPE và ngã với "type ... already exists".
 trip_event_type_ref = postgresql.ENUM(name="trip_event_type", create_type=False)
 trip_actor_type_ref = postgresql.ENUM(name="trip_actor_type", create_type=False)
 trip_status_ref = postgresql.ENUM(name="trip_status", create_type=False)
@@ -44,8 +41,6 @@ trip_status_ref = postgresql.ENUM(name="trip_status", create_type=False)
 def upgrade() -> None:
     bind = op.get_bind()
 
-    # Postgres dùng enum gốc nên phải ALTER TYPE để thêm giá trị; SQLite lưu enum bằng
-    # VARCHAR + CHECK nên không cần bước này.
     if bind.dialect.name == "postgresql":
         op.execute("ALTER TYPE trip_status ADD VALUE IF NOT EXISTS 'rated'")
 
@@ -125,5 +120,3 @@ def downgrade() -> None:
     bind = op.get_bind()
     trip_actor_type.drop(bind, checkfirst=True)
     trip_event_type.drop(bind, checkfirst=True)
-    # Giá trị 'rated' của trip_status không gỡ được bằng ALTER TYPE trên Postgres.
-    # Muốn gỡ hẳn phải tạo lại type — cố ý không làm ở đây vì rủi ro cao hơn lợi ích.

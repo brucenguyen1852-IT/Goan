@@ -1,5 +1,3 @@
-"""Chữ ký hợp đồng của tài xế. Không bao giờ sửa/xoá dòng: ký bản mới là thêm dòng mới."""
-
 import uuid
 from datetime import datetime
 

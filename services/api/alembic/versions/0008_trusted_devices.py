@@ -24,7 +24,6 @@ def upgrade() -> None:
             sa.ForeignKey("staff_users.id", ondelete="CASCADE"),
             nullable=False,
         ),
-        # Chỉ lưu hash: đọc trộm được DB cũng không dựng lại được token để dùng.
         sa.Column("token_hash", sa.String(length=64), nullable=False),
         sa.Column("device_label", sa.String(length=200), nullable=True),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),

@@ -1,5 +1,3 @@
-"""Schema đăng ký thiết bị nhận push."""
-
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domains.notifications.constants import DevicePlatform

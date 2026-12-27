@@ -1,5 +1,3 @@
-"""Mở ticket hỗ trợ từ app khách và app tài xế (P2-08)."""
-
 from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession

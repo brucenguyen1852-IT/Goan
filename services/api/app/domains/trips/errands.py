@@ -1,10 +1,3 @@
-"""Đưa xe đi việc: tài xế nhận xe ở chỗ khách, đưa đi đăng kiểm/bảo dưỡng/rửa/sạc rồi trả về chỗ cũ.
-
-Vẫn là MỘT chuyến trong `trips`: gặp khách, quét mã, biên bản nhận/trả xe, ví và ký quỹ đi đúng luồng
-lái hộ. Khác ở chặng giữa (`stop_*`) với hai mốc "đã tới nơi" và "xong việc, đưa xe về", và ở cách tính
-tiền: giá trọn gói đã báo lúc đặt, không cộng theo GPS (xe đứng ở gara cả giờ, GPS rung là thành km).
-"""
-
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -45,7 +38,6 @@ class ErrandRoute:
 
 
 def current_tariff() -> dict:
-    """Bảng giá chụp lại vào chuyến lúc đặt: đổi cấu hình sau đó không làm đổi giá đã báo khách."""
     return {
         "a_km": str(settings.ERRAND_INCLUDED_KM),
         "a_price": str(settings.ERRAND_BASE_PRICE),
@@ -61,7 +53,6 @@ def current_rule() -> FareRule:
 
 
 def assert_open_at(at: datetime) -> None:
-    """Gara và trạm đăng kiểm chỉ mở ban ngày: nhận việc lúc 22 giờ là tài xế đi một chuyến vô ích."""
     hour = pricing_service.local_hour(at)
     if not settings.ERRAND_START_HOUR <= hour < settings.ERRAND_END_HOUR:
         raise AppError(
@@ -73,7 +64,6 @@ def assert_open_at(at: datetime) -> None:
 async def plan_route(
     pickup_lat: float, pickup_lng: float, stop_lat: float, stop_lng: float
 ) -> ErrandRoute:
-    """Quãng đường cả đi lẫn về (đường một chiều nên hai lượt có thể khác nhau)."""
     if haversine_m(pickup_lat, pickup_lng, stop_lat, stop_lng) < settings.ERRAND_MIN_STOP_M:
         raise AppError("Nơi làm việc trùng với chỗ nhận xe. Chọn lại địa điểm")
     maps = get_maps_provider()
@@ -88,7 +78,6 @@ async def plan_route(
 
 
 def split_points(trip: Trip, points: list[TripGpsLog]) -> tuple[list[TripGpsLog], list[TripGpsLog]]:
-    """GPS lượt đi và lượt về, bỏ hẳn quãng xe nằm ở nơi làm việc (kể cả thợ chạy thử xe)."""
     if trip.errand_arrived_at is None or trip.errand_left_at is None:
         return points, []
     arrived, left = ensure_utc(trip.errand_arrived_at), ensure_utc(trip.errand_left_at)
@@ -110,7 +99,6 @@ def _check(trip: Trip, driver: User) -> None:
 async def _positions(
     db: AsyncSession, trip: Trip, lat: float | None, lng: float | None
 ) -> list[tuple[float, float]]:
-    """Vị trí app gửi và GPS máy chủ vừa ghi. Điểm GPS cũ quá thì bỏ: mất sóng một đoạn là thường."""
     out: list[tuple[float, float]] = []
     if lat is not None and lng is not None:
         out.append((lat, lng))
@@ -161,7 +149,6 @@ async def _announce(
 async def mark_arrived(
     db: AsyncSession, trip: Trip, driver: User, lat: float | None, lng: float | None
 ) -> Trip:
-    """Tài xế báo đã đưa xe tới nơi. Đồng hồ chờ chạy từ đây nên phải thật sự ở đó mới bấm được."""
     await trips_repo.lock_trip(db, trip)
     _check(trip, driver)
     if trip.errand_arrived_at is not None:
@@ -197,11 +184,6 @@ def wait_minutes(trip: Trip, until: datetime) -> int:
 async def mark_done(
     db: AsyncSession, trip: Trip, driver: User, lat: float | None, lng: float | None
 ) -> Trip:
-    """Xong việc, bắt đầu đưa xe về: chốt phí chờ.
-
-    Tài xế hay quên bấm, về tới nơi mới nhớ. Lúc đó lấy mốc GPS cuối cùng còn ở nơi làm việc, không thì
-    khách phải trả tiền chờ cho cả đoạn đường về.
-    """
     await trips_repo.lock_trip(db, trip)
     _check(trip, driver)
     if trip.errand_arrived_at is None:

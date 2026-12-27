@@ -1,27 +1,9 @@
-"""Bề mặt API tách theo đối tượng sử dụng (tài liệu phân định §3.1) — P1-08.
-
-Năm nhóm: `rider`, `driver`, `ops`, `partner`, `public`. Cùng một nghiệp vụ có thể xuất hiện ở
-hai nhóm (CSKH kết thúc chuyến hộ tài xế mất mạng), nhưng khi đó khác lớp quyền và khác dấu
-vết, không khác logic — nên nhóm là chuyện của ROUTER, không phải của service.
-
-Cách làm ở đây có chủ đích: **không viết lại handler**. Mỗi route đã có được gắn thêm vào
-router của nhóm tương ứng, nên `/api/v1/rider/trips` và `/api/v1/trips` chạy đúng cùng một
-hàm, cùng một kiểm quyền. Đường dẫn cũ vẫn sống và bị đánh dấu `deprecated` trong OpenAPI để
-client cũ có thời gian chuyển.
-
-Bảng `AUDIENCES` bên dưới là câu trả lời kiểm chứng được cho câu hỏi "endpoint này của ai?".
-Có test chốt: mọi route nghiệp vụ phải thuộc đúng một nhóm — quên khai báo là đỏ, chứ không
-phải âm thầm rơi ra ngoài.
-"""
-
 from __future__ import annotations
 
 from fastapi import APIRouter
 from fastapi.routing import APIRoute
 
-# Tên hàm handler -> nhóm đối tượng. Một handler có thể phục vụ nhiều nhóm.
 AUDIENCES: dict[str, tuple[str, ...]] = {
-    # --- Không cần đăng nhập ---
     "request_otp": ("public",),
     "verify_otp": ("public",),
     "auth_methods": ("public",),
@@ -30,19 +12,18 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "refresh": ("public",),
     "logout": ("public",),
     "partner_by_qr": ("public",),
-    # --- Khách ---
     "me": ("rider", "driver"),
     "estimate_fare": ("rider",),
     "estimate_errand": ("rider",),
     "create_trip": ("rider",),
-    "list_my_trips": ("rider", "driver"),  # tài xế xem lại chuyến đã chạy (đối soát)
+    "list_my_trips": ("rider", "driver"),
     "get_trip": ("rider", "driver"),
     "trip_driver_location": ("rider", "driver"),
     "trip_contact": ("rider", "driver"),
     "cancel_trip": (
         "rider",
         "driver",
-    ),  # service đã phân biệt khách huỷ / tài xế huỷ (bắt buộc lý do)
+    ),
     "verify_qr": ("rider",),
     "gps_history": ("rider",),
     "rate_trip": ("rider",),
@@ -67,7 +48,6 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "submit_application": ("driver",),
     "activate_account": ("driver",),
     "upload_office_portrait": ("driver",),
-    # --- Tài khoản khách ---
     "logout_others": ("rider", "driver"),
     "my_rank": ("rider",),
     "rider_store": ("rider",),
@@ -87,7 +67,6 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "get_pickup_range": ("driver",),
     "set_pickup_range": ("driver",),
     "current_weather": ("rider", "driver"),
-    # --- Gọi thoại trong app ---
     "start_call": ("rider", "driver"),
     "incoming_call": ("rider", "driver"),
     "get_call": ("rider", "driver"),
@@ -96,14 +75,12 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "end_call": ("rider", "driver"),
     "debt_payment": ("driver",),
     "verify_passenger_pin": ("driver",),
-    # --- An toàn: biên bản giao/nhận xe, SOS, link theo dõi ---
     "submit_handover": ("driver",),
     "upload_handover_photo": ("driver",),
     "get_handovers": ("rider", "driver"),
     "respond_handover": ("rider",),
     "raise_sos": ("rider", "driver"),
     "create_share_link": ("rider", "driver"),
-    # --- Tài xế ---
     "my_driver_profile": ("driver",),
     "submit_ekyc": ("driver",),
     "upload_driver_document": ("driver",),
@@ -132,7 +109,6 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "my_incentives": ("driver",),
     "my_violations": ("driver",),
     "appeal_violation": ("driver",),
-    # --- Ưu đãi của khách ---
     "my_promotions": ("rider",),
     "today_promotions": ("rider",),
     "check_promotion": ("rider",),
@@ -141,7 +117,6 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "my_vouchers": ("rider", "driver"),
     "check_voucher": ("rider", "driver"),
     "transfer_voucher": ("rider", "driver"),
-    # --- Chat & hỗ trợ: cùng một bề mặt cho cả hai bên của chuyến ---
     "list_conversations": ("rider", "driver"),
     "get_conversation_detail": ("rider", "driver"),
     "list_messages": ("rider", "driver"),
@@ -153,7 +128,6 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "revoke_device": ("rider", "driver"),
     "create_ticket": ("rider", "driver"),
     "my_tickets": ("rider", "driver"),
-    # --- Console (đã có sẵn bề mặt /ops riêng, liệt kê ở đây cho đủ bức tranh) ---
     "list_reconciliation_reports": ("ops",),
     "run_reconciliation": ("ops",),
     "list_incidents": ("ops",),
@@ -163,11 +137,7 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
 
 AUDIENCE_NAMES = ("rider", "driver", "ops", "partner", "public")
 
-# `partner` hiện chưa có endpoint nào: Partner Portal là P6 và đối tác còn chưa có cách đăng
-# nhập riêng. Nhóm vẫn được dựng sẵn để chỗ dành cho nó là thứ có thật trong mã, không phải
-# lời hứa trong tài liệu.
 
-# Tiền tố cũ cần cắt khi gắn vào router nhóm, để không thành /rider/trips/trips.
 _STRIP_PREFIXES = ("/admin",)
 
 
@@ -193,12 +163,6 @@ def _clone_route(route: APIRoute, audience: str) -> dict:
 
 
 def build_audience_routers(source_routers: list[APIRouter]) -> dict[str, APIRouter]:
-    """Dựng 5 router nhóm từ các router domain đang có.
-
-    Trả về dict nhóm -> router (chỉ những nhóm thật sự có route).
-    """
-    # Dựng sẵn đủ 5 nhóm, kể cả nhóm chưa có endpoint nào, để bề mặt là thứ khai báo tường
-    # minh chứ không phải hệ quả tình cờ của việc có hay chưa có route.
     built: dict[str, APIRouter] = {name: APIRouter(prefix=f"/{name}") for name in AUDIENCE_NAMES}
     for source in source_routers:
         for route in source.routes:
@@ -207,13 +171,3 @@ def build_audience_routers(source_routers: list[APIRouter]) -> dict[str, APIRout
             for audience in AUDIENCES.get(route.name, ()):
                 built[audience].add_api_route(**_clone_route(route, audience))
     return built
-
-
-def unassigned_routes(source_routers: list[APIRouter]) -> list[str]:
-    """Route nghiệp vụ chưa được xếp vào nhóm nào. Dùng cho test — quên khai báo là đỏ."""
-    missing = []
-    for source in source_routers:
-        for route in source.routes:
-            if isinstance(route, APIRoute) and route.name not in AUDIENCES:
-                missing.append(f"{route.name} ({route.path})")
-    return sorted(missing)

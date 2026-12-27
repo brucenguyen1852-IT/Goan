@@ -1,13 +1,3 @@
-/**
- * Storybook cho bộ thành phần dùng chung.
- *
- *     pnpm --filter @goan/ui storybook
- *
- * Mục đích không phải để "xem cho đẹp": đây là chỗ duy nhất thấy được mọi trạng thái của một
- * thành phần cạnh nhau — nhãn ok/cảnh báo/lỗi, nút đang bị khoá, bảng rỗng. Trong ứng dụng
- * thật, trạng thái lỗi và trạng thái rỗng là hai thứ khó dựng lại nhất, nên cũng là hai thứ
- * hay bị bỏ quên nhất.
- */
 import type { Meta, StoryObj } from "@storybook/react";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "./index";
 

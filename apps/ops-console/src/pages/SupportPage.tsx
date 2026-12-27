@@ -1,18 +1,9 @@
-/**
- * Support Desk: hàng đợi, khung chat, thông tin ticket — trong MỘT màn hình (P2-16, P2-17).
- *
- * DoD của P2-16 là "agent xử lý trọn một ticket không rời màn hình", và đó là ràng buộc thiết
- * kế chứ không phải lời khen: mỗi lần agent phải mở tab khác để tra chuyến hay tìm số điện
- * thoại là một lần khách ngồi chờ trong im lặng. Vì thế ba cột nằm cạnh nhau, không phải ba
- * trang nối tiếp.
- */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 import { ERASE_SUBJECT, EraseBox } from "./EraseBox";
 
-/** API trả về hình dạng lạ (proxy chèn trang lỗi) không được làm trắng màn hình Console. */
 function asList<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : [];
 }
@@ -61,7 +52,6 @@ const PRIORITY_KIND: Record<string, "ok" | "warn" | "bad" | "muted"> = {
   low: "muted",
 };
 
-/** Còn bao lâu tới hạn phản hồi đầu. Quá hạn thì hiện số âm, cố tình: agent phải thấy nó đỏ. */
 function slaLabel(ticket: Ticket): { text: string; kind: "ok" | "warn" | "bad" } {
   if (ticket.first_response_at) return { text: "đã phản hồi", kind: "ok" };
   const phut = Math.round((new Date(ticket.sla_due_at).getTime() - Date.now()) / 60000);
@@ -70,7 +60,6 @@ function slaLabel(ticket: Ticket): { text: string; kind: "ok" | "warn" | "bad" }
   return { text: `còn ${phut} phút`, kind: "ok" };
 }
 
-/** Ảnh khách gửi. URL chỉ sống 15 phút nên hỏi lúc bấm xem, không giữ sẵn. */
 function AnhChat({ id }: { id: string }) {
   const [loi, setLoi] = useState("");
   async function xem() {
@@ -131,24 +120,19 @@ export function SupportPage() {
       .catch(() => setCanned([]));
   }, [loadQueue]);
 
-  // Hàng đợi tự làm mới: ticket urgent có 2 phút SLA, nên để agent tự bấm F5 là hỏng cam kết.
   useEffect(() => {
     const id = window.setInterval(() => void loadQueue(), 15_000);
     return () => window.clearInterval(id);
   }, [loadQueue]);
 
-  // Hội thoại đang mở cũng tự làm mới: khách nhắn tiếp mà agent không thấy là trả lời lạc đề.
   useEffect(() => {
     if (!chon) return;
     const id = window.setInterval(() => void loadMessages(chon), 5_000);
     return () => window.clearInterval(id);
   }, [chon, loadMessages]);
 
-  // Chỉ cuộn khi có tin mới, không phải mỗi lần làm mới: agent đang đọc lại tin cũ.
   const tinCuoi = messages[messages.length - 1]?.id;
   useEffect(() => {
-    // `?.` trên chính hàm: jsdom và một số WebView cũ không cài `scrollIntoView`, và một
-    // tiện ích cuộn không được phép làm hỏng cả màn hình đang có người dùng.
     cuoiRef.current?.scrollIntoView?.({ block: "end" });
   }, [tinCuoi]);
 
@@ -170,11 +154,6 @@ export function SupportPage() {
     }
   }
 
-  /**
-   * Gửi trả lời. Một thao tác làm ba việc ở backend: vào hội thoại, gửi tin, đóng đồng hồ
-   * SLA. Tách ra ba nút là mời agent quên hai nút cuối — rồi báo cáo SLA hiện "chưa phản
-   * hồi" cho những ticket đã được trả lời từ lâu.
-   */
   async function guiTraLoi() {
     if (!chon || !soan.trim()) return;
     try {
@@ -206,7 +185,6 @@ export function SupportPage() {
     }
   }
 
-  /** Gõ tắt `/hoantien` thay bằng nội dung mẫu ngay trong ô soạn (P2-10). */
   function apDungGoTat(value: string) {
     const khop = value.match(/^\/(\S+)\s$/);
     if (!khop) {

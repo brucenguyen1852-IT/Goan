@@ -1,5 +1,3 @@
-"""Điều khoản sử dụng, Chính sách bảo mật (bản nháp, cần luật sư rà soát trước khi chạy thật) và thông tin công ty."""
-
 from typing import Literal
 
 from fastapi import APIRouter

@@ -1,5 +1,3 @@
-"""Enum dùng chung toàn hệ thống (SPEC 3, 5.1, 7)."""
-
 from enum import Enum
 
 
@@ -49,19 +47,12 @@ class TripStatus(str, Enum):
     QR_VERIFIED = "qr_verified"
     IN_PROGRESS = "in_progress"
     COMPLETED = "completed"
-    RATED = "rated"  # khách đã đánh giá — trạng thái cuối theo deck mục 3.3
+    RATED = "rated"
     CANCELLED_BY_RIDER = "cancelled_by_rider"
     CANCELLED_BY_DRIVER = "cancelled_by_driver"
     NO_DRIVER_FOUND = "no_driver_found"
 
 
-# Chuyến đã chốt tiền xong. `rated` là trạng thái SAU khi hoàn thành, tiền đã chia xong từ
-# lúc `completed` — nên mọi thống kê tài chính và vận hành phải tính cả hai.
-#
-# Đây là bài học từ một lỗi thật: khi thêm trạng thái `rated`, báo cáo đối soát vẫn lọc
-# `status == completed` nên mỗi chuyến được khách đánh giá là biến mất khỏi báo cáo tài chính
-# của ngày hôm đó. Dùng hằng số chung để lần sau thêm trạng thái hậu-hoàn-thành thì không
-# phải đi tìm lại từng chỗ lọc.
 SETTLED_TRIP_STATUSES = frozenset({TripStatus.COMPLETED, TripStatus.RATED})
 
 TERMINAL_TRIP_STATUSES = frozenset(
@@ -124,10 +115,10 @@ class FraudType(str, Enum):
     ROUTE_DEVIATION = "route_deviation"
     OFF_APP_PAYMENT = "off_app_payment"
     DRIVER_SWAP = "driver_swap"
-    GPS_SPOOFING = "gps_spoofing"  # vị trí nhảy bất thường (app giả lập GPS)
-    COLLUSION = "collusion"  # khách–tài xế thông đồng tạo chuyến để ăn thưởng/khuyến mãi
-    CANCEL_ABUSE = "cancel_abuse"  # nhận rồi huỷ hàng loạt
-    PROMO_ABUSE = "promo_abuse"  # lạm dụng mã giới thiệu/khuyến mãi
+    GPS_SPOOFING = "gps_spoofing"
+    COLLUSION = "collusion"
+    CANCEL_ABUSE = "cancel_abuse"
+    PROMO_ABUSE = "promo_abuse"
 
 
 class FraudDetectedBy(str, Enum):
@@ -144,14 +135,14 @@ class PartnerType(str, Enum):
     RESTAURANT = "restaurant"
     HOTEL = "hotel"
     INSURANCE = "insurance"
-    GARAGE = "garage"  # gara, trung tâm đăng kiểm: nơi làm việc của chuyến đưa xe đi việc
+    GARAGE = "garage"
 
 
 class PaymentMethod(str, Enum):
     IN_APP_CARD = "in_app_card"
     IN_APP_WALLET = "in_app_wallet"
-    CASH_DISABLED = "cash_disabled"  # chỉ để log, không cho chọn (SPEC 9)
-    CASH_TO_DRIVER = "cash_to_driver"  # khách trả thẳng tài xế (tiền mặt/chuyển khoản)
+    CASH_DISABLED = "cash_disabled"
+    CASH_TO_DRIVER = "cash_to_driver"
 
 
 class PaymentStatus(str, Enum):
@@ -165,9 +156,9 @@ class WalletTransactionType(str, Enum):
     TRIP_PAYOUT = "trip_payout"
     ESCROW_HOLD = "escrow_hold"
     PAYOUT_WITHDRAWAL = "payout_withdrawal"
-    INCENTIVE = "incentive"  # thưởng chương trình (ngân sách nền tảng, không lấy từ cước)
-    CASH_COLLECTED = "cash_collected"  # tài xế đã cầm tiền khách trả -> trừ ví (thành công nợ)
-    DEBT_SETTLEMENT = "debt_settlement"  # tài xế nộp tiền công nợ cho GoAn
+    INCENTIVE = "incentive"
+    CASH_COLLECTED = "cash_collected"
+    DEBT_SETTLEMENT = "debt_settlement"
 
 
 class FraudReviewStatus(str, Enum):

@@ -5,14 +5,12 @@ import { Button, Card, Empty, Field, H1, Note, P, Row, Screen, Section, Illo, co
 import { api } from "@/api";
 
 const TX: Record<WalletTransaction["type"], string> = lz(() => ({ trip_payout: tr("Thu nhập chuyến"), escrow_hold: tr("Trích ký quỹ"), payout_withdrawal: tr("Rút tiền"), incentive: tr("Thưởng chương trình"), cash_collected: tr("Tiền khách trả bạn"), debt_settlement: tr("Nộp tiền cho GoAn") }));
-// Các khoản làm GIẢM số dư (tiền đã ra khỏi ví hoặc bạn đang cầm hộ).
 const OUT: WalletTransaction["type"][] = ["payout_withdrawal", "escrow_hold", "cash_collected"];
 
 const DAY = 86_400_000;
 const VN = 7 * 3_600_000;
 const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
-/** Thu nhập chuyến 7 ngày gần nhất theo giờ Việt Nam: tổng hôm nay, tổng tuần, cột từng ngày. */
 function Week({ txs }: { txs: WalletTransaction[] }) {
   const today = Math.floor((Date.now() + VN) / DAY);
   const days = Array.from({ length: 7 }, (_, i) => ({ day: today - 6 + i, sum: 0, trips: 0 }));

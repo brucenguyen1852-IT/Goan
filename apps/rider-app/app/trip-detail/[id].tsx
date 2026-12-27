@@ -35,7 +35,6 @@ export default function TripDetail() {
 
   const pickup = { lat: trip.pickup_lat, lng: trip.pickup_lng };
   const dropoff = stopOf(trip);
-  // Một số bước ghi hai lần (ví dụ QR được xác nhận lại): chỉ hiện một dòng cho các bước liền nhau giống nhau.
   const timeline = events.filter((e) => EVENT_LABEL[e.event_type]).filter((e, i, events) => i === 0 || events[i - 1]!.event_type !== e.event_type);
   const paid = !!trip.final_fare;
   const finished = trip.status === "completed" || trip.status === "rated";
@@ -97,7 +96,6 @@ export default function TripDetail() {
           </View>
         ))}
       </Card>
-      {/* Để cuối trang và nhỏ: đặt cạnh tên tài xế thì thành buộc tội người lái tốt. */}
       {sent ? <Note>{tr("GoAn đã nhận. Nhân viên sẽ xem lại chuyến này.")}</Note>
         : trip.driver_id ? (
           <Pressable accessibilityRole="button" onPress={() => setReporting(true)} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>

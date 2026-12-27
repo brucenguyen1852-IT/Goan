@@ -3,7 +3,6 @@ import { Linking, Platform, Text, View } from "react-native";
 import { BrandBanner, Button, H1, Icon, Note, P, Screen, Section, color, font, tr, type, type Company, type IconName } from "@goan/mobile";
 import { api } from "@/api";
 
-/** Mời khách làm tài xế. Tài khoản khách và tài xế tách riêng nên đăng ký trong app tài xế. */
 export default function BecomeDriver() {
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);

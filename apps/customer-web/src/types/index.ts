@@ -1,7 +1,3 @@
-// Các kiểu này phản chiếu schema thật của backend (services/api).
-// Nguồn sự thật là packages/api-client/openapi.json — khi backend đổi, chạy `pnpm api:client`
-// rồi đối chiếu lại file này. Không tự đặt tên trường theo trí nhớ.
-
 export interface GeoPoint {
   lat: number;
   lng: number;
@@ -9,7 +5,6 @@ export interface GeoPoint {
 
 export type TimeBand = "normal" | "night" | "peak";
 
-/** Backend trả tiền dưới dạng chuỗi (Decimal) để không mất chính xác khi qua JSON. */
 export type Money = string;
 
 export interface FareBreakdown {
@@ -86,11 +81,9 @@ export interface AuthTokens {
 export interface OtpRequestResponse {
   phone: string;
   expires_in_sec: number;
-  /** Chỉ có ở môi trường dev (DEBUG=true) — production luôn null. */
   debug_otp: string | null;
 }
 
-/** Định dạng lỗi chuẩn của backend: {"error": {"code", "message", "details"}} */
 export interface ApiError {
   error: { code: string; message: string; details?: unknown };
 }

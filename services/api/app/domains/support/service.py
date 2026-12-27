@@ -1,18 +1,3 @@
-"""Nghiệp vụ ticket hỗ trợ: mở, phân công, SLA, leo thang, kết luận (P2-08…P2-10).
-
-Bốn ràng buộc vận hành ở tài liệu phân định §7.5 quyết định toàn bộ file này:
-
-  - **Phân phối tự động** theo `agent_presence`: còn slot, đúng đội, và ưu tiên người đã từng
-    xử lý việc của chính khách này. Kể lại từ đầu cho một người mới là cách nhanh nhất làm
-    khách tức giận thêm một lần nữa.
-  - **SLA tính theo phản hồi ĐẦU TIÊN**, không phải theo lúc đóng ticket. Một vụ tai nạn được
-    trả lời sau 90 giây rồi xử lý trong hai ngày vẫn là làm đúng; im lặng 30 phút thì không.
-  - **Quá hạn tự leo thang** lên `cs_lead`. Không có bước tự động này thì ticket quá hạn chỉ
-    được phát hiện lúc khách gọi lần thứ hai.
-  - **Agent offline quá 10 phút thì ticket quay về hàng đợi.** Hết ca, tắt máy, mất mạng —
-    ticket không được nằm chờ theo người.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -48,18 +33,8 @@ from app.domains.users.models import User
 
 logger = logging.getLogger("goan.support")
 
-ESCALATION_TEAM = TicketTeam.CS
-
-
-# --- Mã ticket ------------------------------------------------------------------------
-
 
 async def _next_code(db: AsyncSession, moment: datetime) -> str:
-    """Sinh mã dạng `GA-260904-0042` — thứ khách đọc qua điện thoại cho tổng đài.
-
-    Đếm theo ngày chứ không dùng một chuỗi tăng dần toàn cục: nhìn mã là biết ticket mở hôm
-    nào, và số thứ tự trong ngày đủ ngắn để đọc không nhầm.
-    """
     ngay = moment.astimezone(timezone.utc).strftime("%y%m%d")
     tien_to = f"GA-{ngay}-"
     dem = (
@@ -73,24 +48,15 @@ async def _next_code(db: AsyncSession, moment: datetime) -> str:
 
 
 def sla_due_at(priority: TicketPriority, *, now: datetime | None = None) -> datetime:
-    """Hạn phản hồi đầu tiên. Con số nằm ở config để sửa được mà không cần deploy."""
     phut = get_settings().SLA_FIRST_RESPONSE_MINUTES.get(priority.value, 60)
     return (now or datetime.now(timezone.utc)) + timedelta(minutes=phut)
 
 
 def effective_priority(category: TicketCategory, requested: TicketPriority) -> TicketPriority:
-    """Nâng mức ưu tiên theo loại vấn đề, không bao giờ hạ.
-
-    Khách chọn "thấp" cho một vụ tai nạn thì đó là do họ không biết cách phân loại của mình
-    ảnh hưởng tới hàng đợi CSKH — không phải vì việc đó thật sự nhẹ.
-    """
     san = MIN_PRIORITY.get(category)
     if san is None:
         return requested
     return max(requested, san, key=PRIORITY_ORDER.index)
-
-
-# --- Dấu vết --------------------------------------------------------------------------
 
 
 def record_event(
@@ -101,7 +67,6 @@ def record_event(
     actor: StaffUser | None = None,
     **payload: object,
 ) -> TicketEvent:
-    """Ghi một bước xử lý. Gọi trong cùng transaction với thay đổi mà nó mô tả."""
     su_kien = TicketEvent(
         ticket_id=ticket.id,
         actor_staff_id=actor.id if actor else None,
@@ -112,17 +77,9 @@ def record_event(
     return su_kien
 
 
-# --- Phân phối tự động (P2-09) --------------------------------------------------------
-
-
 async def pick_agent(
     db: AsyncSession, *, team: TicketTeam, subject_id: uuid.UUID
 ) -> StaffUser | None:
-    """Chọn agent cho một ticket mới: đúng đội, còn slot, ưu tiên người quen việc của khách.
-
-    Trả về `None` khi cả đội đã kín hoặc không ai trực — lúc đó ticket nằm ở trạng thái `new`
-    trong hàng đợi chung, không bị gán bừa cho một người đang bận hoặc đã tắt máy.
-    """
     ung_vien = list(
         (
             await db.execute(
@@ -139,7 +96,6 @@ async def pick_agent(
     if not ung_vien:
         return None
 
-    # Ai từng xử lý ticket của chính khách này thì được ưu tiên: khách không phải kể lại từ đầu.
     quen_viec = set(
         (
             await db.execute(
@@ -171,7 +127,6 @@ async def set_presence(
     team: TicketTeam = TicketTeam.CS,
     max_chats: int | None = None,
 ) -> AgentPresence:
-    """Agent bật/tắt trực. Mỗi lần gọi cũng là một nhịp "tôi còn sống" cho job bàn giao ca."""
     presence = await _presence_of(db, staff.id)
     if presence is None:
         presence = AgentPresence(
@@ -193,7 +148,6 @@ async def set_presence(
 async def _assign(
     db: AsyncSession, ticket: SupportTicket, agent: StaffUser, *, actor: StaffUser | None = None
 ) -> None:
-    """Gán ticket cho agent và cộng tải. Không commit — người gọi quyết định ranh giới."""
     truoc = ticket.assigned_agent_id
     if truoc and truoc != agent.id:
         cu = await _presence_of(db, truoc)
@@ -214,9 +168,6 @@ async def _assign(
     )
 
 
-# --- Mở ticket ------------------------------------------------------------------------
-
-
 async def create_ticket(
     db: AsyncSession,
     *,
@@ -227,13 +178,11 @@ async def create_ticket(
     trip_id: uuid.UUID | None = None,
     body: str | None = None,
 ) -> SupportTicket:
-    """Mở ticket kèm hội thoại `support` và phân công ngay nếu có người trực (P2-08, P2-09)."""
     from app.core.constants import UserRole
     from app.domains.loyalty.service import has_priority_support
 
     now = datetime.now(timezone.utc)
     muc = effective_priority(category, priority)
-    # Quyền lợi hạng Vàng trở lên: vào hàng ưu tiên cao, vẫn đứng sau việc khẩn cấp (an toàn).
     if muc in (TicketPriority.LOW, TicketPriority.NORMAL) and await has_priority_support(db, user):
         muc = TicketPriority.HIGH
     doi = DEFAULT_TEAM[category]
@@ -252,8 +201,6 @@ async def create_ticket(
     db.add(ticket)
     await db.flush()
 
-    # Hội thoại đi kèm ticket: khách nhắn tiếp vào đúng chỗ, không mở ticket thứ hai để hỏi
-    # thêm một câu.
     conversation = Conversation(kind=ConversationKind.SUPPORT, subject=subject)
     db.add(conversation)
     await db.flush()
@@ -275,8 +222,6 @@ async def create_ticket(
     await db.refresh(ticket)
 
     if body:
-        # Nội dung khách mô tả đi vào hội thoại như một tin bình thường, để agent đọc liền
-        # mạch thay vì phải nhảy giữa hai màn hình.
         await db.refresh(conversation)
         await chat_service.send_message(db, conversation, body=body, sender_user=user)
 
@@ -290,9 +235,6 @@ async def create_ticket(
         assigned=bool(agent),
     )
     return ticket
-
-
-# --- Truy vấn -------------------------------------------------------------------------
 
 
 async def get_ticket(db: AsyncSession, ticket_id: uuid.UUID) -> SupportTicket:
@@ -310,7 +252,6 @@ async def queue(
     agent_id: uuid.UUID | None = None,
     limit: int = 50,
 ) -> list[SupportTicket]:
-    """Hàng đợi CSKH: việc gấp nhất và sắp quá hạn nhất lên trước."""
     stmt = select(SupportTicket)
     if team is not None:
         stmt = stmt.where(SupportTicket.team == team)
@@ -320,17 +261,11 @@ async def queue(
         stmt = stmt.where(SupportTicket.status.in_(OPEN_TICKET_STATUSES))
     if agent_id is not None:
         stmt = stmt.where(SupportTicket.assigned_agent_id == agent_id)
-    # Sắp theo hạn SLA chứ không theo thời điểm tạo: một ticket `urgent` mở sau vẫn phải đứng
-    # trước một ticket `low` mở từ sáng.
     stmt = stmt.order_by(SupportTicket.sla_due_at.asc()).limit(limit)
     return list((await db.execute(stmt)).scalars().all())
 
 
-# --- Vòng đời -------------------------------------------------------------------------
-
-
 async def claim(db: AsyncSession, ticket: SupportTicket, staff: StaffUser) -> SupportTicket:
-    """Agent tự nhận một ticket trong hàng đợi."""
     if ticket.status in CLOSED_TICKET_STATUSES:
         raise ConflictError("Ticket đã kết luận, không nhận lại được")
     if ticket.assigned_agent_id == staff.id:
@@ -352,11 +287,6 @@ async def transfer(
     to_team: TicketTeam | None = None,
     reason: str,
 ) -> SupportTicket:
-    """Chuyển ticket sang agent hoặc đội khác, luôn kèm lý do.
-
-    Chuyển tay không ghi lý do thì vài ngày sau không ai giải thích được vì sao một ticket
-    đi qua bốn người — và đó chính là loại ticket khách khiếu nại lên trên.
-    """
     if ticket.status in CLOSED_TICKET_STATUSES:
         raise ConflictError("Ticket đã kết luận, không chuyển được")
     if to_agent is None and to_team is None:
@@ -365,8 +295,6 @@ async def transfer(
     doi_cu = ticket.team
     if to_team is not None and to_team != ticket.team:
         ticket.team = to_team
-        # Đổi đội mà giữ nguyên người cũ là để ticket nằm ở đội mới nhưng không ai trong đội
-        # đó thấy mình có trách nhiệm.
         if to_agent is None and ticket.assigned_agent_id is not None:
             cu = await _presence_of(db, ticket.assigned_agent_id)
             if cu is not None and cu.active_chats > 0:
@@ -398,11 +326,6 @@ async def transfer(
 async def record_first_response(
     db: AsyncSession, ticket: SupportTicket, staff: StaffUser
 ) -> SupportTicket:
-    """Đóng đồng hồ SLA ở lần agent trả lời ĐẦU TIÊN, và chỉ lần đầu.
-
-    Ghi đè ở mỗi lần trả lời sẽ biến chỉ số "phản hồi đầu" thành "phản hồi cuối" — một con số
-    luôn đẹp và hoàn toàn vô nghĩa.
-    """
     if ticket.first_response_at is not None:
         return ticket
     ticket.first_response_at = datetime.now(timezone.utc)
@@ -415,7 +338,6 @@ async def record_first_response(
 async def resolve(
     db: AsyncSession, ticket: SupportTicket, *, actor: StaffUser, note: str
 ) -> SupportTicket:
-    """Kết luận ticket kèm ghi chú, và trả slot lại cho agent."""
     if ticket.status in CLOSED_TICKET_STATUSES:
         raise ConflictError("Ticket đã kết luận")
     ticket.status = TicketStatus.RESOLVED
@@ -433,17 +355,11 @@ async def resolve(
 
 
 async def reopen(db: AsyncSession, ticket: SupportTicket, *, reason: str) -> SupportTicket:
-    """Khách chưa hài lòng thì ticket mở lại, không mở ticket mới.
-
-    Mở ticket mới sẽ làm tỷ lệ reopen bằng 0 vĩnh viễn — chỉ số đẹp nhất và vô dụng nhất mà
-    một đội CSKH có thể tự tặng cho mình.
-    """
     if ticket.status not in CLOSED_TICKET_STATUSES:
         raise ConflictError("Ticket chưa kết luận thì không mở lại")
     ticket.status = TicketStatus.ASSIGNED if ticket.assigned_agent_id else TicketStatus.NEW
     ticket.resolved_at = None
     ticket.reopened_count += 1
-    # Đồng hồ SLA chạy lại từ đầu: lần trả lời trước không tính cho vòng khiếu nại này.
     ticket.first_response_at = None
     ticket.sla_due_at = sla_due_at(ticket.priority)
     if ticket.assigned_agent_id is not None:
@@ -457,7 +373,6 @@ async def reopen(db: AsyncSession, ticket: SupportTicket, *, reason: str) -> Sup
 
 
 async def on_customer_message(db: AsyncSession, conversation_id: uuid.UUID) -> None:
-    """Khách nhắn tiếp vào ticket đã kết luận thì mở lại, nếu không tin rơi vào chỗ không ai xem."""
     ticket = await db.scalar(
         select(SupportTicket).where(SupportTicket.conversation_id == conversation_id)
     )
@@ -465,15 +380,7 @@ async def on_customer_message(db: AsyncSession, conversation_id: uuid.UUID) -> N
         await reopen(db, ticket, reason="Khách nhắn tiếp sau khi kết luận")
 
 
-# --- Job nền --------------------------------------------------------------------------
-
-
 async def escalate_overdue(db: AsyncSession, *, now: datetime | None = None) -> int:
-    """Ticket quá hạn phản hồi đầu thì tự leo thang lên `cs_lead` (P2-08).
-
-    Không có bước tự động này thì ticket quá hạn chỉ được phát hiện lúc khách gọi lần thứ hai
-    — và lúc đó thì cam kết SLA đã hỏng rồi, chỉ còn xin lỗi.
-    """
     moment = now or datetime.now(timezone.utc)
     stmt = select(SupportTicket).where(
         SupportTicket.status.in_((TicketStatus.NEW, TicketStatus.ASSIGNED)),
@@ -498,11 +405,6 @@ async def escalate_overdue(db: AsyncSession, *, now: datetime | None = None) -> 
 
 
 async def release_offline_agents(db: AsyncSession, *, now: datetime | None = None) -> int:
-    """Agent mất dấu quá lâu thì ticket của họ quay về hàng đợi (P2-08, bàn giao ca).
-
-    Hết ca, tắt máy, mất mạng — ticket không được nằm chờ theo người. Ghi `released` để lúc
-    đối chiếu chất lượng còn phân biệt được "agent bỏ việc" với "hệ thống thu lại".
-    """
     settings = get_settings()
     moment = now or datetime.now(timezone.utc)
     cutoff = moment - timedelta(minutes=settings.AGENT_OFFLINE_RELEASE_MINUTES)
@@ -551,9 +453,6 @@ async def release_offline_agents(db: AsyncSession, *, now: datetime | None = Non
     return dem
 
 
-# --- Mẫu trả lời (P2-10) --------------------------------------------------------------
-
-
 async def list_canned(
     db: AsyncSession, *, team: TicketTeam | None = None, active_only: bool = True
 ) -> list[CannedResponse]:
@@ -563,22 +462,6 @@ async def list_canned(
     if active_only:
         stmt = stmt.where(CannedResponse.is_active.is_(True))
     return list((await db.execute(stmt.order_by(CannedResponse.shortcut))).scalars().all())
-
-
-async def resolve_shortcut(
-    db: AsyncSession, *, team: TicketTeam, shortcut: str
-) -> CannedResponse | None:
-    """Tra mẫu theo gõ tắt `/hoantien`. Dấu `/` đứng đầu là tuỳ chọn."""
-    khoa = shortcut.lstrip("/").strip().lower()
-    return (
-        await db.execute(
-            select(CannedResponse).where(
-                CannedResponse.team == team,
-                func.lower(CannedResponse.shortcut) == khoa,
-                CannedResponse.is_active.is_(True),
-            )
-        )
-    ).scalar_one_or_none()
 
 
 async def upsert_canned(
@@ -609,28 +492,15 @@ async def upsert_canned(
     return mau
 
 
-# --- Quyền xem ------------------------------------------------------------------------
-
-
 def assert_can_read(ticket: SupportTicket, staff: StaffUser, *, read_all: bool) -> None:
-    """`support:conversation:read_own` chỉ mở đúng ticket của mình, không mở cả hàng đợi."""
     if read_all or ticket.assigned_agent_id == staff.id:
         return
     raise PermissionDeniedError("Bạn không được phân công ticket này")
 
 
-# --- Bảng SLA và hiệu suất agent (P2-19) ----------------------------------------------
-
-
 async def performance(
     db: AsyncSession, *, since: datetime | None = None, now: datetime | None = None
 ) -> dict:
-    """Bốn chỉ số ở tài liệu phân định §7.5: phản hồi đầu, thời gian xử lý, reopen, đạt SLA.
-
-    Tính trên ticket ĐÃ kết luận cho hai chỉ số thời gian, nhưng đếm quá hạn trên cả ticket
-    còn mở: một ticket urgent nằm 3 tiếng chưa ai đụng vào là thứ bảng này phải nói ra ngay,
-    chứ không phải im lặng cho tới lúc nó được đóng.
-    """
     moment = now or datetime.now(timezone.utc)
     tu = since or (moment - timedelta(days=30))
 
@@ -710,8 +580,6 @@ async def performance(
             muc["_xu_ly"].append((xong - tao).total_seconds() / 60)
 
     def _tb(xs: list[float]) -> float | None:
-        # Rỗng trả về None chứ KHÔNG phải 0: "chưa có số liệu" và "phản hồi tức thì" là hai
-        # chuyện khác nhau, và hiển thị 0 phút cho cái đầu là nói dối bằng biểu đồ.
         return round(sum(xs) / len(xs), 1) if xs else None
 
     agents = []

@@ -5,7 +5,6 @@ import { Button, Card, Empty, Field, H1, Icon, Note, Row, Screen, Section, Vouch
 import { api } from "@/api";
 import { useRider } from "@/store";
 
-/** Ưu đãi: mã đang chạy và voucher riêng. `?pick=1` khi mở từ màn đặt xe — chọn xong quay lại. */
 export default function Promotions() {
   const router = useRouter();
   const { pick } = useLocalSearchParams<{ pick?: string }>();

@@ -1,12 +1,5 @@
-"""Lập biên bản nhận/trả xe cho các kịch bản chạy trên server thật (smoke, audit).
-
-Biên bản là bước bắt buộc trước khi quét QR và trước khi kết thúc chuyến; thiếu nó thì cả kịch bản
-đổ dây chuyền từ bước quét mã trở đi.
-"""
-
 import base64
 
-# Ảnh JPEG 1×1 hợp lệ, đệm thêm cho quá ngưỡng "ảnh trống".
 _JPEG = (
     base64.b64decode(
         "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcp"
@@ -18,7 +11,6 @@ _JPEG = (
 
 
 def submit(driver, trip_id: str, phase: str):
-    """Tải bốn ảnh rồi gửi biên bản; trả về response cuối cùng."""
     keys = []
     for i in range(4):
         r = driver.post(

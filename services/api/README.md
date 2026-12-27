@@ -52,12 +52,6 @@ Chạy toàn bộ bằng Docker (app + celery worker/beat):
 docker compose up --build
 ```
 
-Test:
-
-```bash
-pytest -q            # không cần Postgres/Redis: test dùng SQLite in-memory
-```
-
 ## Cấu trúc
 
 ```
@@ -173,6 +167,5 @@ so `driver_payout` với `wallet_transactions + escrow accrual`, ghi `reconcilia
 
 `GET /api/v1/ops/support/triage` chia hàng đợi ticket thành `action_required`, `trip_context`,
 `info_only` (tin `skip` chỉ trả số đếm), soạn sẵn câu trả lời cho việc cần làm, gắn cờ quá hạn
-SLA và khách chờ quá 10 phút. Luật nằm ở `app/domains/support/triage.py`, test bằng bảng tin
-nhắn thật ở `tests/domains/test_support_triage.py`. An toàn và tiền luôn được xét trước mức
+SLA và khách chờ quá 10 phút. Luật nằm ở `app/domains/support/triage.py`. An toàn và tiền luôn được xét trước mức
 "liên quan chuyến" để không bao giờ bị chìm.

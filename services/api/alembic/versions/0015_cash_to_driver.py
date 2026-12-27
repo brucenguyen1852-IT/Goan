@@ -20,4 +20,4 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    pass  # Postgres không xoá được giá trị của enum
+    pass

@@ -1,4 +1,3 @@
-/** Hình lớn ở ô dịch vụ, thẻ và màn trống: cùng bộ tranh với `Icon.tsx`, chỉ khác cỡ. */
 import { View } from "react-native";
 import { Icon, type IconName } from "./Icon";
 

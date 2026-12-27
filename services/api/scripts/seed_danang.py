@@ -1,8 +1,3 @@
-"""Đưa dữ liệu mẫu về Đà Nẵng (thị trường đầu tiên). Chạy lại nhiều lần vẫn an toàn.
-
-Chạy: python -m scripts.seed_danang
-"""
-
 import asyncio
 from decimal import Decimal
 
@@ -17,14 +12,12 @@ from app.domains.promotions.models import Promotion
 from app.domains.users.models import DriverProfile, User
 from app.models_registry import Base  # noqa: F401
 
-# Tài xế mẫu trực quanh trung tâm Hải Châu (tài xế 0902000001 tự gửi vị trí khi bật nhận chuyến).
 DRIVER_POS = {
-    "0902000001": (16.0583, 108.2235),  # Công viên APEC
-    "0902000002": (16.0750, 108.2230),  # Bạch Đằng — Nhà hát Trưng Vương
-    "0902000003": (16.0612, 108.2290),  # Đầu cầu Rồng phía Sơn Trà
+    "0902000001": (16.0583, 108.2235),
+    "0902000002": (16.0750, 108.2230),
+    "0902000003": (16.0612, 108.2290),
 }
 PROMOS = [
-    # code, tiêu đề, mô tả, % giảm, số tiền giảm, trần, cước tối thiểu, lượt/khách, chỉ chuyến đầu
     (
         "GOAN50",
         "Giảm 50% chuyến đầu tiên",
@@ -78,7 +71,6 @@ async def main() -> None:
             ).scalar_one_or_none()
             if row is not None:
                 row.current_lat, row.current_lng = lat, lng
-                # Tài xế mẫu coi như đã qua eKYC để chạy thử được ngay (dữ liệu giả, không phải CCCD thật).
                 user = await db.get(User, row.user_id)
                 if user is not None and not user.national_id_verified:
                     from app.core.security import encrypt_national_id
@@ -111,7 +103,7 @@ async def main() -> None:
                         )
                 from app.core.constants import DriverApprovalStatus
 
-                row.approval_status = DriverApprovalStatus.APPROVED  # tài xế mẫu: coi như đã duyệt
+                row.approval_status = DriverApprovalStatus.APPROVED
                 if not row.ekyc_selfie_reference_url:
                     row.ekyc_selfie_reference_url = f"private://driver-docs/demo/{phone}-selfie.jpg"
 

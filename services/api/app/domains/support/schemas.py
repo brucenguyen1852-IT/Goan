@@ -1,5 +1,3 @@
-"""Schema ticket hỗ trợ."""
-
 import uuid
 from datetime import datetime
 
@@ -19,8 +17,6 @@ from app.domains.support.constants import (
 class CreateTicketRequest(BaseModel):
     subject: str = Field(min_length=3, max_length=200)
     category: TicketCategory = TicketCategory.OTHER
-    # Mức khách tự chọn chỉ là đề nghị: an toàn và tiền luôn được nâng lên (xem
-    # `service.effective_priority`), không bao giờ hạ xuống.
     priority: TicketPriority = TicketPriority.NORMAL
     trip_id: uuid.UUID | None = None
     body: str | None = Field(default=None, max_length=4000)
@@ -62,8 +58,6 @@ class TicketEventOut(BaseModel):
 class TransferRequest(BaseModel):
     to_agent_id: uuid.UUID | None = None
     to_team: TicketTeam | None = None
-    # Bắt buộc: chuyển tay không ghi lý do thì vài ngày sau không ai giải thích được vì sao
-    # một ticket đi qua bốn người.
     reason: str = Field(min_length=3, max_length=500)
 
 
@@ -77,7 +71,6 @@ class ReopenRequest(BaseModel):
 
 class ReplyRequest(BaseModel):
     body: str = Field(min_length=1, max_length=4000)
-    # Console cũng mất mạng giữa lúc gửi: dùng chung cơ chế khử trùng với app.
     client_msg_id: str | None = Field(default=None, max_length=64)
 
 
@@ -122,8 +115,6 @@ class AgentPerformanceOut(BaseModel):
     tickets: int
     dang_mo: int
     da_ket_luan: int
-    # Rỗng nghĩa là CHƯA CÓ SỐ LIỆU, không phải bằng 0 — hiển thị 0 phút cho một agent chưa
-    # trả lời ticket nào là nói dối bằng biểu đồ.
     phan_hoi_dau_phut: float | None = None
     xu_ly_phut: float | None = None
     ty_le_reopen: float
@@ -147,7 +138,7 @@ class TriageItemOut(BaseModel):
 
     ticket_id: uuid.UUID
     code: str
-    tier: str  # skip | info_only | trip_context | action_required
+    tier: str
     topic: str
     reasons: list[str]
     summary: str
@@ -164,5 +155,5 @@ class TriageItemOut(BaseModel):
 
 
 class TriageOut(BaseModel):
-    skipped: int  # mức skip chỉ trả về số đếm, như mô hình gốc
+    skipped: int
     items: list[TriageItemOut]

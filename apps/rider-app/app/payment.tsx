@@ -4,14 +4,12 @@ import { Alert, AppState, Linking, Text, View } from "react-native";
 import { Button, H1, Icon, Note, P, Row, Screen, Section, Tag, tr, type, type PaymentMethods } from "@goan/mobile";
 import { api } from "@/api";
 
-/** Cách trả tiền: tiền mặt, chuyển khoản cho tài xế, và ví ZaloPay liên kết. */
 export default function Payment() {
   const [m, setM] = useState<PaymentMethods["zalopay"] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => { api.get<PaymentMethods>("/payment-methods").then((r) => setM(r.zalopay)).catch((e: Error) => setError(e.message)); }, []);
   useFocusEffect(load);
-  // Khách vừa xác nhận bên app ZaloPay rồi quay lại.
   useEffect(() => {
     const sub = AppState.addEventListener("change", (s) => { if (s === "active") load(); });
     return () => sub.remove();

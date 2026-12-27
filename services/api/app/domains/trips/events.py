@@ -1,10 +1,3 @@
-"""Ghi dấu vết vòng đời chuyến (SPEC 4 — bảng trip_events).
-
-Hàm ở đây KHÔNG commit: chúng chạy trong transaction của caller, để dấu vết và thay đổi
-trạng thái cùng sống hoặc cùng chết. Một dòng thời gian nói chuyến đã hoàn thành trong khi
-transaction đã rollback còn tệ hơn là không có dòng nào.
-"""
-
 from __future__ import annotations
 
 import logging

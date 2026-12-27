@@ -1,9 +1,3 @@
-/**
- * Phiên đăng nhập của nhân sự nội bộ.
- *
- * Token nằm ở localStorage: Console chạy trên máy công ty, và mất tab không nên bắt người
- * vận hành gõ lại mã 2FA. Phiên chỉ sống 8 giờ ở phía backend nên rủi ro có giới hạn thời gian.
- */
 export interface Session {
   accessToken: string;
   refreshToken: string;
@@ -48,10 +42,6 @@ export function subscribe(listener: Listener): () => void {
   return () => listeners.delete(listener);
 }
 
-// --- Nhớ thiết bị (P1-13) ---------------------------------------------------------------
-// Cố tình lưu tách khỏi phiên đăng nhập và KHÔNG xoá khi đăng xuất: đăng xuất là kết thúc ca
-// làm việc, không phải tuyên bố "máy này không còn tin được". Muốn quên máy thì gỡ ở màn hình
-// thiết bị, thao tác đó gọi lên server để token chết thật chứ không chỉ biến mất khỏi trình duyệt.
 const DEVICE_KEY = "goan.ops.device";
 
 export function getDeviceToken(): string | null {
@@ -66,14 +56,5 @@ export function setDeviceToken(token: string): void {
   try {
     localStorage.setItem(DEVICE_KEY, token);
   } catch {
-    /* trình duyệt chặn lưu trữ: lần sau nhập lại mã, không sao */
-  }
-}
-
-export function forgetDeviceToken(): void {
-  try {
-    localStorage.removeItem(DEVICE_KEY);
-  } catch {
-    /* không sao */
   }
 }

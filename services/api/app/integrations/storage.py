@@ -1,22 +1,3 @@
-"""Kho lưu tệp đính kèm: URL ký hạn để tải lên và tải xuống (P2-12).
-
-Ảnh trong chat gồm ảnh hiện trường tai nạn, ảnh biên lai, ảnh giấy tờ — nghĩa là dữ liệu cá
-nhân. Ba quyết định vì thế:
-
-1. **Không có URL cố định.** Mỗi lần xem sinh một URL ký hạn 15 phút. Lưu URL công khai vào
-   DB là tự mở kho ảnh giấy tờ cho cả internet, và một khi link rò ra thì không thu về được.
-
-2. **Tải lên đi thẳng lên kho, không qua backend.** Ảnh 5MB đi qua tiến trình API là chiếm
-   worker suốt thời gian truyền, đúng lúc mạng của người gửi đang chậm.
-
-3. **Khoá đối tượng do SERVER sinh**, không nhận từ client. Cho client đặt tên khoá là cho
-   phép ghi đè tệp của người khác chỉ bằng cách đoán tên.
-
-Chưa có S3 nên ảnh nằm trên đĩa máy chủ (`var/private/chat`), tải lên và xem qua
-`chat/public_router.py` bằng URL ký HMAC của `JWT_SECRET`. Vì thế riêng điểm 2 chưa đạt: byte ảnh
-vẫn đi qua tiến trình API. Đổi sang S3 thật là thay lớp cài đặt, không đổi chỗ gọi.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -51,11 +32,9 @@ class StorageProvider(ABC):
     def presigned_get(self, key: str) -> str: ...
 
     def exists(self, key: str) -> bool:
-        """Tệp đã tải lên thật chưa. Kho không hỏi được thì coi như có."""
         return True
 
     def delete(self, key: str) -> None:
-        """Xoá hẳn tệp: ảnh quá hạn lưu trữ hoặc không bao giờ được gửi."""
         return None
 
 
@@ -66,14 +45,10 @@ def _sign(payload: str) -> str:
 
 
 class MockStorageProvider(StorageProvider):
-    """Bản dùng cho dev/test. URL vẫn có chữ ký và hạn dùng thật, chỉ là kho thì giả."""
-
     def __init__(self, base_url: str = "https://storage.local/goan") -> None:
         self.base_url = base_url.rstrip("/")
 
     def build_key(self, *, conversation_id: uuid.UUID, content_type: str) -> str:
-        # Ngày trong khoá để job dọn dữ liệu quá hạn lưu trữ (P2-20) quét theo tiền tố được,
-        # không phải đọc từng dòng DB.
         ngay = datetime.now(timezone.utc).strftime("%Y/%m/%d")
         duoi = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}.get(
             content_type, "bin"
@@ -105,8 +80,6 @@ class MockStorageProvider(StorageProvider):
 
 
 class LocalStorageProvider(MockStorageProvider):
-    """Ảnh nằm trên đĩa máy chủ, ngoài thư mục công khai; chỉ URL ký còn hạn mới chạm tới được."""
-
     ROOT = Path("var/private")
 
     def __init__(self) -> None:
@@ -135,7 +108,6 @@ class LocalStorageProvider(MockStorageProvider):
             raise PermissionDeniedError("Đường dẫn ảnh đã hết hạn")
 
     def check_put(self, key: str, expires: int, signature: str) -> int:
-        """Kiểm chữ ký trước khi đọc byte nào. Trả về cỡ tối đa được nhận."""
         self._check("PUT", key, expires, signature)
         return get_settings().ATTACHMENT_MAX_BYTES
 
@@ -143,7 +115,6 @@ class LocalStorageProvider(MockStorageProvider):
         require_image(data)
         path = self._path(key)
         if path.exists():
-            # Gửi lại do mất sóng thì cho qua; tráo ảnh khác vào tin đã gửi thì không.
             if path.read_bytes() == data:
                 return
             raise ConflictError("Ảnh này đã tải lên rồi")
@@ -179,9 +150,3 @@ def get_storage() -> StorageProvider:
         if get_settings().STORAGE_PROVIDER == "local"
         else MockStorageProvider()
     )
-
-
-def set_storage(provider: StorageProvider | None) -> None:
-    """Điểm thay thế khi lắp S3 thật, và là chỗ test cắm bản giả vào."""
-    global _provider
-    _provider = provider

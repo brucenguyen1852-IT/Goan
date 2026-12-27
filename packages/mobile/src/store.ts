@@ -1,8 +1,3 @@
-/**
- * Bộ quản lý trạng thái tối giản, cùng cách dùng với zustand (`create(fn)` → hook có
- * `getState`). Tự viết để không kéo theo bản ESM của zustand — bản đó dùng `import.meta`,
- * làm app trắng trang khi chạy trên trình duyệt.
- */
 import { useSyncExternalStore } from "react";
 
 type Setter<T> = (patch: Partial<T> | ((s: T) => Partial<T>)) => void;

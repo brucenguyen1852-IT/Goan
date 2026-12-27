@@ -1,4 +1,3 @@
-/* Bản dịch tiếng Anh. Khoá là câu gốc tiếng Việt (xem i18n.ts). */
 export const EN: Record<string, string> = {
  "Voucher hôm nay": "Today's vouchers",
  "Xe của khách": "Rider's car",
@@ -964,7 +963,6 @@ export const EN: Record<string, string> = {
   "Phạt, khoá, ký quỹ, sự cố với khách": "Penalties, lockouts, deposit, customer issues",
   "Thời tiết dựa trên dữ liệu của MET Norway (CC BY 4.0)": "Weather based on data from MET Norway (CC BY 4.0)",
 
-  // --- Mục Tài khoản của khách ---
   "Cài app GoAn Tài xế và đăng nhập bằng số điện thoại.": "Install the GoAn Driver app and sign in with your phone number.",
   "Gửi ảnh CCCD, giấy phép lái xe và ảnh chân dung.": "Send photos of your ID card, driving licence and a portrait.",
   "Tới văn phòng GoAn đối chiếu giấy tờ, ký hợp đồng và nhận mã kích hoạt.": "Visit the GoAn office to verify documents, sign the contract and get your activation code.",
@@ -1128,7 +1126,6 @@ export const EN: Record<string, string> = {
   "Trời nóng, nhớ mang theo nước uống.": "It's hot. Bring drinking water.",
   "Trời dễ chịu, chúc bạn đi đường thong thả.": "Pleasant weather. Have an easy trip.",
   "Trời dễ chịu, chúc bạn một ca thuận lợi.": "Pleasant weather. Have a good shift.",
-  // --- Đưa xe đi việc ---
   "Trả tài xế khi nhận lại xe": "Pay the driver when you get the car back",
   "Đưa xe tới đâu?": "Where should the car go?",
   "Tên gara, trạm đăng kiểm, trạm sạc": "Garage, inspection center or charging station",

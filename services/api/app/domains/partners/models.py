@@ -1,5 +1,3 @@
-"""partners, partner_commissions, satellite_zones, marketing_subsidies (SPEC 3.7, 6.4, 10)."""
-
 import uuid
 from datetime import datetime
 from decimal import Decimal
@@ -31,7 +29,7 @@ class Partner(Base, TimestampMixin):
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     commission_rate: Mapped[Decimal] = mapped_column(
         Numeric(5, 2), default=Decimal("0"), nullable=False
-    )  # % hoa hồng nhà hàng (3-7%) hoặc % phí bảo hiểm (5-8%)
+    )
     qr_code_token: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     contact_info: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     lat: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -39,11 +37,9 @@ class Partner(Base, TimestampMixin):
     address: Mapped[str | None] = mapped_column(String(255), nullable=True)
     requires_vat_invoice: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    # Tài xế tự tạo mã để đưa quán, gara (driver_points.py). Trống = đối tác do GoAn ký.
     created_by_driver_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    # Link riêng cho chủ quán xem số liệu (portal.py). Chỉ lưu bản băm.
     portal_key_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     scan_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
 
@@ -66,8 +62,6 @@ class PartnerCommission(Base):
 
 
 class SatelliteZone(Base, TimestampMixin):
-    """Khu vực khuyến khích tài xế túc trực giờ cao điểm (SPEC 6.4)."""
-
     __tablename__ = "satellite_zones"
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -84,8 +78,6 @@ class SatelliteZone(Base, TimestampMixin):
 
 
 class MarketingSubsidy(Base):
-    """Trợ cấp vùng mới — hạch toán riêng, không trừ driver_payout/platform_commission (SPEC 6.4)."""
-
     __tablename__ = "marketing_subsidies"
 
     id: Mapped[uuid.UUID] = uuid_pk()

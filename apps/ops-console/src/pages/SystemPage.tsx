@@ -1,7 +1,3 @@
-/**
- * Hệ thống: máy chủ có đang khoẻ không, và link tải app để gửi cho tài xế/khách.
- * Thay cho việc mở Terminal trên máy Mac để kiểm tra máy chủ.
- */
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";

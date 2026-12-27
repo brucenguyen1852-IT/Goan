@@ -1,4 +1,3 @@
-/** Bộ biểu tượng nét mảnh, vẽ tay bằng SVG để không kéo thêm thư viện icon. */
 const PATHS: Record<string, string> = {
   overview: "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z",
   fleet: "M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",

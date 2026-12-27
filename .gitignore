@@ -52,3 +52,4 @@ dump.rdb
 
 # Cấu hình coturn do server-setup.sh sinh, có khoá bí mật
 deploy/turnserver.conf*
+*.tsbuildinfo

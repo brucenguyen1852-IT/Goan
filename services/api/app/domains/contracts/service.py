@@ -16,7 +16,6 @@ logger = logging.getLogger("goan.contracts")
 
 
 def fold_name(name: str) -> str:
-    """So họ tên không phân biệt hoa/thường, dấu tiếng Việt và khoảng trắng thừa."""
     n = unicodedata.normalize("NFD", name.replace("đ", "d").replace("Đ", "D"))
     n = "".join(c for c in n if unicodedata.category(c) != "Mn")
     return " ".join(n.lower().split())
@@ -54,7 +53,7 @@ async def sign(
         raise AppError(f"Họ tên ký phải trùng họ tên trong hồ sơ: {driver.full_name}")
 
     existing = await get_signature(db, driver.id, version)
-    if existing is not None:  # ký lại cùng bản: trả về chữ ký cũ, không tạo dòng thứ hai
+    if existing is not None:
         return existing
 
     sig = DriverContractSignature(

@@ -1,9 +1,3 @@
-"""Console: tình trạng hệ thống, link tải app, và mã OTP giai đoạn chạy thử.
-
-Mục đích: người vận hành làm được các việc thường ngày ngay trong Console, không phải mở
-Terminal trên máy Mac. Mọi request vào đây đều qua audit middleware (ai xem, lúc nào).
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -67,12 +61,12 @@ async def system_status(
                 detail=f"phản hồi {int((time.perf_counter() - t0) * 1000)} ms",
             )
         )
-    except Exception as exc:  # pragma: no cover - chỉ khi DB chết
+    except Exception as exc:
         checks.append(Check(name="Cơ sở dữ liệu", ok=False, detail=str(exc)[:120]))
     try:
         await redis.ping()
         checks.append(Check(name="Redis (hàng đợi, phiên)", ok=True, detail="hoạt động"))
-    except Exception as exc:  # pragma: no cover
+    except Exception as exc:
         checks.append(Check(name="Redis (hàng đợi, phiên)", ok=False, detail=str(exc)[:120]))
     workers = await asyncio.get_running_loop().run_in_executor(None, _ping_workers)
     checks.append(
@@ -101,7 +95,6 @@ APP_LINKS_KEY = "ops:app-links"
 
 
 async def _app_links(redis: Redis) -> dict[str, str]:
-    """Link tải APK mới nhất: sửa được trên Console (lưu Redis), mặc định lấy từ cấu hình."""
     links = {"rider": settings.APP_RIDER_ANDROID_URL, "driver": settings.APP_DRIVER_ANDROID_URL}
     try:
         raw = await redis.get(APP_LINKS_KEY)
@@ -168,7 +161,7 @@ async def pilot_otps(
         current = await redis.get(f"otp:{d['phone']}")
         current = current.decode() if isinstance(current, bytes) else current
         if left <= 0 or current != d["code"]:
-            continue  # đã dùng, đã hết hạn, hoặc đã có mã mới hơn
+            continue
         items.append(
             PilotOtp(
                 phone=d["phone"],

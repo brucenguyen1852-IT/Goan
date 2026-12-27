@@ -1,10 +1,3 @@
-/**
- * Gọi thoại trong app giữa khách và tài xế. `CallHost` đặt một lần ở gốc mỗi app; nút gọi ở bất kỳ
- * màn nào chỉ cần `startCall()`.
- *
- * Máy chủ giữ trạng thái cuộc gọi. WebSocket chỉ báo "có thay đổi", còn nội dung luôn hỏi lại qua
- * HTTP: mất một tin realtime thì cuộc gọi vẫn nối được, chỉ chậm hơn hai giây.
- */
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { AppState, BackHandler, Linking, Platform, Pressable, Text, Vibration, View, useWindowDimensions, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -26,17 +19,14 @@ export { callSupported };
 
 const TEAL = "#0D4F4F", DEEP = "#083536", GREEN = "#1C7547", RED = "#C93B33";
 const KEEP = "goan-call";
-/** Nghe máy rồi mà quá chừng này vẫn chưa thông tiếng thì coi như không nối được. */
 const CONNECT_MS = 25_000;
 
 interface Target { tripId: string; name: string | null; phone: string | null }
 interface CallStore {
   call: CallState | null;
   target: Target | null;
-  /** Vì sao kết thúc, để hiện cho người dùng. null = còn đang gọi. */
   over: string | null;
   small: boolean;
-  /** Tăng mỗi cuộc: mỗi cuộc một động cơ mới, không dùng lại kết nối của cuộc trước. */
   n: number;
 }
 const useCall = create<CallStore>(() => ({ call: null, target: null, over: null, small: false, n: 0 }));
@@ -44,23 +34,20 @@ const useCall = create<CallStore>(() => ({ call: null, target: null, over: null,
 let api: Api | null = null;
 const reset = () => useCall.setState({ call: null, target: null, over: null, small: false });
 
-/** Gọi người bên kia của chuyến. Đang có cuộc gọi thì chỉ mở lại màn hình gọi. */
 export async function startCall(target: Target): Promise<void> {
   const cur = useCall.getState();
   if (cur.target && !cur.over) return useCall.setState({ small: false });
   useCall.setState({ target, call: null, over: null, small: false, n: cur.n + 1 });
   try {
     let call = await api!.post<CallState>(`/calls/trips/${target.tripId}`);
-    // Bên kia cũng vừa bấm gọi mình: hai người đều muốn nói chuyện, nối luôn.
     if (call.role === "callee") call = await api!.post<CallState>(`/calls/${call.id}/answer`);
     if (useCall.getState().target === target) useCall.setState({ call });
-    else api!.post(`/calls/${call.id}/end`, {}).catch(() => undefined); // đã bấm gác trong lúc chờ
+    else api!.post(`/calls/${call.id}/end`, {}).catch(() => undefined);
   } catch (e) {
     if (useCall.getState().target === target) useCall.setState({ over: (e as Error).message });
   }
 }
 
-/** Có ai đang gọi mình không (mở app từ thông báo, hoặc mạng chặn WebSocket). */
 export async function checkIncoming(): Promise<void> {
   const cur = useCall.getState();
   if (!api || !callSupported() || (cur.target && !cur.over)) return;
@@ -70,7 +57,6 @@ export async function checkIncoming(): Promise<void> {
   useCall.setState({ call, target: { tripId: call.trip_id, name: call.peer_name, phone: null }, over: null, small: false, n: now.n + 1 });
 }
 
-/** Đang trong chuyến thì hỏi thêm mỗi 5 giây, phòng khi mạng chặn WebSocket. */
 export function useIncomingCalls(on: boolean): void {
   useEffect(() => {
     if (!on) return;
@@ -147,9 +133,8 @@ function Session({ target, api: a }: { target: Target; api: Api }) {
     if (e.t === "error") finish(e.code === "mic" ? tr("GoAn chưa được dùng micro. Bật micro cho app trong Cài đặt rồi gọi lại.") : tr("Không nối được cuộc gọi"), true);
   }
 
-  // Người gọi mở micro ngay lúc đổ chuông để bên kia bấm nghe là thông; người nghe chỉ mở khi đã bấm.
   const go = ready && !!call && !over && (call.role === "caller" || status === "active");
-  useEffect(() => { if (go) engine.current?.send({ t: "start", role: call!.role, ice: call!.ice_servers }); }, [go]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (go) engine.current?.send({ t: "start", role: call!.role, ice: call!.ice_servers }); }, [go]);
   const remote = call?.role === "caller" ? call.answer : call?.offer;
   useEffect(() => { if (go && remote) engine.current?.send({ t: "remote", sdp: remote }); }, [go, remote]);
   useEffect(() => { engine.current?.send({ t: "mute", on: muted }); }, [muted, linked]);
@@ -171,20 +156,18 @@ function Session({ target, api: a }: { target: Target; api: Api }) {
     if (linked === "no" || over) return;
     const t = setInterval(() => setSec((n) => n + 1), 1000);
     return () => clearInterval(t);
-  }, [linked === "no", over]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [linked === "no", over]);
 
-  // Màn hình tự khoá là micro bị ngắt. Nạp trễ: APK cũ có thể thiếu thư viện này, nạp ở đầu file là sập app.
   useEffect(() => {
     if (over) return;
     let awake: typeof import("expo-keep-awake") | null = null;
     try {
       awake = require("expo-keep-awake") as typeof import("expo-keep-awake");
       awake.activateKeepAwakeAsync(KEEP).catch(() => undefined);
-    } catch { /* máy không hỗ trợ */ }
+    } catch { }
     return () => { awake?.deactivateKeepAwake(KEEP).catch(() => undefined); };
   }, [over]);
 
-  // Gọi không được thì giữ màn hình lại để chọn gọi lại hoặc gọi số; nói chuyện xong thì tự đóng.
   const retry = !!over && !!target.phone && sec === 0 && call?.end_reason !== "cancelled";
   useEffect(() => {
     if (!over || retry) return;
@@ -245,10 +228,6 @@ function Session({ target, api: a }: { target: Target; api: Api }) {
   );
 }
 
-/**
- * Lớp phủ trên mọi thứ. iPhone cần cửa sổ riêng, nếu không các màn mở kiểu tấm che (quét mã, chụp
- * ảnh) nằm đè lên và cuộc gọi tới không ai thấy.
- */
 const FullWindow: ComponentType<{ children: ReactNode }> | null =
   Platform.OS === "ios" ? (require("react-native-screens") as { FullWindowOverlay: ComponentType<{ children: ReactNode }> }).FullWindowOverlay : null;
 function Overlay({ small, children }: { small: boolean; children: ReactNode }) {
@@ -299,7 +278,6 @@ function Round({ icon, label, bg, fg = "#FFFFFF", onPress }: { icon: IconName; l
   );
 }
 
-/** Dải xanh trên đầu khi thu nhỏ: vẫn xem được bản đồ mà không quên mình đang trong cuộc gọi. */
 function SmallBar({ name, line, onPress }: { name: string | null; line: string; onPress: () => void }) {
   const insets = useSafeAreaInsets();
   return (

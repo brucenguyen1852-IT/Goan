@@ -1,10 +1,8 @@
-/** Xoá tài khoản theo yêu cầu: chỉ hiện trong ticket xin xoá, chỉ người có quyền mới thấy. */
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Button, ErrorText } from "@goan/ui";
 
-/** Trùng tiêu đề mà hai app và trang /xoa-tai-khoan gửi lên. */
 export const ERASE_SUBJECT = "Yêu cầu xoá tài khoản";
 
 export function EraseBox({ userId }: { userId: string }) {

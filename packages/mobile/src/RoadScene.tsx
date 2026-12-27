@@ -1,11 +1,3 @@
-/**
- * Cảnh đầu trang chủ app khách và màn hình gọi: cả dịch vụ trong một hình. Phố bên trái, tài xế GoAn
- * cầm lái, chủ xe ngồi sau, bên phải là nhà. Trời là trời thật ở khu vực của người dùng (sky.ts):
- * buổi, nắng, mây, mưa, dông, sương mù. Các mảnh vẽ ở `Scenery.tsx`.
- *
- * Khung vẽ cao hơn phần đường và nhà (`SKY` đơn vị phía trên) để mặt trời, mây, mưa phủ lên cả vùng
- * chữ chào. Đặt trong khối cùng màu `sky.bg` nên không thấy mép.
- */
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Platform, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
@@ -16,7 +8,6 @@ import { color } from "./theme";
 const LAMP = ART.sun;
 const GROUND = 132, SKY = 160;
 
-/** Chỗ mặt trời theo buổi: mọc sau phố, trưa lên cao, chiều ngả về phía nhà. */
 const SUN: Partial<Record<Sky["part"], [x: number, y: number, r: number]>> = {
   dawn: [196, 40, 22],
   morning: [246, 30, 17],
@@ -36,7 +27,6 @@ export function RoadScene({ width, sky: given }: { width: number; sky?: Sky }) {
   const wet = c === "rain" || c === "drizzle" || c === "storm";
   const sun = covered ? undefined : SUN[part];
   const cloud = night ? (c === "storm" ? "#3A5460" : "#6E8E9C") : c === "storm" ? "#7F96A0" : covered ? "#EDF1F4" : "#FFFFFF";
-  // [x, y, cỡ]. Mây nằm dưới lời nhắc ở đầu trang chủ để không chen vào chữ.
   const clouds: [number, number, number][] = c === "partly" ? [[sun ? sun[0] - 40 : 250, 30, 0.68], [138, 8, 0.62]]
     : covered && c !== "fog" ? [[232, 6, 0.95], [312, 14, 0.8], [140, 8, 0.68]] : [];
   return (
@@ -71,15 +61,9 @@ export function RoadScene({ width, sky: given }: { width: number; sky?: Sky }) {
   );
 }
 
-/**
- * Animated.loop bọc một timing đơn thì trên web chỉ chạy đúng một vòng rồi đứng (web không có native
- * driver); bọc qua sequence là lặp thật. Máy thật giữ timing đơn để vòng lặp chạy hẳn trên luồng native.
- */
 export const spin = (a: Animated.CompositeAnimation) => (Platform.OS === "web" ? Animated.sequence([a]) : a);
 
-/** Nhịp lặp 0 → 1 (hoặc đi rồi về). Bật Giảm chuyển động thì đứng yên ở `rest`. */
 function useLoop(duration: number, { swing, rest = 0 }: { swing?: boolean; rest?: number } = {}) {
-  // Tạo ở 0: Animated.loop quay về giá trị lúc tạo sau mỗi vòng, tạo ở `rest` là vòng sau bị cụt.
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     let loop: Animated.CompositeAnimation | null = null;
@@ -96,7 +80,6 @@ function useLoop(duration: number, { swing, rest = 0 }: { swing?: boolean; rest?
   return v;
 }
 
-/** Một mảnh trời đứng riêng để tự chuyển động, tâm ở (x, y) theo toạ độ của cảnh, nửa cạnh `r`. */
 function Piece({ k, x, y, r, style, children }: { k: number; x: number; y: number; r: number; style?: object; children: ReactNode }) {
   return (
     <Animated.View style={[{ position: "absolute", left: (x - r) * k, top: (y - r + SKY) * k, width: 2 * r * k, height: 2 * r * k }, style]}>
@@ -105,7 +88,6 @@ function Piece({ k, x, y, r, style, children }: { k: number; x: number; y: numbe
   );
 }
 
-/** Mặt trời đứng yên, chỉ quầng nắng loang ra rất chậm. */
 function Sun({ k, at: [x, y, r] }: { k: number; at: [number, number, number] }) {
   const v = useLoop(3200, { swing: true, rest: 0.5 });
   const box = r * 2;
@@ -121,7 +103,6 @@ function Sun({ k, at: [x, y, r] }: { k: number; at: [number, number, number] }) 
   );
 }
 
-/** Sao nhấp nháy, hai nhóm lệch nhịp. */
 function Stars({ k, odd }: { k: number; odd?: boolean }) {
   const v = useLoop(odd ? 1700 : 2300, { swing: true, rest: 1 });
   return (
@@ -133,7 +114,6 @@ function Stars({ k, odd }: { k: number; odd?: boolean }) {
   );
 }
 
-/** Mây trôi qua lại, gió mạnh thì trôi xa và nhanh hơn. */
 function Drift({ k, x, y, s, fill, fast, back }: { k: number; x: number; y: number; s: number; fill: string; fast: boolean; back: boolean }) {
   const v = useLoop((fast ? 2600 : 7000) + s * 1500, { swing: true, rest: 0.5 });
   const far = (fast ? 24 : 13) * k * (back ? -1 : 1);
@@ -144,7 +124,6 @@ function Drift({ k, x, y, s, fill, fast, back }: { k: number; x: number; y: numb
   );
 }
 
-/** Tia sét: loé hai nhịp rồi tắt, vài giây một lần. Chỉ tia sét sáng lên, không chớp cả màn hình. */
 function Bolt({ k }: { k: number }) {
   const v = useLoop(4800, { rest: 0.74 });
   return (
@@ -154,7 +133,6 @@ function Bolt({ k }: { k: number }) {
   );
 }
 
-/** Sương: các dải ngang trôi ngược chiều nhau, chừa thân xe ra. */
 function Fog({ k, width, night }: { k: number; width: number; night: boolean }) {
   const v = useLoop(6500, { swing: true, rest: 0.5 });
   return (
@@ -170,7 +148,6 @@ function Fog({ k, width, night }: { k: number; width: number; night: boolean }) 
   );
 }
 
-/** Gió: vệt cuộn lướt từ trái sang phải rồi tan. */
 function Wind({ k, width, color }: { k: number; width: number; color: string }) {
   const v = useLoop(2600, { rest: 0.5 });
   return (
@@ -182,10 +159,8 @@ function Wind({ k, width, color }: { k: number; width: number; color: string }) 
   );
 }
 
-/** Mưa: nét xiên trôi xuống đều. */
 function Rain({ width, height, heavy, color }: { width: number; height: number; heavy: boolean; color: string }) {
   const v = useLoop(heavy ? 650 : 1300);
-  // Mỗi ô 60x60 lặp lại, trôi đúng một ô rồi quay về nên không thấy giật.
   const T = 60;
   let d = "";
   for (let y = -T; y < height + T; y += T)
@@ -200,7 +175,6 @@ function Rain({ width, height, heavy, color }: { width: number; height: number; 
   );
 }
 
-/** Cảnh thu trong khung bo góc: màn chào, chưa biết vị trí nên luôn là buổi hiện tại, trời quang. */
 export function SceneCard() {
   const sky = useSky();
   const [w, setW] = useState(0);

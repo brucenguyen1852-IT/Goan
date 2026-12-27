@@ -108,4 +108,3 @@ def downgrade() -> None:
     op.drop_table("pricing_editors")
     op.drop_index("ix_fare_tables_kind_status", table_name="fare_tables")
     op.drop_table("fare_tables")
-    # Quyền sửa giá của Marketing không khôi phục tự động: chạy lại seed cũ nếu thật sự cần.

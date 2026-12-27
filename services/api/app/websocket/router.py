@@ -1,5 +1,3 @@
-"""WebSocket endpoint chung cho rider và driver (SPEC 6.1, 6.3)."""
-
 import contextlib
 import logging
 import uuid
@@ -41,15 +39,13 @@ async def websocket_endpoint(websocket: WebSocket, token: str = Query(...)) -> N
         return
 
     if payload.get("role") == STAFF_ROLE:
-        await websocket.close(code=4403)  # nhân sự dùng /ws/ops/fleet
+        await websocket.close(code=4403)
         return
     user_id = uuid.UUID(payload["sub"])
     role = UserRole(payload["role"])
     await manager.connect(user_id, websocket)
     try:
         while True:
-            # Token hết hạn giữa chừng: báo cho client rồi đóng, thay vì giữ một kết nối đã
-            # mất hiệu lực mà cả hai bên tưởng vẫn còn (P2-14).
             remaining = payload.get("exp", 0) - int(datetime.now(timezone.utc).timestamp())
             if remaining <= 0:
                 await websocket.send_json(server_message(ServerEvent.AUTH_EXPIRED))
@@ -59,7 +55,7 @@ async def websocket_endpoint(websocket: WebSocket, token: str = Query(...)) -> N
             await _handle_message(user_id, role, message, websocket)
     except WebSocketDisconnect:
         pass
-    except Exception:  # pragma: no cover - đóng kết nối an toàn khi lỗi bất ngờ
+    except Exception:
         logger.exception("ws handler error")
     finally:
         await manager.disconnect(user_id, websocket)
@@ -78,7 +74,6 @@ async def _handle_message(
         return
 
     if msg_type == ClientEvent.CHAT_TYPING.value:
-        # Chuyển tiếp cho những người còn lại trong hội thoại, không ghi gì xuống DB.
         conversation_id = message.get("conversation_id")
         if not conversation_id:
             return
@@ -86,8 +81,6 @@ async def _handle_message(
             conversation = await db.get(Conversation, uuid.UUID(str(conversation_id)))
             if conversation is None:
                 return
-            # Chỉ thành viên mới được phát tín hiệu "đang gõ" vào một hội thoại. Thiếu bước
-            # này thì ai biết id hội thoại cũng làm phiền được người lạ.
             if not any(m.user_id == user_id and m.left_at is None for m in conversation.members):
                 return
             members = [
@@ -118,9 +111,6 @@ async def _handle_message(
                 trip = await trips_repo.get_trip(db, uuid.UUID(trip_id))
                 driver = await db.get(User, user_id)
                 if trip is not None and driver is not None:
-                    # Đi chung một cửa với /gps-ping. Trước đây đường này ghi thẳng vào nhật ký
-                    # GPS, bỏ qua kiểm tra trạng thái chuyến và chặn "dịch chuyển tức thời" —
-                    # tức là một lối vòng để cộng km giả vào cước.
                     with contextlib.suppress(AppError):
                         await trips_service.record_gps_ping(db, trip, driver, lat, lng, None)
         return
@@ -147,11 +137,6 @@ async def _handle_message(
 
 @router.websocket("/ws/ops/fleet")
 async def ops_fleet_socket(websocket: WebSocket, token: str = Query(...)) -> None:
-    """Console mở kết nối này để nhận ảnh chụp đội xe mỗi vài giây (P1-09).
-
-    Endpoint riêng chứ không dùng chung `/ws`: người xem Console không cần và không được nhận
-    luồng sự kiện chuyến của khách/tài xế, còn khách/tài xế thì không được nhận vị trí toàn đội.
-    """
     try:
         payload = decode_token(token)
     except AppError:
@@ -165,7 +150,6 @@ async def ops_fleet_socket(websocket: WebSocket, token: str = Query(...)) -> Non
     staff_id = uuid.UUID(payload["sub"])
     async with SessionFactory() as db:
         staff = await db.get(StaffUser, staff_id)
-        # Kiểm quyền y như REST: ẩn menu ở giao diện không phải là phân quyền.
         if (
             staff is None
             or not staff.is_active
@@ -177,13 +161,12 @@ async def ops_fleet_socket(websocket: WebSocket, token: str = Query(...)) -> Non
     await websocket.accept()
     await broadcaster.subscribe(websocket, staff_id)
     try:
-        # Gửi ngay một ảnh chụp để Console không phải nhìn màn hình trống 3 giây đầu.
         await broadcaster.broadcast_once()
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
         pass
-    except Exception:  # pragma: no cover - đóng kết nối an toàn khi lỗi bất ngờ
+    except Exception:
         logger.exception("ops fleet ws error")
     finally:
         await broadcaster.unsubscribe(websocket)

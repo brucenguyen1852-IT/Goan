@@ -27,7 +27,6 @@ export default function HandoverScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Ảnh đã tải lên được giữ lại: bấm lùi, hay Android tắt app lúc mở camera, thì không phải chụp lại từ đầu.
   const draft = `goan.handover.${trip}.${pickup ? "pickup" : "dropoff"}`;
   useEffect(() => {
     AsyncStorage.getItem(draft).then((raw) => {

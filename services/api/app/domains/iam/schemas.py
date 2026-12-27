@@ -1,5 +1,3 @@
-"""Schema cho Console (tài liệu phân định §2.3)."""
-
 from __future__ import annotations
 
 import uuid
@@ -83,7 +81,6 @@ class StaffCreateRequest(BaseModel):
 
 class StaffCreateResponse(BaseModel):
     staff: StaffOut
-    # Chỉ trả về ĐÚNG MỘT LẦN, ngay sau khi tạo. Không có endpoint nào đọc lại được.
     totp_provisioning_uri: str
 
 

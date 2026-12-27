@@ -1,8 +1,3 @@
-/**
- * Voucher dùng chung cho hai app: tra một mã, xem voucher cá nhân đang có, chuyển voucher cho
- * người khác bằng số điện thoại. Tài xế không tự dùng voucher cho mình nhưng có thể nhận và
- * chuyển cho khách.
- */
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 import type { Api } from "./api";

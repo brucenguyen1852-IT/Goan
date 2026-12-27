@@ -1,11 +1,4 @@
 import { tr } from "@goan/mobile";
-/**
- * Thông báo đẩy: đăng ký máy với GoAn sau khi đăng nhập, để vẫn nhận được tin khi app đang
- * đóng hoặc khoá màn hình (lời mời chuyến cho tài xế; tài xế đã nhận/huỷ cho khách).
- *
- * Không có cấu hình Firebase (bản build cũ) hoặc chạy trong Expo Go thì lấy token sẽ lỗi —
- * bỏ qua lặng lẽ: app vẫn chạy bình thường, chỉ thiếu thông báo khi đóng app.
- */
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
@@ -30,8 +23,6 @@ async function register(): Promise<void> {
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== "granted") status = (await Notifications.requestPermissionsAsync()).status;
   if (status !== "granted") return;
-  // Android (app cài thật): token FCM gốc, máy chủ GoAn gửi thẳng qua Firebase.
-  // iPhone / Expo Go: token Expo, máy chủ gửi qua dịch vụ push của Expo.
   let token: string;
   if (Platform.OS === "android" && Constants.executionEnvironment !== "storeClient") {
     token = (await Notifications.getDevicePushTokenAsync()).data as string;
@@ -59,12 +50,11 @@ export function usePushRegistration(signedIn: boolean): void {
       else if (data?.trip_id) router.navigate(`/trip/${data.trip_id}`);
     };
     const sub = Notifications.addNotificationResponseReceivedListener(open);
-    // App đang tắt hẳn: lúc người dùng bấm thông báo thì chưa có ai lắng nghe, phải hỏi lại hệ điều hành.
     if (Platform.OS !== "web") {
       Notifications.getLastNotificationResponseAsync().then((r) => {
         if (!r) return;
         open(r);
-        Notifications.clearLastNotificationResponseAsync().catch(() => undefined); // lần mở app sau không nhảy lại chỗ cũ
+        Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
       }).catch(() => undefined);
     }
     return () => sub.remove();

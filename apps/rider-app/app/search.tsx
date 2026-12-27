@@ -4,7 +4,6 @@ import { Text } from "react-native";
 import { CITY_CENTER, DEMO, DEMO_START, Empty, Field, H1, Note, Row, Screen, Section, color, formatKm, haversineKm, searchPlaces, type, tr, Icon } from "@goan/mobile";
 import { useRider, type Place } from "@/store";
 
-/** Tìm địa chỉ thật (OpenStreetMap). `?k=pickup` đổi điểm đón, `?k=home|work` lưu địa chỉ Nhà/Công ty (thêm `go=1`: lưu xong xem giá luôn), mặc định chọn điểm đến. */
 export default function Search() {
   const router = useRouter();
   const { k, go } = useLocalSearchParams<{ k?: string; go?: string }>();
@@ -12,7 +11,6 @@ export default function Search() {
   const forErrand = k === "errand";
   const saving = k === "home" || k === "work" || k === "other" ? k : null;
   const { pickup, recent, home, work, favorites, setDraft, rememberDropoff, savePlace } = useRider();
-  // Gốc để ưu tiên kết quả gần và tính khoảng cách: điểm đón, hoặc trung tâm vùng phục vụ.
   const origin = pickup ?? (DEMO ? DEMO_START : CITY_CENTER);
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Place[]>([]);

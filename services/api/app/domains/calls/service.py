@@ -1,15 +1,3 @@
-"""Gọi thoại trong app giữa khách và tài xế của một chuyến.
-
-Âm thanh đi thẳng giữa hai máy bằng WebRTC (hoặc qua máy chủ TURN khi nhà mạng chặn nối thẳng).
-Ở đây chỉ lo ba việc: ai được gọi ai, chuông, và chuyển lời chào nối (SDP) giữa hai máy.
-
-Trạng thái nằm ở Redis vì cuộc gọi chỉ sống vài phút. Thứ cần giữ lâu là "có gọi hay không, bao
-lâu" thì ghi thành tin hệ thống trong hội thoại chuyến. KHÔNG ghi âm.
-
-Mỗi mốc là một trường riêng của hash và chỉ ghi thêm, nên hai máy cùng bấm một lúc không đè nhau;
-đã có `ended_at` thì cuộc gọi kết thúc, bất kể trường khác.
-"""
-
 import base64
 import hashlib
 import hmac
@@ -71,10 +59,6 @@ def _rang_out(call: dict[str, str]) -> bool:
 
 
 def ice_servers(user_id: uuid.UUID, host: str) -> list[IceServer]:
-    """Địa chỉ TURN kèm mật khẩu dùng một buổi, ký bằng khoá chung với coturn.
-
-    Không phát mật khẩu cố định: nằm trong app là ai cũng lấy ra được để dùng ké băng thông.
-    """
     if not settings.TURN_SECRET:
         return []
     host = settings.TURN_HOST or host
@@ -109,7 +93,6 @@ async def _out(db: AsyncSession, call: dict[str, str], user: User, host: str) ->
 
 
 async def _tell(call: dict[str, str], *user_ids: str) -> None:
-    """Báo "có thay đổi, hỏi lại đi" chứ không gửi kèm nội dung: mất một tin thì lần hỏi sau vẫn đủ."""
     await notifications.notify_users(
         list(user_ids), ServerEvent.CALL_UPDATE, call_id=call["id"], status=_status(call)
     )
@@ -120,7 +103,6 @@ async def start(
 ) -> CallOut:
     if trip is None or user.id not in {trip.rider_id, trip.driver_id}:
         raise PermissionDeniedError("Bạn không ở trong chuyến này")
-    # Cùng luật với số điện thoại: hết chuyến là hết đường gọi.
     if trip.driver_id is None or trip.status not in ACTIVE_TRIP_STATUSES:
         raise ConflictError("Chỉ gọi được khi chuyến đang diễn ra")
     callee_id = trip.driver_id if user.id == trip.rider_id else trip.rider_id
@@ -129,14 +111,12 @@ async def start(
     current_id = await redis.get(trip_key)
     current = await _load(redis, current_id) if current_id else None
     if current and _status(current) != "ended":
-        # Hai bên bấm gọi cùng lúc: người bấm sau thấy cuộc gọi đang tới, không tạo cuộc thứ hai.
         if (
             _status(current) == "ringing"
             and not _rang_out(current)
             and current["callee_id"] == str(user.id)
         ):
             return await _out(db, current, user, host)
-        # Còn lại là app vừa bị tắt giữa cuộc: đóng cuộc cũ rồi gọi lại, đừng bắt họ chờ.
         await _finish(db, redis, current, "replaced")
     await redis.delete(trip_key)
 
@@ -149,7 +129,6 @@ async def start(
 
     call_id = str(uuid.uuid4())
     if not await redis.set(trip_key, call_id, nx=True, ex=_TTL):
-        # Bên kia vừa gọi sang đúng khoảnh khắc này.
         raced = await _load(redis, await redis.get(trip_key) or "")
         if raced is None or raced["callee_id"] != str(user.id):
             raise ConflictError("Cuộc gọi đang được nối, thử lại sau vài giây")
@@ -183,7 +162,6 @@ async def start(
 
 async def _member_call(redis: Redis, call_id: uuid.UUID, user: User) -> dict[str, str]:
     call = await _load(redis, call_id)
-    # Người ngoài nhận đúng câu trả lời của "không tồn tại": đừng để dò ra được ai đang gọi ai.
     if call is None or str(user.id) not in {call["caller_id"], call["callee_id"]}:
         raise NotFoundError("Cuộc gọi không còn nữa")
     return call
@@ -197,7 +175,6 @@ async def get(db: AsyncSession, redis: Redis, call_id: uuid.UUID, user: User, ho
 
 
 async def incoming(db: AsyncSession, redis: Redis, user: User, host: str) -> CallOut | None:
-    """Cuộc gọi đang đổ chuông tới mình (mở app từ thông báo, hoặc WebSocket không tới)."""
     call_id = await redis.get(CALL_USER_KEY.format(user_id=user.id))
     call = await _load(redis, call_id) if call_id else None
     if call is None or call["callee_id"] != str(user.id) or _status(call) != "ringing":
@@ -250,7 +227,6 @@ async def end(db: AsyncSession, redis: Redis, call_id: uuid.UUID, user: User, fa
 async def _finish(
     db: AsyncSession, redis: Redis, call: dict[str, str], reason: str
 ) -> dict[str, str]:
-    """Kết thúc đúng một lần: hai máy cùng gác thì chỉ một dòng nhật ký."""
     first = await redis.set(CALL_LOGGED_KEY.format(call_id=call["id"]), "1", nx=True, ex=_TTL)
     if not first:
         return await _load(redis, call["id"]) or call
@@ -258,7 +234,6 @@ async def _finish(
     call = {**call, "end_reason": reason, "ended_at": str(time.time())}
     await _put(redis, call["id"], "end_reason", reason)
     await _put(redis, call["id"], "ended_at", call["ended_at"])
-    # Địa chỉ mạng của hai máy nằm trong SDP: nối xong là hết việc, không giữ lại.
     await cast(Awaitable[int], redis.hdel(CALL_KEY.format(call_id=call["id"]), "offer", "answer"))
     call.pop("offer", None)
     call.pop("answer", None)
@@ -275,7 +250,6 @@ async def _finish(
 
 
 async def _write_log(db: AsyncSession, call: dict[str, str], reason: str, talked: int) -> None:
-    """Một dòng trong hội thoại chuyến, như Zalo/Grab: khiếu nại thì CSKH biết đã gọi hay chưa."""
     if reason == "hangup":
         body = f"Cuộc gọi thoại, {talked // 60} phút {talked % 60:02d} giây"
     elif reason == "failed":
@@ -297,5 +271,4 @@ async def _write_log(db: AsyncSession, call: dict[str, str], reason: str, talked
             db, conversation, body=body, sender_user=caller, kind=MessageKind.SYSTEM, **kwargs
         )
     except AppError:
-        # Hội thoại đã đóng: cuộc gọi vẫn phải kết thúc bình thường.
         logger.warning("call log skipped call=%s", call["id"])

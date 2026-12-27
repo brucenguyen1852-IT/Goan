@@ -8,7 +8,6 @@ import { api } from "@/api";
 type Hit = { lat: number; lng: number; name: string; address: string };
 type Kind = QrPoint["type"];
 
-/** Mã QR tài xế đưa cho quán, gara: khách quét là đặt được xe tại đó, tài xế đưa mã được mời trước. */
 export default function QrPoints() {
   const [list, setList] = useState<QrPoint[] | null>(null);
   const [big, setBig] = useState<QrPoint | null>(null);

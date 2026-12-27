@@ -76,7 +76,6 @@ def _out(p: Promotion, reason: str | None = None, remaining: int | None = None) 
 class CheckRequest(BaseModel):
     code: str = Field(min_length=2, max_length=32)
     fare: Decimal = Field(ge=0)
-    # Cần cho voucher giá (tính lại cước theo giá của voucher) và điều kiện quãng đường tối thiểu.
     distance_km: Decimal | None = Field(default=None, ge=0, le=1000)
     time_band: TimeBand | None = None
 
@@ -148,9 +147,6 @@ async def my_referral(
     )
 
 
-# --- Console: Pricing & Promo (quyền pricing:promo:write) -----------------------------
-
-
 class PromotionCreate(BaseModel):
     code: str = Field(min_length=3, max_length=32)
     title: str = Field(min_length=3, max_length=120)
@@ -158,7 +154,6 @@ class PromotionCreate(BaseModel):
     percent_off: int | None = Field(default=None, ge=1, le=100)
     amount_off: Decimal | None = Field(default=None, gt=0)
     max_discount: Decimal | None = Field(default=None, gt=0)
-    # Voucher giá: thay giá phần A (trọn gói km đầu) / đơn giá phần B của Giá 1.
     a_price: Decimal | None = Field(default=None, ge=0)
     b_price_per_km: Decimal | None = Field(default=None, ge=0)
     min_fare: Decimal = Decimal("0")
@@ -210,7 +205,6 @@ async def _ops_out(db: AsyncSession, p: Promotion) -> OpsPromotionOut:
 
 
 async def _ops_viewer(staff: StaffUser = Depends(get_current_staff)) -> StaffUser:
-    """Marketing (tạo voucher) và người sửa giá (duyệt voucher) đều xem được danh sách."""
     if not (
         iam_service.has_permission(staff, "pricing:promo:write")
         or iam_service.has_permission(staff, "pricing:rule:write")
@@ -459,9 +453,6 @@ async def ops_copy_promotion(
     await db.commit()
     await db.refresh(p)
     return await _ops_out(db, p)
-
-
-# --- Tra cứu và chuyển voucher (khách, tài xế, người chưa đăng nhập) --------------------
 
 
 class VoucherLookupOut(BaseModel):

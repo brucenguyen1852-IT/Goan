@@ -9,7 +9,6 @@ import { useRider } from "@/store";
 const EVERY_MS = 10_000;
 const PANEL = 250;
 
-/** Bản đồ tài xế đang online quanh điểm đón, tự cập nhật khi màn đang mở. */
 export default function Nearby() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -29,7 +28,6 @@ export default function Nearby() {
     return () => { alive = false; clearInterval(t); };
   }, [center.lat, center.lng]));
 
-  // Mất mạng thì bỏ các ghim cũ: tài xế trên bản đồ có thể đã đi rồi.
   const shown = failed ? null : data;
   const km = data?.radius_km ?? 3;
   const title = shown ? (shown.count ? tr("{0} tài xế đang online trong {1} km", shown.count, km) : tr("Chưa có ai online trong {0} km", km)) : tr("Tài xế quanh đây");

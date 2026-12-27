@@ -1,21 +1,8 @@
 import { tr } from "./i18n";
-/**
- * Tầng gọi API cho app di động.
- *
- * - Mỗi app gọi đúng "audience" của mình: /api/v1/rider/... hoặc /api/v1/driver/... (backend
- *   tách đường dẫn theo đối tượng, token khách không gọi được API tài xế).
- * - Access token 15 phút. Gặp 401 thì làm mới MỘT lần rồi phát lại. Backend xoay vòng refresh
- *   token nên chỉ được có đúng một lần refresh chạy cùng lúc — biến `refreshing` giữ ràng buộc đó
- *   (cùng lý do như apps/customer-web/src/api/client.ts).
- * - Mọi lệnh tạo tiền hoặc bản ghi không hoàn tác được gửi kèm Idempotency-Key: mất sóng, bấm lại
- *   thì backend phát lại kết quả cũ thay vì tạo chuyến thứ hai.
- */
 import { useSession } from "./session";
 import type { Audience } from "./types";
 
-// Trên trình duyệt gọi cùng origin (Metro chuyển tiếp /api sang backend, xem metro.config.js).
 const WEB_ORIGIN = typeof window !== "undefined" && window.location?.origin?.startsWith("http") ? window.location.origin : null;
-// Trên web LUÔN dùng cùng origin: gọi thẳng cổng 8000 sẽ bị trình duyệt chặn (backend chưa bật CORS).
 export const API_BASE = (WEB_ORIGIN ?? process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
 export class ApiError extends Error {
@@ -35,7 +22,6 @@ async function refresh(audience: Audience): Promise<string | null> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refresh_token: refreshToken }),
     });
-    // Máy chủ đang bận hay đang khởi động lại không có nghĩa là phiên đã chết.
     if (res.status >= 500 || res.status === 429) return null;
     if (!res.ok) {
       await clear();
@@ -45,15 +31,10 @@ async function refresh(audience: Audience): Promise<string | null> {
     await setTokens(data.access_token, data.refresh_token);
     return data.access_token;
   } catch {
-    // Mất sóng đúng lúc làm mới token: giữ phiên lại. Xoá ở đây là đá tài xế ra màn đăng nhập giữa chuyến.
     return null;
   }
 }
 
-/**
- * Lấy access token mới khi một lời gọi ngoài `createApi` (tải ảnh qua XHR) bị 401. Dùng chung biến
- * `refreshing` để không bao giờ có hai lần refresh song song (token xoay vòng).
- */
 export async function freshToken(): Promise<string | null> {
   refreshing ??= refresh("driver").finally(() => { refreshing = null; });
   return refreshing;
@@ -69,13 +50,11 @@ async function toError(res: Response): Promise<ApiError> {
     code = body?.error?.code;
     details = body?.error?.details;
   } catch {
-    /* thân không phải JSON */
   }
   return new ApiError(res.status, message, code, details);
 }
 
 export function uuid(): string {
-  // Đủ ngẫu nhiên cho Idempotency-Key và client_msg_id; không dùng cho bảo mật.
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
     const r = (Math.random() * 16) | 0;
     return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
@@ -91,8 +70,6 @@ export function createApi(audience: Audience) {
     if (init.idempotent) headers.set("Idempotency-Key", typeof init.idempotent === "string" ? init.idempotent : uuid());
     let res: Response;
     try {
-      // Đăng nhập và tra QR đối tác là API công khai (/api/v1/public/...), còn lại theo audience.
-      // Riêng đăng xuất máy khác cần phiên đang dùng nên nằm ở bề mặt của từng app.
       const scope = (path.startsWith("/auth/") && path !== "/auth/logout-others") || path.startsWith("/partners/") ? "public" : audience;
       res = await fetch(`${API_BASE}/api/v1/${scope}${path}`, { ...init, headers });
     } catch {
@@ -119,10 +96,8 @@ export function createApi(audience: Audience) {
 
 export type Api = ReturnType<typeof createApi>;
 
-/** URL WebSocket — gọi lại mỗi lần nối để luôn dùng access token mới nhất. */
 export function wsUrl(): string {
   const token = useSession.getState().accessToken ?? "";
-  // Trên web, Metro chỉ chuyển tiếp HTTP; WebSocket nối thẳng tới backend (không vướng CORS).
   const base = process.env.EXPO_PUBLIC_WS_URL
     ?? (WEB_ORIGIN ? `ws://${window.location.hostname}:8000` : API_BASE.replace(/^http/, "ws"));
   return `${base}/ws?token=${encodeURIComponent(token)}`;

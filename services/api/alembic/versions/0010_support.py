@@ -43,8 +43,6 @@ ticket_event_type = sa.Enum(
     name="ticket_event_type",
 )
 
-# Tham chiếu kiểu đã tạo — xem ghi chú ở 0003. `ticket_team` xuất hiện ở ba bảng, nên nếu để
-# sa.Enum thì lệnh CREATE TYPE chạy ba lần và migration ngã ngay ở bảng thứ hai.
 subject_type_ref = postgresql.ENUM(name="ticket_subject_type", create_type=False)
 category_ref = postgresql.ENUM(name="ticket_category", create_type=False)
 priority_ref = postgresql.ENUM(name="ticket_priority", create_type=False)
@@ -53,7 +51,6 @@ team_ref = postgresql.ENUM(name="ticket_team", create_type=False)
 agent_status_ref = postgresql.ENUM(name="agent_status", create_type=False)
 event_type_ref = postgresql.ENUM(name="ticket_event_type", create_type=False)
 
-# JSONB trên Postgres, JSON trên SQLite — cùng khai báo với model.
 json_type = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
 
 ALL_ENUMS = (

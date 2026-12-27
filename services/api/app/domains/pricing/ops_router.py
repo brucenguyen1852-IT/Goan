@@ -1,5 +1,3 @@
-"""Console: bảng giá hai phần (Giá 1 / Giá 2) và danh sách người được sửa giá."""
-
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -107,7 +105,6 @@ def _out(t: FareTable, now: datetime) -> FareTableOut:
 
 
 async def _viewer(staff: StaffUser = Depends(get_current_staff)) -> StaffUser:
-    """Xem bảng giá: người sửa giá hoặc Marketing (để canh voucher theo thời gian Giá 1)."""
     if not (
         iam_service.has_permission(staff, "pricing:rule:write")
         or iam_service.has_permission(staff, "pricing:promo:write")
@@ -144,7 +141,6 @@ async def ops_list_fare_tables(
 ) -> list[FareTableOut]:
     now = datetime.now(timezone.utc)
     out = [_out(t, now) for t in await tables.list_tables(db)]
-    # Đang có Giá 1 chạy thì Giá 2 tạm nhường — chỉ đánh dấu đúng một bảng "đang áp dụng".
     if any(o.running_now and o.kind == "promo" for o in out):
         for o in out:
             if o.kind == "standard":

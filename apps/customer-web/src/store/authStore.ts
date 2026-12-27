@@ -10,8 +10,6 @@ interface AuthState {
   logout: () => void;
 }
 
-// Lưu ý: dùng localStorage cho token là chấp nhận được cho web MVP, nhưng khi
-// port sang React Native (bản mobile chính thức) cần đổi sang SecureStore/Keychain.
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({

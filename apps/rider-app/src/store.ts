@@ -1,9 +1,3 @@
-/**
- * Trạng thái cục bộ của app khách: bản nháp đặt xe và thông tin chỉ nằm trên máy.
- *
- * Xe của khách và người liên hệ khẩn cấp lưu ở máy chủ (PUT /users/me) và một bản trên máy để
- * mở app là có ngay. Mỗi chuyến gửi kèm xe để tài xế biết trước xe số tự động hay số sàn.
- */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create, tr } from "@goan/mobile";
 import type { Coordinate, ErrandType } from "@goan/mobile";
@@ -15,7 +9,7 @@ export interface EmergencyContact { name: string; phone: string }
 
 interface LocalProfile { vehicle: Vehicle | null; emergency: EmergencyContact | null; home: Place | null; work: Place | null; recent: Place[]; favorites: Place[] }
 
-interface Draft { pickup: Place | null; dropoff: Place | null; partnerToken: string | null; garageToken: string | null; promoCode: string | null; scheduledAt: string | null; forOther: boolean; errandStop: Place | null; errandType: ErrandType; /** Gọi lại tài xế của chuyến cũ này. */ again: { tripId: string; name: string } | null }
+interface Draft { pickup: Place | null; dropoff: Place | null; partnerToken: string | null; garageToken: string | null; promoCode: string | null; scheduledAt: string | null; forOther: boolean; errandStop: Place | null; errandType: ErrandType; again: { tripId: string; name: string } | null }
 
 interface State extends LocalProfile, Draft {
   loaded: boolean;
@@ -23,14 +17,11 @@ interface State extends LocalProfile, Draft {
   save: (patch: Partial<LocalProfile>) => Promise<void>;
   setDraft: (patch: Partial<Draft>) => void;
   rememberDropoff: (p: Place) => Promise<void>;
-  /** Lấy địa chỉ quen từ máy chủ (đổi máy vẫn còn); lỗi mạng thì giữ bản trên máy. */
   syncPlaces: () => Promise<void>;
-  /** Lấy xe + người liên hệ khẩn cấp từ máy chủ; lưu thì ghi cả máy chủ lẫn máy. */
   syncProfile: () => Promise<void>;
   saveVehicle: (v: Vehicle | null, e?: EmergencyContact | null) => Promise<void>;
   savePlace: (kind: "home" | "work" | "other", p: Place, label?: string) => Promise<void>;
   removeFavorite: (p: Place) => Promise<void>;
-  /** Xoá Nhà hoặc Công ty. */
   clearPlace: (kind: "home" | "work") => Promise<void>;
   resetDraft: () => void;
 }
@@ -94,7 +85,6 @@ export const useRider = create<State>((set, get) => ({
     if (!me) return;
     const vehicle = me.vehicle_model && me.vehicle_plate ? { model: me.vehicle_model, plate: me.vehicle_plate, gearbox: me.vehicle_gearbox === "manual" ? "manual" as const : "auto" as const } : get().vehicle;
     const emergency = me.emergency_phone ? { name: me.emergency_name ?? "", phone: me.emergency_phone } : get().emergency;
-    // Máy có xe mà máy chủ chưa có (bản cũ lưu trên máy): đẩy lên.
     if (!me.vehicle_model && get().vehicle) await get().saveVehicle(get().vehicle, get().emergency).catch(() => undefined);
     else await get().save({ vehicle, emergency });
   },

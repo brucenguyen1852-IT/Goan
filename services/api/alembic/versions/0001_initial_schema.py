@@ -49,7 +49,6 @@ wallet_tx_type = sa.Enum(
 
 
 def upgrade() -> None:
-    # PostGIS dùng cho truy vấn khoảng cách/bán kính (SPEC 3 note về index GIST).
     op.execute("CREATE EXTENSION IF NOT EXISTS postgis")
 
     op.create_table(
@@ -109,7 +108,6 @@ def upgrade() -> None:
         "ix_driver_profiles_location", "driver_profiles", ["current_lat", "current_lng"]
     )
     op.create_index("ix_driver_profiles_online_status", "driver_profiles", ["online_status"])
-    # Index GIST theo geography(Point) cho truy vấn tài xế gần nhất bằng PostGIS.
     op.execute(
         "CREATE INDEX ix_driver_profiles_geo ON driver_profiles "
         "USING GIST (geography(ST_MakePoint(current_lng, current_lat))) "

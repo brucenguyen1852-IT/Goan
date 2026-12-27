@@ -1,7 +1,3 @@
-/**
- * Mở app gọi xe của hãng khác: tài xế cần xe về sau cuốc, khách cần taxi khi chưa có tài xế.
- * Chỉ mở app hoặc trang cửa hàng ứng dụng, không gửi dữ liệu chuyến nào sang.
- */
 import { Linking, Platform, Pressable, Text, View } from "react-native";
 import { tr } from "./i18n";
 import { color, font, type } from "./theme";

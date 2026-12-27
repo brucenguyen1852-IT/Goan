@@ -1,23 +1,3 @@
-"""Rà soát toàn bộ endpoint trên Swagger: mỗi API có thực sự chạy đúng không.
-
-Khác với `smoke_e2e.py` (đi một luồng nghiệp vụ từ đầu đến cuối), bài này quét NGANG toàn bộ
-bề mặt API: mọi endpoint đều được gọi ít nhất một lần bằng đúng vai trò, kèm các trường hợp
-sai để chắc rằng hệ thống từ chối đúng chỗ — sai vai trò phải 403, dữ liệu sai phải 422,
-không tồn tại phải 404.
-
-QA chạy trước mỗi release, sau `smoke_e2e.py` (docs/QA/QA_ROLE.md §7).
-
-    # cửa sổ 1: cần Redis + DB đã seed
-    make dev
-    # cửa sổ 2
-    python -m scripts.create_admin 0900000000 "Quản trị viên"   # chỉ cần lần đầu
-    python scripts/api_audit.py
-
-Biến môi trường:
-    GOAN_BASE_URL       mặc định http://127.0.0.1:8000
-    GOAN_ADMIN_PHONE    số của tài khoản quản trị dùng để rà soát (mặc định 0900000000)
-"""
-
 import asyncio
 import json
 import os
@@ -37,9 +17,7 @@ BASE = os.environ.get("GOAN_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 ADMIN_PHONE = os.environ.get("GOAN_ADMIN_PHONE", "0900000000")
 API = BASE + "/api/v1"
 
-rows: list[
-    tuple[str, str, str, int, int, str]
-] = []  # nhóm, method, path, mong đợi, thực tế, ghi chú
+rows: list[tuple[str, str, str, int, int, str]] = []
 
 
 def check(group, method, path, expected, got, note=""):
@@ -60,11 +38,6 @@ AUDIT_PHONES = (
 
 
 async def bootstrap():
-    """Chuẩn bị dữ liệu cho lần rà soát: xoá hạn mức OTP cũ, tạo mục review gian lận.
-
-    Xoá hạn mức của đúng những số dùng trong bài rà soát để chạy lại được nhiều lần trong
-    ngày. Không đụng tới hạn mức của bất kỳ số nào khác.
-    """
     from app.redis_client import OTP_QUOTA_KEY, get_redis
 
     redis = get_redis()
@@ -72,11 +45,9 @@ async def bootstrap():
         for phone in AUDIT_PHONES:
             for window in ("5m", "1d"):
                 await redis.delete(OTP_QUOTA_KEY.format(phone=phone, window=window))
-        # Bản thân bài rà soát gọi OTP hàng chục lần nên sẽ tự đụng trần hạn mức theo IP.
-        # Xoá bộ đếm theo IP để chạy lại được nhiều lần. CHỈ dùng trên dev/staging.
         async for key in redis.scan_iter(match="ratelimit:*", count=500):
             await redis.delete(key)
-    except Exception as exc:  # pragma: no cover
+    except Exception as exc:
         print(f"Cảnh báo: không xoá được hạn mức cũ ({exc}) — bài rà soát có thể bị 429")
 
     from sqlalchemy import select
@@ -131,7 +102,6 @@ def main():
 
     anon = httpx.Client(base_url=API, timeout=20)
 
-    # ---------- ops ----------
     print("--- OPS ---")
     check("ops", "GET", "/health", 200, httpx.get(BASE + "/health", timeout=10).status_code)
     check("ops", "GET", "/ready", 200, httpx.get(BASE + "/ready", timeout=10).status_code)
@@ -144,7 +114,6 @@ def main():
     )
     check("ops", "GET", "/docs", 200, httpx.get(BASE + "/docs", timeout=10).status_code)
 
-    # ---------- auth ----------
     print("\n--- AUTH ---")
     r = anon.post("/auth/request-otp", json={"phone": "0901000002"})
     check("auth", "POST", "/auth/request-otp", 200, r.status_code)
@@ -199,7 +168,6 @@ def main():
         print(f'Tạo trước bằng:  python -m scripts.create_admin {ADMIN_PHONE} "Quản trị viên"')
         return 2
 
-    # ---------- users / drivers ----------
     print("\n--- USERS & DRIVERS ---")
     check("users", "GET", "/users/me", 200, rider.get("/users/me").status_code)
     check("users", "GET", "/users/me (không token)", 401, anon.get("/users/me").status_code)
@@ -234,7 +202,6 @@ def main():
     r = driver.post("/drivers/me/location", json={"lat": 999, "lng": 106})
     check("users", "POST", "/drivers/me/location (toạ độ sai)", 422, r.status_code, "phải validate")
 
-    # ---------- pricing ----------
     print("\n--- PRICING ---")
     r = rider.post(
         "/pricing/estimate",
@@ -252,7 +219,6 @@ def main():
         f"cước {r.json()['breakdown']['final_fare']}" if r.status_code == 200 else r.text[:60],
     )
 
-    # ---------- partners ----------
     print("\n--- PARTNERS ---")
     check(
         "partners",
@@ -270,7 +236,6 @@ def main():
         anon.get("/partners/qr/khong-ton-tai").status_code,
     )
 
-    # ---------- matching ----------
     print("\n--- MATCHING ---")
     check("matching", "GET", "/matching/heatmap", 200, driver.get("/matching/heatmap").status_code)
     check(
@@ -296,12 +261,10 @@ def main():
         driver.get("/matching/around", params=spot).status_code,
     )
 
-    # ---------- trips: trọn vòng đời ----------
     print("\n--- TRIPS ---")
     body = {
         "pickup": {"lat": 10.7769, "lng": 106.7009},
         "pickup_address": "Quận 1",
-        # Gần và đi từng bước dưới 300 m: "chạy" 6 km trong vài giây bị coi là vị trí giả.
         "dropoff": {"lat": 10.7809, "lng": 106.7009},
         "dropoff_address": "Thảo Điền",
     }
@@ -410,7 +373,6 @@ def main():
         f"cước {r.json()['fare']['final_fare']}" if r.status_code == 200 else r.text[:80],
     )
 
-    # đánh giá — bước cuối vòng đời
     r = rider.post(f"/trips/{trip_id}/rate", json={"stars": 5, "comment": "Tài xế lái êm"})
     check(
         "trips",
@@ -454,7 +416,6 @@ def main():
         rider2.get(f"/trips/{trip_id}/events").status_code,
     )
 
-    # huỷ chuyến: cần một chuyến mới
     r = rider.post("/trips", json=body, headers={"Idempotency-Key": uuid.uuid4().hex})
     trip2 = r.json()["trip"]["id"]
     check(
@@ -465,7 +426,6 @@ def main():
         rider.post(f"/trips/{trip2}/cancel", json={"reason": "Đổi ý"}).status_code,
     )
 
-    # ---------- vòng đời: tìm lại tài xế + điều phối thủ công ----------
     print("\n--- VÒNG ĐỜI: TÌM LẠI & ĐIỀU PHỐI ---")
     far = {
         "pickup": {"lat": 21.0285, "lng": 105.8542},
@@ -538,7 +498,6 @@ def main():
         else r.text[:100],
     )
 
-    # ---------- escrow ----------
     print("\n--- ESCROW ---")
     check("escrow", "GET", "/drivers/me/escrow", 200, driver.get("/drivers/me/escrow").status_code)
     check(
@@ -568,7 +527,6 @@ def main():
         driver.post(f"/drivers/{driver2_id}/escrow/request-refund").status_code,
     )
 
-    # ---------- payments ----------
     print("\n--- PAYMENTS ---")
     check(
         "payments", "GET", "/drivers/me/wallet", 200, driver.get("/drivers/me/wallet").status_code
@@ -601,10 +559,7 @@ def main():
         driver.post(f"/drivers/{driver2_id}/wallet/withdraw", json={"amount": "1000"}).status_code,
     )
 
-    # ---------- chat & hỗ trợ ----------
     print("\n--- CHAT & HỖ TRỢ ---")
-    # Hội thoại của chuyến được mở TỰ ĐỘNG lúc ghép tài xế (P2-07), nên ở đây chỉ đọc ra —
-    # không có endpoint nào để "tạo chat", và đó là điều cần chứng minh.
     r = rider.get("/chat/conversations")
     check("chat", "GET", "/chat/conversations", 200, r.status_code)
     conv = next(
@@ -628,7 +583,6 @@ def main():
         )
         check("chat", "POST", "/chat/conversations/{id}/messages", 201, r.status_code, r.text[:70])
         first_id = r.json().get("id") if r.status_code == 201 else None
-        # Gửi lại đúng client_msg_id: phải ra ĐÚNG tin cũ, không tạo tin thứ hai (P2-02).
         r2 = rider.post(
             f"/chat/conversations/{cid}/messages",
             json={"body": "Anh ơi em ở cổng sau nhé", "client_msg_id": key},
@@ -659,7 +613,6 @@ def main():
                     f"/chat/conversations/{cid}/read", json={"message_id": first_id}
                 ).status_code,
             )
-        # Người ngoài biết id hội thoại vẫn không đọc được: đây là tin nhắn riêng của hai người.
         check(
             "chat",
             "GET",
@@ -667,7 +620,6 @@ def main():
             403,
             admin.get(f"/chat/conversations/{cid}/messages").status_code,
         )
-        # Ảnh đính kèm (P2-12): xin URL có hạn, gắn vào tin, rồi lấy URL đọc.
         r = rider.post(
             "/chat/attachments",
             json={"conversation_id": cid, "content_type": "image/jpeg", "size_bytes": 150000},
@@ -675,7 +627,6 @@ def main():
         check("chat", "POST", "/chat/attachments", 201, r.status_code, r.text[:70])
         if r.status_code == 201:
             att = r.json()["attachment_id"]
-            # Tin chỉ được gắn ảnh đã nằm trên máy chủ, nên phải tải tệp lên trước như app thật.
             duoi = r.json()["upload_url"].split("/api/v1/", 1)[1]
             up = httpx.put(f"{API}/{duoi}", content=b"\xff\xd8\xff" + b"0" * 2000)
             check("chat", "PUT", "/public/chat-file/{key}", 204, up.status_code, up.text[:70])
@@ -728,7 +679,6 @@ def main():
         "cố tình cùng mã với 'không phải thành viên': dò id cũng là rò rỉ",
     )
 
-    # Thiết bị nhận push (P2-13)
     check(
         "chat",
         "POST",
@@ -760,7 +710,6 @@ def main():
     )
     check("support", "POST", "/support/tickets", 201, r.status_code, r.text[:70])
     ticket = r.json() if r.status_code == 201 else {}
-    # Loại "payment" phải tự nâng lên high và về đội finance, bất kể khách chọn gì.
     check(
         "support",
         "POST",
@@ -785,7 +734,6 @@ def main():
         rider.get("/ops/chat/search").status_code,
     )
 
-    # ---------- admin ----------
     print("\n--- ADMIN ---")
     check(
         "admin", "GET", "/admin/reconciliation", 200, admin.get("/admin/reconciliation").status_code
@@ -807,7 +755,6 @@ def main():
         r.status_code,
         f"balanced={r.json().get('balanced')}" if r.status_code == 200 else r.text[:80],
     )
-    # Sổ không cân là một LỖI, không phải cảnh báo — bài rà soát phải đỏ.
     check(
         "admin",
         "POST",
@@ -854,10 +801,7 @@ def main():
         ).status_code,
     )
 
-    # ---------- bảo mật: leo thang đặc quyền ----------
     print("\n--- BẢO MẬT ---")
-    # Số mới mỗi lần chạy: nếu dùng số cũ thì tài khoản đã tồn tại, nhánh đăng ký không
-    # chạy và bài kiểm tra mất ý nghĩa.
     attacker_phone = "09" + f"{random.randrange(10**8):08d}"
     r = anon.post("/auth/request-otp", json={"phone": attacker_phone})
     otp_atk = r.json()["debug_otp"]
@@ -913,7 +857,6 @@ def main():
             c.get("/admin/fraud/incidents").status_code,
         )
 
-    # ---------- websocket ----------
     print("\n--- WEBSOCKET ---")
     try:
         from websockets.sync.client import connect as ws_connect
@@ -926,7 +869,6 @@ def main():
     except Exception as exc:
         check("ws", "WS", "/ws (ping → pong)", 200, 0, f"{type(exc).__name__}: {exc}"[:70])
 
-    # ---------- tổng kết ----------
     bad = [r for r in rows if r[3] != r[4]]
     print("\n" + "=" * 84)
     print(f"  TỔNG: {len(rows) - len(bad)}/{len(rows)} lời gọi đúng như mong đợi")

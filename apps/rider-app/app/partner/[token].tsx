@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { Note, P, Screen, tr } from "@goan/mobile";
 import { openPartner } from "@/partner";
 
-/** Deep link goan://partner/<token> từ QR của quán, gara (camera hệ thống mở thẳng app). */
 export default function PartnerLink() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const router = useRouter();

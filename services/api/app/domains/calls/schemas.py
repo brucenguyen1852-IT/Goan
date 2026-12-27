@@ -18,7 +18,6 @@ class CallOut(BaseModel):
     peer_name: str | None
     offer: str | None
     answer: str | None
-    # missed · declined · cancelled · hangup · failed · replaced
     end_reason: str | None
     ring_seconds: int
     ice_servers: list[IceServer]

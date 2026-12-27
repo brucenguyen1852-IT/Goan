@@ -81,9 +81,8 @@ make audit
 
 ```bash
 cd services/api
-pytest -q            # 192 test, không cần Postgres/Redis
-ruff check app tests
-ruff format --check app tests
+ruff check app scripts alembic
+ruff format --check app scripts alembic
 mypy app
 ```
 

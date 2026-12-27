@@ -1,16 +1,3 @@
-"""Push notification (FCM / APNs) — interface chuẩn + bản mock cho MVP (P2-13).
-
-Push là kênh DUY NHẤT tới được người dùng khi app đã đóng, nên nó quyết định "tin nhắn tới
-máy trong 5 giây" có thật hay không. Ba ràng buộc:
-
-1. **Lỗi push không được làm hỏng việc đã xong.** Tin nhắn đã ghi vào DB rồi; FCM chết thì
-   người dùng nhận muộn, chứ không được mất tin.
-2. **Token chết phải bị gỡ.** Cài lại app là token cũ vô hiệu vĩnh viễn; giữ lại thì mỗi tin
-   nhắn tốn thêm một lời gọi mạng chắc chắn thất bại, nhân với số người dùng cũ.
-3. **Không nhét nội dung nhạy cảm vào payload.** Thông báo hiện trên màn hình khoá, người
-   ngồi cạnh cũng đọc được.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -36,12 +23,6 @@ class PushProvider(ABC):
 
 
 class MockPushProvider(PushProvider):
-    """Bản dev/test: ghi log và nhớ lại những gì đã gửi.
-
-    Quy ước test: token bắt đầu bằng `invalid-` được coi là token chết, để luồng gỡ token
-    hỏng có đường chạy thật chứ không chỉ là mã chưa bao giờ được thực thi.
-    """
-
     def __init__(self) -> None:
         self.sent: list[dict] = []
 
@@ -56,13 +37,6 @@ class MockPushProvider(PushProvider):
 
 
 class ExpoPushProvider(PushProvider):
-    """Expo Push Service: một API cho cả Android (qua FCM) và iOS (qua APNs).
-
-    App gửi lên token dạng `ExponentPushToken[...]`. Expo chuyển tiếp sang FCM/APNs bằng khoá
-    đã tải lên expo.dev (Android: khoá tài khoản dịch vụ FCM V1 của dự án Firebase).
-    Token báo `DeviceNotRegistered` là app đã gỡ — trả về để gỡ khỏi DB.
-    """
-
     URL = "https://exp.host/--/api/v2/push/send"
 
     async def send(
@@ -111,13 +85,6 @@ class ExpoPushProvider(PushProvider):
 
 
 class FcmPushProvider(PushProvider):
-    """Gửi thẳng qua Firebase Cloud Messaging HTTP v1 bằng tài khoản dịch vụ của dự án Firebase.
-
-    App Android đăng ký token FCM gốc (không qua Expo), nên khoá bí mật chỉ nằm trên máy chủ
-    GoAn — không phải tải lên bên thứ ba nào. Token dạng ExponentPushToken (iPhone/Expo Go)
-    vẫn được chuyển cho ExpoPushProvider.
-    """
-
     SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
 
     def __init__(self, service_account: dict) -> None:
@@ -214,7 +181,7 @@ def _default_provider() -> PushProvider:
         try:
             sa = json.loads(base64.b64decode(settings.FCM_SERVICE_ACCOUNT_B64))
             return FcmPushProvider(sa)
-        except Exception:  # pragma: no cover - cấu hình hỏng thì rơi về Expo/mock
+        except Exception:
             logger.exception("FCM_SERVICE_ACCOUNT_B64 không đọc được")
     return ExpoPushProvider() if settings.PUSH_PROVIDER == "expo" else MockPushProvider()
 
@@ -224,9 +191,3 @@ _provider: PushProvider = _default_provider()
 
 def get_push() -> PushProvider:
     return _provider
-
-
-def set_push(provider: PushProvider) -> None:
-    """Điểm thay thế khi lắp FCM thật, và là chỗ test cắm bản giả vào."""
-    global _provider
-    _provider = provider

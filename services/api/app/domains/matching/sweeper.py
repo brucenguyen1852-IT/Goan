@@ -1,10 +1,3 @@
-"""Vòng quét ghép chuyến, chạy trong tiến trình API.
-
-Celery beat quét mỗi phút là quá thưa cho việc này: khách đứng ngoài đường chờ từng giây. Vòng
-quét chạy vài giây một nhịp; khoá Redis bảo đảm chỉ một tiến trình API làm mỗi nhịp dù chạy bao
-nhiêu bản. API chết thì `expire_stale_matching` của Celery vẫn đóng được chuyến quá hạn.
-"""
-
 import asyncio
 import logging
 import time

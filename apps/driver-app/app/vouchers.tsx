@@ -1,7 +1,6 @@
 import { H1, P, Screen, VoucherCenter, tr } from "@goan/mobile";
 import { api } from "@/api";
 
-/** Voucher của tài xế: tra mã, xem voucher được tặng, chuyển cho khách dùng. */
 export default function Vouchers() {
   return (
     <Screen back>

@@ -4,7 +4,6 @@ import { ActivityIndicator, Image, Text, View } from "react-native";
 import { Button, Card, Empty, H1, KV, Note, P, Screen, color, formatVnd, tr, type, type RiderOrder } from "@goan/mobile";
 import { api } from "@/api";
 
-/** Chuyển khoản cho đơn thẻ quà hoặc gói hội viên; hỏi máy chủ 5 giây một lần tới khi tiền về. */
 export default function OrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();

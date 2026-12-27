@@ -1,4 +1,3 @@
-/** Chọn ảnh và tải thẳng lên URL ký hạn máy chủ cấp cho hội thoại. */
 import { Platform } from "react-native";
 import { API_BASE, type Api } from "./api";
 import { tr } from "./i18n";
@@ -6,9 +5,7 @@ import type { AttachmentInfo } from "./types";
 
 export interface Photo { uri: string; type: string; size: number; width: number; height: number }
 
-/** null = người dùng bỏ qua. */
 export async function pickPhoto(): Promise<Photo | null> {
-  // Nạp trễ: APK cũ thiếu thư viện này, nạp ở đầu file là sập app.
   let picker: typeof import("expo-image-picker");
   try {
     picker = require("expo-image-picker") as typeof import("expo-image-picker");
@@ -22,7 +19,6 @@ export async function pickPhoto(): Promise<Photo | null> {
   return { uri: a.uri, type: a.mimeType ?? (blob.type || "image/jpeg"), size: a.fileSize ?? blob.size, width: a.width, height: a.height };
 }
 
-/** Máy chủ trả URL theo địa chỉ công khai của nó; đổi về địa chỉ app đang dùng để chạy được cả khi thử. */
 const local = (url: string) => { const i = url.indexOf("/api/v1/public/"); return i < 0 ? url : `${API_BASE}${url.slice(i)}`; };
 
 export async function uploadPhoto(api: Api, conversationId: string, photo: Photo): Promise<string> {
@@ -31,7 +27,6 @@ export async function uploadPhoto(api: Api, conversationId: string, photo: Photo
   });
   const body = Platform.OS === "web" ? await (await fetch(photo.uri)).blob() : { uri: photo.uri, type: photo.type, name: "anh.jpg" };
   await new Promise<void>((resolve, reject) => {
-    // XHR chứ không fetch: chỉ XHR của React Native tự đọc tệp từ uri.
     const x = new XMLHttpRequest();
     x.open("PUT", local(upload_url));
     x.setRequestHeader("Content-Type", photo.type);

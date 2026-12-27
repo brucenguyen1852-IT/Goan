@@ -1,5 +1,3 @@
-"""Console: cảnh báo SOS và biên bản giao/nhận xe của một chuyến."""
-
 from __future__ import annotations
 
 import uuid

@@ -1,15 +1,3 @@
-/**
- * Bộ biểu tượng GoAn: tranh màu viền đậm. Bản gốc vectơ ở `assets/icons/svg`; app dùng tệp PNG kết xuất
- * từ đó (144px) vì máy Android yếu vẽ vài chục hình vectơ một màn là khựng.
- *  - `<tên>.png`       hình màu, dùng mặc định.
- *  - `<tên>-on.png`    bản đặc màu xanh đen cho mục đang chọn (`solid`).
- *  - `<tên>-mono.png`  bản một màu, cắt từ chính hình màu, cho nút nền màu cổ vịt, cam, đỏ: hình màu đặt
- *    lên đó là rối. Dùng khi có `mono`, hoặc `color` là trắng hay màu tắt.
- *  - `<tên>-lg.png`    bản 264px, tự dùng khi vẽ từ cỡ 40 trở lên.
- *  - `…-dk.png`        bản cho chế độ tối, tự chọn theo `scheme()`.
- *
- * Các màu khác truyền vào `color` không nhuộm lại hình: hình đã mang màu riêng.
- */
 import { Image, type ImageSourcePropType } from "react-native";
 import { color as palette, scheme } from "./theme";
 
@@ -85,7 +73,6 @@ const PICTURES = {
 } satisfies Record<string, ImageSourcePropType>;
 
 export type IconName = keyof typeof PICTURES;
-export const ICON_NAMES = Object.keys(PICTURES) as IconName[];
 
 const SOLIDS: Partial<Record<IconName, ImageSourcePropType>> = {
   "clock": require("../assets/icons/clock-on.png"),
@@ -119,7 +106,6 @@ const MONOS: Partial<Record<IconName, ImageSourcePropType>> = {
   "x": require("../assets/icons/x-mono.png"),
 };
 
-/** Bản lớn cho hình minh hoạ: ô dịch vụ, thẻ, màn trống. */
 const LARGE: Partial<Record<IconName, ImageSourcePropType>> = {
   "calendar": require("../assets/icons/calendar-lg.png"),
   "car": require("../assets/icons/car-lg.png"),
@@ -139,7 +125,6 @@ const LARGE: Partial<Record<IconName, ImageSourcePropType>> = {
   "wallet": require("../assets/icons/wallet-lg.png"),
 };
 
-/** Bản đêm của hình có mảng xanh đen: trên nền tối mảng ấy mất hút nên đổi sang xám bạc. */
 const NIGHT: Record<string, ImageSourcePropType> = {
   "alert-octagon": require("../assets/icons/alert-octagon-dk.png"),
   "alert-triangle": require("../assets/icons/alert-triangle-dk.png"),
@@ -205,13 +190,12 @@ function pick(name: IconName, solid?: boolean, large?: boolean): ImageSourceProp
 
 export function Icon({ name, size = 22, color, solid, mono, style }: {
   name: IconName; size?: number; color?: string;
-  /** Bản cho mục đang chọn. Hình chưa có bản này thì dùng hình màu. */ solid?: boolean;
-  /** Một màu theo `color`, cho nút nền màu. */ mono?: boolean;
+  solid?: boolean;
+  mono?: boolean;
   style?: object;
 }) {
   const flat = mono || (!!color && color !== palette.text && (color === palette.disabled || /^#fff(fff)?$/i.test(color)));
   const cut = flat ? MONOS[name] : undefined;
-  // Hình màu có viền và khoảng thở nên vẽ to hơn khung một chút; phần dôi ra không đẩy bố cục.
   const draw = cut ? size : Math.round(size * 1.18);
   const pull = (size - draw) / 2;
   return (

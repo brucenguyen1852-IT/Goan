@@ -7,7 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { CallHost, ChatWatch, useRealtime, useSession, color, statusBarStyle, useDisplayKey, LogoIntro, CrashScreen } from "@goan/mobile";
-import "@/background"; // đăng ký task GPS nền trước khi hệ điều hành gọi lại
+import "@/background";
 import "@/alert";
 import { api } from "@/api";
 import { declinedOffers, useShift, type Offer } from "@/shift";
@@ -15,17 +15,13 @@ import { usePushRegistration } from "@/push";
 
 SplashScreen.preventAutoHideAsync();
 
-/** Màn chính, nơi dựng lại giao diện (đổi sáng/tối, ngôn ngữ) không làm mất việc đang dở. */
 const SAFE_ROUTE = /^\/(|trips|support|account|earnings|welcome|phone|email|otp|onboarding|display)$/;
 
-
-/** Sự kiện realtime toàn app: lời mời chuyến và yêu cầu selfie ngẫu nhiên. */
 function RealtimeBridge() {
   const router = useRouter();
   useRealtime((m) => {
     if (m.type === "trip_offer") {
       const next = m as unknown as Offer;
-      // Đã bỏ qua, hoặc đang xem lời mời khác: không chen ngang. Lời mời còn hạn sẽ hiện sau, qua vòng hỏi bên dưới.
       if (declinedOffers.has(next.trip_id) || useShift.getState().offer) return;
       useShift.getState().setOffer({ ...next, received_at: Date.now() });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -37,7 +33,6 @@ function RealtimeBridge() {
       router.navigate(kind === "video_call" || kind === "application" ? "/onboarding" : "/(tabs)/account");
     }
   });
-  // Dự phòng khi WebSocket không tới được (mạng chặn, trình duyệt chặn cổng khác): hỏi lời mời qua HTTP mỗi 3 giây.
   const signedIn = useSession((s) => !!s.accessToken);
   useEffect(() => {
     if (!signedIn) return;
@@ -51,7 +46,6 @@ function RealtimeBridge() {
           router.navigate("/(tabs)");
         }
       } catch {
-        /* chưa online hoặc mất mạng: lần sau hỏi lại */
       }
     }, 3000);
     return () => clearInterval(t);
@@ -59,10 +53,9 @@ function RealtimeBridge() {
   return null;
 }
 
-/** expo-router dùng hàm này thay cho màn hình bị lỗi. */
 export function ErrorBoundary({ retry }: { error: Error; retry: () => Promise<void> }) {
   useEffect(() => {
-    SplashScreen.hideAsync().catch(() => undefined); // lỗi ngay lúc mở app thì màn chờ vẫn đang che
+    SplashScreen.hideAsync().catch(() => undefined);
   }, []);
   return <CrashScreen retry={retry} />;
 }

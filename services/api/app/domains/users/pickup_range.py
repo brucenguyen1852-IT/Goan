@@ -1,5 +1,3 @@
-"""Tài xế tự chọn phạm vi nhận chuyến: chỉ nhận lời mời có điểm đón trong bán kính này."""
-
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession

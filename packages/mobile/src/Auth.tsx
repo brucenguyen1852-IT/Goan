@@ -1,7 +1,3 @@
-/**
- * Đăng nhập bằng Gmail, dùng chung cho hai app: gõ địa chỉ → mã 6 số trong thư → (Gmail mới) điền thông tin.
- * Nút chỉ hiện khi máy chủ báo đã bật (`/auth/methods`): chưa có hộp thư gửi mã mà vẫn mời bấm là dắt vào ngõ cụt.
- */
 import { useEffect, useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
 import { ApiError, API_BASE, type Api } from "./api";
@@ -45,13 +41,11 @@ export function AgreeTerms({ value, onChange }: { value: boolean; onChange: (v: 
 
 export const isGmail = (v: string) => /^[^@\s]+@(gmail|googlemail)\.com$/i.test(v.trim());
 
-/** Gửi mã vào Gmail; trả về mã khi máy chủ chạy chế độ thử. */
 export async function sendEmailCode(api: Api, email: string): Promise<string> {
   const r = await api.post<{ debug_otp: string | null }>("/auth/email/request", { email: email.trim() });
   return __DEV__ && r.debug_otp ? r.debug_otp : "";
 }
 
-/** Đếm ngược nút gửi lại mã. */
 export function useCooldown(): [number, () => void] {
   const [wait, setWait] = useState(0);
   useEffect(() => {
@@ -131,7 +125,6 @@ export function EmailLogin({ api, role }: { api: Api; role: "rider" | "driver" }
   );
 }
 
-/** Mã OTP gửi tới số điện thoại (xác minh số khai lúc đăng ký bằng Gmail). */
 export async function sendPhoneCode(api: Api, phone: string): Promise<string> {
   const r = await api.post<OtpRequestResponse>("/auth/request-otp", { phone });
   return __DEV__ && r.debug_otp ? r.debug_otp : "";

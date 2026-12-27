@@ -15,7 +15,6 @@ branch_labels = None
 depends_on = None
 
 approval_status = sa.Enum("pending", "approved", "rejected", name="driver_approval_status")
-# Tham chiếu kiểu đã tạo, xem ghi chú ở 0003.
 approval_status_ref = postgresql.ENUM(name="driver_approval_status", create_type=False)
 
 
@@ -40,8 +39,6 @@ def upgrade() -> None:
         ["id"],
         ondelete="SET NULL",
     )
-    # Tài xế đang chạy thật trước khi có bước duyệt thì coi như đã được duyệt — nếu để
-    # "pending" thì họ bị chặn ngay sau khi deploy.
     op.execute("UPDATE driver_profiles SET approval_status = 'approved'")
 
 

@@ -18,7 +18,7 @@ class ProgramOut(BaseModel):
     code: str
     title: str
     description: str
-    period: str  # "day" | "week"
+    period: str
     period_key: str
     ends_at: datetime
     target_trips: int

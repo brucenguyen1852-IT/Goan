@@ -3,12 +3,9 @@ import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 
-/** API trả về hình dạng lạ (proxy chèn trang lỗi, gateway trả HTML) không được làm trắng
- * màn hình Console. Thà hiện danh sách rỗng còn hơn để người vận hành nhìn tab trắng. */
 function asList<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : [];
 }
-
 
 interface Staff {
   id: string;
@@ -54,7 +51,6 @@ export function StaffPage() {
     event.preventDefault();
     try {
       const created = await api.post<{ totp_provisioning_uri: string }>("/ops/staff", form);
-      // Bí mật TOTP chỉ trả về ĐÚNG MỘT LẦN. Không có endpoint nào đọc lại được.
       setTotpUri(created.totp_provisioning_uri);
       setForm({ email: "", full_name: "", password: "", roles: [] });
       await load();

@@ -1,14 +1,9 @@
-/**
- * Phiên đăng nhập, lưu trong Keychain/Keystore qua expo-secure-store — KHÔNG lưu token trong
- * AsyncStorage (đọc được khi máy bị root/backup).
- */
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { create } from "./store";
 
 const KEY = "goan.session.v1";
 
-/** Trên trình duyệt không có Keychain/Keystore: dùng localStorage (chỉ phục vụ chạy thử). */
 const store = Platform.OS === "web"
   ? {
       getItemAsync: async (k: string) => globalThis.localStorage?.getItem(k) ?? null,
@@ -41,7 +36,6 @@ export const useSession = create<SessionState>((set, get) => ({
         return;
       }
     } catch {
-      /* hỏng dữ liệu cũ thì coi như chưa đăng nhập */
     }
     set({ ready: true });
   },

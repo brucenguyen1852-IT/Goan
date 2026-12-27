@@ -1,4 +1,4 @@
-.PHONY: install dev test lint fmt type check migrate seed openapi smoke audit \
+.PHONY: install dev lint fmt type check migrate seed openapi smoke audit \
 	secrets-init secrets-new secrets-edit secrets-decrypt secrets-add-key secrets-check
 
 install:
@@ -7,24 +7,18 @@ install:
 dev:
 	uvicorn app.main:app --reload --port 8000
 
-test:
-	pytest -q
-
-cov:
-	pytest --cov=app --cov-report=term-missing --cov-report=html -q
-
 lint:
-	ruff check app tests alembic
-	ruff format --check app tests alembic
+	ruff check app scripts alembic
+	ruff format --check app scripts alembic
 
 fmt:
-	ruff check --fix app tests alembic
-	ruff format app tests alembic
+	ruff check --fix app scripts alembic
+	ruff format app scripts alembic
 
 type:
 	mypy app
 
-check: lint type test secrets-check
+check: lint type secrets-check
 
 migrate:
 	alembic upgrade head

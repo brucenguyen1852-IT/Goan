@@ -1,12 +1,3 @@
-"""Gửi tin nhắn OTP.
-
-- `log` (mặc định): không gửi SMS, ghi mã vào log máy chủ ở mức WARNING kèm nhãn OTP_PILOT.
-  Chỉ dùng giai đoạn chạy thử nội bộ: người vận hành đọc mã trên máy chủ rồi báo cho người
-  dùng. KHÔNG dùng khi mở cho khách thật.
-- `esms`: eSMS.vn (tin Brandname chăm sóc khách hàng). Cần đăng ký Brandname và mẫu tin OTP
-  với eSMS trước — nhà mạng chặn tin OTP không đúng mẫu đã duyệt.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -41,7 +32,6 @@ async def send_otp(phone: str, code: str) -> None:
 
 
 async def send_text(phone: str, text: str) -> None:
-    """Tin thông báo (đặt hộ, SOS). Chế độ `log` chỉ ghi log để người vận hành đọc."""
     provider = (settings.SMS_PROVIDER or "log").lower()
     if provider == "log":
         logger.warning("SMS_PILOT phone=%s text=%s", phone, text)

@@ -14,7 +14,6 @@ const isCancelled = (t: Trip) => t.status.startsWith("cancelled") || t.status ==
 
 type Filter = "all" | "scheduled" | "done" | "cancelled";
 
-/** Ngày theo giờ Việt Nam để nhóm chuyến: "Hôm nay", "Hôm qua", hoặc "18/12/2026". */
 function vnDay(iso: string): string {
   const d = new Date(parseServerDate(iso).getTime() + 7 * 3600_000);
   const now = new Date(Date.now() + 7 * 3600_000);
@@ -33,7 +32,6 @@ function StatusPill({ t }: { t: Trip }) {
   return <View style={{ backgroundColor: bg, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 }}><Text style={{ fontFamily: font.semibold, fontSize: 13, color: fg }}>{label}</Text></View>;
 }
 
-/** Thẻ một chuyến: dòng giờ + trạng thái, điểm đón/điểm đến, số tiền, nút hành động bên phải. */
 function TripCard({ t, onOpen, onRebook, onCancel }: { t: Trip; onOpen: () => void; onRebook: () => void; onCancel: () => void }) {
   const sched = isScheduled(t);
   const at = sched ? t.scheduled_at! : t.requested_at;

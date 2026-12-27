@@ -1,13 +1,3 @@
-"""Nhân sự nội bộ, vai trò, quyền (tài liệu phân định §2.3).
-
-Ba nguyên tắc đã gắn vào cấu trúc bảng, không để tuỳ ý trong code:
-
-1. **Không dùng chung tài khoản.** Mỗi nhân sự một `staff_users`, định danh bằng email công ty.
-2. **Rời công ty là vô hiệu hoá, không xoá.** Có `deactivated_at` + `deactivated_reason`; xoá
-   dòng này là mất dấu vết của mọi thao tác người đó từng làm.
-3. **Vai trò không cứng trong code.** `role_permissions` nằm ở DB nên sửa quyền không cần deploy.
-"""
-
 from __future__ import annotations
 
 import uuid
@@ -44,7 +34,6 @@ class Role(Base, TimestampMixin):
     id: Mapped[uuid.UUID] = uuid_pk()
     code: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
-    # Vai trò hệ thống: seed sinh ra, Console sửa được quyền nhưng không xoá được vai trò.
     is_system: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     permissions: Mapped[list[Permission]] = relationship(
@@ -72,7 +61,6 @@ class StaffUser(Base, TimestampMixin):
     email: Mapped[str] = mapped_column(String(160), unique=True, nullable=False, index=True)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    # Bắt buộc 2FA: tài khoản chưa gắn TOTP thì không đăng nhập được (xem service.authenticate).
     totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
     totp_confirmed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -82,7 +70,6 @@ class StaffUser(Base, TimestampMixin):
     deactivated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     deactivated_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    # Khoá sau 5 lần sai. Đếm cả sai mật khẩu lẫn sai mã TOTP — kẻ dò mã 6 số cũng phải bị chặn.
     failed_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -104,15 +91,6 @@ class StaffRole(Base):
 
 
 class TrustedDevice(Base):
-    """Thiết bị đã qua 2FA, được nhớ trong 30 ngày (P1-13).
-
-    Vì sao lưu ở DB chứ không chỉ ký một token gửi về máy: token đã ký thì không thu hồi được.
-    Nhân sự nghỉ việc, máy bị mất, hoặc phát hiện đăng nhập lạ — phải gỡ được ngay, và phải
-    nhìn thấy được danh sách máy nào đang được nhớ. Bảng này cho cả hai.
-
-    Chỉ lưu HASH của token: đọc trộm được DB cũng không dựng lại được token để dùng.
-    """
-
     __tablename__ = "staff_trusted_devices"
 
     id: Mapped[uuid.UUID] = uuid_pk()

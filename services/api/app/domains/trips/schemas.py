@@ -29,20 +29,15 @@ class TripCreate(BaseModel):
     pickup_address: str | None = None
     dropoff: Coordinate
     dropoff_address: str | None = None
-    restaurant_partner_qr_token: str | None = None  # đặt xe tại bàn (SPEC 10.1)
+    restaurant_partner_qr_token: str | None = None
     idempotency_key: str | None = Field(default=None, max_length=64)
     promo_code: str | None = Field(default=None, max_length=32)
-    # Đặt hộ người khác (để trống = chính người đặt đi).
     passenger_name: str | None = Field(default=None, max_length=80)
     passenger_phone: str | None = Field(default=None, max_length=20)
-    # Đặt trước: giờ tài xế có mặt ở điểm đón. Để trống = đi ngay.
     scheduled_at: datetime | None = None
-    # Xe tài xế sẽ lái. Không gửi thì lấy xe đã lưu trong hồ sơ khách.
     vehicle: VehicleIn | None = None
-    # Có trường này = dịch vụ đưa xe đi việc; điểm trả xe luôn là điểm đón, `dropoff` bị bỏ qua.
     errand: ErrandIn | None = None
 
-    # Gọi lại đúng tài xế của một chuyến đã đi xong. Máy chủ tự tra ra người lái, app không gửi mã họ.
     rebook_trip_id: uuid.UUID | None = None
 
     @field_validator("passenger_phone")
@@ -126,13 +121,12 @@ class TripContactOut(BaseModel):
     """Thẻ người ở đầu bên kia của chuyến."""
 
     name: str | None
-    phone: str | None  # chỉ có khi chuyến đang diễn ra
+    phone: str | None
     rating_avg: Decimal | None = None
     rating_count: int = 0
     total_trips: int = 0
     years_experience: int | None = None
-    photo_url: str | None = None  # ảnh nhỏ của tài xế, URL ký hạn, chỉ có quanh lúc chuyến chạy
-    # Gọi được trong app không. Đặt hộ thì tài xế phải gọi số của người đi: họ không có app.
+    photo_url: str | None = None
     can_call_in_app: bool = False
 
 
@@ -143,7 +137,6 @@ class TripCreateResponse(BaseModel):
 
 class VerifyQrRequest(BaseModel):
     qr_token: str = Field(min_length=8, max_length=128)
-    # Vị trí điện thoại khách lúc quét (app mới gửi). Có thì đối chiếu với vị trí tài xế.
     lat: float | None = Field(default=None, ge=-90, le=90)
     lng: float | None = Field(default=None, ge=-180, le=180)
 
@@ -173,7 +166,6 @@ class MeetCodeOut(BaseModel):
 class CompleteTripRequest(BaseModel):
     lat: float | None = None
     lng: float | None = None
-    # Kết thúc ở chỗ khác điểm đến (khách đổi ý, ghim sai): bắt buộc nói lý do, chuyến vào hàng chờ xem lại.
     far_reason: str | None = Field(default=None, max_length=200)
     idempotency_key: str | None = Field(default=None, max_length=64)
 
@@ -181,7 +173,7 @@ class CompleteTripRequest(BaseModel):
 class CompleteTripResponse(BaseModel):
     trip: TripOut
     fare: FareBreakdown
-    driver_actual_payout: Decimal  # sau khi trích ký quỹ
+    driver_actual_payout: Decimal
     escrow_deducted: Decimal
     route_deviation_detected: bool
 

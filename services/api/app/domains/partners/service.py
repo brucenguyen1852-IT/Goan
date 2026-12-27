@@ -1,5 +1,3 @@
-"""Partners service (SPEC 10): nhà hàng (QR đặt xe tại bàn), khách sạn (VAT), bảo hiểm."""
-
 import logging
 import uuid
 from decimal import Decimal
@@ -26,7 +24,6 @@ async def get_partner_by_qr(db: AsyncSession, token: str) -> Partner:
 
 
 async def record_trip_commission(db: AsyncSession, trip: Trip) -> PartnerCommission | None:
-    """Hoa hồng nhà hàng tính trên final_fare khi chuyến hoàn thành (SPEC 10.1)."""
     if trip.restaurant_partner_id is None or trip.final_fare is None:
         return None
     partner = await db.get(Partner, trip.restaurant_partner_id)
@@ -50,7 +47,6 @@ async def record_trip_commission(db: AsyncSession, trip: Trip) -> PartnerCommiss
 
 
 async def get_insurance_fee_rate(db: AsyncSession) -> Decimal | None:
-    """Rate bảo hiểm lấy từ partner type=insurance đang active (5-8%), None nếu chưa cấu hình."""
     stmt = (
         select(Partner)
         .where(Partner.type == PartnerType.INSURANCE, Partner.active.is_(True))
@@ -65,7 +61,6 @@ async def get_insurance_fee_rate(db: AsyncSession) -> Decimal | None:
 async def find_new_zone_for_pickup(
     db: AsyncSession, lat: float, lng: float
 ) -> SatelliteZone | None:
-    """Vùng mới mở gần điểm đón -> trip được trợ cấp từ ngân sách marketing (SPEC 6.4)."""
     from app.core.geo import haversine_m
 
     stmt = select(SatelliteZone).where(
@@ -92,7 +87,6 @@ async def record_marketing_subsidy(
 
 
 async def void_marketing_subsidy(db: AsyncSession, trip_id: uuid.UUID) -> None:
-    """Tài xế nhả chuyến trước khi tới nơi: khoản trợ cấp ghi lúc nhận không còn ai hưởng."""
     await db.execute(delete(MarketingSubsidy).where(MarketingSubsidy.trip_id == trip_id))
 
 

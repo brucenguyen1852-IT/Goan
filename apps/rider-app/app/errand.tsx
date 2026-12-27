@@ -9,7 +9,6 @@ import { useRider, type Place } from "@/store";
 const TYPES: ErrandType[] = ["inspection", "maintenance", "wash", "charging"];
 const OPEN = 7, CLOSE = 17;
 
-/** Mốc hẹn 30 phút một trong giờ gara mở cửa, sớm nhất sau 40 phút. */
 function slotsFor(day: 0 | 1, open: number, close: number): Date[] {
   const out: Date[] = [];
   for (let m = open * 60; m < close * 60; m += 30) {
@@ -23,7 +22,6 @@ function slotsFor(day: 0 | 1, open: number, close: number): Date[] {
 
 const line = (p: Place) => (p.name && p.address && !p.address.startsWith(p.name) && p.name !== tr("Vị trí hiện tại") ? `${p.name}, ${p.address}` : p.address || p.name);
 
-/** Đưa xe đi việc: chọn việc, chọn nơi, chọn giờ, thấy giá trọn gói rồi mới đặt. */
 export default function Errand() {
   const router = useRouter();
   const { pickup: draft, errandStop, errandType, garageToken, vehicle, again, setDraft, resetDraft } = useRider();

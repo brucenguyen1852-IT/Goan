@@ -1,7 +1,3 @@
-/**
- * Tiền đã vào tài khoản GoAn nhưng không tự khớp: khách gõ sai mã, chuyển thiếu, hoặc trả hai lần.
- * Không có chỗ này thì khách mất tiền mà không nhân viên nào biết.
- */
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";

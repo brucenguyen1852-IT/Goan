@@ -1,21 +1,3 @@
-"""Smoke test end-to-end — chạy trên một server GoAn đang chạy thật.
-
-Khác với pytest: bài này gọi HTTP thật vào một tiến trình uvicorn thật, với Redis thật và
-DB thật. Nó bắt được những thứ test in-process không thấy: thứ tự middleware, cấu hình sai,
-Redis không kết nối được, migration chưa chạy.
-
-QA chạy bài này trước mỗi lần release (docs/QA/QA_ROLE.md §7).
-
-    # cửa sổ 1
-    make dev
-    # cửa sổ 2
-    python scripts/smoke_e2e.py
-
-Biến môi trường:
-    GOAN_BASE_URL   mặc định http://127.0.0.1:8000
-    GOAN_DB_PATH    đường dẫn file SQLite để kiểm tra audit log (mặc định ./goan_dev.db)
-"""
-
 import json
 import os
 import pathlib
@@ -27,8 +9,6 @@ import httpx
 
 from scripts import _handover as handover
 
-# Chạy được cả `python scripts/smoke_e2e.py` lẫn `python -m scripts.smoke_e2e`: cần thấy gói
-# `app` để đọc DATABASE_URL, nếu không sẽ âm thầm quay về SQLite và ngã ở bước audit.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 BASE = os.environ.get("GOAN_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
@@ -43,10 +23,6 @@ def show(step, ok, detail=""):
 
 
 def read_audit_rows():
-    """(method, path, status_code, actor_role, payload, request_id, duration_ms) theo thứ tự thời gian.
-
-    Chọn cách đọc theo DATABASE_URL: file SQLite ở dev, còn staging/production là Postgres.
-    """
     columns = "method, path, status_code, actor_role, payload, request_id, duration_ms"
     order = "ORDER BY created_at"
     url = os.environ.get("GOAN_DATABASE_URL", "")
@@ -59,8 +35,6 @@ def read_audit_rows():
             url = ""
 
     if url.startswith("postgres"):
-        # Dùng engine async + asyncpg: đó là driver repo đã có sẵn. Thêm psycopg2 chỉ để chạy
-        # một câu SELECT trong bài kiểm thử là bắt cả đội cài thêm một gói không dùng đến.
         import asyncio
 
         from sqlalchemy import text
@@ -75,13 +49,11 @@ def read_audit_rows():
             return data
 
         rows = asyncio.run(_fetch())
-        # payload là JSONB -> dict; phần sau của bài này so chuỗi nên đổi về chuỗi cho đồng nhất.
         return [
             (*r[:4], json.dumps(r[4], ensure_ascii=False) if r[4] is not None else None, *r[5:])
             for r in rows
         ]
 
-    # Đọc đúng file mà DATABASE_URL trỏ tới: đọc cố định goan_dev.db là chấm nhầm dữ liệu cũ.
     in_url = url.split(":///", 1)[1] if url.startswith("sqlite") and ":///" in url else ""
     db_path = os.environ.get("GOAN_DB_PATH") or in_url or "goan_dev.db"
     con = sqlite3.connect(db_path)
@@ -109,7 +81,6 @@ print("=" * 78)
 print("  GoAn — chạy thử end-to-end trên server thật")
 print("=" * 78)
 
-# --- 1. Sức khoẻ hệ thống ---
 print("\n1. SỨC KHOẺ HỆ THỐNG")
 r = httpx.get(BASE + "/health", timeout=10)
 show(
@@ -129,20 +100,17 @@ show(
     json.dumps(r.json(), ensure_ascii=False),
 )
 
-# --- 2. Đăng nhập ---
 print("\n2. ĐĂNG NHẬP OTP")
 rider, rider_tok = login("0901000001", "rider", "Nguyễn Văn Khách")
 show("Khách đăng nhập bằng SĐT + OTP", True, "0901000001")
 driver, driver_tok = login("0902000001", "driver", "Lê Văn Tài", {"license_number": "B2-000001"})
 show("Tài xế đăng nhập", True, "0902000001")
 
-# --- 3. Báo giá ---
 print("\n3. BÁO GIÁ TRƯỚC CHUYẾN")
 r = rider.post(
     "/pricing/estimate",
     json={
         "pickup": {"lat": 10.7769, "lng": 106.7009},
-        # Điểm đến gần, mỗi bước GPS dưới 300 m: chạy 6 km trong vài giây là máy chủ coi là vị trí giả.
         "dropoff": {"lat": 10.7849, "lng": 106.7009},
     },
 )
@@ -159,7 +127,6 @@ print(
     f"   |   nền tảng {b['platform_commission']}đ"
 )
 
-# --- 4. Tài xế lên ca ---
 print("\n4. TÀI XẾ LÊN CA")
 r = driver.post("/drivers/me/online", json={"lat": 10.7769, "lng": 106.7009})
 online = r.json()
@@ -170,13 +137,11 @@ show(
     f"qr_token = {str(qr_token)[:18]}…",
 )
 
-# --- 5. Đặt chuyến + idempotency ---
 print("\n5. ĐẶT CHUYẾN  &  KHỬ TRÙNG REQUEST")
 idem = "demo-" + uuid.uuid4().hex[:8]
 payload = {
     "pickup": {"lat": 10.7769, "lng": 106.7009},
     "pickup_address": "Quán nhậu Nguyễn Huệ",
-    # Điểm đến gần, mỗi bước GPS dưới 300 m: chạy 6 km trong vài giây là máy chủ coi là vị trí giả.
     "dropoff": {"lat": 10.7849, "lng": 106.7009},
     "dropoff_address": "Chung cư Thảo Điền",
 }
@@ -194,7 +159,6 @@ show(
     f"Idempotent-Replay: {r2.headers.get('Idempotent-Replay')} · cùng trip id → KHÔNG tạo chuyến thứ hai",
 )
 
-# --- 6. Ghép chuyến ---
 print("\n6. GHÉP CHUYẾN")
 r = driver.post(f"/matching/trips/{trip['id']}/accept")
 show(
@@ -203,7 +167,6 @@ show(
     f"trạng thái → {r.json().get('status')}" if r.status_code == 200 else r.text[:120],
 )
 
-# --- 7. QR bắt buộc ---
 print("\n7. QUÉT QR (chống đơn ma)")
 r = rider.post(f"/trips/{trip['id']}/verify-qr", json={"qr_token": "qr-gia-mao"})
 show("Quét QR SAI bị từ chối", r.status_code >= 400, f"HTTP {r.status_code}")
@@ -217,7 +180,6 @@ show(
     f"trạng thái → {r.json().get('status')}" if r.status_code == 200 else r.text[:150],
 )
 
-# --- 8. GPS ---
 print("\n8. GHI GPS DỌC ĐƯỜNG")
 pts = [(10.7769 + i * 0.002, 106.7009) for i in range(5)]
 okc = sum(
@@ -227,7 +189,6 @@ okc = sum(
 )
 show("Gửi 5 điểm GPS", okc == 5, f"{okc}/5 điểm được ghi")
 
-# --- 9. Kết thúc chuyến ---
 print("\n9. KẾT THÚC CHUYẾN — CHỐT TIỀN")
 r = handover.submit(driver, trip["id"], "dropoff")
 show("Tài xế lập biên bản trả xe", r.status_code == 200, r.text[:120])
@@ -254,7 +215,6 @@ if r.status_code == 200:
 else:
     show("POST /trips/{id}/complete", False, f"HTTP {r.status_code} · {r.text[:200]}")
 
-# --- 10. Ví & ký quỹ ---
 print("\n10. VÍ  &  KÝ QUỸ TÀI XẾ")
 w = driver.get("/drivers/me/wallet").json()
 show(
@@ -273,7 +233,6 @@ for t in e.get("transactions", [])[:3]:
         f"        bút toán: {t['type']} {t['amount']}đ → số dư {t['balance_after']}đ · {t['note']}"
     )
 
-# --- 11. Chat: hội thoại tự mở, khử trùng, đồng bộ bù (P2-21) ---
 print("\n11. CHAT — MẤT SÓNG GIỮA CHỪNG RỒI GỬI LẠI")
 r = rider.get("/chat/conversations")
 conv = next((c for c in (r.json() if r.status_code == 200 else []) if c.get("trip_id")), None)
@@ -291,7 +250,6 @@ if conv:
     moc = r.json().get("created_at") if r.status_code == 201 else None
     show("Khách gửi được tin", r.status_code == 201, r.text[:100] if r.status_code != 201 else "")
 
-    # Mất sóng: app không biết server đã nhận chưa nên bấm gửi lại ba lần.
     lai = [
         rider.post(
             f"/chat/conversations/{cid}/messages",
@@ -346,7 +304,6 @@ if conv:
         "chặn tin là đẩy hai bên sang Zalo và mất luôn dấu vết",
     )
 
-# --- 12. Hỗ trợ: mở ticket, SLA, trả lời (P2-21) ---
 print("\n12. HỖ TRỢ — MỞ TICKET VÀ CAM KẾT SLA")
 r = rider.post(
     "/support/tickets",
@@ -369,7 +326,6 @@ show(
     bool(t.get("conversation_id")),
 )
 
-# --- 13. Xoay vòng refresh token ---
 print("\n13. BẢO MẬT — XOAY VÒNG REFRESH TOKEN")
 c = httpx.Client(base_url=API, timeout=20)
 old_rt = rider_tok["refresh_token"]
@@ -389,7 +345,6 @@ show(
     f"HTTP {r.status_code} → buộc đăng nhập lại bằng OTP",
 )
 
-# --- 14. Rate limit ---
 print("\n14. BẢO MẬT — CHẶN SPAM OTP (mỗi tin SMS là tiền thật)")
 codes = [
     httpx.post(API + "/auth/request-otp", json={"phone": "0909999999"}, timeout=10).status_code
@@ -399,10 +354,7 @@ show("Gọi /auth/request-otp 7 lần liên tiếp", 429 in codes, f"mã trả v
 print("        Hạn mức: 5 lượt / 5 phút. Kịch bản này đã dùng 2 lượt ở bước đăng nhập,")
 print("        nên chỉ còn 3 lượt → đúng như quan sát. Hạn mức tính theo ĐỊA CHỈ IP.")
 
-# --- 15. Audit log ---
 print("\n15. AUDIT LOG — dấu vết thao tác")
-# Đọc thẳng từ DB đang chạy, dù là SQLite (dev) hay Postgres (staging). Trước đây bài này
-# chỉ mở được file SQLite, nên chạy trên staging là ngã ở đúng bước cuối.
 rows = read_audit_rows()
 show("Ghi được bản ghi audit", len(rows) > 0, f"{len(rows)} bản ghi cho các thao tác GHI")
 otp_rows = [r for r in rows if "verify-otp" in r[1]]

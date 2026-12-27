@@ -25,7 +25,6 @@ async def estimate_fare(
     requested_at = payload.requested_at or datetime.now(timezone.utc)
     time_band = await pricing_service.resolve_time_band_db(db, requested_at)
     rule = await pricing_service.get_fare_rule(db, time_band, at=requested_at)
-    # Cùng một nguồn đường đi với lúc tạo chuyến, để giá ước tính khớp giá lúc đặt.
     from app.integrations.maps import get_maps_provider
 
     route = await get_maps_provider().get_route(

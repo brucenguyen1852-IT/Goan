@@ -1,9 +1,3 @@
-"""Liên kết ví ZaloPay (Agreement / Auto Debit).
-
-Theo https://docs.zalopay.vn/docs/specs/agreement-bind (và agreement-query, agreement-unbind). Chữ ký là
-HMAC-SHA256 của các trường nối bằng `|`: lời gọi đi ký bằng key1, callback ZaloPay gửi về ký bằng key2.
-"""
-
 import hashlib
 import hmac
 import logging
@@ -18,7 +12,7 @@ from app.core.exceptions import AppError
 logger = logging.getLogger("goan.zalopay")
 
 CONFIRMED = 1
-CANCELLED = (3, 4)  # 3: khách huỷ liên kết, 4: bị vô hiệu
+CANCELLED = (3, 4)
 
 
 def configured() -> bool:
@@ -53,7 +47,6 @@ async def _post(path: str, form: dict) -> dict:
 
 
 async def bind(app_trans_id: str, identifier: str) -> str:
-    """Mở yêu cầu liên kết, trả về đường dẫn mở app ZaloPay để khách xác nhận."""
     now = int(time.time() * 1000)
     app_id = settings.ZALOPAY_APP_ID
     data, kind, limit = "{}", "WALLET", 0
@@ -82,7 +75,6 @@ async def bind(app_trans_id: str, identifier: str) -> str:
 
 
 async def query(app_trans_id: str) -> Agreement | None:
-    """Trạng thái thật của một yêu cầu liên kết. None = khách chưa xác nhận."""
     now = int(time.time() * 1000)
     app_id = settings.ZALOPAY_APP_ID
     body = await _post(

@@ -26,7 +26,6 @@ approval_status = sa.Enum(
     "pending", "approved", "rejected", "expired", "cancelled", name="approval_status"
 )
 
-# Tham chiếu kiểu đã tạo. Dùng sa.Enum ở đây là CREATE TYPE lần hai và ngã.
 approval_kind_ref = postgresql.ENUM(name="approval_kind", create_type=False)
 approval_status_ref = postgresql.ENUM(name="approval_status", create_type=False)
 

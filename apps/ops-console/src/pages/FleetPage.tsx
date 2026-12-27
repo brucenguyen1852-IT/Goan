@@ -21,7 +21,6 @@ interface Snapshot {
   drivers: FleetDriver[];
 }
 
-/** Hỏi lại mỗi 5 giây, chỉ dùng khi WebSocket không mở được (mạng chặn, proxy cũ). */
 const POLL_MS = 5000;
 
 export function FleetPage() {
@@ -43,8 +42,6 @@ export function FleetPage() {
       }
     }
 
-    // Backend đẩy ảnh chụp mỗi 3 giây qua WS. Hỏi lại theo chu kỳ chỉ là đường lui khi WS
-    // không mở được — giữ cả hai để Console không bao giờ đứng hình.
     const token = getSession()?.accessToken;
     if (token) {
       const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/ops/fleet?token=${token}`;

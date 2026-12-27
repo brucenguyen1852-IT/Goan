@@ -7,7 +7,6 @@ import { useShift } from "@/shift";
 
 const STATUS: Record<string, string> = lz(() => ({ new: tr("Đã nhận"), assigned: tr("Đang xử lý"), waiting_customer: tr("Chờ bạn phản hồi"), escalated: tr("Đã chuyển cấp trên"), resolved: tr("Đã giải quyết"), closed: tr("Đã đóng") }));
 
-/** Cùng bố cục với trang Tài khoản của app khách; nội dung là việc của tài xế. */
 export default function Account() {
   const router = useRouter();
   const { theme, lang } = useDisplay();

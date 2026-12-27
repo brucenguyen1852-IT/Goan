@@ -26,19 +26,15 @@ Backend chạy trong `services/api` với venv đã kích hoạt (`source .venv/
 
 | Việc | Lệnh |
 |---|---|
-| Cổng chất lượng trước mỗi commit | `make -C services/api check` (ruff + mypy + pytest) |
-| Test | `make -C services/api test` · một file: `pytest tests/domains/test_pricing.py` · một test: `pytest tests/domains/test_pricing.py::test_ten_test` |
-| Test theo nhóm | `pytest -m unit` · `-m money` · `-m security` · `-m "not api"` |
-| Độ phủ | `make -C services/api cov` (CI chặn dưới 75%) |
+| Cổng chất lượng trước mỗi commit | `make -C services/api check` (ruff + mypy + quét secret) |
 | Sửa lint tự động | `make -C services/api fmt` |
 | Dev server | `make -C services/api dev` → http://localhost:8000/docs |
 | Migration | `alembic upgrade head` · `alembic check` (model lệch migration là đỏ) |
 | Sinh lại contract API | `make -C services/api openapi` rồi `pnpm --filter @goan/api-client generate` (gộp: `pnpm api:client`) |
 | Smoke E2E (server thật) | `make -C services/api smoke` — 33 bước, một luồng nghiệp vụ |
 | Rà soát ngang API | `make -C services/api audit` — mọi endpoint, mọi vai trò, cả trường hợp phải bị từ chối |
-| Frontend | `pnpm build` · `pnpm typecheck` · `pnpm test` (turbo, từ thư mục gốc). `src/generated/` không commit nên clone mới phải chạy `pnpm --filter @goan/api-client generate` trước |
+| Frontend | `pnpm build` · `pnpm typecheck` (turbo, từ thư mục gốc). `src/generated/` không commit nên clone mới phải chạy `pnpm --filter @goan/api-client generate` trước |
 | Một app | `pnpm --filter @goan/ops-console dev` (tương tự `customer-web`, `rider-app`, `driver-app`) |
-| Một file test frontend | `pnpm --filter @goan/ops-console exec vitest run src/test/console.test.tsx` (vitest chỉ có ở `ops-console` và `realtime-client`) |
 | Secret (SOPS + age) | `make -C services/api secrets-edit ENV=staging` · `secrets-decrypt` ghi ra `.env` |
 
 Dev nhanh không cần Postgres: đặt `DATABASE_URL=sqlite+aiosqlite:///./goan_dev.db` trong `.env`,
@@ -50,8 +46,7 @@ liệt kê tay trong `NEW_COLUMNS`: SQLite dev cũ báo thiếu cột thì thêm
 `smoke`/`audit` cần server đang chạy ở cửa sổ khác; `audit` cần thêm
 `python -m scripts.create_admin 0900000000 "Quản trị viên"` lần đầu.
 `pnpm typecheck` bỏ qua `customer-web` (không có script này, lỗi kiểu chỉ lộ khi `build`), và
-`pnpm lint` hiện không phải cổng chất lượng: CI không chạy, repo chưa có cấu hình ESLint. `pytest` **không** cần
-Postgres/Redis (SQLite in-memory + `tests/fakes.FakeRedis`).
+`pnpm lint` hiện không phải cổng chất lượng: CI không chạy, repo chưa có cấu hình ESLint.
 
 ## Kiến trúc
 
@@ -66,9 +61,8 @@ hội viên của khách), `wallets` (liên kết ZaloPay).
 **Bề mặt API chia theo đối tượng**: `/api/v1/{rider,driver,ops,partner,public}/...`, dựng tự động
 từ bảng `AUDIENCES` (tên hàm handler → nhóm) trong `app/api/__init__.py`; đường dẫn không tiền tố
 vẫn chạy nhưng đã `deprecated`. Endpoint mới của khách/tài xế phải khai trong `AUDIENCES`; router
-mới phải thêm vào **ba** chỗ: danh sách `api` và danh sách `build_audience_routers` trong
-`app/main.py`, cùng `DOMAIN_ROUTERS` ở `tests/core/test_api_audiences.py`. Quên chỗ thứ ba thì test
-"mọi endpoint đều thuộc một nhóm" không soi tới router đó. Router
+mới phải thêm vào **hai** chỗ: danh sách `api` và danh sách `build_audience_routers` trong
+`app/main.py`. Router
 Console (`/ops/...`) chỉ cần danh sách `api`.
 
 **Thứ tự middleware trong `app/main.py` là ràng buộc, không phải sở thích.** Starlette chạy
@@ -88,7 +82,7 @@ hai phần do Console xuất bản nằm ở DB (`pricing/tables.py`); sửa gi�
 **và** có tên trong `pricing_editors`.
 
 **Tiền luôn là `Decimal`, đi qua `core/money.vnd()`** (ROUND_HALF_UP về đồng nguyên). Không
-dùng `float` ở bất kỳ đâu chạm tiền — có test riêng chặn việc này. Ra JSON, `Decimal` thành
+dùng `float` ở bất kỳ đâu chạm tiền. Ra JSON, `Decimal` thành
 **chuỗi**; frontend hiển thị bằng `formatVnd()`, không ép về `number`. Tổng cước khách trả và số giảm theo %
 làm tròn tới `FARE_ROUND_TO` (nghìn đồng) trong `calculate_fare`; phần lẻ ghi ở `FareBreakdown.rounding`.
 
@@ -149,15 +143,15 @@ gửi lại kèm `far_reason`, chuyến vào hàng chờ xem lại. Mã QR lúc 
 Nút theo bước ở app tài xế phải gửi vị trí mới bằng `reportSpot()` trước, vì điểm GPS cuối trên máy chủ có thể đã cũ.
 
 **Thêm ORM model thì phải import vào `app/models_registry.py`.** Alembic autogenerate và
-`Base.metadata.create_all` (test, `init_db`) chỉ thấy model qua file này.
+`Base.metadata.create_all` (`init_db`) chỉ thấy model qua file này.
 
 **Lỗi trả về theo một khuôn duy nhất.** Ném `AppError` con cháu (`NotFoundError`,
 `PermissionDeniedError`, `ConflictError`, `FraudRejectedError`…) từ `core/exceptions.py`;
 handler chuyển thành `{"error": {"code", "message", "details"}}` với thông điệp tiếng Việt.
 Đừng `raise HTTPException` trực tiếp.
 
-**Endpoint có `{id}` thì phải kiểm quyền sở hữu.** `tests/core/test_ownership.py` tự quét mọi endpoint của khách và tài xế bằng tài khoản
-người ngoài; thêm endpoint cần thân request thì khai mẫu hợp lệ trong `BODIES`, không thì test đỏ vì 422.
+**Endpoint có `{id}` thì phải kiểm quyền sở hữu.** Không có test nào quét giúp: endpoint trả dữ liệu theo id mà quên
+so với người đang gọi là lộ chuyến, tin nhắn hay ví của người khác.
 
 **Phân quyền qua dependency**, không kiểm trong thân hàm: `get_current_rider` /
 `get_current_driver` / `get_current_admin` / `get_driver_profile` trong `app/deps.py`.
@@ -263,29 +257,9 @@ từ chối khởi động (`assert_production_safe`).
 
 ## Kiểm thử
 
-`tests/conftest.py` cho hai lối vào: fixture `db` (SQLite in-memory, dựng lại từng test) để test
-service, và fixture `api_client` chạy qua **đúng chuỗi middleware thật** để bắt lỗi tầng
-middleware mà test gọi thẳng hàm không thấy. Factory sẵn: `create_rider`, `create_driver`,
-`create_trip`.
-
-Fixture autouse trong `conftest.py` **tắt** nhiều ràng buộc đang bật ở production:
-`PAYMENT_MODE="in_app"`, `DRIVER_APPROVAL_REQUIRED`, `DRIVER_ACTIVATION_REQUIRED`,
-`DRIVER_CONTRACT_REQUIRED`, `HANDOVER_REQUIRED`, `TRIP_COMPLETE_REQUIRE_POSITION`. Test cho hành vi
-thật phải tự bật lại bằng `monkeypatch`, nếu không test xanh mà chưa chạm tới luồng đang chạy.
-
-SQLite bỏ qua `FOR UPDATE`, nên gỡ nhầm khoá dòng thì chỉ `tests/postgres/` mới đỏ. Nhóm này tự bỏ
-qua nếu không đặt `TEST_POSTGRES_URL` (Postgres đã chạy migration); CI luôn chạy.
-
-`--strict-markers` đang bật. Marker: `unit`, `integration`, `api`, `security`, `money`, `prd`.
-Nhóm `money` **không bao giờ được đỏ** — đỏ là chặn merge ngay.
-
-Quy ước viết test (đầy đủ ở `docs/QA/TEST_STRATEGY.md`):
-
-- Tên test bằng tiếng Việt, mô tả **hành vi**: `test_dung_lai_token_cu_thi_thu_hoi_ca_ho`.
-- Mỗi test phải trả lời được **"nó đỏ khi nào?"**. Không trả lời được thì test vô nghĩa.
-- Docstring ghi **vì sao**, không ghi cái gì. Ghi mã `QA-<VÙNG>-<số>` nếu có ánh xạ PRD.
-- Đường đi sai được ưu tiên ngang đường đi đúng.
-- Không mock service của chính mình; chỉ mock cổng thanh toán / eKYC / SMS.
+Bộ test tự động đã được gỡ khỏi repo theo yêu cầu chủ dự án (28/12/2026), lấy lại được từ commit `ea27940`. CI chỉ còn lint, kiểu,
+migration, contract API và build, nên lỗi nghiệp vụ không bị chặn trước khi triển khai: đổi luồng chuyến, tiền hay quyền thì **phải** chạy
+`make smoke` và `make audit` trên máy trước khi push. Tài liệu trong `docs/QA/` viết cho thời còn test.
 
 ## Quy ước làm việc
 
@@ -297,8 +271,7 @@ Quy ước viết test (đầy đủ ở `docs/QA/TEST_STRATEGY.md`):
 - Trước mỗi commit: `make -C services/api check` phải xanh.
 - Đổi schema DB → có migration trong `services/api/alembic/versions/`, và `downgrade` chạy được.
 - Đổi API → chạy lại `openapi` và commit `openapi.json`.
-- Chạm tiền hoặc quyền → có test mang marker `money` hoặc `security`, và cập nhật
-  `docs/QA/TRACEABILITY.md`.
 - Không ghi PII (SĐT, CCCD, token) vào log — audit log và JSON log tự che, xem `redact()` ở `domains/audit/service.py` và `SENSITIVE_KEYS` ở `core/logging.py`.
 - Trước phát hành: `make smoke` rồi `make audit`. Vai trò và quyền chặn release: `docs/QA/QA_ROLE.md`.
-- Commit message, comment, docstring, tên test và thông điệp lỗi viết bằng tiếng Việt.
+- Commit message và thông điệp lỗi viết bằng tiếng Việt. Không viết comment trong code (chủ dự án yêu cầu); docstring chỉ giữ ở handler
+  API vì nó thành mô tả trong OpenAPI.

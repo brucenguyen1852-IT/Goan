@@ -1,10 +1,3 @@
-/**
- * Sáng/tối và ngôn ngữ: theo cài đặt điện thoại (mặc định) hoặc người dùng tự chọn trong Tài khoản.
- *
- * Đổi xong thì dựng lại toàn bộ cây màn hình (khoá `key` của Stack gốc) để mọi style và chữ lấy
- * giá trị mới. Khi điện thoại tự đổi sáng/tối (vd. lúc hoàng hôn) mà người dùng đang ở giữa chuyến,
- * app chờ tới lúc họ về màn chính mới đổi, để không bị đá khỏi màn chuyến đi.
- */
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { AppState, Appearance, Pressable, Text, View } from "react-native";
 import Svg, { ClipPath, Defs, G, Path, Rect } from "react-native-svg";
@@ -18,7 +11,7 @@ import { tap } from "./ui";
 interface DisplayState {
   theme: ThemePref;
   lang: LangPref;
-  explicit: boolean; // người dùng vừa tự đổi: áp dụng ngay, không chờ
+  explicit: boolean;
   setTheme: (v: ThemePref) => void;
   setLangPref: (v: LangPref) => void;
 }
@@ -31,14 +24,6 @@ export const useDisplay = create<DisplayState>((set) => ({
   setLangPref: (v) => { saveLangPref(v); set({ lang: v, explicit: true }); },
 }));
 
-/**
- * Dùng ở layout gốc: trả về khoá cho Stack gốc. `safe` = đang ở màn chính/đăng nhập, dựng lại
- * cây lúc này không làm mất việc đang dở.
- */
-/**
- * Sáng/tối và ngôn ngữ của hệ thống, đọc lại mỗi khi app quay lại từ nền (người dùng vừa đổi
- * trong Cài đặt) và khi hệ thống báo đổi. `useColorScheme` có lúc trả `null` lần đầu trong Expo Go.
- */
 function useSystem(): { sys: Scheme; sysLang: Lang } {
   const read = () => ({ sys: (Appearance.getColorScheme() === "dark" ? "dark" : "light") as Scheme, sysLang: systemLang() });
   const [v, setV] = useState(read);
@@ -67,11 +52,8 @@ export function useDisplayKey(safe: boolean): string {
   return `${scheme()}-${getLang()}`;
 }
 
-
-/** Kiểu thanh trạng thái hợp với nền hiện tại. */
 export const statusBarStyle = (): "light" | "dark" => (scheme() === "dark" ? "light" : "dark");
 
-/** Cờ vẽ sẵn thay emoji: emoji cờ mỗi máy một kiểu, có máy Android chỉ hiện chữ "VN". */
 export function Flag({ lang, size = 28 }: { lang: Lang; size?: number }) {
   const id = "f" + useId().replace(/[^a-zA-Z0-9]/g, "");
   return (
@@ -88,7 +70,6 @@ export function Flag({ lang, size = 28 }: { lang: Lang; size?: number }) {
   );
 }
 
-/** Hàng nút lớn: mỗi lựa chọn một nút có hình và tên, nút đang dùng viền xanh có dấu tích. */
 function ButtonRow<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { v: T; label: string; art: ReactNode }[]; onChange: (v: T) => void }) {
   return (
     <View style={{ gap: 10, paddingVertical: 12 }}>
@@ -110,12 +91,6 @@ function ButtonRow<T extends string>({ label, value, options, onChange }: { labe
   );
 }
 
-/** Khối "Giao diện" + "Ngôn ngữ" trong màn Tài khoản của cả hai app. */
-export function DisplaySettings() {
-  return <View><ThemePicker /><LangPicker /></View>;
-}
-
-/** Tên lựa chọn đang dùng, để hiện ở cuối dòng trong danh sách cài đặt. */
 export const themeName = (v: ThemePref) => (v === "light" ? tr("Sáng") : v === "dark" ? tr("Tối") : tr("Theo máy"));
 export const langName = (v: LangPref) => (v === "vi" ? "Tiếng Việt" : v === "en" ? "English" : tr("Theo máy"));
 
@@ -141,7 +116,6 @@ export function LangPicker() {
   );
 }
 
-/** Nút đổi Việt/Anh ở màn chào: khách nước ngoài cần nó trước khi đăng nhập được để vào Tài khoản. */
 export function LangButton() {
   const { setLangPref } = useDisplay();
   const next: Lang = getLang() === "vi" ? "en" : "vi";

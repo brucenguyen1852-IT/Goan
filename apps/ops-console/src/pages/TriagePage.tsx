@@ -1,13 +1,3 @@
-/**
- * Hộp thư điều phối CSKH — mô hình "chief of staff" áp vào Support Desk.
- *
- * Backend (`GET /ops/support/triage`, xem services/api/app/domains/support/triage.py) chia hàng
- * đợi thành 4 mức và soạn sẵn câu trả lời cho việc cần làm. Màn này chỉ hiển thị và gửi:
- *   - Bản tin đầu ca: bao nhiêu việc cần làm, bao nhiêu quá hạn, đã lọc bao nhiêu tin tự động.
- *   - Danh sách theo mức, việc quá hạn lên đầu.
- *   - Bản nháp sửa được; "Gửi" đi qua `/tickets/{id}/reply` — endpoint đó TỰ ghi phản hồi đầu
- *     tiên và nhận việc, nên checklist sau khi gửi không phụ thuộc trí nhớ của agent.
- */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/api/client";
 import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";

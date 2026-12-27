@@ -1,10 +1,3 @@
-/**
- * Nền bản đồ của GoAn cho app cài thật: dữ liệu vector OpenStreetMap (OpenFreeMap, không cần khoá),
- * tô theo màu logo. Có tên đường, số nhà, toà nhà và địa điểm — tài xế và khách phải đọc được
- * mình đang ở đường nào, không chỉ thấy các vệt xám.
- *
- * Đổi nhà cung cấp nền: chỉ cần thay TILES và GLYPHS (cùng chuẩn OpenMapTiles).
- */
 const TILES = "https://tiles.openfreemap.org/planet";
 const GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
 

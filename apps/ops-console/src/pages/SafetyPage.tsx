@@ -1,9 +1,3 @@
-/**
- * Cảnh báo SOS từ app khách và app tài xế.
- *
- * Quy trình người trực: nhận (để đồng nghiệp biết đã có người lo) → gọi người bấm SOS, gọi bên
- * còn lại của chuyến, gọi 113 nếu cần → đóng kèm ghi chú đã xử lý thế nào.
- */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";

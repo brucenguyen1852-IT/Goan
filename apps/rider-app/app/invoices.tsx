@@ -11,7 +11,6 @@ const EMPTY: Buyer = { company: "", tax: "", address: "", email: "" };
 const buyerError = (b: Buyer) =>
   !b.company.trim() ? tr("Nhập tên công ty.") : !/^\d{10}(-?\d{3})?$/.test(b.tax.trim()) ? tr("Mã số thuế có 10 hoặc 13 số.") : !b.address.trim() ? tr("Nhập địa chỉ công ty.") : !/^\S+@\S+\.\S+$/.test(b.email.trim()) ? tr("Email chưa đúng dạng.") : null;
 
-/** Biên nhận từng chuyến và yêu cầu hoá đơn VAT. Hoá đơn do nhân viên xuất, app gửi yêu cầu kèm chuyến. */
 export default function Invoices() {
   const router = useRouter();
   const [trips, setTrips] = useState<Trip[] | null>(null);

@@ -18,8 +18,6 @@ export function LoginPage() {
     try {
       await login(email, password, totp, remember);
     } catch (err) {
-      // Backend cố tình trả cùng một thông điệp cho email lạ / sai mật khẩu / sai mã,
-      // nên hiện nguyên văn là đủ và không lộ email nào có thật.
       setError(err instanceof Error ? err.message : "Đăng nhập thất bại");
     } finally {
       setBusy(false);

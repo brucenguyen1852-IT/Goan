@@ -10,7 +10,6 @@ import { useRider, type Place } from "@/store";
 const LIVE: Trip["status"][] = ["requested", "matching", "matched", "driver_arriving", "qr_verified", "in_progress"];
 const fallback = (): Place => ({ lat: 16.0544, lng: 108.2022, name: tr("Vị trí hiện tại"), address: tr("Hải Châu, Đà Nẵng") });
 
-/** Trời đã tối thì chào "buổi tối", dù đồng hồ mới 17 giờ rưỡi: mùa đông mặt trời lặn sớm. */
 function greeting(dark: boolean): string {
   const h = new Date().getHours();
   return h < 11 ? tr("Chào buổi sáng") : h < 14 ? tr("Chào buổi trưa") : h < 18 && !(dark && h >= 17) ? tr("Chào buổi chiều") : tr("Chào buổi tối");
@@ -31,7 +30,6 @@ function PlaceRow({ icon, title, subtitle, right, onPress, last }: { icon: IconN
   );
 }
 
-/** Thời gian còn lại của voucher, làm tròn kiểu người nói: "còn 3 giờ", "còn 25 phút". */
 function timeLeft(iso: string | null | undefined): string | null {
   if (!iso) return null;
   const m = Math.round((new Date(iso).getTime() - Date.now()) / 60000);
@@ -41,7 +39,6 @@ function timeLeft(iso: string | null | undefined): string | null {
   return tr("Còn {0} ngày", Math.floor(m / 1440));
 }
 
-/** Voucher dạng cuống vé: bên trái mức giảm, đường răng cưa, bên phải mã và nút Dùng. */
 function TodayVoucher({ p, onUse }: { p: Promotion; onUse: () => void }) {
   const priced = p.a_price != null || p.b_price_per_km != null;
   const value = priced ? formatVnd(p.b_price_per_km ?? p.a_price ?? 0).replace(/\.000đ$/, "K") : p.percent_off ? `${p.percent_off}%` : formatVnd(p.amount_off ?? 0).replace(/\.000đ$/, "K");
@@ -76,13 +73,8 @@ function TodayVoucher({ p, onUse }: { p: Promotion; onUse: () => void }) {
   );
 }
 
-/** Đang ở trong bán kính này quanh nhà thì "về nhà" vô nghĩa. */
 const AT_HOME_KM = 0.3;
 
-/**
- * Nút chính của cả app: người vừa uống xong, đứng ngoài đường lúc nửa đêm, chỉ cần đúng một việc. Có nhà rồi thì
- * hiện địa chỉ và giá để bấm là đi; chưa có thì hỏi địa chỉ rồi ra giá luôn; đang ở nhà thì thành nút gọi tài xế.
- */
 function TakeMeHome({ home, atHome, fare, onPress }: { home: Place | null; atHome: boolean; fare: string | null; onPress: () => void }) {
   const title = atHome ? tr("Gọi tài xế lái hộ") : tr("Đưa tôi về nhà");
   const sub = atHome ? tr("Bạn đang ở nhà. Chọn nơi muốn đến.") : home ? home.address || home.name : tr("Nhập địa chỉ nhà một lần, lần sau chỉ một chạm");
@@ -118,17 +110,14 @@ export default function Home() {
     (async () => {
       if (DEMO) return setDraft({ pickup: pickup ?? DEMO_START });
       const fix = await preciseFix({
-        // Có điểm thô thì đặt ghim ngay cho nhanh, rồi chỉnh lại khi GPS chính xác hơn.
         onUpdate: (f) => { if (!useRider.getState().pickup || useRider.getState().pickup?.name === tr("Vị trí hiện tại")) setDraft({ pickup: { ...(useRider.getState().pickup ?? fallback()), lat: f.lat, lng: f.lng, name: tr("Vị trí hiện tại") } }); },
       }).catch(() => null);
       if (!fix) return setDraft({ pickup: pickup ?? fallback() });
       const [addr] = await Location.reverseGeocodeAsync({ latitude: fix.lat, longitude: fix.lng }).catch(() => []);
       const line = addr ? [addr.streetNumber, addr.street, addr.district].filter(Boolean).join(" ") || addr.name : null;
-      // Máy không dịch được toạ độ ra địa chỉ (hay gặp trên Android) thì hỏi OpenStreetMap: tài xế
-      // cần tên đường, không phải dòng "Vị trí của bạn".
       const osm = line ? null : await reversePlace(fix.lat, fix.lng).catch(() => null);
       const cur = useRider.getState().pickup;
-      if (cur && cur.name !== tr("Vị trí hiện tại")) return; // khách đã tự chọn điểm đón khác
+      if (cur && cur.name !== tr("Vị trí hiện tại")) return;
       setDraft({
         pickup: {
           lat: fix.lat, lng: fix.lng, name: tr("Vị trí hiện tại"),
@@ -136,7 +125,6 @@ export default function Home() {
         },
       });
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useFocusEffect(useCallback(() => {
@@ -150,7 +138,6 @@ export default function Home() {
     if (pickup) api.get<DriversAround>(`/matching/around?lat=${pickup.lat}&lng=${pickup.lng}`).then(setAround).catch(() => setAround(null));
   }, [pickup?.lat, pickup?.lng]));
   const atHome = !!(home && pickup && haversineKm(pickup, home) < AT_HOME_KM);
-  // Giá thật từ máy chủ cho đúng quãng đường về nhà: biết trước giá thì bấm một cái là xong.
   const [homeFare, setHomeFare] = useState<string | null>(null);
   useEffect(() => {
     setHomeFare(null);
@@ -160,7 +147,6 @@ export default function Home() {
       .then((e) => { if (!gone) setHomeFare(e.breakdown.final_fare); }).catch(() => undefined);
     return () => { gone = true; };
   }, [pickup?.lat, pickup?.lng, home?.lat, home?.lng, atHome]);
-  // Khối đầu trang là trời thật ở khu vực này: buổi nào, nắng hay mưa.
   const sky = useSky();
   const weather = useWeather((s) => s.weather);
   useWeatherAt(api, here);
@@ -192,7 +178,6 @@ export default function Home() {
   return (
     <View style={{ flex: 1, backgroundColor: color.canvas }}>
       <ScrollView contentContainerStyle={{ paddingBottom: TAB_SPACE }}>
-      {/* Kéo quá đầu trang vẫn thấy trời, không hở nền xám. */}
       <View style={{ position: "absolute", top: -600, left: 0, right: 0, height: 640, backgroundColor: sky.bg }} />
       <View style={{ backgroundColor: sky.bg, paddingTop: insets.top + 10 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, zIndex: 1 }}>

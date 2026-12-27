@@ -27,7 +27,6 @@ export default function TicketNew() {
     setBusy(true);
     try {
       const c = CATS[pick]!;
-      // Mức ưu tiên do backend quyết định (an toàn, tiền luôn được nâng lên) — app chỉ đề nghị.
       const t = await api.post<Ticket>("/support/tickets", { subject: c.label, category: c.category, priority: "normal", trip_id: trip ?? null, body: body.trim() }, { idempotent: true });
       if (t.conversation_id) router.replace(`/chat/${t.conversation_id}`);
       else router.back();

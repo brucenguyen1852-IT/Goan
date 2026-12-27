@@ -1,9 +1,3 @@
-"""Console vận hành: bản đồ đội xe, duyệt hồ sơ tài xế, tra cứu chuyến (P1-09, P1-10, P1-11).
-
-Router này chỉ phục vụ Console. Cùng một nghiệp vụ có thể được gọi từ app tài xế và từ đây,
-nhưng khác nhau ở lớp quyền và ở chỗ mọi thao tác đều để lại dấu vết kèm lý do.
-"""
-
 import uuid
 from datetime import datetime, timezone
 
@@ -55,9 +49,6 @@ ACTIVE_TRIP_STATUSES = (
 )
 
 
-# --- P1-09: bản đồ đội xe -------------------------------------------------------------
-
-
 @router.get("/fleet", response_model=FleetSnapshot)
 async def fleet_snapshot(
     db: AsyncSession = Depends(get_db),
@@ -98,9 +89,6 @@ async def fleet_snapshot(
         trips_active=len(active_trips),
         drivers=drivers,
     )
-
-
-# --- P1-10: vận hành tài xế -----------------------------------------------------------
 
 
 async def _get_profile(db: AsyncSession, driver_user_id: uuid.UUID) -> DriverProfile:
@@ -172,7 +160,6 @@ async def approve_driver(
     from app.config import settings as _settings
 
     if _settings.DRIVER_ACTIVATION_REQUIRED:
-        # Quy trình chặt: chỉ kích hoạt bằng mã cấp tận tay tại văn phòng (Hồ sơ đăng ký).
         raise ConflictError(
             "Không duyệt thẳng được. Làm thủ tục ở mục Hồ sơ đăng ký và cấp mã kích hoạt"
         )
@@ -225,7 +212,7 @@ async def lock_driver(
     user = profile.user
     user.status = UserStatus.SUSPENDED
     profile.online_status = OnlineStatus.OFFLINE
-    profile.active_qr_token = None  # khoá mà QR còn sống thì vẫn nhận được chuyến
+    profile.active_qr_token = None
     await db.commit()
     await db.refresh(profile)
     await notifications.notify_user(
@@ -253,9 +240,6 @@ async def unlock_driver(
     return _driver_out(profile)
 
 
-# --- P1-11: tra cứu chuyến ------------------------------------------------------------
-
-
 async def _get_trip(db: AsyncSession, trip_id: uuid.UUID) -> Trip:
     trip = await db.get(Trip, trip_id)
     if trip is None:
@@ -271,7 +255,6 @@ async def _users_by_id(db: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID,
 
 
 async def _trips_out(db: AsyncSession, trips: list[Trip]) -> list[OpsTripOut]:
-    """Gắn tên và số đã che. Lấy người dùng MỘT lần cho cả trang, không hỏi từng dòng."""
     ids = {t.rider_id for t in trips} | {t.driver_id for t in trips if t.driver_id}
     users = await _users_by_id(db, ids)
     out = []
@@ -286,7 +269,6 @@ async def _trips_out(db: AsyncSession, trips: list[Trip]) -> list[OpsTripOut]:
 
 
 async def _trip_search(db: AsyncSession, q: str) -> ColumnElement[bool]:
-    """Một ô tìm cho ba thứ khách đọc qua điện thoại: số của họ, mã chuyến, địa chỉ."""
     digits = "".join(c for c in q if c.isdigit())
     if len(digits) >= 9 and len(digits) >= len(q.replace(" ", "").replace(".", "")) - 1:
         phone = "0" + digits.removeprefix("84").removeprefix("0")

@@ -1,11 +1,3 @@
-/**
- * Kiểm soát gian lận: hàng chờ tín hiệu nghi ngờ do hệ thống tự phát hiện.
- *
- * Hệ thống không tự phạt. Người duyệt xem bằng chứng rồi chọn:
- * - Xác nhận vi phạm: tài xế bị tính một lần vi phạm (đủ 3 lần thì khoá), mở lại rút tiền.
- * - Bỏ qua: không phải gian lận, mở lại rút tiền.
- * Lý do là bắt buộc và được lưu cùng quyết định.
- */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";

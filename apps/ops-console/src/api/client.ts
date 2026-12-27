@@ -1,14 +1,3 @@
-/**
- * Tầng gọi API của Console.
- *
- * Không viết tay đường dẫn: kiểu dữ liệu đến từ `@goan/api-client`, sinh ra từ OpenAPI của
- * backend. Sai tên endpoint là lỗi biên dịch, không phải lỗi lúc chạy.
- *
- * Access token sống 15 phút, phiên làm việc 8 giờ. Gặp 401 thì tự làm mới một lần rồi phát
- * lại request. Backend xoay vòng refresh token nên chỉ được có ĐÚNG MỘT lần refresh chạy tại
- * một thời điểm — hai request cùng gọi refresh thì request thứ hai dùng token đã tiêu và
- * backend thu hồi cả phiên. Biến `refreshing` giữ ràng buộc đó, đừng bỏ.
- */
 import { getSession, clearSession, setTokens } from "@/auth/session";
 
 const BASE = "/api/v1";
@@ -50,7 +39,6 @@ async function parseError(response: Response): Promise<ApiError> {
     message = body?.error?.message ?? body?.detail?.[0]?.msg ?? message;
     details = body?.error?.details;
   } catch {
-    /* thân phản hồi không phải JSON — giữ thông điệp mặc định */
   }
   return new ApiError(response.status, message, details);
 }
@@ -62,7 +50,6 @@ export async function request<T>(
 ): Promise<T> {
   const session = getSession();
   const headers = new Headers(init.headers);
-  // Gửi ảnh thì để trình duyệt tự đặt kiểu nội dung kèm ranh giới giữa các phần.
   if (!(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
   if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
 

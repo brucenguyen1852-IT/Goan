@@ -1,9 +1,3 @@
-/**
- * Hồ sơ đăng ký tài xế. Không có nút "duyệt" thẳng: tài khoản chỉ hoạt động khi tài xế nhập mã
- * kích hoạt do nhân viên cấp tận tay tại văn phòng, sau khi đã:
- *   1. xem giấy tờ trong hồ sơ, 2. gọi video đối chiếu mặt với CCCD, 3. hẹn lịch lên văn phòng,
- *   4. chụp chân dung, đối chiếu giấy tờ qua VNeID, ký hợp đồng, lái thử (đủ mục bắt buộc mới cấp được mã).
- */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, request } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
@@ -55,7 +49,6 @@ const when = (s: string) => new Date(iso(s)).toLocaleString("vi-VN", { timeZone:
 const day = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split("-").reverse().join("/") : s);
 const CLASSES = ["B1", "B2", "B", "C1", "C", "D", "E", "FB2", "FC"];
 
-/** Ảnh chụp tại văn phòng đặt cạnh ảnh hồ sơ để nhân viên so với người đang ngồi trước mặt. */
 function Portrait({ item, busy, onUpload, onReview }: { item: Registration; busy: boolean; onUpload: (f: File) => void; onReview: (match: boolean) => void }) {
   const url = item.office_portrait_url;
   const ok = !!item.office_portrait_confirmed_at;
@@ -84,10 +77,6 @@ function Portrait({ item, busy, onUpload, onReview }: { item: Registration; busy
   );
 }
 
-/**
- * Đối chiếu qua VNeID. Nhân viên gõ lại số đọc từ VNeID, KHÔNG điền sẵn từ hồ sơ: điền sẵn thì bấm
- * một cái là khớp với chính nó và bước này không còn kiểm tra gì.
- */
 function VneidCheck({ item, busy, error, onSubmit }: { item: Registration; busy: boolean; error: string | null; onSubmit: (body: unknown) => void }) {
   const [redo, setRedo] = useState(false);
   const [f, setF] = useState({ qr: false, national_id: "", full_name: "", date_of_birth: "", license_number: "", license_class: "", forever: false, license_expires_on: "" });

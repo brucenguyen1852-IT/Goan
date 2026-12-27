@@ -28,9 +28,6 @@ ops_router = APIRouter(prefix="/ops/driver-applications", tags=["ops-onboarding"
 public_router = APIRouter(prefix="/public", tags=["public"])
 
 
-# --- Tài xế -------------------------------------------------------------------------
-
-
 def _clean_cccd(v: str) -> str:
     v = re.sub(r"\s", "", v)
     if not re.fullmatch(r"\d{12}", v):
@@ -79,7 +76,6 @@ class ApplicationOut(BaseModel):
     video_call_url: str | None = None
     appointment_at: datetime | None = None
     activated_at: datetime | None = None
-    # none: chưa chụp · waiting: chờ nhân viên xem · confirmed: đã xác nhận đúng người
     office_portrait: Literal["none", "waiting", "confirmed"] = "none"
     vneid_verified: bool = False
     office_address: str = "Văn phòng GoAn: 151 Phan Thanh, Thanh Khê, Đà Nẵng"
@@ -88,7 +84,6 @@ class ApplicationOut(BaseModel):
 def _mine(app: DriverApplication | None) -> ApplicationOut:
     if app is None:
         return ApplicationOut(status="none", status_label="Chưa đăng ký")
-    # Link gọi video chỉ hiện trong 30 phút từ lúc nhân viên mở cuộc gọi.
     live = (
         app.video_requested_at
         and (
@@ -160,9 +155,6 @@ async def activate_account(
 ) -> ApplicationOut:
     """Nhập mã kích hoạt nhân viên GoAn đưa tận tay tại văn phòng."""
     return _mine(await service.activate(db, user, payload.code))
-
-
-# --- Console ------------------------------------------------------------------------
 
 
 class OpsApplicationOut(BaseModel):
@@ -414,7 +406,6 @@ async def ops_review_portrait(
 class VneidIn(BaseModel):
     """Thông tin nhân viên đọc từ VNeID đang mở trên máy tài xế."""
 
-    # Quét mã định danh bằng VNeID của nhân viên là bước phân biệt VNeID thật với ảnh chụp, app giả.
     qr_valid: Literal[True]
     national_id: str
     full_name: str = Field(min_length=4, max_length=120)
@@ -495,9 +486,6 @@ async def reject_application(
     await db.commit()
     await _notify(db, app, "Hồ sơ không được duyệt", payload.reason, "application")
     return await _ops_out(db, app, staff)
-
-
-# --- Ảnh giấy tờ cho nhân viên xem (URL ký hạn) --------------------------------------
 
 
 @public_router.get("/driver-doc/{user_id}/{name}", include_in_schema=False)

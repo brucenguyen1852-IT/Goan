@@ -1,27 +1,3 @@
-"""Phân loại hộp thư CSKH theo 4 mức — áp dụng mô hình "chief of staff" cho Support Desk.
-
-Bối cảnh: một agent mở ca thấy 60 ticket và hàng trăm tin nhắn. Phần lớn là tin tự động hoặc
-lời cảm ơn, nhưng lẫn trong đó có một tin "tài xế lái ẩu, tôi sợ quá". Bộ phân loại này xếp mọi
-thứ vào bốn mức để agent đọc theo đúng thứ tự cần đọc:
-
-    skip             tin tự động, bot, hệ thống — chỉ đếm, không hiện
-    info_only        khách cảm ơn, xác nhận, gửi ảnh không kèm câu hỏi — tóm một dòng
-    trip_context     nhắc tới một chuyến cụ thể (mã GA…, giờ đặt, điểm đón) — tra chuyến
-                     trước khi trả lời
-    action_required  câu hỏi trực tiếp, khiếu nại, tiền, an toàn — soạn sẵn câu trả lời
-
-Khác bản gốc ở một chỗ có chủ đích: bản gốc xét theo thứ tự skip → info → meeting → action.
-Ở đây tín hiệu AN TOÀN và TIỀN được xét ngay sau skip, trước mọi mức khác — một tin "GA1041
-tài xế say" vừa có mã chuyến vừa là việc khẩn, và nó không bao giờ được rơi xuống mức tra cứu.
-
-Module này thuần tuý: không đụng DB, không biết HTTP. Router dựng `TriageInput` từ ticket và
-tin nhắn cuối, gọi `triage()`, trả kết quả. Nhờ vậy luật phân loại test được bằng bảng ví dụ.
-
-Câu trả lời soạn sẵn chỉ là bản nháp. Gửi đi vẫn qua `POST /ops/support/tickets/{id}/reply`,
-nơi hệ thống TỰ ghi first_response và nhận việc — bước "làm tiếp sau khi gửi" do code bảo đảm,
-không dựa vào agent nhớ (nguyên tắc "hook thay cho lời dặn" của mô hình gốc).
-"""
-
 from __future__ import annotations
 
 import re
@@ -38,7 +14,6 @@ class TriageTier(str, Enum):
     ACTION_REQUIRED = "action_required"
 
 
-# Thứ tự hiển thị: việc cần làm lên đầu, tin bỏ qua cuối cùng.
 TIER_ORDER = {
     TriageTier.ACTION_REQUIRED: 0,
     TriageTier.TRIP_CONTEXT: 1,
@@ -46,23 +21,18 @@ TIER_ORDER = {
     TriageTier.SKIP: 3,
 }
 
-# Khách nhắn mà agent chưa đáp quá chừng này thì gắn cờ "đang chờ".
 STALE_AFTER = timedelta(minutes=10)
-# Hẹn kiểm tra lại sau khi đã trả lời và chuyển ticket sang chờ khách.
-FOLLOW_UP_AFTER = timedelta(hours=24)
 
 TRIP_CODE = re.compile(r"\bGA\d{3,6}\b", re.IGNORECASE)
 TIME_MENTION = re.compile(r"\b([01]?\d|2[0-3])\s*(h|giờ|:)\s*[0-5]?\d?\b", re.IGNORECASE)
 
 
 def _fold(text: str) -> str:
-    """Bỏ dấu và viết thường để khớp từ khoá: khách gõ 'tai xe say' hay 'tài xế say' như nhau."""
     text = text.replace("đ", "d").replace("Đ", "D")
     nfkd = unicodedata.normalize("NFKD", text)
     return "".join(c for c in nfkd if not unicodedata.combining(c)).lower()
 
 
-# Từ khoá viết không dấu, so trên văn bản đã `_fold`.
 SAFETY = (
     "sos",
     "tai nan",
@@ -132,18 +102,16 @@ AUTOMATED_PREFIX = ("[he thong]", "[tu dong]", "ma xac thuc", "ma otp", "goan: m
 
 @dataclass(frozen=True)
 class TriageInput:
-    """Một mục trong hộp thư: thường là một ticket kèm tin nhắn mới nhất của khách."""
-
-    ref: str  # mã ticket hoặc id hội thoại, để giao diện mở đúng chỗ
-    sender_type: str  # rider | driver | staff | system | bot
+    ref: str
+    sender_type: str
     body: str
     received_at: datetime
-    category: str | None = None  # TicketCategory.value nếu là ticket
-    priority: str | None = None  # TicketPriority.value
+    category: str | None = None
+    priority: str | None = None
     sla_due_at: datetime | None = None
     first_response_at: datetime | None = None
     last_agent_reply_at: datetime | None = None
-    trip_code: str | None = None  # chuyến đã gắn sẵn vào ticket
+    trip_code: str | None = None
     has_attachment: bool = False
     customer_name: str | None = None
 
@@ -153,7 +121,7 @@ class TriageResult:
     ref: str
     tier: TriageTier
     reasons: list[str]
-    topic: str  # safety | money | damage | lost_item | complaint | question | trip | thanks | auto
+    topic: str
     summary: str
     trip_code: str | None
     draft_reply: str | None
@@ -167,14 +135,12 @@ _PATTERNS: dict[tuple[str, ...], re.Pattern[str]] = {}
 
 
 def _aware(dt: datetime | None) -> datetime | None:
-    """SQLite trả datetime không múi giờ (Postgres thì có). Coi giá trị không múi giờ là UTC."""
     if dt is None:
         return None
     return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
 
 
 def _has(folded: str, words: tuple[str, ...]) -> bool:
-    """Khớp nguyên từ: 'can' (cần) không được khớp nhầm vào 'canh' hay 'cang'."""
     pattern = _PATTERNS.get(words)
     if pattern is None:
         alt = "|".join(re.escape(w) for w in words)
@@ -194,7 +160,6 @@ def _greeting(item: TriageInput) -> str:
 
 
 def draft_reply(item: TriageInput, topic: str, trip_code: str | None) -> str | None:
-    """Bản nháp theo chủ đề. Không hứa điều agent chưa kiểm chứng (ví dụ: chưa hứa hoàn tiền)."""
     trip = f" chuyến {trip_code}" if trip_code else ""
     hi = _greeting(item)
     if topic == "safety":
@@ -231,7 +196,6 @@ def draft_reply(item: TriageInput, topic: str, trip_code: str | None) -> str | N
 
 
 def follow_through_steps(tier: TriageTier, topic: str) -> list[str]:
-    """Việc phải làm SAU khi gửi — hiển thị thành checklist, phần lớn do backend tự làm."""
     if tier is not TriageTier.ACTION_REQUIRED:
         return []
     steps = [
@@ -287,19 +251,16 @@ def triage(item: TriageInput, *, now: datetime | None = None) -> TriageResult:
             draft_reply=draft_reply(item, topic, trip_code)
             if tier is TriageTier.ACTION_REQUIRED
             else None,
-            # Lời cảm ơn không cần trả lời nên không tính là "đang chờ".
             stale=stale and tier in (TriageTier.ACTION_REQUIRED, TriageTier.TRIP_CONTEXT),
             overdue=overdue and tier is not TriageTier.SKIP,
             minutes_to_sla=minutes_to_sla,
             follow_through=follow_through_steps(tier, topic),
         )
 
-    # 1. Bỏ qua: tin tự động. Xét trước tiên vì một tin OTP có thể chứa chữ "tiền".
     if item.sender_type in ("system", "bot") or folded.startswith(AUTOMATED_PREFIX):
         reasons.append("Tin tự động của hệ thống")
         return result(TriageTier.SKIP, "auto")
 
-    # 2. An toàn và tiền: luôn là việc cần làm, bất kể có mã chuyến hay không.
     if item.category == "safety" or item.priority == "urgent" or _has(folded, SAFETY):
         reasons.append("Có dấu hiệu an toàn")
         return result(TriageTier.ACTION_REQUIRED, "safety")
@@ -319,24 +280,19 @@ def triage(item: TriageInput, *, now: datetime | None = None) -> TriageResult:
         reasons.append("Có câu hỏi trực tiếp")
         return result(TriageTier.ACTION_REQUIRED, "question")
 
-    # 3. Ngữ cảnh chuyến: nhắc tới chuyến, giờ, điểm đón mà không hỏi gì.
     if trip_code or TIME_MENTION.search(text) or "diem don" in folded or "dat xe" in folded:
         reasons.append("Nhắc tới một chuyến cụ thể" if trip_code else "Nhắc tới giờ hoặc điểm đón")
         return result(TriageTier.TRIP_CONTEXT, "trip")
 
-    # 4. Chỉ để biết: cảm ơn, xác nhận, ảnh không kèm câu hỏi.
     if _has(folded, THANKS) or item.has_attachment or len(folded.strip()) <= 12:
         reasons.append("Cảm ơn hoặc xác nhận, không cần trả lời")
         return result(TriageTier.INFO_ONLY, "thanks")
 
-    # Không khớp luật nào: để agent đọc, còn hơn bỏ sót.
     reasons.append("Không rõ ý, cần người đọc")
     return result(TriageTier.ACTION_REQUIRED, "question")
 
 
 def triage_inbox(items: list[TriageInput], *, now: datetime | None = None) -> list[TriageResult]:
-    """Phân loại cả hộp thư và sắp: mức quan trọng trước, trong cùng mức thì quá hạn, rồi gần
-    hạn SLA nhất, rồi đang chờ lâu nhất."""
     now = now or datetime.now(timezone.utc)
     results = [triage(i, now=now) for i in items]
     by_ref = {i.ref: i for i in items}

@@ -1,5 +1,3 @@
-"""Tính khoảng cách địa lý. MVP dùng Haversine (SPEC 4.3 cho phép fallback Haversine)."""
-
 from decimal import Decimal
 from math import asin, cos, radians, sin, sqrt
 

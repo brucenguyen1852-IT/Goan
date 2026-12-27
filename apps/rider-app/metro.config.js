@@ -1,10 +1,3 @@
-// Metro trong monorepo pnpm: theo dõi cả thư mục gốc để nạp được packages/mobile và
-// packages/realtime-client (mã TypeScript nguồn, không build trước).
-//
-// Chạy trên trình duyệt (expo start --web):
-//  - iOS/Android: react-native-maps -> packages/mobile/src/maps.native.tsx (MapLibre / Expo Go).
-//  - react-native-maps không có bản web → thay bằng packages/mobile/src/maps.web.tsx (OpenStreetMap).
-//  - Backend chưa bật CORS → Metro chuyển tiếp /api/* sang API ở cổng 8000 (cùng origin).
 const { getDefaultConfig } = require("expo/metro-config");
 const http = require("http");
 const path = require("path");
@@ -24,8 +17,6 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (platform === "web" && moduleName === "react-native-maps") {
     return { type: "sourceFile", filePath: path.resolve(workspaceRoot, "packages/mobile/src/maps.web.tsx") };
   }
-  // iOS/Android: mọi import "react-native-maps" đi qua bộ chuyển (MapLibre khi build app thật,
-  // react-native-maps gốc khi chạy trong Expo Go). Chính bộ chuyển thì lấy thư viện gốc.
   const adapter = path.resolve(workspaceRoot, "packages/mobile/src/maps.native.tsx");
   if (platform !== "web" && moduleName === "react-native-maps" && context.originModulePath !== adapter) {
     return { type: "sourceFile", filePath: adapter };

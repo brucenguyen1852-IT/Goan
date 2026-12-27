@@ -1,13 +1,3 @@
-"""Lớp chặn gian lận hằng ngày — các kiểm tra rẻ, chạy ngay trong luồng chuyến.
-
-Nguyên tắc (theo ECC security-reviewer: fail securely, không tin dữ liệu từ client):
-- Toạ độ, thời gian do app gửi lên đều là dữ liệu KHÔNG đáng tin. Mọi con số dùng để tính
-  tiền (quãng đường, phụ thu, phí huỷ, thưởng) phải đối chiếu với dấu vết máy chủ tự ghi.
-- Tín hiệu nghi ngờ KHÔNG tự phạt người dùng: chỉ vào hàng chờ duyệt (FraudReviewQueue),
-  có người xác nhận mới thành gậy. Tự phạt sai một tài xế thật đắt hơn để lọt một vụ nhỏ.
-- Trong lúc chờ duyệt, tiền thưởng/rút tiền của tài xế bị giữ — đó là chỗ kẻ gian muốn lấy.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -29,7 +19,6 @@ logger = logging.getLogger("goan.fraud.guards")
 def implied_speed_kmh(
     lat1: float, lng1: float, t1: datetime, lat2: float, lng2: float, t2: datetime
 ) -> tuple[float, float]:
-    """(khoảng cách mét, tốc độ km/h) giữa hai điểm. Thời gian 0 coi như 1 giây."""
     meters = haversine_m(lat1, lng1, lat2, lng2)
     seconds = max(abs((t2 - t1).total_seconds()), 1.0)
     return meters, meters / seconds * 3.6
@@ -40,7 +29,6 @@ def is_teleport(meters: float, speed_kmh: float) -> bool:
 
 
 def _plain(details: dict) -> dict:
-    """Cột JSON không nhận Decimal, UUID, datetime."""
     return {
         k: v if isinstance(v, (int, float, str, bool, type(None))) else str(v)
         for k, v in details.items()
@@ -59,7 +47,6 @@ async def open_review(
     dedupe_hours: int = 24,
     **details,
 ) -> FraudReviewQueue | None:
-    """Đưa tín hiệu vào hàng chờ duyệt. Cùng loại, cùng tài xế, còn chờ trong N giờ thì gộp."""
     since = datetime.now(timezone.utc) - timedelta(hours=dedupe_hours)
     rows = (
         (
@@ -83,7 +70,6 @@ async def open_review(
                 if str(trip_id) not in trips:
                     trips.append(str(trip_id))
                 merged["trip_ids"] = trips[-20:]
-            # Dấu hiệu mới cùng loại nhưng khác chuyện: giữ lại cả hai, và nặng hơn thì phải giữ tiền.
             merged["hold_payout"] = bool(merged.get("hold_payout")) or hold_payout
             also = str(merged.get("also") or "")
             if reason not in row.reason and reason not in also:
@@ -114,7 +100,6 @@ async def open_review(
 
 
 async def has_payout_hold(db: AsyncSession, driver_id: uuid.UUID) -> bool:
-    """Tài xế có tín hiệu nghi ngờ đang chờ duyệt và đánh dấu giữ tiền."""
     rows = (
         (
             await db.execute(

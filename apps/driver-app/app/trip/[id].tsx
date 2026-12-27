@@ -17,7 +17,6 @@ import { useShift } from "@/shift";
 const CANCEL_BEFORE = lz(() => ([tr("Tôi gặp sự cố, không tới được"), tr("Điểm đón quá xa"), tr("Không liên lạc được với khách"), tr("Lý do khác")]));
 const CANCEL_AT_PICKUP = lz(() => ([tr("Khách không có mặt sau 10 phút"), tr("Khách say, không an toàn để chở"), tr("Xe của khách có vấn đề kỹ thuật"), tr("Lý do khác")]));
 
-/** Kết thúc ở chỗ khác điểm đến: máy chủ bắt nói lý do và chuyển người xem lại. */
 const FAR_REASONS = lz(() => ([tr("Khách đổi điểm đến"), tr("Khách xuống sớm"), tr("Ghim điểm đến trên bản đồ bị sai"), tr("Lý do khác")]));
 
 export default function DriverTrip() {
@@ -48,12 +47,10 @@ export default function DriverTrip() {
       setTrip(t);
       setNetError(null);
       if (t.status === "driver_arriving" || t.status === "in_progress") {
-        // Lỗi mạng thì giữ danh sách cũ, không thì nút nhảy ngược về "Chụp ảnh nhận xe".
         const h = await api.get<Handover[]>(`/trips/${id}/handover`).catch(() => null);
         if (h) setHandovers(h);
       }
     } catch (e) {
-      // GoAn đã chuyển chuyến cho người khác: màn này không còn gì để làm.
       if (e instanceof ApiError && (e.status === 403 || e.status === 404)) {
         setLost(true);
         stopTripGps().catch(() => undefined);
@@ -80,15 +77,13 @@ export default function DriverTrip() {
 
   const [sim, setSim] = useState<string | null>(null);
   const simming = useRef(false);
-  // Đường còn phải đi: tới điểm đón, rồi tới nhà khách. Chỉ hỏi lại khi xe rời khỏi đường.
   const toPickup = (trip?.status === "matched" || trip?.status === "driver_arriving") && !trip.driver_arrived_at;
   const onRoad = trip?.status === "in_progress" || trip?.status === "qr_verified";
   const planned = useMemo(() => (trip?.route_polyline ? { points: parsePolyline(trip.route_polyline), km: Number(trip.distance_km ?? 0), min: trip.duration_minutes ?? 1, road: true } : null), [trip?.route_polyline, trip?.distance_km, trip?.duration_minutes]);
-  const goal = useMemo(() => (!trip ? null : toPickup ? { lat: trip.pickup_lat, lng: trip.pickup_lng } : onRoad && !atErrand(trip) ? headingTo(trip) : null), [trip?.id, toPickup, onRoad, trip?.errand_arrived_at, trip?.errand_left_at]); // eslint-disable-line react-hooks/exhaustive-deps
+  const goal = useMemo(() => (!trip ? null : toPickup ? { lat: trip.pickup_lat, lng: trip.pickup_lng } : onRoad && !atErrand(trip) ? headingTo(trip) : null), [trip?.id, toPickup, onRoad, trip?.errand_arrived_at, trip?.errand_left_at]);
   const live = useLiveRoute(goal ? here : null, goal, onRoad && !isErrand(trip) ? planned : null);
   useEffect(() => {
     if (DEMO) {
-      // Mở lại màn chuyến: lấy vị trí tài xế đã gửi lên máy chủ, không nhảy về điểm xuất phát.
       api.get<{ lat: number | null; lng: number | null }>(`/trips/${id}/driver-location`)
         .then((p) => setHere((h) => h ?? (p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : { lat: DRIVER_DEMO_START.lat, lng: DRIVER_DEMO_START.lng })))
         .catch(() => setHere((h) => h ?? { lat: DRIVER_DEMO_START.lat, lng: DRIVER_DEMO_START.lng }));
@@ -104,15 +99,11 @@ export default function DriverTrip() {
     return () => { gone = true; sub?.remove(); };
   }, []);
 
-  // GPS nền chạy từ lúc đi đón tới hết chuyến; dừng ngay khi chuyến kết thúc hoặc bị huỷ.
   useEffect(() => {
-    // Bật từ lúc đi đón: dấu vết đi đón dùng để xác nhận phụ thu đón xa và vị trí lúc khách quét mã.
     if ((trip?.status === "in_progress" || trip?.status === "driver_arriving") && !simming.current) startTripGps(trip.id).catch(() => undefined);
     if (trip && ["completed", "rated", "cancelled_by_rider", "cancelled_by_driver"].includes(trip.status)) stopTripGps().catch(() => undefined);
-  }, [trip?.status, trip?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [trip?.status, trip?.id]);
 
-  // Mã khách quét lấy từ máy chủ, không tin mã nhớ trên máy: cài lại app hay bật ca ở máy khác là mã cũ
-  // sai hoặc mất, khách không có gì để quét và chuyến đứng lại ở điểm đón.
   const needCode = trip?.status === "driver_arriving" && !!trip.driver_arrived_at && !trip.passenger_phone;
   useEffect(() => {
     if (!needCode) return;
@@ -177,7 +168,6 @@ export default function DriverTrip() {
     }
   }
 
-  /** Bấm nút theo vị trí ngay lúc này, không theo điểm GPS cuối cùng máy chủ còn giữ. */
   const post = (step: string) => run(async () => api.post(`/trips/${trip!.id}/${step}`, (await reportSpot(trip!.id, here, simming.current)) ?? {}));
 
   async function finish(why: string | null) {
@@ -187,7 +177,6 @@ export default function DriverTrip() {
         const r = await api.post<CompleteTripResponse>(`/trips/${trip!.id}/complete`, { ...(spot ?? {}), far_reason: why }, { idempotent: true });
         setFarNote(null);
         setSummary(r);
-        // Không chờ: gửi bù điểm GPS còn đọng có thể mất cả phút, tài xế đang cần thấy số tiền phải thu.
         stopTripGps().catch(() => undefined);
       } catch (e) {
         if (!(e instanceof ApiError) || e.code !== "far_from_dropoff") throw e;
@@ -197,11 +186,9 @@ export default function DriverTrip() {
     });
   }
 
-  /** Demo: cho xe chạy theo đường bộ thật tới mục tiêu, gửi vị trí mỗi giây như GPS thật. */
   async function simulateDrive() {
     if (!target || !here || sim) return;
     setSim(going ? tr("Đang chạy tới điểm đón…") : tr("Đang chở khách về…"));
-    // Thử trên điện thoại thật: tạm ngắt GPS thật để không lẫn với vị trí giả lập.
     simming.current = true;
     if (!DEMO) await stopTripGps().catch(() => undefined);
     let path: LL[] = live ? live.left.map((p) => ({ lat: p.latitude, lng: p.longitude })) : await fetchRoute(here, target);
@@ -212,12 +199,10 @@ export default function DriverTrip() {
     for (const p of resample(path, steps)) {
       setHere(p);
       sendRealtime({ type: "location_update", lat: p.lat, lng: p.lng, trip_id: trip!.id });
-      api.post("/drivers/me/location", p).catch(() => undefined); // khách vẫn thấy xe chạy kể cả khi không có WebSocket
-      // Gửi cả lúc đi đón: máy chủ dùng dấu vết này để xác nhận phụ thu đón xa và vị trí lúc quét mã.
+      api.post("/drivers/me/location", p).catch(() => undefined);
       await api.post(`/trips/${trip!.id}/gps-ping`, p).catch(() => undefined);
       await new Promise((r) => setTimeout(r, 1000));
     }
-    // Giữ cờ giả lập tới hết màn này: bật GPS thật lại là xe nhảy về chỗ người đang thử.
     setSim(null);
   }
 
@@ -230,7 +215,6 @@ export default function DriverTrip() {
     await run(async () => {
       const t = await api.post<Trip>(`/trips/${trip!.id}/cancel`, { reason }, { idempotent: true });
       setCancelOpen(false);
-      // Chưa tới nơi thì máy chủ chuyển chuyến cho tài xế khác: chuyến này không còn là của mình.
       if (t.status === "matching") {
         await stopTripGps().catch(() => undefined);
         router.replace("/(tabs)");
@@ -335,7 +319,6 @@ export default function DriverTrip() {
           <>
             <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /></SheetCard>
             <PayLine label={tr("Thu của khách")} amount={paidAmount(trip)} />
-            {/* Rời màn tổng kết rồi vẫn mở lại được mã cho khách quét. */}
             <TransferCard api={api} tripId={trip.id} role="driver" onAddAccount={() => router.push("/bank")} />
           </>
         ) : null}

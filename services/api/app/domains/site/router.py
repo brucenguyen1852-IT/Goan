@@ -1,8 +1,3 @@
-"""Trang công khai: giới thiệu GoAn, xoá tài khoản không cần cài app, và bản dễ nhớ của hai trang pháp lý.
-
-Chỉ viết điều đang có thật. Bảo hiểm, tổng đài, bản iPhone chưa có thì trang không được hứa.
-"""
-
 import secrets
 from html import escape
 
@@ -32,8 +27,6 @@ def _legal(doc: str) -> HTMLResponse:
     body = "".join(f"<h2>{h}</h2><p>{p}</p>" for h, p in sections)
     return page(title, f'<h1>{title}</h1><p class="quiet">Cập nhật {UPDATED}</p>{body}')
 
-
-# --- Giới thiệu -------------------------------------------------------------------------
 
 _HOME_CSS = """
 .hero{background:var(--deep);color:#fff;overflow:hidden}
@@ -102,8 +95,6 @@ async def home_page() -> HTMLResponse:
     )
 
 
-# --- Xoá tài khoản ------------------------------------------------------------------------
-
 _DELETE_CSS = """
 form{margin:22px 0;padding:24px;background:var(--wash);border-radius:18px}
 fieldset{border:0;margin:0 0 18px;padding:0}legend,label.f{font-weight:700;padding:0;display:block;margin-bottom:6px}
@@ -137,7 +128,6 @@ $("again").addEventListener("click",()=>{sent=false;tokens=null;$("one").disable
 
 @page_router.get("/xoa-tai-khoan", response_class=HTMLResponse, include_in_schema=False)
 async def delete_account_page() -> HTMLResponse:
-    """Google Play và App Store đòi một trang xoá tài khoản mở được khi đã gỡ app."""
     by_sms = settings.DEBUG or settings.SMS_PROVIDER != "log"
     by_email = email_login.enabled()
     ways = "".join(

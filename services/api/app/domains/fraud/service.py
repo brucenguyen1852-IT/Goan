@@ -1,8 +1,3 @@
-"""Fraud service (SPEC 7) — 4 cơ chế: đơn ma, chạy vòng, thanh toán ngoài app, tráo tài xế.
-
-Mỗi cơ chế là một hàm độc lập, phần tính toán thuần được tách ra để unit test không cần DB.
-"""
-
 import logging
 import uuid
 from dataclasses import dataclass
@@ -34,11 +29,7 @@ from app.domains.users.models import DriverProfile, User
 logger = logging.getLogger("goan.fraud")
 
 
-# --- 7.1 Đơn ma ------------------------------------------------------------
-
-
 def verify_qr_token(expected_token: str | None, submitted_token: str) -> bool:
-    """So khớp QR động của tài xế. Sai -> reject, KHÔNG chuyển trạng thái chuyến."""
     return bool(expected_token) and expected_token == submitted_token
 
 
@@ -53,7 +44,6 @@ async def check_qr_verified(
 async def report_ghost_trip(
     db: AsyncSession, trip: Trip, profile: DriverProfile, user: User, reason: str
 ) -> FraudIncident:
-    """Đơn ma đã xác nhận: khoá vĩnh viễn + giữ/trừ quỹ (SPEC 7.5)."""
     incident = FraudIncident(
         trip_id=trip.id,
         driver_id=profile.user_id,
@@ -74,9 +64,6 @@ async def report_ghost_trip(
     return incident
 
 
-# --- 7.2 Chạy vòng ---------------------------------------------------------
-
-
 @dataclass
 class RouteDeviationResult:
     is_deviation: bool
@@ -94,7 +81,6 @@ def evaluate_route_deviation(
     factor: Decimal | None = None,
     penalty_multiplier: Decimal | None = None,
 ) -> RouteDeviationResult:
-    """Vượt quá optimal × 1.5 -> không tính tiền phần vượt, phạt = chênh lệch × đơn giá km × 2."""
     factor = settings.ROUTE_DEVIATION_FACTOR if factor is None else factor
     penalty_multiplier = (
         settings.ROUTE_DEVIATION_PENALTY_MULTIPLIER
@@ -127,7 +113,7 @@ def evaluate_route_deviation(
     return RouteDeviationResult(
         is_deviation=True,
         allowed_distance_km=allowed,
-        billable_distance_km=allowed,  # cap cước theo optimal × 1.5
+        billable_distance_km=allowed,
         excess_km=excess,
         penalty_amount=penalty,
     )
@@ -141,7 +127,6 @@ async def check_route_deviation(
     actual_distance_km: Decimal,
     per_km_rate: Decimal,
 ) -> RouteDeviationResult:
-    """Chạy trước khi chốt tiền ở bước complete (SPEC 5.2)."""
     result = evaluate_route_deviation(
         actual_distance_km=actual_distance_km,
         optimal_distance_km=trip.optimal_distance_km,
@@ -185,11 +170,7 @@ async def check_route_deviation(
     return result
 
 
-# --- 7.3 Thanh toán ngoài app ---------------------------------------------
-
-
 def online_hours_per_trip(online_seconds: float, completed_trips: int) -> float:
-    """Tỷ lệ giờ online / chuyến hoàn thành. Không có chuyến nào -> trả giá trị lớn."""
     hours = online_seconds / 3600
     if completed_trips <= 0:
         return hours if hours > 0 else 0.0
@@ -199,7 +180,6 @@ def online_hours_per_trip(online_seconds: float, completed_trips: int) -> float:
 def is_anomalous_ratio(
     driver_ratio: float, system_avg_ratio: float, *, factor: float = 2.0
 ) -> bool:
-    """Lệch bất thường khi tỷ lệ giờ online/đơn cao gấp `factor` lần trung bình hệ thống."""
     if system_avg_ratio <= 0:
         return False
     return driver_ratio >= system_avg_ratio * factor
@@ -208,7 +188,6 @@ def is_anomalous_ratio(
 async def scan_off_app_payment_signals(
     db: AsyncSession, *, since: datetime | None = None
 ) -> list[FraudReviewQueue]:
-    """Cron hàng ngày: chỉ FLAG vào hàng đợi review, không tự động phạt (SPEC 7.3)."""
     since = since or datetime.now(timezone.utc) - timedelta(days=1)
     now = datetime.now(timezone.utc)
 
@@ -232,8 +211,6 @@ async def scan_off_app_payment_signals(
         await db.execute(
             select(Trip.driver_id, func.count(Trip.id))
             .where(
-                # Phải tính cả chuyến đã được đánh giá, nếu không tài xế nào được khách
-                # đánh giá nhiều sẽ bị đếm thiếu số chuyến và bị cờ nhầm là gian lận.
                 Trip.status.in_(SETTLED_TRIP_STATUSES),
                 Trip.completed_at >= since,
                 Trip.driver_id.is_not(None),
@@ -293,12 +270,6 @@ async def confirm_off_app_payment(
     detected_by: FraudDetectedBy = FraudDetectedBy.REPORT,
     fraud_type: FraudType = FraudType.OFF_APP_PAYMENT,
 ) -> FraudIncident:
-    """Xác nhận thủ công: cảnh cáo -> khoá khi đủ ngưỡng; chuyến liên quan mất quyền lợi bảo hiểm.
-
-    Dùng chung cho mọi tín hiệu nghi ngờ đã được người duyệt xác nhận (fake GPS, thông đồng,
-    huỷ hàng loạt…): một lần xác nhận = một gậy, đủ ngưỡng thì khoá.
-    Riêng tráo tài xế thì khoá ngay lần đầu (SPEC 7.4): khách đang giao xe cho người lạ.
-    """
     swapped = fraud_type is FraudType.DRIVER_SWAP
     profile.fraud_strikes += 1
     locked = swapped or profile.fraud_strikes >= settings.FRAUD_STRIKE_LOCK_THRESHOLD

@@ -1,11 +1,3 @@
-/**
- * Tra cứu lịch sử chat phục vụ khiếu nại (P2-18).
- *
- * Đây là màn hình đọc hội thoại của NGƯỜI KHÁC, nên nó khác mọi màn hình khác ở hai điểm và
- * cả hai đều cố ý: chỉ mở cho quyền `support:conversation:read_all`, và mỗi lần mở đều nằm
- * trong nhật ký thao tác. Tra cứu được mà không để lại dấu vết thì không còn là tra cứu, nó
- * là đọc trộm.
- */
 import { useState } from "react";
 import { api } from "@/api/client";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";

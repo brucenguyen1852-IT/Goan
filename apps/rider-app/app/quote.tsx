@@ -7,7 +7,6 @@ import { api } from "@/api";
 import { AgainLine } from "@/again";
 import { useRider } from "@/store";
 
-/** "Chợ Hàn" + "Bạch Đằng, Hải Châu…" → "Chợ Hàn, Bạch Đằng, Hải Châu…": tài xế cần cả tên chỗ lẫn đường. */
 function fullAddress(p: { name?: string; address?: string }): string {
   const name = (p.name ?? "").trim();
   const addr = (p.address ?? "").trim();
@@ -15,7 +14,6 @@ function fullAddress(p: { name?: string; address?: string }): string {
   return addr ? `${name}, ${addr}` : name;
 }
 
-/** Các mốc hẹn 30 phút một, sớm nhất sau 40 phút (máy chủ đòi ít nhất 30). */
 function slotsFor(day: 0 | 1): Date[] {
   const base = new Date();
   base.setDate(base.getDate() + day);
@@ -66,7 +64,6 @@ export default function Quote() {
       pickup: { lat: pickup.lat, lng: pickup.lng }, dropoff: { lat: dropoff.lat, lng: dropoff.lng },
       requested_at: when ? when.toISOString() : null,
     }).then(setEst).catch((e: Error) => setError(e.message));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pickup, dropoff, when?.getTime()]);
 
   if (!pickup || !dropoff) {

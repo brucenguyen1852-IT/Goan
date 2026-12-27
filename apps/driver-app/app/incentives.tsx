@@ -4,7 +4,6 @@ import { Text, View } from "react-native";
 import { Empty, H1, Note, P, Screen, Section, color, font, formatDate, formatTime, formatVnd, type, type Incentives, tr } from "@goan/mobile";
 import { api } from "@/api";
 
-/** Thưởng: tiến độ từng chương trình kỳ này, và lịch sử thưởng đã vào ví. */
 export default function IncentivesScreen() {
   const [data, setData] = useState<Incentives | null>(null);
   const [error, setError] = useState<string | null>(null);

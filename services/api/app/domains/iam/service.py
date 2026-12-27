@@ -1,10 +1,3 @@
-"""Nghiệp vụ IAM: đồng bộ danh mục quyền, đăng nhập nội bộ, phân quyền.
-
-Khác biệt cốt lõi so với đăng nhập của khách/tài xế (OTP qua SĐT): tài khoản nội bộ chạm được
-vào tiền và dữ liệu cá nhân của hàng nghìn người, nên **bắt buộc 2FA** và **khoá sau 5 lần sai**.
-Một tài khoản CSKH bị dò mật khẩu thành công là đủ để lộ toàn bộ số điện thoại khách hàng.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -38,20 +31,10 @@ from app.domains.iam.models import (
 
 logger = logging.getLogger("goan.iam")
 
-# Một thông điệp duy nhất cho mọi kiểu sai: email lạ, sai mật khẩu, sai mã 2FA. Trả lời khác
-# nhau là chỉ cho kẻ tấn công biết email nào có thật.
 _SAI_THONG_TIN = "Email, mật khẩu hoặc mã xác thực không đúng"
 
 
-# --- Danh mục quyền -------------------------------------------------------------------
-
-
 async def sync_catalog(db: AsyncSession) -> dict[str, int]:
-    """Nạp danh mục quyền và 12 vai trò vào DB. Chạy lại nhiều lần không sao.
-
-    Chỉ **thêm** thứ còn thiếu. Không xoá quyền mà người vận hành đã tự gán thêm từ Console —
-    seed không được phép ghi đè quyết định của người đang vận hành hệ thống.
-    """
     added_perms = 0
     existing_perms = {p.code: p for p in (await db.execute(select(Permission))).scalars().all()}
     for code, description in PERMISSIONS.items():
@@ -96,9 +79,6 @@ async def sync_catalog(db: AsyncSession) -> dict[str, int]:
     return {"permissions": added_perms, "roles": added_roles, "role_permissions": added_links}
 
 
-# --- Phân quyền -----------------------------------------------------------------------
-
-
 def permissions_of(staff: StaffUser) -> set[str]:
     return {perm.code for role in staff.roles for perm in role.permissions}
 
@@ -109,7 +89,6 @@ def has_permission(staff: StaffUser, required: str) -> bool:
 
 
 def assert_permission(staff: StaffUser, required: str) -> None:
-    """403 kèm ĐÚNG mã quyền còn thiếu — người vận hành cần biết phải xin quyền gì."""
     if not has_permission(staff, required):
         raise PermissionDeniedError(
             f"Thiếu quyền '{required}'",
@@ -118,13 +97,6 @@ def assert_permission(staff: StaffUser, required: str) -> None:
 
 
 async def set_role_permissions(db: AsyncSession, role: Role, permission_codes: list[str]) -> Role:
-    """Đổi bộ quyền của một vai trò. Đây là lý do vai trò nằm ở DB chứ không hardcode:
-    vận hành đổi quyền mà không cần deploy.
-
-    Không cho đụng vào `super_admin`: nó là đường thoát hiểm cuối cùng khi ai đó lỡ tay gỡ
-    hết quyền của chính mình. Gỡ được quyền của super_admin thì có thể khoá cả công ty ra
-    ngoài hệ thống, và không có cách nào sửa ngoài việc vào thẳng cơ sở dữ liệu.
-    """
     if role.code == "super_admin":
         raise PermissionDeniedError("Không được sửa quyền của vai trò quản trị hệ thống")
 
@@ -168,9 +140,6 @@ async def list_permissions(db: AsyncSession) -> list[Permission]:
     return [p for p in rows if p.code != WILDCARD]
 
 
-# --- Vòng đời tài khoản ---------------------------------------------------------------
-
-
 async def get_by_email(db: AsyncSession, email: str) -> StaffUser | None:
     stmt = select(StaffUser).where(StaffUser.email == email.strip().lower())
     return (await db.execute(stmt)).scalar_one_or_none()
@@ -191,12 +160,6 @@ async def create_staff(
     password: str,
     role_codes: list[str],
 ) -> tuple[StaffUser, str]:
-    """Tạo tài khoản nội bộ. Trả về (nhân sự, URI để quét vào app xác thực).
-
-    Bí mật TOTP sinh ngay lúc tạo và chỉ trả về **một lần duy nhất** ở đây. Không có endpoint
-    nào đọc lại được nó: đọc lại được nghĩa là ai chiếm được tài khoản admin cũng vượt được 2FA
-    của mọi người khác.
-    """
     email = email.strip().lower()
     if await get_by_email(db, email) is not None:
         raise ConflictError("Email này đã có tài khoản")
@@ -251,7 +214,6 @@ async def set_roles(db: AsyncSession, staff: StaffUser, role_codes: list[str]) -
 
 
 async def deactivate(db: AsyncSession, staff: StaffUser, reason: str) -> StaffUser:
-    """Vô hiệu hoá, KHÔNG xoá: xoá dòng này là mất dấu vết mọi thao tác người đó từng làm."""
     staff.is_active = False
     staff.deactivated_at = datetime.now(timezone.utc)
     staff.deactivated_reason = reason
@@ -274,7 +236,6 @@ async def reactivate(db: AsyncSession, staff: StaffUser) -> StaffUser:
 
 
 async def unlock(db: AsyncSession, staff: StaffUser) -> StaffUser:
-    """Gỡ khoá sớm, không phải chờ hết thời gian — dùng khi người thật gõ nhầm 5 lần."""
     staff.failed_attempts = 0
     staff.locked_until = None
     await db.commit()
@@ -283,15 +244,12 @@ async def unlock(db: AsyncSession, staff: StaffUser) -> StaffUser:
     return staff
 
 
-# --- Đăng nhập ------------------------------------------------------------------------
-
-
 def is_locked(staff: StaffUser, *, now: datetime | None = None) -> bool:
     if staff.locked_until is None:
         return False
     moment = now or datetime.now(timezone.utc)
     locked_until = staff.locked_until
-    if locked_until.tzinfo is None:  # SQLite trả về datetime không có tzinfo
+    if locked_until.tzinfo is None:
         locked_until = locked_until.replace(tzinfo=timezone.utc)
     return locked_until > moment
 
@@ -319,15 +277,8 @@ async def authenticate(
     totp_code: str = "",
     device_token: str = "",
 ) -> StaffUser:
-    """Email + mật khẩu + TOTP. Thiếu bất kỳ yếu tố nào cũng trả về cùng một lỗi.
-
-    `device_token` cho phép bỏ qua bước nhập mã 6 số trên thiết bị đã qua 2FA trong 30 ngày
-    (P1-13). Mật khẩu thì KHÔNG bao giờ được bỏ qua: nhớ thiết bị là đỡ phiền lúc gõ mã, không
-    phải biến máy công ty thành chìa khoá vạn năng cho ai ngồi vào.
-    """
     staff = await get_by_email(db, email)
     if staff is None:
-        # Vẫn băm một lần để thời gian trả lời không tố cáo email nào có thật.
         hash_password(password)
         raise UnauthorizedError(_SAI_THONG_TIN)
 
@@ -341,7 +292,6 @@ async def authenticate(
             },
         )
     if not staff.totp_secret:
-        # Không có 2FA thì không cho vào, kể cả mật khẩu đúng.
         raise PermissionDeniedError("Tài khoản chưa thiết lập xác thực hai lớp")
 
     mat_khau_dung = verify_password(password, staff.password_hash)
@@ -379,16 +329,11 @@ async def change_password(db: AsyncSession, staff: StaffUser, new_password: str)
     log_event(logger, "staff_password_changed", staff_id=str(staff.id))
 
 
-# --- Thiết bị tin cậy (P1-13) ---------------------------------------------------------
-
-
 def _hash_device_token(token: str) -> str:
-    """Chỉ lưu hash: đọc trộm được DB cũng không dựng lại được token để dùng."""
     return hashlib.sha256(token.encode()).hexdigest()
 
 
 async def remember_device(db: AsyncSession, staff: StaffUser, *, label: str | None = None) -> str:
-    """Cấp token nhớ thiết bị, sống `STAFF_TRUSTED_DEVICE_DAYS` ngày. Trả về token thô MỘT lần."""
     token = secrets.token_urlsafe(32)
     device = TrustedDevice(
         staff_user_id=staff.id,
@@ -405,7 +350,6 @@ async def remember_device(db: AsyncSession, staff: StaffUser, *, label: str | No
 async def find_trusted_device(
     db: AsyncSession, staff: StaffUser, token: str
 ) -> TrustedDevice | None:
-    """Thiết bị còn hiệu lực của ĐÚNG người này. Hết hạn hoặc đã thu hồi thì coi như không có."""
     stmt = select(TrustedDevice).where(
         TrustedDevice.token_hash == _hash_device_token(token),
         TrustedDevice.staff_user_id == staff.id,
@@ -431,7 +375,6 @@ async def list_devices(db: AsyncSession, staff: StaffUser) -> list[TrustedDevice
 
 
 async def revoke_devices(db: AsyncSession, staff: StaffUser) -> int:
-    """Gỡ toàn bộ thiết bị đang nhớ. Dùng khi mất máy hoặc nhân sự nghỉ việc."""
     now = datetime.now(timezone.utc)
     count = 0
     for device in await list_devices(db, staff):

@@ -1,13 +1,3 @@
-"""Nghiệp vụ maker–checker.
-
-Ba ràng buộc là toàn bộ giá trị của module này, mọi thứ khác chỉ là CRUD:
-
-1. Người tạo **không được** là người duyệt. Kể cả super_admin.
-2. Người duyệt phải có quyền *duyệt* của đúng loại đề nghị đó — có quyền tạo không có nghĩa
-   là được duyệt.
-3. Đề nghị quá hạn tự hết hiệu lực, không nằm chờ vô thời hạn.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -30,7 +20,6 @@ logger = logging.getLogger("goan.approvals")
 
 
 def _aware(moment: datetime) -> datetime:
-    """SQLite trả datetime không có tzinfo; Postgres thì có. So sánh thẳng sẽ nổ TypeError."""
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
@@ -88,8 +77,6 @@ def _assert_decidable(request: ApprovalRequest, checker: StaffUser) -> None:
     if _aware(request.expires_at) <= datetime.now(timezone.utc):
         raise ConflictError("Đề nghị đã quá hạn", details={"status": ApprovalStatus.EXPIRED.value})
     if request.requested_by == checker.id:
-        # Ràng buộc cốt lõi. Đứng trước cả kiểm tra quyền: một người vừa tạo vừa duyệt thì
-        # dù có đủ quyền cũng làm cơ chế này thành vô nghĩa.
         raise PermissionDeniedError(
             "Người tạo đề nghị không được tự duyệt",
             details={"rule": "maker_checker", "approval_id": str(request.id)},
@@ -134,7 +121,6 @@ async def reject(
 
 
 async def cancel(db: AsyncSession, request: ApprovalRequest, maker: StaffUser) -> ApprovalRequest:
-    """Người tạo rút lại đề nghị của chính mình. Người khác thì không."""
     if request.requested_by != maker.id:
         raise PermissionDeniedError("Chỉ người tạo mới rút lại được đề nghị")
     if request.status is not ApprovalStatus.PENDING:
@@ -146,7 +132,6 @@ async def cancel(db: AsyncSession, request: ApprovalRequest, maker: StaffUser) -
 
 
 async def expire_due(db: AsyncSession, *, now: datetime | None = None) -> int:
-    """Job nền: đóng các đề nghị quá hạn còn treo. Trả về số dòng đã đóng."""
     moment = now or datetime.now(timezone.utc)
     stmt = select(ApprovalRequest).where(ApprovalRequest.status == ApprovalStatus.PENDING)
     expired = 0

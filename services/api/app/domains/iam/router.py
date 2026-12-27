@@ -1,8 +1,3 @@
-"""Router Console: đăng nhập nội bộ, quản lý nhân sự, vai trò, đọc nhật ký thao tác.
-
-Router không chứa logic: xác thực → kiểm quyền → đổi DTO → gọi service (tài liệu phân định §3.1).
-"""
-
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -62,7 +57,6 @@ def _to_out(staff: StaffUser) -> StaffOut:
 
 
 def _issue_tokens(staff: StaffUser, *, family: str | None = None) -> tuple[StaffTokens, str, str]:
-    """Access 15 phút + refresh giới hạn theo phiên 8 giờ. Trả kèm (jti, family) để lưu Redis."""
     fam = family or new_token_family()
     jti = new_jti()
     session = timedelta(hours=settings.STAFF_SESSION_HOURS)
@@ -75,9 +69,6 @@ def _issue_tokens(staff: StaffUser, *, family: str | None = None) -> tuple[Staff
         session_expires_in=int(session.total_seconds()),
     )
     return payload, jti, fam
-
-
-# --- Đăng nhập ------------------------------------------------------------------------
 
 
 @router.post("/auth/login", response_model=StaffTokens)
@@ -165,9 +156,6 @@ async def forget_staff_devices(
     return _to_out(target)
 
 
-# --- Nhân sự --------------------------------------------------------------------------
-
-
 @router.get("/staff", response_model=list[StaffOut])
 async def list_staff(
     include_inactive: bool = Query(default=False),
@@ -249,9 +237,6 @@ async def unlock_staff(
     return _to_out(await service.unlock(db, staff))
 
 
-# --- Vai trò --------------------------------------------------------------------------
-
-
 @router.get("/roles", response_model=list[RoleOut])
 async def list_roles(
     db: AsyncSession = Depends(get_db),
@@ -290,9 +275,6 @@ async def set_role_permissions(
     )
 
 
-# --- Nhật ký thao tác -----------------------------------------------------------------
-
-
 @router.get("/audit-logs", response_model=AuditLogPage)
 async def read_audit_logs(
     actor_id: uuid.UUID | None = Query(default=None, description="Lọc theo người dùng app"),
@@ -328,8 +310,6 @@ async def read_audit_logs(
     if len(rows) > limit:
         rows = rows[:limit]
         last = rows[-1].created_at
-        # Kết thúc bằng 'Z' chứ không phải '+00:00': dấu '+' trong query string bị hiểu thành
-        # dấu cách, client nào quên mã hoá URL là nhận 422 mà không hiểu vì sao.
         next_cursor = (
             (last if last.tzinfo else last.replace(tzinfo=timezone.utc))
             .isoformat()

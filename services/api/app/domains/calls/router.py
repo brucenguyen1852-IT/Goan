@@ -1,5 +1,3 @@
-"""Gọi thoại trong app. Khách và tài xế dùng chung một bề mặt, quyền xét theo chuyến."""
-
 import uuid
 
 from fastapi import APIRouter, Depends, Request, status
@@ -17,7 +15,6 @@ router = APIRouter(prefix="/calls", tags=["calls"])
 
 
 def _host(request: Request) -> str:
-    """TURN chạy cùng máy với API, nên app đang gọi API ở đâu thì TURN ở đó (trừ khi đặt TURN_HOST)."""
     return request.url.hostname or "localhost"
 
 

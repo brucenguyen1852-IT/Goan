@@ -1,8 +1,4 @@
 import { tr } from "@goan/mobile";
-/**
- * Báo chuyến mới cho tài xế: chuông lặp + rung + thông báo hệ thống khi app đang ẩn.
- * Native: rung qua expo-haptics (đã có ở RealtimeBridge); web: Web Audio + Vibration + Notification API.
- */
 import { Platform, Vibration } from "react-native";
 
 let ctx: AudioContext | null = null;
@@ -16,7 +12,6 @@ function chime() {
     ctx = ctx ?? new AC();
     if (ctx.state === "suspended") ctx.resume().catch(() => undefined);
     const now = ctx.currentTime;
-    // Hai nốt đi lên (Mi – La), ngắn, dễ nhận ra giữa tiếng ồn quán nhậu.
     [659.25, 880].forEach((freq, i) => {
       const o = ctx!.createOscillator();
       const g = ctx!.createGain();
@@ -32,11 +27,9 @@ function chime() {
     });
     navigator.vibrate?.([200, 100, 200]);
   } catch {
-    /* trình duyệt chặn âm thanh khi chưa chạm vào trang: bỏ qua */
   }
 }
 
-/** Gọi khi tài xế bật nhận chuyến (có thao tác chạm) để trình duyệt cho phép âm thanh và thông báo. */
 export function primeOfferAlerts() {
   if (Platform.OS !== "web" || typeof window === "undefined") return;
   try {
@@ -47,13 +40,11 @@ export function primeOfferAlerts() {
     }
     if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => undefined);
   } catch {
-    /* không hỗ trợ */
   }
 }
 
 export function startOfferAlert(text: string) {
   if (Platform.OS !== "web") {
-    // Điện thoại: rung lặp đến khi tài xế nhận/bỏ qua (iOS chỉ rung một nhịp mỗi lần gọi).
     Vibration.vibrate([0, 500, 300, 500, 1200], true);
     return;
   }
@@ -69,7 +60,6 @@ export function startOfferAlert(text: string) {
       };
     }
   } catch {
-    /* bỏ qua */
   }
 }
 
@@ -79,7 +69,6 @@ export function stopOfferAlert() {
   timer = null;
 }
 
-// Mở lại app khi đang online (không bấm "Bật nhận chuyến"): lần chạm đầu tiên cũng mở khoá âm thanh.
 if (Platform.OS === "web" && typeof window !== "undefined") {
   window.addEventListener("pointerdown", primeOfferAlerts, { once: true });
 }

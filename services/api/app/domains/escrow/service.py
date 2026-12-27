@@ -1,9 +1,3 @@
-"""Escrow service (SPEC 8) — ký quỹ luỹ tiến, tài xế không đóng tiền trước.
-
-Các hàm ở đây KHÔNG commit: chúng chạy bên trong transaction của caller
-(vd: hoàn tất chuyến) để đảm bảo rollback trọn vẹn khi có bước lỗi.
-"""
-
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -25,7 +19,6 @@ logger = logging.getLogger("goan.escrow")
 
 
 async def _lock(db: AsyncSession, profile: DriverProfile) -> None:
-    """Khoá dòng rồi đọc lại số dư: phạt, trích quỹ và chi hoàn cùng lúc không được đè lên nhau."""
     await users_repo.lock_driver_profile(db, profile.user_id)
 
 
@@ -36,17 +29,12 @@ async def accrue(
     *,
     trip_id: uuid.UUID | None = None,
 ) -> Decimal:
-    """Trích 15% driver_payout vào quỹ cho tới khi đạt định mức.
-
-    Trả về số tiền thực nhận (actual_payout) để cộng vào ví tài xế.
-    """
     driver_payout = vnd(driver_payout)
     await _lock(db, profile)
     if profile.escrow_status is not EscrowStatus.ACCUMULATING:
         return driver_payout
 
     deduction = vnd(driver_payout * settings.ESCROW_ACCRUAL_RATE)
-    # Không trích vượt định mức: phần dư trả lại cho tài xế ngay trong chuyến này.
     remaining_to_target = vnd(max(Decimal("0"), profile.escrow_target - profile.escrow_balance))
     deduction = min(deduction, remaining_to_target)
     if deduction <= 0:
@@ -86,7 +74,6 @@ async def penalize(
     note: str,
     trip_id: uuid.UUID | None = None,
 ) -> Decimal:
-    """Trừ quỹ do gian lận. Cho phép âm số dư (ghi nhận công nợ), không raise (SPEC 8)."""
     amount = vnd(amount)
     if amount <= 0:
         return profile.escrow_balance
@@ -118,7 +105,6 @@ async def penalize(
 
 
 async def request_refund(db: AsyncSession, profile: DriverProfile) -> EscrowTransaction:
-    """Hoàn quỹ chỉ khi tài xế ngưng hợp tác; giải ngân sau 45-60 ngày (SPEC 8)."""
     from app.domains.fraud import guards as fraud_guards
 
     await _lock(db, profile)
@@ -144,7 +130,7 @@ async def request_refund(db: AsyncSession, profile: DriverProfile) -> EscrowTran
         driver_id=profile.user_id,
         type=EscrowTransactionType.REFUND,
         amount=profile.escrow_balance,
-        balance_after=profile.escrow_balance,  # chỉ giảm khi thực sự chi trả
+        balance_after=profile.escrow_balance,
         note=f"Yêu cầu hoàn ký quỹ, dự kiến chi trả {scheduled.date().isoformat()}",
         scheduled_payout_date=scheduled,
     )
@@ -155,7 +141,6 @@ async def request_refund(db: AsyncSession, profile: DriverProfile) -> EscrowTran
 
 
 def _cancel(tx: EscrowTransaction, now: datetime, reason: str) -> None:
-    """Đóng lệnh hoàn mà không chi: giữ dòng làm dấu vết, số tiền về 0 để không ai cộng nhầm."""
     tx.note = f"Huỷ lệnh hoàn {int(tx.amount):,}đ: {reason}".replace(",", ".")[:255]
     tx.amount = Decimal("0")
     tx.processed_at = now
@@ -164,7 +149,6 @@ def _cancel(tx: EscrowTransaction, now: datetime, reason: str) -> None:
 async def _tell_accountant(
     db: AsyncSession, user: User, profile: DriverProfile, payout: Decimal
 ) -> None:
-    """GoAn chưa có cổng chi tự động: không mở phiếu thì sổ ghi đã chi mà không ai đi chuyển tiền."""
     from app.domains.payments import service as payments_service
     from app.domains.payments.banks import BANKS
     from app.domains.support import service as support_service
@@ -193,11 +177,6 @@ async def _tell_accountant(
 
 
 async def process_due_refunds(db: AsyncSession, *, now: datetime | None = None) -> int:
-    """Celery beat: chốt các yêu cầu hoàn quỹ đã đến hạn và giao kế toán chuyển tiền.
-
-    45 ngày là đủ lâu để mọi thứ đổi khác: tài xế quay lại chạy, bị khoá, hoặc quỹ đã bị trừ âm. Vì
-    vậy điều kiện được xét lại lúc chi chứ không tin vào lúc yêu cầu.
-    """
     from app.domains.fraud import guards as fraud_guards
 
     now = now or datetime.now(timezone.utc)
@@ -220,7 +199,7 @@ async def process_due_refunds(db: AsyncSession, *, now: datetime | None = None) 
         if user.status is not UserStatus.BANNED and await fraud_guards.has_payout_hold(
             db, tx.driver_id
         ):
-            continue  # còn chờ người xem xét: để nguyên lệnh, lần quét sau xét lại
+            continue
         requested = profile.escrow_refund_requested_at
         profile.escrow_refund_requested_at = None
         profile.escrow_refund_scheduled_at = None
@@ -243,11 +222,9 @@ async def process_due_refunds(db: AsyncSession, *, now: datetime | None = None) 
 
 
 async def lock_escrow_for_review(db: AsyncSession, profile: DriverProfile, reason: str) -> None:
-    """Gian lận nghiêm trọng: giữ toàn bộ quỹ, không hoàn tự động (SPEC 7.4)."""
     await _lock(db, profile)
     profile.escrow_refund_requested_at = None
     profile.escrow_refund_scheduled_at = None
-    # Xoá mốc trên hồ sơ mà quên lệnh hoàn đang chờ thì đến hạn quỹ vẫn tự chi.
     waiting = await db.scalars(
         select(EscrowTransaction).where(
             EscrowTransaction.driver_id == profile.user_id,

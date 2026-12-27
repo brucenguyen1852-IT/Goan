@@ -1,16 +1,9 @@
-/**
- * Bản thay react-native-maps khi chạy trên trình duyệt, dùng Leaflet + nền bản đồ CARTO
- * Positron (xám nhạt, hợp giao diện đen trắng). Hỗ trợ đúng phần app dùng: MapView (region /
- * initialRegion), Marker (có thể vẽ con tuỳ chỉnh → chấm đen), Polyline, Circle.
- * Leaflet nạp một lần từ unpkg khi bản đồ đầu tiên xuất hiện.
- */
 import { createContext, createElement, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 
 type LatLng = { latitude: number; longitude: number };
 interface Region extends LatLng { latitudeDelta: number; longitudeDelta: number }
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type L = any;
 
 let leaflet: Promise<L> | null = null;
@@ -56,14 +49,12 @@ export default function MapView(props: { style?: StyleProp<ViewStyle>; region?: 
       dead = true;
       map?.remove();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (ctx && props.region) ctx.map.setView([props.region.latitude, props.region.longitude], ctx.map.getZoom());
   }, [ctx, props.region?.latitude, props.region?.longitude]);
   useEffect(() => {
     if (ctx && props.fitTo && props.fitTo.length > 1) ctx.map.fitBounds(props.fitTo.map(ll), { paddingTopLeft: [props.fitPad?.left ?? 52, props.fitPad?.top ?? 110], paddingBottomRight: [props.fitPad?.right ?? 52, props.fitPad?.bottom ?? 64], maxZoom: 17 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctx, props.fitKey]);
   return (
     <View style={[{ backgroundColor: "#F2F2F0", overflow: "hidden" }, props.style]}>
@@ -73,7 +64,6 @@ export default function MapView(props: { style?: StyleProp<ViewStyle>; region?: 
   );
 }
 
-/** Marker: vẽ đúng hình con truyền vào (ghim, xe); không có con thì là chấm tròn. */
 export function Marker(props: { coordinate: LatLng; title?: string; children?: ReactNode; pinColor?: string; anchor?: "center" | "bottom"; zIndex?: number }) {
   const c = useContext(Ctx);
   const ref = useRef<L>(null);
@@ -90,7 +80,6 @@ export function Marker(props: { coordinate: LatLng; title?: string; children?: R
     }
     if (props.title) ref.current.bindTooltip(props.title);
     return () => ref.current?.remove();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [c?.map]);
   useEffect(() => {
     ref.current?.setLatLng(ll(props.coordinate));

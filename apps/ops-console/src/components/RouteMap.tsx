@@ -1,4 +1,3 @@
-/** Lộ trình một chuyến trên bản đồ: đường tài xế đã chạy, điểm đón và điểm đến. */
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 
@@ -19,6 +18,6 @@ export function RouteMap({ points, pickup, dropoff }: { points: RoutePoint[]; pi
     if (all.length > 1) map.fitBounds(L.latLngBounds(all), { padding: [32, 32] });
     else map.setView(all[0] ?? [16.0544, 108.2022], 14);
     return () => { map.remove(); };
-  }, [points, pickup?.lat, pickup?.lng, dropoff?.lat, dropoff?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [points, pickup?.lat, pickup?.lng, dropoff?.lat, dropoff?.lng]);
   return <div ref={holder} className="map map-route" />;
 }

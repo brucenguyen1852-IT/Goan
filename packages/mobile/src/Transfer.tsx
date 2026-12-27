@@ -1,7 +1,3 @@
-/**
- * Mã VietQR trả cước cho tài xế, có sẵn số tiền. Khách và tài xế xem cùng một mã: khách quét trên máy
- * tài xế, hoặc lưu ảnh từ máy mình rồi mở app ngân hàng. Tiền đi thẳng tới tài xế, GoAn không giữ.
- */
 import { useCallback, useEffect, useState } from "react";
 import { Image, Text, View } from "react-native";
 import type { Api } from "./api";

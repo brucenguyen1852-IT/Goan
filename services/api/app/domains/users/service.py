@@ -1,5 +1,3 @@
-"""Users/driver service: eKYC, trạng thái online, vị trí, QR động."""
-
 import contextlib
 import logging
 import random
@@ -24,7 +22,6 @@ logger = logging.getLogger("goan.users")
 
 
 def next_selfie_check_at(now: datetime) -> datetime:
-    """Selfie ngẫu nhiên 30-90 phút/lần khi online (SPEC 7.4)."""
     minutes = random.randint(
         settings.SELFIE_CHECK_MIN_INTERVAL_MINUTES, settings.SELFIE_CHECK_MAX_INTERVAL_MINUTES
     )
@@ -42,11 +39,9 @@ async def submit_ekyc(
 
     app = await onboarding_service.get_for_user(db, user.id)
     if app is not None and app.status == "activated":
-        # Ảnh gốc để đối chiếu selfie là ảnh nhân viên đã xác nhận. Cho tự thay là người khác cầm máy
-        # thay ảnh của mình vào rồi vượt mọi lần kiểm tra khuôn mặt sau đó.
         raise ConflictError("Hồ sơ đã xác minh tại văn phòng. Muốn đổi thông tin, liên hệ GoAn")
     result = await get_ekyc_provider().verify_national_id(national_id, user.full_name)
-    user.national_id_number = encrypt_national_id(national_id)  # mã hoá at-rest (SPEC 13)
+    user.national_id_number = encrypt_national_id(national_id)
     user.national_id_verified = result.verified
     profile.ekyc_selfie_reference_url = selfie_reference_url
     await db.commit()
@@ -99,12 +94,10 @@ async def go_online(
         raise SelfieRequiredError("Cần chụp selfie xác minh trước khi nhận chuyến")
 
     now = datetime.now(timezone.utc)
-    profile.active_qr_token = generate_qr_token()  # QR đổi mỗi phiên online (SPEC 7.1)
+    profile.active_qr_token = generate_qr_token()
     profile.online_status = OnlineStatus.ONLINE
     profile.current_lat, profile.current_lng = lat, lng
     if profile.next_selfie_check_at is None:
-        # Giữ mốc cũ: đặt lại mỗi lần bật thì cứ tắt rồi bật là né được mãi. Nghỉ qua đêm nên mốc
-        # đã trôi qua, và ca mới bắt đầu bằng một lần chụp.
         profile.next_selfie_check_at = next_selfie_check_at(now)
     db.add(DriverOnlineSession(driver_id=profile.user_id, started_at=now))
     await db.commit()
@@ -138,7 +131,6 @@ async def go_offline(db: AsyncSession, redis: Redis, profile: DriverProfile) -> 
 
 
 async def mark_seen(redis: Redis, driver_id: uuid.UUID) -> None:
-    """App tài xế vừa gửi tín hiệu — dùng để tự tắt ca của máy đã im lặng quá lâu."""
     import time
 
     with contextlib.suppress(Exception):
@@ -146,11 +138,6 @@ async def mark_seen(redis: Redis, driver_id: uuid.UUID) -> None:
 
 
 async def offline_idle_drivers(db: AsyncSession, redis: Redis) -> int:
-    """Tắt nhận chuyến cho tài xế im lặng quá DRIVER_IDLE_OFFLINE_MINUTES.
-
-    Không dọn thì tài xế tắt máy đi ngủ vẫn là "tài xế gần nhất": lời mời gửi vào khoảng không,
-    khách chờ hết đợt mời mới tới người thật.
-    """
     import time
 
     from app.domains.notifications import service as notifications
@@ -170,7 +157,7 @@ async def offline_idle_drivers(db: AsyncSession, redis: Redis) -> int:
     for profile in rows:
         raw = await redis.hget(DRIVER_SEEN_KEY, str(profile.user_id))  # type: ignore[misc]
         if raw is None:
-            await mark_seen(redis, profile.user_id)  # chưa có mốc: bắt đầu đếm từ bây giờ
+            await mark_seen(redis, profile.user_id)
             continue
         if now - int(raw) < limit:
             continue
@@ -192,12 +179,6 @@ LAST_FIX_KEY = "driver:lastfix:{driver_id}"
 async def update_location(
     db: AsyncSession, redis: Redis, profile: DriverProfile, lat: float, lng: float
 ) -> None:
-    """Cập nhật vị trí tài xế (dùng để ghép chuyến và tính phụ thu đón xa).
-
-    Chặn "dịch chuyển tức thời": app giả lập GPS cho tài xế nhảy tới gần chỗ đông khách để
-    được ghép trước, hoặc khai đang ở xa để ăn phụ thu đón xa. Điểm nhảy vượt tốc độ tối đa
-    bị bỏ qua (giữ vị trí cũ) và ghi tín hiệu nghi ngờ.
-    """
     import json
     import time
     from datetime import datetime as _dt
@@ -260,12 +241,11 @@ async def update_location(
 
 
 def masked_national_id(user: User) -> str | None:
-    """Chỉ dùng ở tầng hiển thị — không giải mã ra log."""
     if not user.national_id_number:
         return None
     from app.core.security import decrypt_national_id
 
     try:
         return mask_national_id(decrypt_national_id(user.national_id_number))
-    except Exception:  # dữ liệu cũ chưa mã hoá
+    except Exception:
         return mask_national_id(user.national_id_number)

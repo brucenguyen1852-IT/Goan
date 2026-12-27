@@ -1,10 +1,3 @@
-"""Hồ sơ đăng ký tài xế và mã kích hoạt.
-
-Tài xế chỉ được nhận chuyến sau khi: gửi hồ sơ trên app → GoAn duyệt ảnh giấy tờ, gọi video
-xác minh → hẹn lên văn phòng, kiểm bản gốc, ký hợp đồng → nhân viên cấp mã kích hoạt tận tay
-→ tài xế nhập mã vào app. Mỗi bước lưu người làm và thời điểm.
-"""
-
 import uuid
 from datetime import date, datetime, timezone
 
@@ -37,10 +30,9 @@ class DriverApplication(Base):
     license_number: Mapped[str] = mapped_column(String(50), nullable=False)
     license_years: Mapped[int] = mapped_column(Integer, nullable=False)
     area: Mapped[str] = mapped_column(String(80), nullable=False)
-    docs: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)  # kind -> private://…
-    # submitted | needs_changes | video_verified | appointment | activated | rejected
+    docs: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     status: Mapped[str] = mapped_column(String(20), default="submitted", nullable=False)
-    staff_note: Mapped[str | None] = mapped_column(Text, nullable=True)  # lý do gửi cho tài xế
+    staff_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     video_room_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
     video_requested_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -52,7 +44,6 @@ class DriverApplication(Base):
     appointment_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     checklist: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     checklist_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
-    # Chân dung chụp tại văn phòng: tài xế hoặc nhân viên chụp, nhân viên xác nhận đúng người trước mặt.
     office_portrait: Mapped[str | None] = mapped_column(String(255), nullable=True)
     office_portrait_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -61,7 +52,6 @@ class DriverApplication(Base):
         DateTime(timezone=True), nullable=True
     )
     office_portrait_confirmed_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
-    # Đối chiếu giấy tờ trên VNeID của tài xế, nhân viên quét mã định danh bằng VNeID của mình.
     vneid_verified_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -78,8 +68,6 @@ class DriverApplication(Base):
 
 
 class DriverActivationCode(Base):
-    """Mã kích hoạt: chỉ lưu bản băm, mã thật chỉ hiện một lần trên Console khi cấp."""
-
     __tablename__ = "driver_activation_codes"
 
     id: Mapped[uuid.UUID] = uuid_pk()

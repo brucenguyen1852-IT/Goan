@@ -1,5 +1,3 @@
-"""Quy trình đăng ký – xác minh – kích hoạt tài xế."""
-
 from __future__ import annotations
 
 import hashlib
@@ -31,7 +29,6 @@ DOC_LABEL = {
     "selfie": "Ảnh chân dung",
 }
 LICENSE_CLASSES = ("B1", "B2", "B", "C1", "C", "D", "E", "FB2", "FC")
-# Việc nhân viên kiểm tại văn phòng. Thiếu một mục bắt buộc thì không cấp được mã.
 CHECKLIST = {
     "id_original": "Đã đối chiếu CCCD bản gốc",
     "license_original": "Đã đối chiếu GPLX bản gốc",
@@ -71,7 +68,6 @@ OFFICE_STATUSES = ("video_verified", "appointment")
 
 
 async def save_doc(user_id: uuid.UUID, kind: str, file: UploadFile) -> tuple[str, int]:
-    """Cất ảnh giấy tờ vào thư mục riêng không phục vụ công khai, trả (mã tham chiếu, số byte)."""
     if (file.content_type or "").lower() not in DOC_TYPES:
         raise AppError("Chỉ nhận ảnh JPG, PNG, WEBP hoặc HEIC")
     data = await file.read(DOC_MAX_BYTES + 1)
@@ -99,7 +95,6 @@ def _sign_doc(ref: str, exp: int) -> str:
 
 
 def doc_url(ref: str, exp: int | None = None) -> str:
-    """URL ký hạn 15 phút để xem ảnh giấy tờ (riêng tư)."""
     rel = ref.removeprefix("private://driver-docs/")
     exp = exp or int(time.time()) + 900
     return f"{settings.PUBLIC_BASE_URL.rstrip('/')}{settings.API_V1_PREFIX}/public/driver-doc/{rel}?e={exp}&s={_sign_doc(rel, exp)}"
@@ -118,11 +113,6 @@ def resolve_doc(rel: str, exp: int, sig: str) -> Path:
 
 
 async def public_photo_url(db: AsyncSession, driver_id: uuid.UUID) -> str | None:
-    """Ảnh nhỏ để khách của chuyến nhận mặt tài xế, cắt từ chân dung đã xác nhận ở văn phòng.
-
-    Không bao giờ đưa ảnh gốc: đó là ảnh đối chiếu selfie mỗi ca, bản nét lọt ra là có thể chụp lại
-    để qua mặt. Tài xế chưa ký bản hợp đồng đồng ý cho khách xem ảnh thì không có ảnh.
-    """
     from app.domains.contracts import service as contracts
     from app.integrations.face import get_face_matcher
 
@@ -137,7 +127,6 @@ async def public_photo_url(db: AsyncSession, driver_id: uuid.UUID) -> str | None
         not source.is_file() or not await get_face_matcher().thumbnail(source, card)
     ):
         return None
-    # Hạn làm tròn theo khung 15 phút: app hỏi lại liên tục mà URL đổi từng giây thì ảnh nhấp nháy.
     exp = (int(time.time()) // 900 + 2) * 900
     return doc_url(f"private://driver-docs/{driver_id}/{card.name}", exp)
 
@@ -147,7 +136,6 @@ async def get_for_user(db: AsyncSession, user_id) -> DriverApplication | None:
 
 
 async def submit(db: AsyncSession, user: User, data: dict) -> DriverApplication:
-    """Gửi (hoặc gửi lại khi được yêu cầu bổ sung) hồ sơ đăng ký."""
     app = await get_for_user(db, user.id)
     if app is not None and app.status not in ("needs_changes",):
         raise ConflictError("Hồ sơ đã gửi, đang chờ GoAn xử lý")
@@ -173,7 +161,6 @@ async def submit(db: AsyncSession, user: User, data: dict) -> DriverApplication:
         "docs": {k: docs[k] for k in DOC_KINDS},
         "status": "submitted",
         "staff_note": None,
-        # Thông tin vừa đổi thì lần đối chiếu cũ không còn nói gì về hồ sơ này.
         "vneid_verified_at": None,
         "vneid_verified_by": None,
         "license_expires_on": None,
@@ -198,7 +185,6 @@ async def activate(db: AsyncSession, user: User, code: str) -> DriverApplication
     if app.status not in OFFICE_STATUSES:
         raise ConflictError("Hồ sơ chưa tới bước kích hoạt. Mã chỉ được cấp tại văn phòng GoAn")
     if missing_steps(app):
-        # Mã cấp trước khi hồ sơ bị yêu cầu sửa lại không được mở khoá hồ sơ đã sửa.
         raise ConflictError("Chưa hoàn tất kiểm tra tại văn phòng. Nhờ nhân viên cấp mã mới")
     if app.activation_attempts >= settings.ACTIVATION_MAX_ATTEMPTS:
         raise ConflictError("Nhập sai mã quá nhiều lần. Liên hệ văn phòng GoAn để được cấp mã mới")
@@ -239,11 +225,7 @@ async def activate(db: AsyncSession, user: User, code: str) -> DriverApplication
     return app
 
 
-# --- Thủ tục tại văn phòng: chân dung và VNeID ----------------------------------------
-
-
 def missing_steps(app: DriverApplication) -> list[str]:
-    """Việc bắt buộc còn thiếu trước khi được kích hoạt."""
     missing = [CHECKLIST[k] for k in CHECKLIST_REQUIRED if not app.checklist.get(k)]
     if app.office_portrait_confirmed_at is None:
         missing.append("Ảnh chân dung chụp tại văn phòng")
@@ -258,13 +240,11 @@ def _assert_at_office(app: DriverApplication) -> None:
 
 
 async def set_portrait(db: AsyncSession, app: DriverApplication, file: UploadFile) -> None:
-    """Ảnh mới luôn phải được nhân viên xác nhận lại, kể cả khi ảnh trước đã xác nhận."""
     from app.integrations.face import UNAVAILABLE, get_face_matcher
 
     _assert_at_office(app)
     ref, _ = await save_doc(app.user_id, PORTRAIT_KIND, file)
     path = DOC_ROOT / str(app.user_id) / ref.rsplit("/", 1)[-1]
-    # Ảnh này là gốc cho mọi lần selfie về sau: không rõ mặt thì phải chụp lại ngay tại văn phòng.
     problem = await get_face_matcher().check(path)
     if problem is not None and problem != UNAVAILABLE:
         path.unlink(missing_ok=True)
@@ -294,7 +274,6 @@ async def review_portrait(
 
 
 def _plain(name: str) -> str:
-    """So tên không phân biệt hoa thường, dấu và khoảng trắng: "HOÀ" và "Hòa" là một người."""
     text = unicodedata.normalize("NFD", name.casefold().replace("đ", "d"))
     return " ".join("".join(c for c in text if not unicodedata.combining(c)).split())
 
@@ -311,12 +290,6 @@ async def verify_vneid(
     license_class: str,
     license_expires_on: date | None,
 ) -> None:
-    """Ghi kết quả đối chiếu với VNeID đang mở trên máy tài xế.
-
-    Nhân viên gõ lại số CCCD và tên ĐỌC TỪ VNeID, máy chủ mới là bên so khớp: chỉ có ô "đã khớp"
-    thì bấm nhầm hay bấm cho xong cũng qua. Hai mục này lệch là không đúng người. Ngày sinh và bằng
-    lái thì lấy theo VNeID, vì tài xế hay gõ nhầm và nguồn đó đáng tin hơn.
-    """
     _assert_at_office(app)
     wrong = []
     if not hmac.compare_digest(national_id, decrypt_national_id(app.national_id_enc)):

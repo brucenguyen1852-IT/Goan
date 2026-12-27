@@ -1,7 +1,3 @@
-/**
- * Đường đi theo đường bộ. Backend trả `route_polyline` dạng "lat,lng;lat,lng;…" (OSRM/OpenStreetMap);
- * chặng tài xế → điểm đón thì app tự hỏi OSRM. Mất mạng thì dùng đường thẳng, app vẫn chạy.
- */
 import { haversineKm } from "./format";
 
 export type LL = { lat: number; lng: number };
@@ -27,7 +23,6 @@ export async function fetchRoute(a: LL, b: LL): Promise<LL[]> {
   return (await fetchRouteInfo(a, b)).points;
 }
 
-/** Đường đi kèm quãng đường và số phút. `road: false` = không hỏi được đường, chỉ là ước lượng thẳng. */
 export async function fetchRouteInfo(a: LL, b: LL): Promise<RouteInfo> {
   try {
     const ctl = new AbortController();
@@ -37,17 +32,14 @@ export async function fetchRouteInfo(a: LL, b: LL): Promise<RouteInfo> {
     const j = await r.json();
     const coords: [number, number][] = j.routes?.[0]?.geometry?.coordinates ?? [];
     if (coords.length >= 2) {
-      // Cộng 25% cho đèn đỏ và đường nội đô, cùng cách tính với máy chủ.
       return { points: coords.map(([lng, lat]) => ({ lat, lng })), km: j.routes[0].distance / 1000, min: Math.max(1, (j.routes[0].duration * 1.25) / 60), road: true };
     }
   } catch {
-    /* rơi về đường thẳng */
   }
   const km = haversineKm(a, b) * 1.3;
   return { points: [a, b], km, min: Math.max(1, (km / 22) * 60), road: false };
 }
 
-/** Cắt đường tại chỗ xe đang ở: phần đã đi, phần còn lại, và xe lệch khỏi đường bao nhiêu mét. */
 export function splitRoute(points: LL[], pos: LL): { done: LL[]; left: LL[]; offM: number; leftKm: number } {
   if (points.length < 2) return { done: [], left: points, offM: Infinity, leftKm: 0 };
   const kx = 111320 * Math.cos((pos.lat * Math.PI) / 180), ky = 110540;
@@ -66,7 +58,6 @@ export function splitRoute(points: LL[], pos: LL): { done: LL[]; left: LL[]; off
   return { done: [...points.slice(0, best.i + 1), best.at], left, offM: best.d, leftKm };
 }
 
-/** Chia đường thành n điểm cách đều theo quãng đường (dùng cho giả lập xe chạy). */
 export function resample(points: LL[], n: number): LL[] {
   if (points.length < 2) return points;
   const seg: number[] = [];

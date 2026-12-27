@@ -1,5 +1,3 @@
-"""Thời tiết khu vực cho cảnh nền của hai app."""
-
 import json
 from dataclasses import asdict
 from typing import Literal
@@ -20,7 +18,6 @@ Condition = Literal["clear", "partly", "cloudy", "fog", "drizzle", "rain", "stor
 
 
 class WeatherOut(BaseModel):
-    # None = chưa lấy được; app vẽ trời theo giờ, không đoán là nắng.
     condition: Condition | None = None
     temp_c: int | None = None
     sunrise: int | None = None
@@ -36,7 +33,6 @@ async def current_weather(
     _: User = Depends(get_current_user),
     redis: Redis = Depends(get_redis),
 ) -> WeatherOut:
-    # Làm tròn 0,1 độ (~11 km): cả quận dùng chung một lần hỏi, và không gửi vị trí thật ra ngoài.
     cell_lat, cell_lng = round(lat, 1), round(lng, 1)
     key = WEATHER_KEY.format(cell=f"{cell_lat}:{cell_lng}")
     cached = await redis.get(key)
@@ -44,8 +40,6 @@ async def current_weather(
         return WeatherOut.model_validate(json.loads(cached))
     now = await weather.fetch_weather(cell_lat, cell_lng)
     data = asdict(now) if now else {}
-    # Nguồn cấm hỏi lại trước hạn của họ. Lỗi cũng nhớ một phút: nguồn đang chết thì đừng để mỗi lần
-    # mở app lại chờ 4 giây.
     ttl = max(get_settings().WEATHER_CACHE_SECONDS, now.fresh_for) if now else 60
     await redis.set(key, json.dumps(data), ex=ttl)
     return WeatherOut.model_validate(data)

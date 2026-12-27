@@ -1,9 +1,3 @@
-"""Console xem hồ sơ người dùng — che PII mặc định (phân định §2.3).
-
-Endpoint đọc thường trả về dữ liệu ĐÃ CHE. Muốn xem đầy đủ phải gọi endpoint riêng, có quyền
-`pii:full:read`, và **bắt buộc nêu lý do**. Lý do được ghi vào `audit_logs.reason`.
-"""
-
 import uuid
 
 from fastapi import APIRouter, Depends
@@ -77,8 +71,6 @@ async def read_user(
     )
 
 
-# POST chứ không phải GET: hành động này để lại hậu quả (một dòng audit vĩnh viễn) và mang
-# theo body bắt buộc. GET có lý do nằm ở query string sẽ trôi vào log của proxy và lịch sử trình duyệt.
 @router.post("/{user_id}/reveal-pii", response_model=RevealPiiResponse)
 async def reveal_pii(
     user_id: uuid.UUID,

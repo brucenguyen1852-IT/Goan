@@ -1,9 +1,3 @@
-"""Xoá tài khoản theo yêu cầu của chủ tài khoản: gỡ danh tính, giữ sổ sách.
-
-Không xoá dòng `users`: chuyến đi, thanh toán và ký quỹ trỏ tới nó và phải giữ theo luật kế toán. Mọi
-thứ cho biết người đó là ai thì xoá hẳn, nên không khôi phục được.
-"""
-
 import logging
 import shutil
 from datetime import datetime, timezone
@@ -45,7 +39,6 @@ async def _profile(db: AsyncSession, user: User) -> DriverProfile | None:
 
 
 async def blockers(db: AsyncSession, user: User) -> list[str]:
-    """Việc phải xong trước. Xoá khi còn nợ nần là không ai biết trả tiền cho ai nữa."""
     found = []
     running = await db.scalar(
         select(func.count())
@@ -90,7 +83,7 @@ async def erase(db: AsyncSession, user: User) -> None:
 
     user.phone = f"{ERASED_PHONE}{user.id.hex[:16]}"
     user.full_name = ERASED_NAME
-    user.status = UserStatus.BANNED  # token còn sống cũng không dùng được nữa
+    user.status = UserStatus.BANNED
     user.phone_verified = False
     user.national_id_verified = False
     for field in (
@@ -133,7 +126,6 @@ async def erase(db: AsyncSession, user: User) -> None:
     await db.execute(
         update(Partner).where(Partner.created_by_driver_id == user.id).values(active=False)
     )
-    # Mã giới thiệu và voucher còn đứng tên người đã xoá thì không ai được dùng nữa.
     await db.execute(
         update(Promotion).where(Promotion.owner_user_id == user.id).values(is_active=False)
     )
@@ -146,7 +138,6 @@ async def erase(db: AsyncSession, user: User) -> None:
 
     from app.domains.onboarding.service import DOC_ROOT
 
-    # Sau commit: xoá ảnh trước mà ghi DB hỏng thì hồ sơ còn sống lại mất giấy tờ.
     shutil.rmtree(DOC_ROOT / str(user.id), ignore_errors=True)
     log_event(
         logger, "account_erased", user_id=str(user.id), at=datetime.now(timezone.utc).isoformat()

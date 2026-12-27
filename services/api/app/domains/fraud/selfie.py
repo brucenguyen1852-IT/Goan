@@ -1,12 +1,3 @@
-"""Selfie ngẫu nhiên trong ca: đúng người đã đăng ký đang cầm máy hay không (SPEC 7.4).
-
-- Chỉ gọi khi tài xế rảnh, KHÔNG BAO GIỜ gọi giữa chuyến: lúc đó họ đang cầm lái xe của khách.
-- Máy chấm không khớp không tự khoá ai. Ảnh nhoè cũng làm tụt điểm dù đúng người. Quá số lần chụp
-  lại thì ngừng nhận chuyến và nhân viên nhìn hai ảnh để quyết định.
-- Máy không chấm được thì không tính là đạt: ảnh vẫn vào hàng chờ cho người xem.
-- Ảnh khớp xoá ngay. Chỉ giữ ảnh đang chờ xem hoặc đã xác nhận gian lận.
-"""
-
 import contextlib
 import logging
 import uuid
@@ -37,13 +28,12 @@ DOC_KIND = "selfie-check"
 
 @dataclass(frozen=True)
 class SelfieOutcome:
-    status: str  # passed | retry | review (ngừng nhận chuyến) | manual (vẫn nhận chuyến)
+    status: str
     reason: str | None = None
     attempts_left: int | None = None
 
 
 def _path(ref: str | None, driver_id: uuid.UUID) -> Path | None:
-    """File thật của mã tham chiếu, chỉ trong thư mục của chính tài xế đó."""
     from app.domains.onboarding.service import DOC_ROOT
 
     prefix = f"private://driver-docs/{driver_id}/"
@@ -167,7 +157,6 @@ _STAFF_REASON = {
 
 
 async def _to_staff(db: AsyncSession, profile: DriverProfile, ref: str, why: str) -> SelfieOutcome:
-    """Lỗi phía GoAn chứ không phải tài xế: vẫn cho chạy, nhưng phải có người nhìn ảnh."""
     await _queue(db, profile, ref, reason=_STAFF_REASON[why], score=0.3, block=False)
     return SelfieOutcome("manual", why)
 
@@ -182,7 +171,6 @@ async def _queue(
     block: bool,
     **evidence: float,
 ) -> None:
-    """Mỗi tài xế chỉ có một mục đang chờ; lần sau thay ảnh mới hơn vào mục đó."""
     rows = await _pending(db, profile.user_id)
     item = rows[0] if rows else None
     old = dict(item.details or {}) if item else {}
@@ -218,7 +206,6 @@ async def _stop_shift(db: AsyncSession, redis: Redis, profile: DriverProfile) ->
 
 
 async def settle(db: AsyncSession, item: FraudReviewQueue, *, confirmed: bool) -> None:
-    """Dọn phần selfie sau khi nhân viên quyết định. Người gọi tự commit."""
     details = dict(item.details or {})
     if details.get("kind") != FraudType.DRIVER_SWAP.value:
         return
@@ -230,7 +217,6 @@ async def settle(db: AsyncSession, item: FraudReviewQueue, *, confirmed: bool) -
             select(DriverProfile).where(DriverProfile.user_id == item.driver_id)
         )
         if profile is not None:
-            # Người có nét mặt máy hay chấm nhầm mà cứ nửa tiếng lại bị dừng thì không chạy nổi.
             _reschedule(profile, after=timedelta(hours=settings.SELFIE_AFTER_CLEAR_HOURS))
     item.details = details
 
@@ -246,7 +232,6 @@ async def tell_cleared(db: AsyncSession, driver_id: uuid.UUID) -> None:
 
 
 async def sweep(db: AsyncSession, redis: Redis) -> int:
-    """Gọi selfie khi tới giờ, tắt ca người không trả lời. Trả số tài xế vừa được xử lý."""
     now = datetime.now(timezone.utc)
     deadline = timedelta(minutes=settings.SELFIE_RESPONSE_MINUTES)
     blocked = {r.driver_id for r in await _pending(db) if (r.details or {}).get("block_online")}
@@ -265,11 +250,10 @@ async def sweep(db: AsyncSession, redis: Redis) -> int:
     for profile in rows:
         if profile.user_id not in blocked and not is_due(profile, now):
             continue
-        await db.refresh(profile)  # vừa nhận chuyến trong lúc quét thì phải thấy
+        await db.refresh(profile)
         requested = profile.selfie_requested_at
         if profile.online_status is OnlineStatus.ON_TRIP:
             if requested is not None:
-                # Nhận chuyến trước khi kịp chụp: tính giờ lại từ lúc trả khách xong.
                 profile.selfie_requested_at = None
                 await db.commit()
             continue
@@ -306,7 +290,6 @@ async def sweep(db: AsyncSession, redis: Redis) -> int:
 
 
 async def purge_evidence(db: AsyncSession) -> int:
-    """Xoá ảnh của vụ đã xác nhận quá hạn lưu; giữ lại dòng quyết định."""
     before = datetime.now(timezone.utc) - timedelta(days=settings.SELFIE_EVIDENCE_DAYS)
     rows = (
         (

@@ -1,5 +1,3 @@
-"""Bề mặt không đăng nhập: ảnh biên bản (URL ký hạn) và trang theo dõi chuyến cho người nhà."""
-
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import FileResponse, HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,7 +24,6 @@ async def public_track(token: str, db: AsyncSession = Depends(get_db)) -> dict:
 
 @page_router.get("/t/{token}", response_class=HTMLResponse, include_in_schema=False)
 async def track_page(token: str) -> HTMLResponse:
-    # Token chỉ được nhúng dưới dạng chuỗi JSON đã escape — không chèn thẳng vào HTML.
     import json
 
     safe = json.dumps(token[:40]).replace("<", "\\u003c")

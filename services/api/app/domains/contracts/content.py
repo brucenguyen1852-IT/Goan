@@ -1,9 +1,3 @@
-"""Nội dung hợp đồng hợp tác lái hộ — BẢN MẪU, cần luật sư rà trước khi dùng chính thức.
-
-Đổi nội dung thì PHẢI tăng `settings.DRIVER_CONTRACT_VERSION`: chữ ký gắn với đúng phiên bản và
-mã băm nội dung lúc ký, tài xế cũ sẽ được yêu cầu ký lại bản mới trước khi nhận chuyến tiếp.
-"""
-
 import hashlib
 
 from app.config import settings
@@ -79,6 +73,5 @@ def current_version() -> str:
 
 
 def content_sha256() -> str:
-    """Mã băm của đúng nội dung tài xế đã đọc — để sau này chứng minh được họ đã ký bản nào."""
     raw = current_version() + "\n" + TITLE + "\n" + "\n".join(f"{h}\n{b}" for h, b in SECTIONS)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()

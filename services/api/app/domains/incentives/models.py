@@ -1,6 +1,3 @@
-"""Một dòng cho mỗi lần thưởng đã chi. UNIQUE (tài xế, chương trình, kỳ) chặn thưởng trùng
-— kể cả khi hai chuyến kết thúc cùng lúc và cùng chạm mốc."""
-
 import uuid
 from datetime import datetime
 from decimal import Decimal
@@ -25,7 +22,7 @@ class IncentiveAward(Base):
         Uuid, ForeignKey("users.id"), nullable=False, index=True
     )
     program_code: Mapped[str] = mapped_column(String(32), nullable=False)
-    period_key: Mapped[str] = mapped_column(String(16), nullable=False)  # 2026-12-13 / 2026-W50
+    period_key: Mapped[str] = mapped_column(String(16), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
     trip_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("trips.id"), nullable=True, index=True

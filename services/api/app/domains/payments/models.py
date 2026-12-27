@@ -1,5 +1,3 @@
-"""payments, driver_wallets, wallet_transactions, reconciliation_reports (SPEC 3.8, 9)."""
-
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
@@ -61,7 +59,6 @@ class WalletTransaction(Base):
         pg_enum(WalletTransactionType, "wallet_transaction_type"), nullable=False
     )
     amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
-    # Mốc tiền pending được giải phóng sang available (chống hoàn/huỷ, SPEC 9)
     available_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     released: Mapped[bool] = mapped_column(default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
@@ -70,8 +67,6 @@ class WalletTransaction(Base):
 
 
 class ReconciliationReport(Base, TimestampMixin):
-    """Báo cáo đối soát hàng ngày (SPEC 9.1)."""
-
     __tablename__ = "reconciliation_reports"
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -88,8 +83,6 @@ class ReconciliationReport(Base, TimestampMixin):
     total_escrow_accrual: Mapped[Decimal] = mapped_column(
         Money, default=Decimal("0"), nullable=False
     )
-    # Phí huỷ chuyến muộn: khách trả, tài xế nhận. Không nằm trong final_fare (chuyến bị
-    # huỷ nên không có cước) nhưng vẫn là tiền chạy qua hệ thống, phải vào đối soát.
     total_cancellation_fee: Mapped[Decimal] = mapped_column(
         Money, default=Decimal("0"), nullable=False
     )
@@ -100,12 +93,6 @@ class ReconciliationReport(Base, TimestampMixin):
 
 
 class BankTransfer(Base):
-    """Tiền chuyển khoản về tài khoản GoAn, do dịch vụ ngân hàng báo qua webhook.
-
-    Mỗi giao dịch ngân hàng chỉ ghi một lần (khoá `provider_ref`): webhook gửi lặp lại không
-    cộng tiền hai lần.
-    """
-
     __tablename__ = "bank_transfers"
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -119,7 +106,6 @@ class BankTransfer(Base):
         Uuid, ForeignKey("rider_orders.id"), nullable=True, index=True
     )
     matched: Mapped[bool] = mapped_column(default=False, nullable=False)
-    # Khoản không tự khớp được nhân viên xử lý tay (khớp đúng mã, hoặc trả lại khách).
     handled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     handled_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
     handled_by: Mapped[uuid.UUID | None] = mapped_column(

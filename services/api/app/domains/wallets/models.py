@@ -8,11 +8,6 @@ from app.database import Base
 
 
 class WalletLink(Base):
-    """Ví điện tử khách đã liên kết. Mỗi khách một dòng, liên kết lại thì ghi đè.
-
-    `pay_token` cho phép trừ tiền ví của khách nên lưu dạng mã hoá, không trả ra API và không ghi log.
-    """
-
     __tablename__ = "wallet_links"
 
     user_id: Mapped[uuid.UUID] = mapped_column(

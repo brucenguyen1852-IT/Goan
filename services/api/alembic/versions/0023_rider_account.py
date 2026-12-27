@@ -45,7 +45,7 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
     )
     op.add_column("bank_transfers", sa.Column("order_id", sa.Uuid(), nullable=True))
-    if op.get_bind().dialect.name != "sqlite":  # SQLite không thêm được khoá ngoại vào bảng đã có
+    if op.get_bind().dialect.name != "sqlite":
         op.create_foreign_key(
             "bank_transfers_order_id_fkey", "bank_transfers", "rider_orders", ["order_id"], ["id"]
         )

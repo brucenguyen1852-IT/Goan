@@ -15,11 +15,6 @@ const CANCEL_REASONS = lz(() => ([tr("Tài xế đến quá lâu"), tr("Tài x�
 const RATE_TAGS = lz(() => ([tr("Lái êm"), tr("Đúng giờ"), tr("Lịch sự"), tr("Thạo đường"), tr("Giữ xe cẩn thận")]));
 const STAR_WORD = lz(() => ([tr("Rất tệ"), tr("Chưa tốt"), tr("Tạm được"), tr("Tốt"), tr("Rất tốt")]));
 
-/**
- * Một màn hình theo suốt vòng đời chuyến (state machine ở backend): tìm tài xế → tài xế đang
- * đến → đã đến, quét QR → đang chạy → hoàn tất, đánh giá. Trạng thái luôn lấy từ server
- * (WebSocket đẩy, thêm thăm dò 4 giây khi socket đứt) — app không tự suy diễn bước kế tiếp.
- */
 export default function TripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -69,7 +64,6 @@ export default function TripScreen() {
   const searching = st === "matching" || st === "requested";
   const tracking = !!st && ["matched", "driver_arriving", "qr_verified", "in_progress"].includes(st);
 
-  // Dự phòng khi WebSocket không tới được: lấy vị trí tài xế qua HTTP.
   useEffect(() => {
     if (!tracking) return;
     const tick = () =>
@@ -80,7 +74,6 @@ export default function TripScreen() {
     const t = setInterval(tick, 3000);
     return () => clearInterval(t);
   }, [tracking, id]);
-  // Đang tìm tài xế: hỏi trạng thái dày hơn và chạy đồng hồ chờ.
   useEffect(() => {
     if (!searching) return;
     const a = setInterval(load, 1500);
@@ -93,7 +86,6 @@ export default function TripScreen() {
     return () => clearInterval(t);
   }, [searching]);
 
-  // Thẻ tài xế: lấy lại khi đổi tài xế hoặc khi chuyến kết thúc (số điện thoại ẩn đi).
   const driverId = trip?.driver_id;
   useEffect(() => {
     if (!driverId) { setDriver(null); setDriverAt(null); return; }
@@ -101,11 +93,10 @@ export default function TripScreen() {
     api.get<TripContact>(`/trips/${id}/contact`).then((c) => { if (mounted.current) setDriver(c); }).catch(() => undefined);
   }, [driverId, tracking, id]);
 
-  // Đường xe còn phải đi: tới điểm đón, rồi tới nhà. Giờ tới tính theo đường bộ, không theo đường chim bay.
   const toPickup = (st === "matched" || st === "driver_arriving") && !trip?.driver_arrived_at;
   const onRoad = st === "in_progress" || st === "qr_verified";
   const planned = useMemo(() => (trip?.route_polyline ? { points: parsePolyline(trip.route_polyline), km: Number(trip.distance_km ?? 0), min: trip.duration_minutes ?? 1, road: true } : null), [trip?.route_polyline, trip?.distance_km, trip?.duration_minutes]);
-  const goal = useMemo(() => (!trip ? null : toPickup ? { lat: trip.pickup_lat, lng: trip.pickup_lng } : onRoad && !atErrand(trip) ? headingTo(trip) : null), [trip?.id, toPickup, onRoad, trip?.errand_arrived_at, trip?.errand_left_at]); // eslint-disable-line react-hooks/exhaustive-deps
+  const goal = useMemo(() => (!trip ? null : toPickup ? { lat: trip.pickup_lat, lng: trip.pickup_lng } : onRoad && !atErrand(trip) ? headingTo(trip) : null), [trip?.id, toPickup, onRoad, trip?.errand_arrived_at, trip?.errand_left_at]);
   const live = useLiveRoute(goal ? driverAt : null, goal, onRoad && !isErrand(trip) ? planned : null);
 
   const hasPassenger = !!trip?.passenger_phone;
@@ -314,7 +305,6 @@ export default function TripScreen() {
         {st.startsWith("cancelled") && Number(trip.cancellation_fee) > 0 ? <P muted>{tr("Phí huỷ")} {formatVnd(trip.cancellation_fee)}</P> : null}
         {done ? <Button variant="secondary" title={tr("Báo cáo sự cố")} onPress={() => router.push({ pathname: "/ticket-new", params: { trip: trip.id } })} /> : null}
       </TripSheet>
-      {/* Khách trả tiền mặt cho tài xế nên máy chủ không thu phí huỷ. Bật thu qua app thì phải sửa câu này. */}
       <ReasonSheet open={cancelOpen} onClose={() => setCancelOpen(false)} title={tr("Huỷ chuyến?")} note={coming || arrived ? tr("Tài xế đang trên đường tới. Bạn không mất phí khi huỷ.") : tr("Bạn không mất phí khi huỷ.")}
         reasons={searching ? CANCEL_REASONS.slice(2) : CANCEL_REASONS} value={reason} onChange={setReason} keep={tr("Giữ chuyến")} confirm={tr("Huỷ chuyến")} busy={busy}
         onConfirm={() => run(async () => { if (reason === CANCEL_REASONS[1]) await api.post(`/trips/${trip.id}/report-private-deal`, {}).catch(() => undefined); await api.post(`/trips/${trip.id}/cancel`, { reason }, { idempotent: true }); setCancelOpen(false); })} />

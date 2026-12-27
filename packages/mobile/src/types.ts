@@ -1,8 +1,4 @@
 import { tr, lz } from "./i18n";
-/**
- * Kiểu dữ liệu theo đúng schema trong packages/api-client/openapi.json.
- * Tiền và quãng đường là chuỗi Decimal — giữ nguyên kiểu string.
- */
 export type Audience = "rider" | "driver";
 export type TripStatus =
   | "requested" | "matching" | "matched" | "driver_arriving" | "qr_verified" | "in_progress"
@@ -22,7 +18,6 @@ export interface FareEstimate {
   time_band: "normal" | "night" | "peak"; distance_km: string; duration_minutes: number;
   breakdown: FareBreakdown;
   route_polyline?: string | null;
-  /** "promo" = đang chạy Giá 1 (được áp voucher), "standard" = Giá 2, null = biểu giá cũ. */
   fare_kind?: "promo" | "standard" | null;
 }
 
@@ -39,7 +34,6 @@ export interface Trip {
   passenger_name?: string | null; passenger_phone?: string | null;
   vehicle_model?: string | null; vehicle_plate?: string | null; vehicle_gearbox?: string | null;
   waiting_minutes?: number; waiting_fee?: string; scheduled_at?: string | null;
-  /** "errand" = đưa xe đi việc: tới `stop_*`, chờ xong rồi trả về điểm đón. */
   service?: "ride" | "errand"; errand_type?: ErrandType | null; errand_note?: string | null;
   stop_lat?: number | null; stop_lng?: number | null; stop_address?: string | null;
   errand_arrived_at?: string | null; errand_left_at?: string | null; errand_wait_minutes?: number; errand_wait_fee?: string;
@@ -51,7 +45,6 @@ export interface ErrandEstimate {
   included_km: string; price_per_km: string; free_wait_minutes: number; wait_fee_per_minute: string; max_wait_minutes: number;
   open_hour: number; close_hour: number; available: boolean;
 }
-/** Người ở đầu bên kia của chuyến. Số điện thoại chỉ có khi chuyến đang diễn ra. */
 export interface TripContact {
   name: string | null; phone: string | null; rating_avg: string | null; rating_count: number;
   total_trips: number; years_experience: number | null; photo_url?: string | null;
@@ -62,7 +55,6 @@ export interface CallState {
   offer: string | null; answer: string | null; end_reason: string | null; ring_seconds: number;
   ice_servers: { urls: string[]; username: string | null; credential: string | null }[];
 }
-/** Tài xế đang rảnh quanh một điểm. `spots` là vị trí gần đúng, không kèm danh tính. */
 export interface DriversAround { radius_km: number; count: number; spots: { lat: number; lng: number }[] }
 
 export interface WeatherNow {
@@ -78,11 +70,9 @@ export interface Handover {
   rider_status: "pending" | "confirmed" | "disputed"; rider_note: string | null; rider_responded_at: string | null;
 }
 export const FUEL_LABEL: Record<string, string> = lz(() => ({ empty: tr("Gần hết"), "1/4": "1/4", "1/2": "1/2", "3/4": "3/4", full: tr("Đầy") }));
-/** Phí chờ: miễn phí 10 phút đầu, sau đó 2.000đ/phút (khớp cấu hình máy chủ). */
 export const WAIT_FREE_MINUTES = 10;
 export const WAIT_FEE_PER_MINUTE = 2000;
 export const WAIT_MAX_BILLABLE_MINUTES = 60;
-/** Số phút tính phí chờ: bỏ 10 phút đầu, tối đa 60 phút (khớp máy chủ). */
 export const billableWait = (waited: number) => Math.min(WAIT_MAX_BILLABLE_MINUTES, Math.max(0, waited - WAIT_FREE_MINUTES));
 export interface SosResult { alert_id: string; status: string; share_url: string | null; emergency_notified: boolean }
 export interface TripCreateResponse { trip: Trip; estimate: FareBreakdown }
@@ -93,7 +83,6 @@ export interface CompleteTripResponse {
 }
 
 export interface User {
-  /** Gmail đã xác nhận bằng mã, dùng để đăng nhập. */
   login_email?: string | null; phone_verified?: boolean;
   email?: string | null; terms_accepted?: boolean;
   id: string; phone: string; full_name: string; role: "rider" | "driver" | "admin";
@@ -105,7 +94,6 @@ export interface DriverProfile {
   online_status: "offline" | "online" | "on_trip"; escrow_balance: string; escrow_target: string;
   escrow_status: "accumulating" | "fulfilled"; rating_avg: string; total_trips: number; fraud_strikes: number; approval_status?: string; selfie_required?: boolean;
 }
-export interface EkycResult { national_id_verified: boolean; national_id_masked: string | null }
 export interface GoOnlineResponse { online_status: string; qr_token: string }
 export interface SelfieCheckResult { status: "passed" | "retry" | "review" | "manual"; reason: string | null; attempts_left: number | null }
 export interface Wallet { driver_id: string; available_balance: string; pending_balance: string; updated_at: string }
@@ -150,7 +138,6 @@ export interface QrPoint {
 }
 export interface PartnerQrInfo { partner_id: string; name: string; address: string | null; pickup: Coordinate | null; type: string }
 
-// --- Hợp đồng, thưởng, vi phạm (tài xế) ---
 export interface Contract {
   version: string; title: string; sections: { heading: string; body: string }[];
   content_sha256: string; signed: boolean; signed_at: string | null; signer_name: string | null;
@@ -170,7 +157,6 @@ export interface Violation {
 }
 export interface Violations { strikes: number; lock_threshold: number; items: Violation[] }
 
-// --- Ưu đãi (khách) ---
 export interface Promotion {
   code: string; kind: "public" | "referral" | "reward" | "member"; title: string; description: string | null;
   percent_off: number | null; amount_off: string | null; max_discount: string | null; min_fare: string;
@@ -179,12 +165,10 @@ export interface Promotion {
   level?: number; purpose?: string | null; conditions_note?: string | null;
   a_price?: string | null; b_price_per_km?: string | null; min_distance_km?: string | null;
 }
-/** Kết quả tra một mã voucher. `owned` = null khi người tra chưa đăng nhập. */
 export interface VoucherLookup {
   promotion: Promotion; status: "active" | "pending" | "expired" | "upcoming" | "inactive";
   personal: boolean; owned: boolean | null; usable: boolean; reason: string | null; transferable: boolean;
 }
-// --- Tài khoản khách: hạng, thẻ quà tặng, hội viên, ví ---
 export interface MemberTier { key: string; name: string; min_trips: number; scheduled_trips: number; priority_support: boolean }
 export interface Rank { tier: string; trips: number; window_days: number; next_tier: string | null; trips_to_next: number; tiers: MemberTier[] }
 export interface RiderStore {

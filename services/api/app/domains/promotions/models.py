@@ -1,5 +1,3 @@
-"""Khuyến mãi. Nền tảng chịu toàn bộ phần giảm: tài xế vẫn nhận đủ phần của mình trên cước gộp."""
-
 import uuid
 from datetime import datetime
 from decimal import Decimal
@@ -23,10 +21,6 @@ from app.database import Base
 
 
 class Promotion(Base):
-    """`kind`: public (ai cũng dùng), referral (mã giới thiệu của một khách — chủ mã KHÔNG tự dùng),
-    reward (voucher riêng — CHỈ chủ voucher dùng),
-    member (gói hội viên — chỉ chủ dùng, không chuyển được). Giảm theo % (có trần) hoặc số tiền cố định."""
-
     __tablename__ = "promotions"
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -34,7 +28,7 @@ class Promotion(Base):
     kind: Mapped[str] = mapped_column(String(16), default="public", nullable=False)
     title: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    percent_off: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 1..100
+    percent_off: Mapped[int | None] = mapped_column(Integer, nullable=True)
     amount_off: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     max_discount: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     min_fare: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"), nullable=False)
@@ -47,15 +41,12 @@ class Promotion(Base):
         Uuid, ForeignKey("users.id"), nullable=True, index=True
     )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    # Hiện ở mục "Voucher hôm nay" trên trang chủ app khách (nhân viên đặt hằng ngày trên Console).
     featured: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="false", nullable=False
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
-    # --- Voucher do Marketing tạo: phải được người sửa giá duyệt mới chạy ---------------
-    # Mã hệ thống tự sinh (giới thiệu, thưởng) không qua duyệt nên mặc định "approved".
     approval_status: Mapped[str] = mapped_column(
         String(16), default="approved", server_default="approved", nullable=False
     )
@@ -70,7 +61,6 @@ class Promotion(Base):
     level: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
     purpose: Mapped[str | None] = mapped_column(String(200), nullable=True)
     conditions_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    # Voucher giá: thay giá phần A / đơn giá phần B của Giá 1 cho chuyến dùng mã.
     a_price: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     b_price_per_km: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     min_distance_km: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
@@ -80,8 +70,6 @@ class Promotion(Base):
 
 
 class VoucherTransfer(Base):
-    """Lịch sử chuyển nhượng voucher riêng — để trả lời "mã này từ đâu ra" khi có khiếu nại."""
-
     __tablename__ = "voucher_transfers"
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -100,9 +88,6 @@ class VoucherTransfer(Base):
 
 
 class PromotionRedemption(Base):
-    """Một chuyến dùng tối đa một mã (UNIQUE trip_id). `reserved` lúc đặt, `applied` khi chốt
-    tiền, `released` khi chuyến huỷ — mã được trả lại cho khách."""
-
     __tablename__ = "promotion_redemptions"
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -123,8 +108,6 @@ class PromotionRedemption(Base):
 
 
 class ReferralReward(Base):
-    """Thưởng giới thiệu chi đúng một lần cho mỗi người bạn mới (UNIQUE referred_user_id)."""
-
     __tablename__ = "referral_rewards"
     __table_args__ = (UniqueConstraint("referred_user_id", name="uq_referral_reward_referred"),)
 

@@ -1,13 +1,3 @@
-"""Thời tiết hiện tại theo khu vực, để cảnh nền trong app đúng với ngoài trời.
-
-Nguồn: Viện Khí tượng Na Uy (api.met.no), giấy phép CC BY 4.0 nên dùng kinh doanh được và không cần
-khoá. Đổi lại phải giữ ba điều: ghi nguồn trong app (`WeatherCredit`), tự xưng danh kèm địa chỉ liên hệ
-trong User-Agent, và không hỏi lại trước hạn `Expires`.
-
-Chỉ là phần trang trí: nguồn lỗi hay chậm thì trả None và app vẽ theo giờ, không bao giờ làm hỏng màn
-hình. Toạ độ gửi ra ngoài đã làm tròn về ô khoảng 11 km nên không lộ người dùng đang ở đâu.
-"""
-
 import logging
 import math
 import time
@@ -23,17 +13,16 @@ WET = ("drizzle", "rain", "storm")
 
 @dataclass
 class Weather:
-    condition: str  # clear | partly | cloudy | fog | drizzle | rain | storm
+    condition: str
     temp_c: int
-    sunrise: int  # epoch giây
+    sunrise: int
     sunset: int
     wind_kmh: int = 0
-    rain_soon: bool = False  # đang tạnh nhưng sáu giờ tới có mưa
-    fresh_for: int = 0  # số giây nguồn yêu cầu không được hỏi lại
+    rain_soon: bool = False
+    fresh_for: int = 0
 
 
 def condition_from_symbol(symbol: str) -> str:
-    """Mã biểu tượng của MET Norway (vd. `lightrainshowers_day`) rút về bảy cảnh mà app vẽ được."""
     s = symbol.split("_")[0]
     if "thunder" in s:
         return "storm"
@@ -51,10 +40,8 @@ def condition_from_symbol(symbol: str) -> str:
 
 
 def sun_times(lat: float, lng: float, now: float) -> tuple[int, int]:
-    """Giờ mặt trời mọc và lặn của "hôm nay" tại chỗ người dùng, sai số khoảng một hai phút."""
-    # Ngày tính theo giờ mặt trời của kinh độ đó: 6 giờ sáng Việt Nam vẫn còn là hôm qua theo UTC.
     day = math.floor(now / 86400 + lng / 360)
-    n = day - 10957 + 0.0008  # số ngày từ 01/01/2000
+    n = day - 10957 + 0.0008
     transit = n - lng / 360
     m = math.radians((357.5291 + 0.98560028 * transit) % 360)
     center = 1.9148 * math.sin(m) + 0.02 * math.sin(2 * m) + 0.0003 * math.sin(3 * m)
@@ -66,7 +53,6 @@ def sun_times(lat: float, lng: float, now: float) -> tuple[int, int]:
         math.cos(phi) * math.cos(decl)
     )
     half = math.degrees(math.acos(max(-1.0, min(1.0, cos_h)))) / 360
-    # 946728000 = 12:00 UTC ngày 01/01/2000.
     return round(946728000 + (noon - half) * 86400), round(946728000 + (noon + half) * 86400)
 
 
@@ -102,7 +88,7 @@ async def fetch_weather(lat: float, lng: float) -> Weather | None:
             temp_c=round(details["air_temperature"]),
             sunrise=sunrise,
             sunset=sunset,
-            wind_kmh=round(details.get("wind_speed", 0) * 3.6),  # nguồn tính bằng m/s
+            wind_kmh=round(details.get("wind_speed", 0) * 3.6),
             rain_soon=condition not in WET and condition_from_symbol(later) in WET,
             fresh_for=_fresh_for(res.headers.get("Expires"), now),
         )

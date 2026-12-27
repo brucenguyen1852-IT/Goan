@@ -4,7 +4,6 @@ import { Text } from "react-native";
 import { AgreeTerms, ApiError, Button, DEMO, Field, H1, P, Screen, color, font, formatPhone, useSession, type OtpRequestResponse, type TokenPair, tr } from "@goan/mobile";
 import { api } from "@/api";
 
-/** Nhập OTP. Số chưa có tài khoản: máy chủ báo `signup_required`, app hỏi họ tên + điều khoản rồi gửi lại đúng mã đó. */
 export default function OtpScreen() {
   const { phone, debug } = useLocalSearchParams<{ phone: string; debug?: string }>();
   const [otp, setOtp] = useState(__DEV__ && debug ? debug : "");

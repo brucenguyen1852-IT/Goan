@@ -1,5 +1,3 @@
-"""Schema hội thoại."""
-
 import uuid
 from datetime import datetime
 
@@ -10,10 +8,7 @@ from app.domains.chat.constants import ConversationKind, ConversationStatus, Mes
 
 class SendMessageRequest(BaseModel):
     body: str = Field(min_length=1, max_length=4000)
-    # App tự sinh và gửi kèm. Gửi lại cùng mã này không tạo tin thứ hai — mất sóng rồi bấm
-    # gửi lại là chuyện hằng ngày trên mạng di động.
     client_msg_id: str | None = Field(default=None, max_length=64)
-    # Mã tệp đã xin URL tải lên trước đó (P2-12). Server chỉ nhận mã của chính nó cấp ra.
     attachment_id: uuid.UUID | None = None
 
 
@@ -41,7 +36,6 @@ class ConversationOut(BaseModel):
     subject: str | None = None
     last_message_at: datetime | None = None
     unread_count: int = 0
-    # Người bên kia của chuyến. Hội thoại hỗ trợ thì để trống.
     peer_name: str | None = None
     peer_read_at: datetime | None = None
 
@@ -53,8 +47,6 @@ class MarkReadRequest(BaseModel):
 class UploadRequest(BaseModel):
     conversation_id: uuid.UUID
     content_type: str = Field(max_length=100)
-    # Client khai trước kích thước để bị từ chối NGAY, thay vì sau khi ngồi chờ tải xong 20MB
-    # qua 4G rồi mới biết là quá hạn mức.
     size_bytes: int = Field(gt=0)
 
 
@@ -75,5 +67,4 @@ class AttachmentOut(BaseModel):
     content_type: str
     size_bytes: int
     scan_result: str | None = None
-    # URL đọc ký hạn ngắn, sinh mới mỗi lần hỏi. Không lưu vào DB.
     download_url: str | None = None

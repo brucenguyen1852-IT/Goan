@@ -1,5 +1,3 @@
-"""Đăng ký / gỡ thiết bị nhận push (P2-13)."""
-
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 

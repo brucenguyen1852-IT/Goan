@@ -1,5 +1,3 @@
-"""Bề mặt tài xế của chống gian lận: xem quyết định xử lý và khiếu nại (PRD 2.2 "Hỗ trợ")."""
-
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -40,7 +38,7 @@ class ViolationOut(BaseModel):
     severity_label: str
     penalty_amount: Decimal
     created_at: datetime
-    appeal_status: str | None  # None | "submitted"
+    appeal_status: str | None
     appeal_ticket_code: str | None
 
 
@@ -118,7 +116,6 @@ async def appeal_violation(
         trip_id=incident.trip_id,
         body=payload.reason.strip(),
     )
-    # Gán dict mới (không sửa tại chỗ) để SQLAlchemy nhận ra cột JSON đã đổi.
     incident.details = {
         **(incident.details or {}),
         "appeal": {

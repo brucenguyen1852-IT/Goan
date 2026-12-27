@@ -36,8 +36,6 @@ def upgrade() -> None:
         sa.Column(
             "updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
         ),
-        # Một token chỉ thuộc về đúng một dòng: cùng máy đăng nhập tài khoản khác thì dòng cũ
-        # đổi chủ, chứ không sinh dòng thứ hai rồi gửi tin của cả hai người vào một màn hình.
         sa.UniqueConstraint("token", name="uq_push_tokens_token"),
     )
     op.create_index("ix_push_tokens_user", "push_tokens", ["user_id", "is_active"])

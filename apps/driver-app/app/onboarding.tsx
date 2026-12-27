@@ -28,7 +28,6 @@ const STEPS: { key: string; label: string }[] = lz(() => ([
 ]));
 const stepIndex = (s: Status) => (s === "none" || s === "needs_changes" ? 0 : s === "submitted" ? 1 : s === "activated" ? 4 : 2);
 
-/** Đăng ký tài xế: hồ sơ → gọi video → thủ tục tại văn phòng → mã kích hoạt nhân viên đưa tận tay. */
 export default function Onboarding() {
   const router = useRouter();
   const [app, setApp] = useState<Application | null>(null);
@@ -40,14 +39,13 @@ export default function Onboarding() {
       setApp(a);
       if (a.status === "activated") router.replace("/(tabs)");
     } catch {
-      /* giữ trạng thái cũ, kéo xuống để thử lại */
     } finally {
       setLoading(false);
     }
   }, [router]);
   useFocusEffect(useCallback(() => {
     load();
-    const t = setInterval(load, 15000); // nhân viên mở cuộc gọi video thì nút Tham gia hiện ra
+    const t = setInterval(load, 15000);
     return () => clearInterval(t);
   }, [load]));
 
@@ -80,7 +78,6 @@ function Progress({ status }: { status: Status }) {
   );
 }
 
-/** Một việc tại văn phòng: biểu tượng, tên việc, và đang tới đâu. */
 function OfficeTask({ icon, title, note, done, children }: { icon: "camera" | "shield"; title: string; note: string; done: boolean; children?: ReactNode }) {
   return (
     <View style={{ padding: 16, borderRadius: 18, backgroundColor: color.paper, gap: 12 }}>

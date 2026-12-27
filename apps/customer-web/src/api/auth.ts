@@ -7,10 +7,6 @@ export async function requestOtp(phone: string): Promise<OtpRequestResponse> {
   return data;
 }
 
-/**
- * Backend gộp đăng ký và đăng nhập vào một bước: chưa có tài khoản thì `full_name` là bắt buộc,
- * đã có thì bị bỏ qua. Vì vậy màn hình OTP luôn hỏi tên và gửi kèm.
- */
 export async function verifyOtp(
   phone: string,
   otp: string,
@@ -25,7 +21,6 @@ export async function verifyOtp(
   return data;
 }
 
-/** Thu hồi cả phiên của thiết bị này ở phía backend, không chỉ xoá token trong máy. */
 export async function logout(): Promise<void> {
   const { refreshToken, logout: clearLocal } = useAuthStore.getState();
   try {

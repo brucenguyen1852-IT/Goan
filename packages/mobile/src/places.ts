@@ -1,16 +1,10 @@
 import * as Location from "expo-location";
 import { Platform } from "react-native";
 import { tr } from "./i18n";
-/**
- * Tìm địa chỉ thật bằng OpenStreetMap (Nominatim) — chạy được trên iOS, Android và trình duyệt.
- * Dùng cho bản demo và giai đoạn đầu; lên production thay bằng Goong/Mapbox Places (có SLA,
- * dữ liệu số nhà Việt Nam tốt hơn) — chỉ cần đổi hai hàm dưới, màn hình không đổi.
- */
 import { CITY_CENTER } from "./demo";
 
 export interface FoundPlace { lat: number; lng: number; name: string; address: string }
 
-/** Vùng phục vụ hiện tại: Đà Nẵng và Hội An (minLon, minLat, maxLon, maxLat). */
 export const SERVICE_BBOX = [107.85, 15.75, 108.45, 16.25] as const;
 
 const BASE = "https://nominatim.openstreetmap.org";
@@ -25,7 +19,6 @@ interface PhotonFeature {
   properties: { name?: string; housenumber?: string; street?: string; district?: string; locality?: string; city?: string; state?: string; countrycode?: string };
 }
 
-/** Photon (komoot) — cũng là dữ liệu OpenStreetMap, cho phép gọi thẳng từ trình duyệt. */
 async function searchPhoton(query: string, near?: { lat: number; lng: number }, local = false): Promise<FoundPlace[]> {
   const params = new URLSearchParams({ q: query, limit: "10" });
   if (local) params.set("bbox", SERVICE_BBOX.join(","));
@@ -51,7 +44,6 @@ async function searchPhoton(query: string, near?: { lat: number; lng: number }, 
 export async function searchPlaces(query: string, nearIn?: { lat: number; lng: number }): Promise<FoundPlace[]> {
   const near = nearIn ?? CITY_CENTER;
   try {
-    // Trong vùng phục vụ trước; ít kết quả quá thì bổ sung kết quả nơi khác (khách đi tỉnh).
     const local = await searchPhoton(query, near, true);
     if (local.length >= 3) return local;
     const wide = await searchPhoton(query, near).catch(() => [] as FoundPlace[]);
@@ -59,7 +51,6 @@ export async function searchPlaces(query: string, nearIn?: { lat: number; lng: n
     const hits = [...local, ...wide.filter((p) => !seen.has(`${p.lat.toFixed(4)},${p.lng.toFixed(4)}`))].slice(0, 8);
     if (hits.length) return hits;
   } catch {
-    /* thử Nominatim */
   }
   return searchNominatim(query, near);
 }
@@ -67,7 +58,7 @@ export async function searchPlaces(query: string, nearIn?: { lat: number; lng: n
 async function searchNominatim(query: string, near: { lat: number; lng: number } = CITY_CENTER): Promise<FoundPlace[]> {
   const params = new URLSearchParams({ q: query, format: "jsonv2", countrycodes: "vn", limit: "8", "accept-language": "vi", addressdetails: "0" });
   if (near) {
-    const d = 0.35; // ưu tiên kết quả trong khoảng ~40 km quanh điểm đón
+    const d = 0.35;
     params.set("viewbox", `${near.lng - d},${near.lat + d},${near.lng + d},${near.lat - d}`);
   }
   const res = await fetch(`${BASE}/search?${params}`).catch(() => null);
@@ -89,7 +80,6 @@ export async function reversePlace(lat: number, lng: number): Promise<FoundPlace
   return { lat, lng, name: r.name || s.name, address: s.address };
 }
 
-/** Địa chỉ của một điểm trên bản đồ: hỏi máy trước (nhanh, có số nhà), không ra thì hỏi OpenStreetMap. */
 export async function addressAt(lat: number, lng: number): Promise<FoundPlace | null> {
   if (Platform.OS !== "web") {
     const [a] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng }).catch(() => []);

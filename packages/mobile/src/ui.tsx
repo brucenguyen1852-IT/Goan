@@ -1,11 +1,6 @@
 import { Icon } from "./Icon";
 import { tr } from "./i18n";
 import { useRouter } from "expo-router";
-/**
- * Bộ thành phần giao diện dùng chung, kiểu app gọi xe phổ biến (nền xám cổ vịt rất nhạt, khối trắng viền mảnh):
- * - Nút chính nền xanh lá viền đậm, cao 54, bo 16, lún nhẹ khi bấm và rung nhẹ.
- * - Màn hình nền xám nhạt; nội dung nhóm trong các khối trắng (Section).
- */
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, type ReactNode } from "react";
 import {
@@ -16,14 +11,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Illo, type IlloName } from "./Illo";
 import { HIT, color, elevation, font, onSchemeChange, radius, space, type } from "./theme";
 
-/**
- * Màn phụ (mở từ màn khác) phải có nút quay lại: khi app được thêm ra màn hình chính,
- * điện thoại không còn thanh trình duyệt nên thiếu nút là người dùng bị kẹt.
- */
 export function Screen({ children, scroll = true, footer, edges, back, canvas, tabs }: { children: ReactNode; scroll?: boolean; footer?: ReactNode; edges?: ("top" | "bottom")[]; back?: boolean; canvas?: boolean; tabs?: boolean }) {
   const router = useRouter();
   return (
-    // Bọc cả phần chân: bàn phím số trên iPhone không có phím xong, nút bị che là người dùng kẹt lại.
     <KeyboardAvoidingView behavior="padding" style={[s.screen, canvas !== false && { backgroundColor: color.canvas }]}>
     <SafeAreaView style={{ flex: 1 }} edges={edges ?? ["top"]}>
       {back ? (
@@ -43,14 +33,10 @@ export function Screen({ children, scroll = true, footer, edges, back, canvas, t
 export function H1({ children }: { children: ReactNode }) {
   return <Text accessibilityRole="header" style={type.display}>{children}</Text>;
 }
-export function H2({ children }: { children: ReactNode }) {
-  return <Text accessibilityRole="header" style={type.title}>{children}</Text>;
-}
 export function P({ children, muted, style }: { children: ReactNode; muted?: boolean; style?: object }) {
   return <Text style={[muted ? type.caption : type.body, style]}>{children}</Text>;
 }
 
-/** Lún nhẹ 2% khi chạm, nhả ra trở lại ngay — không nảy (nảy làm nút trông như đồ chơi). */
 export function usePressScale() {
   const v = useRef(new Animated.Value(1)).current;
   return {
@@ -60,7 +46,6 @@ export function usePressScale() {
   };
 }
 
-/** Khối bấm được có hiệu ứng lún + rung nhẹ (thẻ, ô tìm kiếm…). */
 export function Pressy({ children, onPress, style, accessibilityLabel, accessibilityRole = "button" }: { children: ReactNode; onPress: () => void; style?: StyleProp<ViewStyle>; accessibilityLabel?: string; accessibilityRole?: PressableProps["accessibilityRole"] }) {
   const press = usePressScale();
   return (
@@ -106,7 +91,6 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
   );
 }
 
-/** Khối trắng bo góc trên nền xám — đơn vị bố cục chính. */
 export function Section({ children, title, action, style }: { children: ReactNode; title?: string; action?: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={{ gap: 8 }}>
@@ -116,10 +100,8 @@ export function Section({ children, title, action, style }: { children: ReactNod
   );
 }
 
-/** Lề cuối trang ở các tab (chừa phần biểu tượng nhô lên khỏi thanh menu). */
 export const TAB_SPACE = 52;
 
-/** Thẻ ngang có minh hoạ bên phải (Nhắn CSKH, Gửi khiếu nại…). */
 export function IlloCard({ title, subtitle, illo, onPress }: { title: string; subtitle?: string; illo: IlloName; onPress: () => void }) {
   return (
     <Pressy accessibilityLabel={title} onPress={onPress} style={[s.raised, { minHeight: 96, padding: 16, flexDirection: "row", alignItems: "center", gap: 12 }]}>
@@ -132,7 +114,6 @@ export function IlloCard({ title, subtitle, illo, onPress }: { title: string; su
   );
 }
 
-/** Ô dịch vụ ở trang chủ: bốn ô một hàng, hình trên, tên dưới. */
 export function ServiceTile({ title, illo, onPress }: { title: string; illo: IlloName; onPress: () => void }) {
   return (
     <View style={{ flex: 1 }}>
@@ -144,14 +125,12 @@ export function ServiceTile({ title, illo, onPress }: { title: string; illo: Ill
   );
 }
 
-/** Nhãn nhỏ nền màu (Đặt hộ, Về hướng nhà…). */
 export function Tag({ children, tone = "green" }: { children: ReactNode; tone?: "green" | "navy" | "grey" | "amber" }) {
   const map = { green: [color.positiveSoft, color.positive], navy: [color.navySoft, color.ink], grey: [color.field, color.text], amber: [color.amberSoft, color.warning] } as const;
   const [bg, fg] = map[tone];
   return <View style={{ alignSelf: "flex-start", backgroundColor: bg, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}><Text style={{ fontFamily: font.semibold, fontSize: 12, letterSpacing: 0.1, color: fg }}>{children}</Text></View>;
 }
 
-/** Hiện dần + nhích lên 6pt một lần khi xuất hiện (ngắn, không trễ dây chuyền). */
 export function Appear({ children, delay = 0, style }: { children: ReactNode; delay?: number; style?: StyleProp<ViewStyle> }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -186,12 +165,10 @@ export function Row({ title, subtitle, icon, right, onPress, last }: { title: st
   return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.6 }}>{content}</Pressable> : content;
 }
 
-/** Chấm đón (tròn vàng) và đến (vuông xanh), cùng màu với ghim trên bản đồ. */
 export function StopDot({ kind, size = 12 }: { kind: "pickup" | "dropoff"; size?: number }) {
   return <View style={{ width: size, height: size, borderRadius: kind === "pickup" ? size / 2 : 4, borderWidth: 2, borderColor: color.ink, backgroundColor: kind === "pickup" ? "#2A8C88" : color.accent }} />;
 }
 
-/** Biển số xe — chi tiết giúp tài xế tìm đúng xe của khách. */
 export function Plate({ value }: { value: string }) {
   return (
     <View accessibilityLabel={tr("Biển số {0}", value)} style={s.plate}>
@@ -214,7 +191,6 @@ export function Note({ children, tone = "neutral" }: { children: ReactNode; tone
   return <View style={[s.note, { backgroundColor: bg }]}><Text style={[type.body, { fontSize: 15 }]}>{children}</Text></View>;
 }
 
-/** Danh sách lựa chọn một đáp án dạng dòng — đọc nhanh hơn một đám nút bo tròn dài ngắn khác nhau. */
 export function ChoiceList({ items, value, onChange }: { items: string[]; value: number | null; onChange: (i: number) => void }) {
   return (
     <View accessibilityRole="radiogroup" style={s.section}>
@@ -267,7 +243,6 @@ const makeStyles = () => StyleSheet.create({
   note: { borderRadius: 16, padding: 14 },
   card: { borderRadius: radius.card, backgroundColor: color.paper, borderWidth: 1.5, borderColor: color.line, padding: space.lg, gap: space.sm, ...elevation() },
 });
-/** Bảng style dùng chung; dựng lại tại chỗ khi đổi sáng/tối. */
 export const s = makeStyles();
 onSchemeChange(() => Object.assign(s, makeStyles()));
 

@@ -2,7 +2,6 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { CITY_CENTER, PointPicker, tr } from "@goan/mobile";
 import { useRider, type Place } from "@/store";
 
-/** Đặt ghim trên bản đồ. `k`: pickup | dropoff | home | work | other. `from=quote`: chỉnh xong quay lại trang giá. `go=1`: lưu nhà xong xem giá luôn. */
 export default function PickPoint() {
   const router = useRouter();
   const { k = "dropoff", from, go } = useLocalSearchParams<{ k?: string; from?: string; go?: string }>();

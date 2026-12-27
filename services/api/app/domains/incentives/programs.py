@@ -1,9 +1,3 @@
-"""Danh mục chương trình thưởng. Ngân sách nền tảng chi, KHÔNG lấy từ cước của khách.
-
-Kỳ tính theo giờ Việt Nam (UTC+7): ngày 00:00–24:00, tuần thứ Hai–Chủ nhật. Đổi số tiền/mốc ở
-đây; đổi mã chương trình thì coi như chương trình mới (mã là khoá chống thưởng trùng).
-"""
-
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal

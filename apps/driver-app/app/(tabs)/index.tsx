@@ -10,17 +10,13 @@ import { api } from "@/api";
 import { primeOfferAlerts, startOfferAlert, stopOfferAlert } from "@/alert";
 import { declinedOffers, OFFER_TTL_MS, useShift, type Offer } from "@/shift";
 
-/** Nơi cần tới trong lời mời: gara nếu là đưa xe đi việc, không thì điểm đến của khách. */
 const offerPlace = (o: Offer) => o.stop ?? (o.dropoff.lat != null && o.dropoff.lng != null ? o.dropoff : null);
 
 interface HomeMode { home_lat: number | null; home_lng: number | null; home_address: string | null; radius_km: number | null; uses_left: number }
 
-/** Mở app mà đang có chuyến thì vào thẳng chuyến, đúng một lần: tài xế bấm lùi ra xem ca làm thì để yên. */
 let reopened = false;
-/** Lỡ tin nhắn gọi selfie (mất sóng, app đang tắt) thì mở màn chụp, một lần cho mỗi lượt gọi. */
 let selfieOpened = false;
 
-/** Việc đang làm của chuyến, nói bằng một câu ngắn trên thẻ mở lại chuyến. */
 function tripNow(t: Trip): { title: string; place: string | null } {
   if (t.status === "matched" || t.status === "driver_arriving") return { title: t.driver_arrived_at ? tr("Đang chờ khách ở điểm đón") : tr("Đang tới đón khách"), place: t.pickup_address };
   if (!isErrand(t)) return { title: tr("Đang đưa khách về"), place: t.dropoff_address };
@@ -28,11 +24,6 @@ function tripNow(t: Trip): { title: string; place: string | null } {
   return t.errand_arrived_at ? { title: tr("Đang đưa xe về trả khách"), place: t.pickup_address } : { title: tr("Đang đưa xe đi {0}", serviceName(t).toLowerCase()), place: t.stop_address ?? null };
 }
 
-/**
- * Ca làm: bật/tắt nhận chuyến, mã QR của phiên, bản đồ nhiệt gợi ý chỗ trực, và lời mời chuyến.
- * Vị trí gửi 10 giây một lần khi chờ chuyến (đủ cho matching, đỡ tốn pin) — trong chuyến thì
- * task GPS nền gửi 3 giây một lần.
- */
 export default function Shift() {
   const router = useRouter();
   const { qrToken, offer, setQr, setOffer } = useShift();
@@ -55,7 +46,6 @@ export default function Shift() {
     try {
       let p = await api.get<DriverProfile>("/drivers/me");
       if (p.online_status === "offline") setQr(null);
-      // Mở lại app khi đang online: mã QR chỉ trả về lúc bật nhận chuyến, nên bật lại để lấy mã mới.
       if (p.online_status === "online" && !p.selfie_required && !useShift.getState().qrToken) {
         const pos = DEMO ? DRIVER_DEMO_START : await Location.getLastKnownPositionAsync().then((l) => l && { lat: l.coords.latitude, lng: l.coords.longitude }).catch(() => null);
         if (pos) {
@@ -79,7 +69,6 @@ export default function Shift() {
     api.get<PickupRange>("/drivers/me/pickup-range").then(setRange).catch(() => undefined);
   }, [setQr, router]);
 
-  // Quay lại từ nền không tính là "focus": phải tự hỏi lại, không thì màn này giữ mãi trạng thái cũ.
   useFocusEffect(useCallback(() => {
     refresh();
     const sub = AppState.addEventListener("change", (s) => { if (s === "active") refresh(); });
@@ -93,9 +82,7 @@ export default function Shift() {
     let sub: Location.LocationSubscription | null = null;
     let last: { lat: number; lng: number } | null = null;
     if (DEMO) {
-      // Demo: đứng chờ ở Công viên APEC, Đà Nẵng; vẫn gửi vị trí định kỳ để matching thấy mình.
       setHere({ lat: DRIVER_DEMO_START.lat, lng: DRIVER_DEMO_START.lng });
-      // Chỉ "đứng chờ" ở điểm xuất phát khi đang rảnh; đang chạy chuyến thì màn chuyến tự gửi vị trí.
       if (profile?.online_status !== "online") return;
       const post = () => api.post("/drivers/me/location", { lat: DRIVER_DEMO_START.lat, lng: DRIVER_DEMO_START.lng }).catch(() => undefined);
       post();
@@ -112,20 +99,16 @@ export default function Shift() {
         if (online) api.post("/drivers/me/location", p).catch(() => undefined);
       });
     })();
-    // Đứng yên chờ cuốc thì GPS không báo điểm mới. Vẫn phải gửi nhịp đều, không thì máy chủ
-    // tưởng app đã tắt và tự ngừng gửi lời mời.
     const beat = setInterval(() => { if (online && last) api.post("/drivers/me/location", last).catch(() => undefined); }, 45_000);
     return () => { clearInterval(beat); sub?.remove(); };
   }, [online, profile?.online_status]);
 
-  // Chuông + rung lặp lại đến khi tài xế nhận, bỏ qua hoặc lời mời hết hạn.
   useEffect(() => {
     if (!offer) return stopOfferAlert();
     startOfferAlert(tr("Đón: {0} → {1}", offer.pickup.address ?? tr("điểm đón"), offerPlace(offer)?.address ?? tr("điểm đến")));
     return stopOfferAlert;
   }, [offer?.trip_id]);
 
-  // Thẻ cuốc mới trượt lên một nhịp, không nảy; máy bật Giảm chuyển động thì hiện ngay.
   useEffect(() => {
     if (!offer) return slide.setValue(0);
     AccessibilityInfo.isReduceMotionEnabled().then((reduce) =>
@@ -163,7 +146,6 @@ export default function Shift() {
     }
   }
 
-  /** Chọn là lưu ngay; máy chủ từ chối thì trả về mức cũ. */
   async function pickRange(km: number) {
     if (!range || km === range.radius_km) return;
     const before = range;
@@ -196,10 +178,9 @@ export default function Shift() {
     const id = offer.trip_id;
     setOffer(null);
     setError(null);
-    declinedOffers.add(id); // vòng hỏi lời mời không được bật lại đúng chuyến này trong lúc đang nhận
+    declinedOffers.add(id);
     const take = () => api.post<Trip>(`/matching/trips/${id}/accept`);
     try {
-      // Mất sóng một nhịp: máy chủ có thể đã nhận rồi. Gửi lại thì vẫn ra đúng chuyến đó.
       const t = await take().catch((e) => { if (e instanceof ApiError && e.status === 0) return new Promise<Trip>((ok, no) => setTimeout(() => take().then(ok, no), 1500)); throw e; });
       router.push(`/trip/${t.id}`);
     } catch (e) {
@@ -212,13 +193,11 @@ export default function Shift() {
   function decline() {
     if (offer) {
       declinedOffers.add(offer.trip_id);
-      // Báo máy chủ để mời ngay người kế tiếp, khách khỏi chờ hết 20 giây.
       api.post(`/matching/trips/${offer.trip_id}/decline`).catch(() => undefined);
     }
     setOffer(null);
   }
 
-  // Đường tới điểm đón của lời mời: tài xế cần biết mất mấy phút, không phải mấy km chim bay.
   const [way, setWay] = useState<RouteInfo | null>(null);
   useEffect(() => {
     setWay(null);
@@ -226,7 +205,7 @@ export default function Shift() {
     let alive = true;
     fetchRouteInfo(here, offer.pickup).then((r) => { if (alive) setWay(r); });
     return () => { alive = false; };
-  }, [offer?.trip_id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [offer?.trip_id]);
   const toPickup = offer && here ? way?.km ?? haversineKm(here, offer.pickup) : null;
   const towardsHome = !!(offer && home?.radius_km && home.home_lat != null && offer.dropoff.lat != null && haversineKm({ lat: home.home_lat, lng: home.home_lng! }, { lat: offer.dropoff.lat, lng: offer.dropoff.lng! }) <= home.radius_km);
   const [again, setAgain] = useState(0);
@@ -235,7 +214,6 @@ export default function Shift() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.canvas }}>
-      {/* Thẻ ca làm che nửa dưới: chừa lề đáy để vị trí của mình nằm giữa phần bản đồ còn thấy. */}
       <GoMap provider={MAP_PROVIDER} customMapStyle={MAP_STYLE} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
         fitKey={`${!!here}-${again}-${picking && range ? range.radius_km : ""}`} fitTo={here ? around(here, picking && range ? range.radius_km / 111 : 0.011) : undefined} fitPad={{ top: 110, right: 20, bottom: 330, left: 20 }}
         initialRegion={{ latitude: here?.lat ?? DRIVER_DEMO_START.lat, longitude: here?.lng ?? DRIVER_DEMO_START.lng, latitudeDelta: 0.045, longitudeDelta: 0.045 }}>
@@ -280,7 +258,6 @@ export default function Shift() {
               </View>
               {qrToken ? <Pressable accessibilityRole="button" accessibilityLabel={tr("Phóng to mã QR")} hitSlop={8} onPress={() => setQrOpen(true)} style={{ padding: 5, borderRadius: 10, backgroundColor: "#FFFFFF" }}><QRCode value={qrToken} size={44} /></Pressable> : null}
             </View>
-            {/* Chưa tải được chuyến (mất sóng) thì nút thành thử lại, không để tài xế đứng nhìn chữ. */}
             <Button variant="go" title={trip ? tr("Mở chuyến đang chạy") : tr("Tải lại chuyến")} onPress={() => (trip ? router.push(`/trip/${trip.id}`) : refresh())} />
           </View>
         ) : online && qrToken ? (
@@ -329,7 +306,6 @@ export default function Shift() {
         </>}
       </View>
 
-      {/* Lời mời nằm trong Modal để phủ lên cả thanh menu. */}
       <Modal transparent visible={!!offer} animationType="none" onRequestClose={decline}>
       {offer ? (
         <View style={{ flex: 1, backgroundColor: color.scrim, justifyContent: "flex-end" }}>
@@ -392,7 +368,6 @@ export default function Shift() {
   );
 }
 
-/** Chọn phạm vi ngay trên bản đồ: vòng tròn đổi theo từng mức nên thấy được nó ôm tới đâu. */
 function RangePicker({ range, onPick, onDone, error }: { range: PickupRange; onPick: (km: number) => void; onDone: () => void; error: string | null }) {
   return (
     <>

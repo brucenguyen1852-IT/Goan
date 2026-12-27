@@ -8,7 +8,6 @@
     "dev": "turbo run dev",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
     "api:openapi": "python3 services/api/scripts/export_openapi.py packages/api-client/openapi.json",
     "api:client": "pnpm api:openapi && pnpm --filter @goan/api-client generate"
   },

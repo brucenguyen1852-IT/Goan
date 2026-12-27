@@ -3,7 +3,6 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.constants import OnlineStatus
 from app.domains.users.models import DriverProfile, User
 
 
@@ -21,7 +20,6 @@ async def get_driver_profile_by_user(db: AsyncSession, user_id: uuid.UUID) -> Dr
 
 
 async def lock_driver_profile(db: AsyncSession, user_id: uuid.UUID) -> DriverProfile | None:
-    """Khoá dòng hồ sơ tài xế rồi đọc lại — dùng trước khi đổi "đang rảnh" thành "đang có chuyến"."""
     stmt = (
         select(DriverProfile)
         .where(DriverProfile.user_id == user_id)
@@ -37,9 +35,4 @@ async def get_driver_profiles_by_user_ids(
     if not user_ids:
         return []
     stmt = select(DriverProfile).where(DriverProfile.user_id.in_(user_ids))
-    return list((await db.execute(stmt)).scalars().all())
-
-
-async def list_online_driver_profiles(db: AsyncSession) -> list[DriverProfile]:
-    stmt = select(DriverProfile).where(DriverProfile.online_status == OnlineStatus.ONLINE)
     return list((await db.execute(stmt)).scalars().all())

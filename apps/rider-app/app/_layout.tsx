@@ -12,11 +12,8 @@ import { usePushRegistration } from "@/push";
 
 SplashScreen.preventAutoHideAsync();
 
-/** Màn chính, nơi dựng lại giao diện (đổi sáng/tối, ngôn ngữ) không làm mất việc đang dở. */
 const SAFE_ROUTE = /^\/(|trips|support|account|earnings|welcome|phone|email|otp|onboarding|display)$/;
 
-
-/** Cổng đăng nhập: chưa có phiên thì luôn ở nhóm (auth), có phiên thì không quay lại đó. */
 function useAuthGate(ready: boolean) {
   const signedIn = useSession((s) => !!s.accessToken);
   const segments = useSegments();
@@ -28,7 +25,6 @@ function useAuthGate(ready: boolean) {
     if (!ready) return;
     const inAuth = segments[0] === "(auth)";
     if (!signedIn && !inAuth) {
-      // Quét mã quán khi chưa đăng nhập: nhớ lại để đăng nhập xong mở đúng quán, khỏi quét lần nữa.
       if (path.startsWith("/partner/")) after.current = path;
       router.replace("/(auth)/welcome");
     } else if (signedIn && inAuth) {
@@ -39,10 +35,9 @@ function useAuthGate(ready: boolean) {
   }, [ready, signedIn, segments, router, path]);
 }
 
-/** expo-router dùng hàm này thay cho màn hình bị lỗi. */
 export function ErrorBoundary({ retry }: { error: Error; retry: () => Promise<void> }) {
   useEffect(() => {
-    SplashScreen.hideAsync().catch(() => undefined); // lỗi ngay lúc mở app thì màn chờ vẫn đang che
+    SplashScreen.hideAsync().catch(() => undefined);
   }, []);
   return <CrashScreen retry={retry} />;
 }
@@ -66,7 +61,6 @@ export default function RootLayout() {
   if (!ready) return null;
   return (
     <SafeAreaProvider>
-      {/* Trang chủ theo màu trời, màn quét nền navy: không theo chế độ sáng/tối của app. */}
       <StatusBar style={path === "/" ? (sky.deep ? "light" : "dark") : path.startsWith("/scan") ? "light" : statusBarStyle()} />
       <Stack key={displayKey} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.paper } }}>
         <Stack.Screen name="scan/[id]" options={{ presentation: "fullScreenModal" }} />

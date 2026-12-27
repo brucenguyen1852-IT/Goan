@@ -22,8 +22,8 @@ VN = timedelta(hours=7)
 @dataclass
 class Period:
     key: str
-    start: datetime  # UTC
-    end: datetime  # UTC
+    start: datetime
+    end: datetime
 
 
 def day_period(now: datetime) -> Period:
@@ -45,14 +45,6 @@ def period_for(program: Program, now: datetime) -> Period:
 
 
 async def count_trips(db: AsyncSession, driver_id: uuid.UUID, period: Period) -> int:
-    """Số chuyến ĐỦ ĐIỀU KIỆN tính thưởng trong kỳ.
-
-    Thưởng theo số chuyến là mồi ngon nhất cho gian lận: tài xế rủ người quen (hoặc tự dùng
-    sim thứ hai) đặt liền 5 chuyến 300m là ăn 50.000đ. Vì vậy chỉ đếm chuyến:
-    - đủ dài và đủ lâu (INCENTIVE_MIN_TRIP_KM / INCENTIVE_MIN_TRIP_MINUTES);
-    - mỗi khách góp tối đa INCENTIVE_MAX_TRIPS_PER_RIDER chuyến trong kỳ — muốn đủ 5 chuyến
-      phải chở ít nhất 3 khách khác nhau.
-    """
     stmt = (
         select(Trip.rider_id, func.count(Trip.id))
         .where(
@@ -134,7 +126,6 @@ async def evaluate(
     trip_id: uuid.UUID | None = None,
     now: datetime | None = None,
 ) -> list[IncentiveAward]:
-    """Gọi sau khi chuyến chốt tiền (và sau khi khách đánh giá). Đạt mốc chưa thưởng thì chi ngay."""
     from app.domains.payments.service import credit_driver_incentive
 
     awarded: list[IncentiveAward] = []
@@ -155,7 +146,7 @@ async def evaluate(
                 db.add(award)
                 await db.flush()
         except IntegrityError:
-            continue  # một request khác vừa thưởng kỳ này — bỏ qua, không thưởng trùng
+            continue
         awarded.append(award)
         log_event(
             logger,

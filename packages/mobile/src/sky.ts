@@ -1,8 +1,3 @@
-/**
- * Trời đang thế nào ở chỗ người dùng: buổi (theo giờ mặt trời mọc, lặn thật của khu vực) và thời
- * tiết (máy chủ hỏi hộ, 15 phút một lần). Chưa có mạng thì vẽ theo giờ và coi như trời quang, nhưng
- * không ghi chữ "nắng" hay nhiệt độ: thà thiếu còn hơn nói sai.
- */
 import { useEffect } from "react";
 import { AppState } from "react-native";
 import type { Api } from "./api";
@@ -17,17 +12,11 @@ export type Condition = NonNullable<WeatherNow["condition"]>;
 export interface Sky {
   part: DayPart;
   condition: Condition;
-  /** Màu trời, phẳng. */
   bg: string;
-  /** Chữ và biểu tượng đặt trên trời. */
   ink: string;
-  /** Trời đậm: chữ thanh trạng thái phải trắng. */
   deep: boolean;
-  /** Dãy nhà xa. */
   far: string;
-  /** Thiếu sáng: nhà lên đèn, xe bật đèn pha. */
   lights: boolean;
-  /** Gió mạnh: mây trôi nhanh, có vệt gió. */
   windy: boolean;
 }
 
@@ -55,11 +44,9 @@ const NIGHT: Partial<Record<Condition, [string, string]>> = {
   storm: ["#182E38", "#284550"],
 };
 
-/** Gió cấp 5 trở lên: cành nhỏ lay động, cửa xe dễ bị giật. */
 const WINDY = 30;
 
 export function dayPart(now: Date, w: WeatherNow | null): DayPart {
-  // Phút trong ngày theo giờ Việt Nam, để không lệch khi máy đặt múi giờ khác.
   const min = (ms: number) => Math.floor((ms / 60000 + 420) % 1440);
   const t = min(now.getTime());
   const rise = w?.sunrise ? min(w.sunrise * 1000) : 345;
@@ -83,7 +70,6 @@ interface SkyStore { weather: WeatherNow | null; tick: number }
 export const useWeather = create<SkyStore>(() => ({ weather: null, tick: 0 }));
 
 let last = { at: 0, cell: "" };
-/** Hỏi thời tiết quanh điểm này. Chỉ gửi toạ độ đã làm tròn (~11 km). */
 export async function syncWeather(api: Api, at: { lat: number; lng: number }): Promise<void> {
   const cell = `lat=${at.lat.toFixed(1)}&lng=${at.lng.toFixed(1)}`;
   if (cell === last.cell && Date.now() - last.at < 10 * 60_000) return;
@@ -91,14 +77,13 @@ export async function syncWeather(api: Api, at: { lat: number; lng: number }): P
   try {
     useWeather.setState({ weather: await api.get<WeatherNow>(`/weather?${cell}`) });
   } catch {
-    last.at = 0; // mất mạng: lần sau hỏi lại ngay
+    last.at = 0;
   }
 }
 
 export function useSky(): Sky {
   const { weather } = useWeather();
   useEffect(() => {
-    // Mỗi phút xét lại một lần: đang mở app mà mặt trời lặn thì cảnh cũng phải tối.
     const bump = () => useWeather.setState((s) => ({ tick: s.tick + 1 }));
     const t = setInterval(bump, 60_000);
     const sub = AppState.addEventListener("change", (s) => { if (s === "active") bump(); });
@@ -107,14 +92,12 @@ export function useSky(): Sky {
   return skyFor(dayPart(new Date(), weather), weather?.condition ?? "clear", weather?.wind_kmh ?? 0);
 }
 
-/** Giữ thời tiết luôn mới quanh vị trí này khi màn hình đang mở. */
 export function useWeatherAt(api: Api, at: { lat: number; lng: number } | null | undefined): void {
   const tick = useWeather((s) => s.tick);
   const lat = at?.lat.toFixed(1), lng = at?.lng.toFixed(1);
-  useEffect(() => { if (at) syncWeather(api, at); }, [lat, lng, Math.floor(tick / 5)]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (at) syncWeather(api, at); }, [lat, lng, Math.floor(tick / 5)]);
 }
 
-/** "Có mưa, 24°". Chưa có số liệu thật thì trả null. */
 export function weatherLine(w: WeatherNow | null, part: DayPart): string | null {
   if (!w?.condition || w.temp_c == null) return null;
   const text: Record<Condition, string> = {
@@ -129,7 +112,6 @@ export function weatherLine(w: WeatherNow | null, part: DayPart): string | null 
   return `${text[w.condition]}, ${w.temp_c}°`;
 }
 
-/** Biểu tượng đi sau nhiệt độ. */
 export function weatherIcon(w: WeatherNow | null, part: DayPart): IconName | null {
   if (!w?.condition) return null;
   const night = part === "night", dry = w.condition === "clear" || w.condition === "partly" || w.condition === "cloudy";
@@ -139,10 +121,6 @@ export function weatherIcon(w: WeatherNow | null, part: DayPart): IconName | nul
   return w.condition === "cloudy" ? "cloud" : w.condition;
 }
 
-/**
- * Một câu nhắc theo trời, điều đáng lo nhất nói trước. Chỉ nói khi có số liệu thật; khách và tài xế
- * cần nhắc việc khác nhau (người đi ra xe, người cầm lái).
- */
 export function weatherCare(w: WeatherNow | null, part: DayPart, who: "rider" | "driver", now = new Date()): string | null {
   if (!w?.condition || w.temp_c == null) return null;
   const r = who === "rider", c = w.condition, h = now.getHours();

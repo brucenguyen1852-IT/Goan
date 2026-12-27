@@ -1,15 +1,8 @@
-"""Ngân hàng nhận chuyển khoản nhanh Napas 247 và chuỗi mã VietQR.
-
-Mã VietQR là chuỗi văn bản theo chuẩn EMVCo, tự dựng được: không phải gửi số tài khoản và tên tài xế
-sang trang tạo ảnh của bên thứ ba, và không mất mã khi trang đó hỏng.
-"""
-
 import io
 from decimal import Decimal
 
 import segno
 
-# BIN -> tên hiển thị, xếp theo mức phổ biến. Nguồn: danh sách công khai của VietQR.
 BANKS: dict[str, str] = {
     "970436": "Vietcombank",
     "970422": "MB Bank",
@@ -58,7 +51,6 @@ def _field(tag: str, value: str) -> str:
 
 
 def crc16(data: str) -> str:
-    """CRC-16/CCITT-FALSE, đúng thuật toán chuẩn EMVCo yêu cầu."""
     crc = 0xFFFF
     for byte in data.encode("ascii"):
         crc ^= byte << 8
@@ -72,7 +64,7 @@ def vietqr_payload(bank_bin: str, account_no: str, amount: Decimal, note: str) -
     account = _field("00", "A000000727") + _field("01", beneficiary) + _field("02", "QRIBFTTA")
     body = (
         _field("00", "01")
-        + _field("01", "12")  # mã dùng một lần, có sẵn số tiền
+        + _field("01", "12")
         + _field("38", account)
         + _field("53", "704")
         + _field("54", str(int(amount)))

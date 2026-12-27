@@ -9,7 +9,7 @@ import { DEMO } from "@goan/mobile";
 import * as Location from "expo-location";
 
 async function riderPosition(): Promise<{ lat: number; lng: number } | Record<string, never>> {
-  if (DEMO) return {}; // bản demo trên máy tính không có GPS thật của khách
+  if (DEMO) return {};
   try {
     const perm = await Location.getForegroundPermissionsAsync();
     if (!perm.granted) return {};
@@ -21,11 +21,6 @@ async function riderPosition(): Promise<{ lat: number; lng: number } | Record<st
 }
 import { openPartner } from "@/partner";
 
-/**
- * Hai việc quét dùng chung một màn camera:
- *  - /scan/<tripId>: khách quét QR trên máy tài xế → verify-qr (bắt buộc để chuyến bắt đầu)
- *  - /scan/partner: quét QR trên bàn quán đối tác → đặt điểm đón tại quán
- */
 export default function Scan() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -35,7 +30,6 @@ export default function Scan() {
   const [error, setError] = useState<string | null>(null);
   const handling = useRef(false);
   const partner = id === "partner";
-  // Đang gõ mã thì cất khung camera: bàn phím chiếm nửa màn hình, giữ camera là ô nhập bị đẩy khuất.
   const [typing, setTyping] = useState(false);
   useEffect(() => {
     const ios = Platform.OS === "ios";
@@ -55,12 +49,10 @@ export default function Scan() {
         const token = code.split("/").pop() ?? code;
         router.replace(await openPartner(token, true));
       } else {
-        // Gửi kèm vị trí máy khách (nếu có) để máy chủ đối chiếu: khách phải đứng cạnh tài xế.
         await api.post(`/trips/${id}/verify-qr`, { qr_token: code, ...(await riderPosition()) });
         router.canGoBack() ? router.back() : router.replace(`/trip/${id}`);
       }
     } catch (e) {
-      // Lần quét trước đã tới máy chủ nhưng câu trả lời bị rớt: chuyến chạy rồi thì về màn chuyến.
       const now = partner ? null : await api.get<Trip>(`/trips/${id}`).catch(() => null);
       if (now?.status === "in_progress") return router.canGoBack() ? router.back() : router.replace(`/trip/${id}`);
       setError((e as Error).message);

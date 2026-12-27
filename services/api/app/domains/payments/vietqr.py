@@ -1,5 +1,3 @@
-"""Ảnh mã VietQR có sẵn số tiền và nội dung chuyển khoản về tài khoản GoAn."""
-
 from decimal import Decimal
 from urllib.parse import quote
 

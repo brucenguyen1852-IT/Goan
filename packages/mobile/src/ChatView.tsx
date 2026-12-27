@@ -1,13 +1,3 @@
-/**
- * Chat dùng chung cho hai app: khách ↔ tài xế trong chuyến, và khách hoặc tài xế ↔ CSKH GoAn.
- *
- * - Tin hiện ngay khi bấm gửi, kèm trạng thái: đang gửi, đã gửi, đã xem, hoặc chưa gửi được (chạm để
- *   gửi lại). Gửi lại dùng đúng `client_msg_id` cũ nên không bao giờ thành hai tin.
- * - WebSocket chỉ báo "có tin mới"; nội dung luôn lấy qua HTTP từ mốc tin cuối đang có, nên mất sóng
- *   bao lâu thì nối lại cũng đủ tin. Mạng chặn WebSocket thì vẫn hỏi lại mỗi 4 giây.
- * - `id="support"`: chưa có cuộc trò chuyện nào với CSKH. Câu đầu tiên gửi đi mới mở yêu cầu hỗ trợ:
- *   mở sẵn lúc vào màn là tạo ra hàng loạt yêu cầu trống và chạy oan đồng hồ phản hồi của CSKH.
- */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, AppState, FlatList, Image, Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -23,7 +13,6 @@ import { color, font, type } from "./theme";
 import type { Conversation, Message, Ticket, TicketCategory, TripContact, User } from "./types";
 import { tap } from "./ui";
 
-/** Tên yêu cầu cho các cuộc chat trực tiếp; CSKH đọc trên Console nên không dịch. */
 const LIVE_SUBJECT = "Nhắn CSKH";
 const PAGE = 50;
 const RUN_MS = 5 * 60_000;
@@ -74,7 +63,6 @@ export function ChatView({ api, id: given, role, onBack }: { api: Api; id: strin
   const [topic, setTopic] = useState<TicketCategory | null>(null);
   const [typing, setTyping] = useState(false);
   const [contact, setContact] = useState<TripContact | null>(null);
-  // Bàn phím đang mở thì bỏ phần chừa cho vạch vuốt dưới đáy, không là hở một khoảng trống.
   const [keys, setKeys] = useState(false);
   useEffect(() => {
     const ios = Platform.OS === "ios";
@@ -88,7 +76,7 @@ export function ChatView({ api, id: given, role, onBack }: { api: Api; id: strin
   latest.current = msgs;
   const readTo = useRef<string | null>(null);
   const alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; syncChats(api); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { alive.current = true; return () => { alive.current = false; syncChats(api); }; }, []);
 
   const support = given === "support" || conv?.kind === "support";
   const closed = conv?.status === "closed";
@@ -104,7 +92,6 @@ export function ChatView({ api, id: given, role, onBack }: { api: Api; id: strin
     setOut((cur) => (cur.some((o) => got.has(o.key)) ? cur.filter((o) => !got.has(o.key)) : cur));
   }, []);
 
-  /** Lấy phần tin còn thiếu, tính từ tin cuối đang có. */
   const sync = useCallback(async () => {
     if (!id) return;
     const last = latest.current[latest.current.length - 1];
@@ -122,12 +109,11 @@ export function ChatView({ api, id: given, role, onBack }: { api: Api; id: strin
   useEffect(() => {
     api.get<User>("/users/me").then((u) => setMe(u.id)).catch(() => undefined);
     if (given !== "support") return;
-    // Đang có cuộc trò chuyện dở với CSKH thì vào tiếp đúng chỗ đó.
     api.get<Ticket[]>("/support/tickets").then((ts) => {
       const t = ts.find((x) => x.subject === LIVE_SUBJECT && x.conversation_id && x.status !== "resolved" && x.status !== "closed");
       if (t) setId(t.conversation_id); else setLoaded(true);
     }).catch((e: Error) => { setError(e.message); setLoaded(true); });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -155,7 +141,6 @@ export function ChatView({ api, id: given, role, onBack }: { api: Api; id: strin
     }
   });
 
-  // Chỉ báo "đã đọc" khi màn hình thật sự đang mở trước mắt.
   useEffect(() => {
     const last = [...msgs].reverse().find((m) => m.sender_user_id !== me || m.kind === "system");
     if (!id || !me || !last || readTo.current === last.id || AppState.currentState !== "active") return;
@@ -189,7 +174,6 @@ export function ChatView({ api, id: given, role, onBack }: { api: Api; id: strin
       }
       if (o.photo && !o.attachmentId) {
         o.attachmentId = await uploadPhoto(api, id, o.photo);
-        // Nhớ mã ảnh: gửi lại thì không tải ảnh lên lần nữa.
         setOut((cur) => cur.map((x) => (x.key === o.key ? { ...x, attachmentId: o.attachmentId } : x)));
       }
       const m = await api.post<Message>(`/chat/conversations/${id}/messages`, { body: o.body, client_msg_id: o.key, attachment_id: o.attachmentId ?? null });
@@ -238,7 +222,6 @@ export function ChatView({ api, id: given, role, onBack }: { api: Api; id: strin
     } catch { setOlder("more"); }
   }
 
-  // Danh sách lật ngược: tin mới nằm sát ô nhập và không nhảy khi tải thêm tin cũ.
   const rows = useMemo<Row[]>(() => [...msgs.map((m): Row => ({ t: "msg", m })), ...out.map((o): Row => ({ t: "out", o }))].reverse(), [msgs, out]);
   const lastMine = useMemo(() => [...msgs].reverse().find((m) => m.kind !== "system" && m.sender_user_id === me)?.id, [msgs, me]);
   const seen = (m: Message) => !!conv?.peer_read_at && at(conv.peer_read_at) >= at(m.created_at);
@@ -376,7 +359,6 @@ function Chip({ label, on, onPress }: { label: string; on?: boolean; onPress: ()
   );
 }
 
-/** Ảnh trong tin. URL chỉ sống 15 phút nên hỏi lại mỗi lần hiện, hỏng thì cho chạm tải lại. */
 function ChatPhoto({ api, local, attachmentId, dim, onOpen }: { api: Api; local?: string; attachmentId?: string | null; dim: boolean; onOpen?: (uri: string) => void }) {
   const [uri, setUri] = useState<string | null>(local ?? null);
   const [bad, setBad] = useState(false);
