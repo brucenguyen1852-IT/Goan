@@ -4,6 +4,7 @@ import pathlib
 import sqlite3
 import sys
 import uuid
+from decimal import Decimal
 
 import httpx
 
@@ -190,8 +191,9 @@ okc = sum(
 show("Gửi 5 điểm GPS", okc == 5, f"{okc}/5 điểm được ghi")
 
 print("\n9. KẾT THÚC CHUYẾN — CHỐT TIỀN")
-r = handover.submit(driver, trip["id"], "dropoff")
-show("Tài xế lập biên bản trả xe", r.status_code == 200, r.text[:120])
+r = driver.post(f"/trips/{trip['id']}/payment-due", json={"lat": 10.7849, "lng": 106.7009})
+due = r.json().get("amount_due") if r.status_code == 200 else None
+show("Tới nơi, chốt tiền khách trả", due is not None, f"{due}đ" if due else r.text[:120])
 r = driver.post(
     f"/trips/{trip['id']}/complete",
     json={"lat": 10.7849, "lng": 106.7009},
@@ -200,7 +202,12 @@ r = driver.post(
 if r.status_code == 200:
     d = r.json()
     f = d["fare"]
-    show("POST /trips/{id}/complete", True, f"trạng thái → {d['trip']['status']}")
+    charged = Decimal(d["trip"]["final_fare"]) - Decimal(d["trip"]["discount_amount"])
+    show(
+        "POST /trips/{id}/complete",
+        due is not None and charged == Decimal(due),
+        f"trạng thái → {d['trip']['status']}, tính {charged}đ",
+    )
     print(
         f"        quãng đường thực tế {d['trip']['distance_km']}km · {d['trip']['duration_minutes']} phút"
     )

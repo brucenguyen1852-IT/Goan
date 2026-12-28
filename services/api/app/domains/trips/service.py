@@ -591,6 +591,153 @@ async def record_gps_ping(
     )
 
 
+@dataclass
+class RideSoFar:
+    points: list
+    distance_km: Decimal
+    duration_minutes: int
+    pickup_km: Decimal | None
+
+
+async def _ride_so_far(db: AsyncSession, trip: Trip) -> RideSoFar:
+    if trip.service == errands.ERRAND and trip.errand_left_at is None:
+        raise ConflictError("Cần báo đã tới nơi làm việc và đã xong việc trước khi trả xe")
+    all_points = _since(await trips_repo.list_gps_logs(db, trip.id), trip.matched_at)
+    ride_points = _since(all_points, trip.qr_verified_at)
+
+    legs = (
+        errands.split_points(trip, ride_points)
+        if trip.service == errands.ERRAND
+        else (ride_points,)
+    )
+    distance_km = sum((trips_repo.total_gps_distance_km(leg) for leg in legs), Decimal("0"))
+    if distance_km <= 0:
+        distance_km = trip.optimal_distance_km or Decimal("0")
+
+    now = datetime.now(timezone.utc)
+    started_at = ensure_utc(trip.started_at) or now
+    pickup_km = trip.driver_to_pickup_distance_km
+    if pickup_km and pickup_km > 0 and (trip.pickup_surcharge or 0) > 0:
+        approach = _before(all_points, trip.qr_verified_at)
+        evidence_km = (
+            haversine_km(approach[0].lat, approach[0].lng, trip.pickup_lat, trip.pickup_lng)
+            if approach
+            else Decimal("0")
+        )
+        if evidence_km < pickup_km * settings.PICKUP_SURCHARGE_MIN_TRAVEL_RATIO:
+            pickup_km = evidence_km
+    return RideSoFar(
+        points=ride_points,
+        distance_km=distance_km,
+        duration_minutes=max(int((now - started_at).total_seconds() // 60), 1),
+        pickup_km=pickup_km,
+    )
+
+
+def _far_from_dropoff(
+    trip: Trip, ride_points: list, lat: float | None, lng: float | None, far_reason: str | None
+) -> int | None:
+    if trip.dropoff_lat is None or trip.dropoff_lng is None:
+        return None
+    positions: list[tuple[float, float]] = []
+    if lat is not None and lng is not None:
+        positions.append((lat, lng))
+    if ride_points:
+        positions.append((ride_points[-1].lat, ride_points[-1].lng))
+    if not positions and settings.TRIP_COMPLETE_REQUIRE_POSITION:
+        raise ConflictError("Cần bật định vị để kết thúc chuyến")
+    for plat, plng in positions:
+        distance_m = int(haversine_m(plat, plng, trip.dropoff_lat, trip.dropoff_lng))
+        if distance_m <= settings.TRIP_COMPLETE_RADIUS_M:
+            continue
+        if not far_reason:
+            raise FarFromDropoffError(
+                f"Tài xế đang cách điểm đến {distance_m}m, cần ở trong bán kính "
+                f"{settings.TRIP_COMPLETE_RADIUS_M}m để kết thúc chuyến",
+                details={"distance_m": distance_m},
+            )
+        return distance_m
+    return None
+
+
+async def _lock_running_trip(db: AsyncSession, trip: Trip, driver: User) -> None:
+    await trips_repo.lock_trip(db, trip)
+    if trip.driver_id != driver.id:
+        raise PermissionDeniedError("Chuyến không thuộc về tài xế này")
+    if trip.status is not TripStatus.IN_PROGRESS:
+        raise ConflictError("Chuyến chưa ở trạng thái đang chạy")
+
+
+async def payment_due(
+    db: AsyncSession,
+    trip: Trip,
+    driver: User,
+    *,
+    lat: float | None = None,
+    lng: float | None = None,
+    far_reason: str | None = None,
+) -> Trip:
+    await _lock_running_trip(db, trip, driver)
+    if trip.settlement is not None:
+        return trip
+    ride = await _ride_so_far(db, trip)
+    far_reason = (far_reason or "").strip() or None
+    _far_from_dropoff(trip, ride.points, lat, lng, far_reason)
+
+    rule = await pricing_service.rule_for_trip(db, trip)
+    billed_km = (
+        _billed_km(trip)
+        if trip.service == errands.ERRAND
+        else fraud_service.evaluate_route_deviation(
+            actual_distance_km=ride.distance_km,
+            optimal_distance_km=trip.optimal_distance_km,
+            per_km_rate=rule.per_km,
+        ).billable_distance_km
+    )
+    fare = pricing_service.calculate_fare(
+        distance_km=billed_km,
+        duration_minutes=ride.duration_minutes,
+        time_band=trip.time_band,
+        driver_to_pickup_distance_km=ride.pickup_km,
+        rule=rule,
+        waiting_fee=trip.waiting_fee + trip.errand_wait_fee,
+        driver_share_rate=trip.driver_share_rate,
+    )
+    from app.domains.promotions import service as promotions_service
+
+    discount = await promotions_service.discount_due(
+        db, trip, fare.final_fare, ride.distance_km, ride.duration_minutes
+    )
+    amount = vnd(fare.final_fare - discount)
+    trip.settlement = {
+        "amount": str(amount),
+        "distance_km": str(ride.distance_km),
+        "duration_minutes": ride.duration_minutes,
+        "pickup_km": None if ride.pickup_km is None else str(ride.pickup_km),
+        "far_reason": far_reason,
+    }
+    await db.commit()
+    await _notify_status(trip)
+    if amount > 0 and settings.PAYMENT_MODE == "cash_to_driver":
+        money = f"{int(amount):,}".replace(",", ".")
+        await notifications.push_soon(
+            db,
+            trip.rider_id,
+            title="Đã về tới nơi",
+            body=f"Bạn trả tài xế {money}đ, tiền mặt hoặc chuyển khoản đều được.",
+            data={"type": "trip_status", "trip_id": str(trip.id)},
+        )
+    return trip
+
+
+async def resume_trip(db: AsyncSession, trip: Trip, driver: User) -> Trip:
+    await _lock_running_trip(db, trip, driver)
+    trip.settlement = None
+    await db.commit()
+    await _notify_status(trip)
+    return trip
+
+
 async def complete_trip(
     db: AsyncSession,
     trip: Trip,
@@ -624,79 +771,40 @@ async def complete_trip(
             await db.commit()
         raise ConflictError("Chuyến chưa ở trạng thái đang chạy")
 
-    if trip.service == errands.ERRAND and trip.errand_left_at is None:
-        raise ConflictError("Cần báo đã tới nơi làm việc và đã xong việc trước khi trả xe")
-
-    if settings.HANDOVER_REQUIRED:
-        from app.domains.safety import repository as safety_repo
-
-        if await safety_repo.get_handover(db, trip.id, "dropoff") is None:
-            raise ConflictError("Cần lập biên bản trả xe (chụp ảnh xe) trước khi kết thúc chuyến")
-
-    all_points = _since(await trips_repo.list_gps_logs(db, trip.id), trip.matched_at)
-    ride_points = _since(all_points, trip.qr_verified_at)
-
-    if trip.dropoff_lat is not None and trip.dropoff_lng is not None:
-        positions: list[tuple[str, float, float]] = []
-        if lat is not None and lng is not None:
-            positions.append(("app", lat, lng))
-        if ride_points:
-            positions.append(("gps", ride_points[-1].lat, ride_points[-1].lng))
-        if not positions and settings.TRIP_COMPLETE_REQUIRE_POSITION:
-            raise ConflictError("Cần bật định vị để kết thúc chuyến")
-        for _source, plat, plng in positions:
-            distance_to_dropoff = haversine_m(plat, plng, trip.dropoff_lat, trip.dropoff_lng)
-            if distance_to_dropoff <= settings.TRIP_COMPLETE_RADIUS_M:
-                continue
-            reason = (far_reason or "").strip()
-            if not reason:
-                raise FarFromDropoffError(
-                    f"Tài xế đang cách điểm đến {int(distance_to_dropoff)}m, cần ở trong bán kính "
-                    f"{settings.TRIP_COMPLETE_RADIUS_M}m để kết thúc chuyến",
-                    details={"distance_m": int(distance_to_dropoff)},
-                )
-            await fraud_guards.open_review(
-                db,
-                driver_id=driver.id,
-                kind=FraudType.GPS_SPOOFING,
-                reason="Kết thúc chuyến khi còn xa điểm đến",
-                score=0.5,
-                trip_id=trip.id,
-                reason_given=reason,
-                distance_m=int(distance_to_dropoff),
-            )
-            break
+    ride = await _ride_so_far(db, trip)
+    locked = trip.settlement or {}
+    far_reason = (far_reason or "").strip() or locked.get("far_reason")
+    far_m = _far_from_dropoff(trip, ride.points, lat, lng, far_reason)
+    if far_m is not None:
+        await fraud_guards.open_review(
+            db,
+            driver_id=driver.id,
+            kind=FraudType.GPS_SPOOFING,
+            reason="Kết thúc chuyến khi còn xa điểm đến",
+            score=0.5,
+            trip_id=trip.id,
+            reason_given=far_reason,
+            distance_m=far_m,
+        )
 
     now = datetime.now(timezone.utc)
-    started_at = ensure_utc(trip.started_at) or now
-    duration_minutes = max(int((now - started_at).total_seconds() // 60), 1)
-
     is_errand = trip.service == errands.ERRAND
-    legs = errands.split_points(trip, ride_points) if is_errand else (ride_points,)
-    actual_distance_km = sum((trips_repo.total_gps_distance_km(leg) for leg in legs), Decimal("0"))
-    if actual_distance_km <= 0:
-        actual_distance_km = trip.optimal_distance_km or Decimal("0")
-
-    pickup_km = trip.driver_to_pickup_distance_km
-    if pickup_km and pickup_km > 0 and (trip.pickup_surcharge or 0) > 0:
-        approach = _before(all_points, trip.qr_verified_at)
-        evidence_km = (
-            haversine_km(approach[0].lat, approach[0].lng, trip.pickup_lat, trip.pickup_lng)
-            if approach
-            else Decimal("0")
+    actual_distance_km = Decimal(locked["distance_km"]) if locked else ride.distance_km
+    duration_minutes = locked["duration_minutes"] if locked else ride.duration_minutes
+    pickup_km = ride.pickup_km
+    if locked:
+        pickup_km = None if locked["pickup_km"] is None else Decimal(locked["pickup_km"])
+    if pickup_km != trip.driver_to_pickup_distance_km:
+        await fraud_guards.open_review(
+            db,
+            driver_id=driver.id,
+            kind=FraudType.GPS_SPOOFING,
+            reason="Phụ thu đón xa không khớp quãng đường đi đón thực tế",
+            score=0.5,
+            trip_id=trip.id,
+            claimed_km=str(trip.driver_to_pickup_distance_km),
+            gps_km=str(pickup_km),
         )
-        if evidence_km < pickup_km * settings.PICKUP_SURCHARGE_MIN_TRAVEL_RATIO:
-            await fraud_guards.open_review(
-                db,
-                driver_id=driver.id,
-                kind=FraudType.GPS_SPOOFING,
-                reason="Phụ thu đón xa không khớp quãng đường đi đón thực tế",
-                score=0.5,
-                trip_id=trip.id,
-                claimed_km=str(pickup_km),
-                gps_km=str(evidence_km),
-            )
-            pickup_km = evidence_km
 
     rule = await pricing_service.rule_for_trip(db, trip)
 
@@ -821,8 +929,8 @@ async def complete_trip(
     await notifications.push_soon(
         db,
         trip.rider_id,
-        title="Xe đã về tới nơi",
-        body=f"Tổng tiền {amount}đ. Kiểm tra xe và đánh giá tài xế trong app.",
+        title="Cảm ơn bạn đã đi cùng GoAn",
+        body=f"Tổng tiền {amount}đ. Đánh giá tài xế giúp GoAn nha.",
         data={"type": "trip_status", "trip_id": str(trip.id)},
     )
     log_event(

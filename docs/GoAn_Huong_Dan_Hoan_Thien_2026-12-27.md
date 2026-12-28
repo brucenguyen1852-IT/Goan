@@ -13,7 +13,7 @@ Ngày 27/12/2026. Mỗi việc ghi: bạn làm gì, gửi tôi gì, và biết x
 | **C. Khi có giấy đăng ký kinh doanh** | 8. eSMS · 9. Ngân hàng · 10. Chợ ứng dụng | Cần hồ sơ doanh nghiệp |
 | **D. Khi đã có khách thật** | 11. Mã QR quán, gara · 12. ZaloPay · 13. Thẻ quà, hội viên · 14. VNeID và VAT tự động · 15. Partner Portal, website | Chưa cần để chạy 40 đơn đầu |
 
-**Chưa nhận khách lạ trả tiền khi chưa xong 1, 4, 5, 6 và 7.** Trong lúc đó chỉ chạy với người quen, đọc rõ phần trách nhiệm, chụp đủ ảnh lúc nhận và trả xe.
+**Chưa nhận khách lạ trả tiền khi chưa xong 1, 4, 5, 6 và 7.** Trong lúc đó chỉ chạy với người quen, đọc rõ phần trách nhiệm, chụp đủ ảnh lúc nhận xe.
 
 ---
 
@@ -94,7 +94,7 @@ SMTP_PASSWORD=16-ky-tu-viet-lien
 
 | Chuyến | Thử gì |
 |---|---|
-| 1 | Trọn vòng bình thường: đặt, nhận, quét mã, 4 ảnh nhận xe, chạy, ảnh trả xe, kết thúc, trả tiền |
+| 1 | Trọn vòng bình thường: đặt, nhận, quét mã, 4 ảnh nhận xe, chạy, tới nơi, trả tiền, vuốt hoàn thành |
 | 2 | Tắt màn hình máy tài xế cả đường: khách có thấy xe chạy đúng không |
 | 3 | Thoát hẳn app giữa chuyến rồi mở lại, cả hai máy |
 | 4 | Bật chế độ máy bay 2 phút giữa đường |

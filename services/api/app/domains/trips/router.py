@@ -31,6 +31,7 @@ from app.domains.trips.schemas import (
     GpsPointOut,
     MeetCodeOut,
     PassengerOut,
+    PaymentDueRequest,
     PrivateDealReport,
     RateTripRequest,
     RateTripResponse,
@@ -209,6 +210,32 @@ async def trip_passenger(
         passenger_phone=trip.passenger_phone,
         pin=trip.passenger_pin if active else None,
     )
+
+
+@router.post("/{trip_id}/payment-due", response_model=TripOut)
+async def payment_due(
+    trip_id: uuid.UUID,
+    payload: PaymentDueRequest,
+    driver: User = Depends(get_current_driver),
+    db: AsyncSession = Depends(get_db),
+) -> TripOut:
+    """Đã tới nơi: chốt số tiền khách phải trả (`amount_due`). Kết thúc chuyến sẽ tính đúng số này."""
+    trip = await trips_service.get_trip_for_user(db, trip_id, driver)
+    trip = await trips_service.payment_due(
+        db, trip, driver, lat=payload.lat, lng=payload.lng, far_reason=payload.far_reason
+    )
+    return TripOut.model_validate(trip)
+
+
+@router.delete("/{trip_id}/payment-due", response_model=TripOut)
+async def resume_trip(
+    trip_id: uuid.UUID,
+    driver: User = Depends(get_current_driver),
+    db: AsyncSession = Depends(get_db),
+) -> TripOut:
+    """Chưa tới nơi, chạy tiếp: bỏ số tiền đã chốt."""
+    trip = await trips_service.get_trip_for_user(db, trip_id, driver)
+    return TripOut.model_validate(await trips_service.resume_trip(db, trip, driver))
 
 
 @router.post("/{trip_id}/complete", response_model=CompleteTripResponse)

@@ -171,20 +171,14 @@ async def submit_handover(
     )
     await db.commit()
     await db.refresh(h)
-    title, body = (
-        ("Biên bản nhận xe", "Tài xế đã chụp ảnh xe lúc nhận. Kiểm tra trước khi bắt đầu chuyến.")
-        if payload.phase == "pickup"
-        else (
-            "Biên bản trả xe",
-            "Tài xế đã chụp ảnh xe lúc trả. Kiểm tra xe và xác nhận trong app.",
-        )
-    )
+    if payload.phase == "dropoff":
+        return _to_out(h)
     try:
         await notifications.send_push(
             db,
             trip.rider_id,
-            title=title,
-            body=body,
+            title="Biên bản nhận xe",
+            body="Tài xế đã chụp ảnh xe lúc nhận. Kiểm tra trước khi bắt đầu chuyến.",
             data={"type": "handover", "trip_id": str(trip.id)},
         )
     except Exception:

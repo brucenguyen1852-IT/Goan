@@ -26,6 +26,14 @@ export const THANKS: readonly Line[] = [
   ["Bạn dễ thương ghê, cảm ơn nha!", "You are lovely, thank you!"],
 ];
 
+export const TRIP_DONE: readonly Line[] = [
+  ["Cảm ơn bạn đã đưa khách về an toàn!", "Thank you for getting them home safely!"],
+  ["Xong rồi! Cảm ơn bạn nhiều nha.", "All done! Thank you so much."],
+  ["Chuyến đẹp ghê, cảm ơn bạn nha!", "Lovely trip, thank you!"],
+  ["Khách về tới nhà rồi, cảm ơn bạn!", "They are home, thanks to you!"],
+  ["Giỏi quá! Nghỉ chút rồi chạy tiếp nha.", "Great job! Take a breather, then carry on."],
+];
+
 export const HI: readonly Line[] = [
   ["Xin chào {0}!", "Hello {0}!"],
   ["{0} ơi, chào bạn nha!", "Hey {0}, good to see you!"],

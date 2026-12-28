@@ -209,7 +209,9 @@ def follow_through_steps(tier: TriageTier, topic: str) -> list[str]:
     elif topic == "money":
         steps.append("Đối chiếu GPS và cước, chuyển tài chính nếu cần hoàn tiền")
     elif topic == "damage":
-        steps.append("Đối chiếu ảnh nhận và trả xe, chuyển người phụ trách bồi thường")
+        steps.append(
+            "Đối chiếu ảnh lúc nhận xe với ảnh khách gửi, chuyển người phụ trách bồi thường"
+        )
     elif topic == "complaint":
         steps.append("Chuyển Driver Ops xem lại đánh giá tài xế")
     return steps

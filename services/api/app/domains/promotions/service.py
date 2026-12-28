@@ -145,10 +145,8 @@ async def _first_trip_promo_in_use(db: AsyncSession, rider_id: uuid.UUID) -> boo
     return int((await db.execute(stmt)).scalar_one()) > 0
 
 
-def _is_real_trip(trip: Trip, min_km: Decimal, min_minutes: int) -> bool:
-    return (trip.distance_km or Decimal("0")) >= min_km and (
-        trip.duration_minutes or 0
-    ) >= min_minutes
+def _is_real_trip(km: Decimal, minutes: int) -> bool:
+    return km >= settings.REFERRAL_MIN_TRIP_KM and minutes >= settings.REFERRAL_MIN_TRIP_MINUTES
 
 
 async def used_count(
@@ -280,27 +278,40 @@ async def _redemption(db: AsyncSession, trip_id: uuid.UUID) -> PromotionRedempti
     ).scalar_one_or_none()
 
 
+async def _final_discount(
+    db: AsyncSession, trip: Trip, promo: Promotion | None, fare: Decimal, km: Decimal, minutes: int
+) -> Decimal:
+    if promo is None or fare < promo.min_fare:
+        return Decimal("0")
+    if promo.first_trip_only and not _is_real_trip(km, minutes):
+        return Decimal("0")
+    rule = (
+        await pricing_service.get_fare_rule(db, trip.time_band, table_id=trip.fare_table_id)
+        if trip.fare_table_id is not None
+        else None
+    )
+    return compute_discount(promo, fare, rule=rule, distance_km=km, time_band=trip.time_band)
+
+
+async def discount_due(
+    db: AsyncSession, trip: Trip, fare: Decimal, km: Decimal, minutes: int
+) -> Decimal:
+    red = await _redemption(db, trip.id)
+    if red is None or red.status != "reserved":
+        return trip.discount_amount or Decimal("0")
+    promo = await db.get(Promotion, red.promotion_id)
+    return await _final_discount(db, trip, promo, fare, km, minutes)
+
+
 async def apply_on_complete(db: AsyncSession, trip: Trip) -> Decimal:
     red = await _redemption(db, trip.id)
     if red is None or red.status != "reserved":
         return trip.discount_amount or Decimal("0")
     promo = await db.get(Promotion, red.promotion_id)
     fare = trip.final_fare or Decimal("0")
-    rule = (
-        await pricing_service.get_fare_rule(db, trip.time_band, table_id=trip.fare_table_id)
-        if trip.fare_table_id is not None
-        else None
-    )
-    discount = (
-        compute_discount(
-            promo, fare, rule=rule, distance_km=trip.distance_km, time_band=trip.time_band
-        )
-        if promo is not None and fare >= promo.min_fare
-        else Decimal("0")
-    )
-    real = _is_real_trip(trip, settings.REFERRAL_MIN_TRIP_KM, settings.REFERRAL_MIN_TRIP_MINUTES)
-    if promo is not None and promo.first_trip_only and not real:
-        discount = Decimal("0")
+    km, minutes = trip.distance_km or Decimal("0"), trip.duration_minutes or 0
+    discount = await _final_discount(db, trip, promo, fare, km, minutes)
+    real = _is_real_trip(km, minutes)
     unused = promo is not None and promo.kind in OWNED_KINDS and fare < promo.min_fare
     red.status = "released" if unused else "applied"
     red.discount_amount = discount

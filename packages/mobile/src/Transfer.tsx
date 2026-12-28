@@ -30,7 +30,7 @@ export function TransferCard({ api, tripId, role, onAddAccount }: { api: Api; tr
       <Text style={type.body}>{tr("Thêm tài khoản ngân hàng một lần, các chuyến sau app hiện sẵn mã đúng số tiền.")}</Text>
       <Button variant="secondary" title={tr("Thêm tài khoản nhận tiền")} onPress={onAddAccount} />
     </SheetCard>
-  ) : null;
+  ) : role === "rider" ? <Text style={[type.caption, { paddingHorizontal: 4 }]}>{tr("Chuyến này không có mã chuyển khoản. Bạn trả tiền mặt cho tài xế.")}</Text> : null;
   const rows: [string, string][] = [[tr("Ngân hàng"), t.bank_name ?? ""], [tr("Số tài khoản"), t.account_no ?? ""], [tr("Chủ tài khoản"), t.account_name ?? ""], [tr("Số tiền"), formatVnd(t.amount)], [tr("Nội dung"), t.note ?? ""]];
   return (
     <SheetCard style={{ gap: 12 }}>

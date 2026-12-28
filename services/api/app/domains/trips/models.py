@@ -130,10 +130,17 @@ class Trip(Base, TimestampMixin):
     )
 
     driver_share_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 4), nullable=True)
+    settlement: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     share_token: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
     idempotency_key: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+
+    @property
+    def amount_due(self) -> Decimal | None:
+        if self.settlement is None or self.status is not TripStatus.IN_PROGRESS:
+            return None
+        return Decimal(self.settlement["amount"])
 
 
 class TripGpsLog(Base):

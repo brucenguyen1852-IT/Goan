@@ -1,34 +1,33 @@
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
-import { Button, FUEL_LABEL, Field, H1, KV, Note, P, Screen, color, type, type Handover, type HandoverPhase, tr, locale, parseTs } from "@goan/mobile";
+import { Button, FUEL_LABEL, Field, H1, KV, Note, P, Screen, color, type, type Handover, tr, locale, parseTs } from "@goan/mobile";
 import { api } from "@/api";
 
 export default function HandoverReview() {
-  const { id, phase } = useLocalSearchParams<{ id: string; phase: HandoverPhase }>();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const [h, setH] = useState<Handover | null>(null);
   const [zoom, setZoom] = useState<string | null>(null);
   const [disputing, setDisputing] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const pickup = phase !== "dropoff";
 
   const load = useCallback(async () => {
     try {
       const all = await api.get<Handover[]>(`/trips/${id}/handover`);
-      setH(all.find((x) => x.phase === (pickup ? "pickup" : "dropoff")) ?? null);
+      setH(all.find((x) => x.phase === "pickup") ?? null);
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [id, pickup]);
+  }, [id]);
   useEffect(() => { load(); }, [load]);
 
   async function respond(agree: boolean) {
     setBusy(true);
     setError(null);
     try {
-      setH(await api.post<Handover>(`/trips/${id}/handover/${pickup ? "pickup" : "dropoff"}/respond`, { agree, note: agree ? null : note }));
+      setH(await api.post<Handover>(`/trips/${id}/handover/pickup/respond`, { agree, note: agree ? null : note }));
       setDisputing(false);
     } catch (e) {
       setError((e as Error).message);
@@ -41,15 +40,15 @@ export default function HandoverReview() {
   const footer = h && pending ? (
     disputing
       ? <><Button title={tr("Gửi khiếu nại")} disabled={note.trim().length < 5} loading={busy} onPress={() => respond(false)} /><Button variant="secondary" title={tr("Quay lại")} onPress={() => setDisputing(false)} /></>
-      : <><Button title={pickup ? tr("Đúng tình trạng xe") : tr("Xe đúng như lúc giao")} loading={busy} onPress={() => respond(true)} /><Button variant="secondary" title={tr("Có điểm chưa đúng")} onPress={() => setDisputing(true)} /></>
+      : <><Button title={tr("Đúng tình trạng xe")} loading={busy} onPress={() => respond(true)} /><Button variant="secondary" title={tr("Có điểm chưa đúng")} onPress={() => setDisputing(true)} /></>
   ) : undefined;
 
   return (
     <Screen back footer={footer}>
-      <H1>{pickup ? tr("Biên bản nhận xe") : tr("Biên bản trả xe")}</H1>
+      <H1>{tr("Biên bản nhận xe")}</H1>
       {!h ? <P muted>{error ?? tr("Đang tải…")}</P> : (
         <>
-          <P muted>{pickup ? tr("Ảnh tài xế chụp lúc nhận xe của bạn. Nếu có vết trầy cũ chưa được ghi, báo ngay trước khi đi.") : tr("Ảnh tài xế chụp lúc trả xe. Kiểm tra xe rồi xác nhận. Không phản hồi trong 24 giờ coi như đồng ý.")}</P>
+          <P muted>{tr("Ảnh tài xế chụp lúc nhận xe của bạn. Nếu có vết trầy cũ chưa được ghi, báo ngay trước khi đi.")}</P>
           <ScrollView horizontal contentContainerStyle={{ gap: 8 }} showsHorizontalScrollIndicator={false}>
             {h.photo_urls.map((u) => (
               <Pressable key={u} accessibilityRole="imagebutton" accessibilityLabel={tr("Phóng to ảnh")} onPress={() => setZoom(u)}>

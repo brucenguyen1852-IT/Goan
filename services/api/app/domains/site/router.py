@@ -76,7 +76,7 @@ async def home_page() -> HTMLResponse:
 <section class="trip"><div class="wrap"><ol>
 <li><h2>Bạn đặt, thấy giá trước</h2><p>Chọn điểm đón, điểm về. App hiện giá trước khi bạn bấm đặt.</p></li>
 <li><h2>Tài xế tới nơi bạn đang ngồi</h2><p>Bạn theo dõi tài xế trên bản đồ. Gặp nhau thì quét mã, đúng người đã nhận chuyến mới bắt đầu được.</p></li>
-<li><h2>Chụp xe rồi mới đi</h2><p>Tài xế chụp tình trạng xe lúc nhận và lúc trả. Bạn có 24 giờ để khiếu nại nếu thấy khác.</p></li>
+<li><h2>Chụp xe rồi mới đi</h2><p>Tài xế chụp tình trạng xe trước khi lái, bạn xem được trong app. Nhận lại xe thấy khác thì báo trong 24 giờ.</p></li>
 <li><h2>Người nhà xem được đường về</h2><p>Gửi link chuyến cho vợ, chồng hay bạn bè. Họ mở bằng trình duyệt, không cần cài app. Nút SOS có trong mọi chuyến.</p></li>
 <li><h2>Xe về tới nhà cùng bạn</h2><p>Trả tiền mặt hoặc chuyển khoản cho tài xế, chấm sao, vào nhà ngủ.</p></li>
 </ol></div></section>

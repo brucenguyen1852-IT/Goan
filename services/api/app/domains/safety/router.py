@@ -45,7 +45,7 @@ async def submit_handover(
     driver: User = Depends(get_current_driver),
     db: AsyncSession = Depends(get_db),
 ) -> HandoverOut:
-    """Lập biên bản nhận xe (trước khi bắt đầu) hoặc trả xe (trước khi kết thúc)."""
+    """Lập biên bản nhận xe trước khi bắt đầu. Lúc trả xe không bắt buộc nữa, còn nhận từ app cũ."""
     trip = await trips_service.get_trip_for_user(db, trip_id, driver)
     return await service.submit_handover(db, trip, driver, payload)
 

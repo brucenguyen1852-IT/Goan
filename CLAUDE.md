@@ -141,6 +141,9 @@ Ràng buộc chống đơn ma: `in_progress` chỉ đến được từ `qr_veri
 bảng, và kiểm lại `SETTLED_TRIP_STATUSES` / `TERMINAL_TRIP_STATUSES` trong `core/constants.py`
 — đã từng có lỗi thật: thêm `rated` làm chuyến được đánh giá biến mất khỏi báo cáo đối soát.
 
+**Tới nơi thì thu tiền rồi mới kết thúc.** Tài xế bấm "Đã tới nơi" (`POST /trips/{id}/payment-due`), máy chủ chốt quãng đường và số tiền vào `trips.settlement`; `amount_due`
+hiện ở cả hai app và `complete` tính đúng số đó. Tài xế xác nhận đã thu rồi vuốt `SwipeBar`. "Chưa tới, chạy tiếp" là `DELETE` cùng đường dẫn. Ảnh xe chỉ bắt buộc lúc nhận xe, lúc trả thì không.
+
 **Chuyến không được kẹt giữa đường.** Kết thúc cách điểm đến quá `TRIP_COMPLETE_RADIUS_M` trả lỗi `far_from_dropoff`; app hỏi lý do rồi
 gửi lại kèm `far_reason`, chuyến vào hàng chờ xem lại. Mã QR lúc đón lấy từ `GET /driver/trips/{id}/meet-code`, không tin mã nhớ trên máy.
 Nút theo bước ở app tài xế phải gửi vị trí mới bằng `reportSpot()` trước, vì điểm GPS cuối trên máy chủ có thể đã cũ.

@@ -28,7 +28,7 @@ _DOCS = {
             ),
             (
                 "Bàn giao xe",
-                "Trước và sau chuyến, tài xế chụp ảnh tình trạng xe làm biên bản. Khách có 24 giờ để khiếu nại sau khi nhận lại xe.",
+                "Trước chuyến, tài xế chụp ảnh tình trạng xe làm biên bản, khách xem được trong app. Khi nhận lại xe, khách kiểm tra xe và báo sự cố trong app trong vòng 24 giờ nếu có điểm chưa đúng.",
             ),
             (
                 "Huỷ chuyến",

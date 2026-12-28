@@ -6,8 +6,8 @@ import { Linking, Text, TextInput, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import {
   RideBack, atErrand, errandWait, headingTo, isErrand, serviceName, tripPlace,
-  ApiError, BottomSheet, Button, DEMO, DRIVER_DEMO_START, H1, Icon, KV, Note, P, PayLine, TransferCard, PersonCard, QuickActions, ReasonSheet, RouteLines, SIM, Screen, SheetCard, TripMap, TripSheet, TripSteps,
-  WAIT_FEE_PER_MINUTE, WAIT_FREE_MINUTES, billableWait, color, fetchRoute, font, formatKm, formatTime, formatVnd, useLiveRoute, haversineKm, lz, paidAmount, parsePolyline, parseTs, resample, s, sendRealtime, tr, type, useRealtime,
+  ApiError, BottomSheet, Button, DEMO, DRIVER_DEMO_START, H1, Icon, KV, Note, P, PayLine, TransferCard, PersonCard, QuickActions, ReasonSheet, RouteLines, SIM, Screen, SheetCard, SwipeBar, TRIP_DONE, TripMap, TripSheet, TripSteps,
+  WAIT_FEE_PER_MINUTE, WAIT_FREE_MINUTES, billableWait, color, fetchRoute, font, formatKm, formatTime, formatVnd, useLiveRoute, haversineKm, lz, mine as pick, paidAmount, parsePolyline, parseTs, resample, s, sendRealtime, tr, type, useRealtime,
   type CompleteTripResponse, type Conversation, type Handover, type LL, type Trip, type TripContact,
 } from "@goan/mobile";
 import { api } from "@/api";
@@ -16,6 +16,8 @@ import { useShift } from "@/shift";
 
 const CANCEL_BEFORE = lz(() => ([tr("Tôi gặp sự cố, không tới được"), tr("Điểm đón quá xa"), tr("Không liên lạc được với khách"), tr("Lý do khác")]));
 const CANCEL_AT_PICKUP = lz(() => ([tr("Khách không có mặt sau 10 phút"), tr("Khách say, không an toàn để chở"), tr("Xe của khách có vấn đề kỹ thuật"), tr("Lý do khác")]));
+
+const UNPAID = lz(() => ([tr("Khách không chịu trả"), tr("Khách hẹn trả sau"), tr("Khách nói đã trả nhưng chưa thấy tiền"), tr("Lý do khác")]));
 
 const FAR_REASONS = lz(() => ([tr("Khách đổi điểm đến"), tr("Khách xuống sớm"), tr("Ghim điểm đến trên bản đồ bị sai"), tr("Lý do khác")]));
 
@@ -33,6 +35,11 @@ export default function DriverTrip() {
   const [farNote, setFarNote] = useState<string | null>(null);
   const [farReason, setFarReason] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [paid, setPaid] = useState(false);
+  const [unpaidOpen, setUnpaidOpen] = useState(false);
+  const [unpaid, setUnpaid] = useState<string | null>(null);
+  const reported = useRef(false);
+  const [owed, setOwed] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
   const [handovers, setHandovers] = useState<Handover[]>([]);
@@ -46,7 +53,8 @@ export default function DriverTrip() {
       const t = await api.get<Trip>(`/trips/${id}`);
       setTrip(t);
       setNetError(null);
-      if (t.status === "driver_arriving" || t.status === "in_progress") {
+      if (t.amount_due == null) setPaid(false);
+      if (t.status === "driver_arriving") {
         const h = await api.get<Handover[]>(`/trips/${id}/handover`).catch(() => null);
         if (h) setHandovers(h);
       }
@@ -140,7 +148,6 @@ export default function DriverTrip() {
   const target = going || waiting ? pickup : dropoff;
   const distM = here && target ? haversineKm(here, target) * 1000 : null;
   const pickupDone = handovers.some((h) => h.phase === "pickup");
-  const dropoffDone = handovers.some((h) => h.phase === "dropoff");
   const forOther = !!trip.passenger_phone;
   const waitedMin = waiting && trip.driver_arrived_at ? Math.max(0, Math.floor((now - parseTs(trip.driver_arrived_at).getTime()) / 60000)) : 0;
   const billableMin = billableWait(waitedMin);
@@ -170,20 +177,48 @@ export default function DriverTrip() {
 
   const post = (step: string) => run(async () => api.post(`/trips/${trip!.id}/${step}`, (await reportSpot(trip!.id, here, simming.current)) ?? {}));
 
-  async function finish(why: string | null) {
+  const settling = trip.status === "in_progress" && trip.amount_due != null;
+  const due = Number(trip.amount_due ?? 0);
+
+  async function settle(why: string | null) {
     await run(async () => {
       const spot = await reportSpot(trip!.id, here, simming.current);
       try {
-        const r = await api.post<CompleteTripResponse>(`/trips/${trip!.id}/complete`, { ...(spot ?? {}), far_reason: why }, { idempotent: true });
+        if (settling) {
+          const r = await api.post<CompleteTripResponse>(`/trips/${trip!.id}/complete`, { ...(spot ?? {}), far_reason: why }, { idempotent: true });
+          setSummary(r);
+          stopTripGps().catch(() => undefined);
+        } else {
+          setTrip(await api.post<Trip>(`/trips/${trip!.id}/payment-due`, { ...(spot ?? {}), far_reason: why }));
+        }
         setFarNote(null);
-        setSummary(r);
-        stopTripGps().catch(() => undefined);
+        setUnpaidOpen(false);
       } catch (e) {
-        if (!(e instanceof ApiError) || e.code !== "far_from_dropoff") throw e;
+        if (!(e instanceof ApiError) || e.code !== "far_from_dropoff") {
+          setFarNote(null);
+          throw e;
+        }
         setFarReason(null);
         setFarNote(e.message);
       }
     });
+  }
+
+  async function finishUnpaid() {
+    if (!reported.current) {
+      setBusy(true);
+      try {
+        await api.post("/support/tickets", { subject: tr("Khách chưa trả tiền"), category: "payment", priority: "high", trip_id: trip!.id, body: `${unpaid}. ${tr("Số tiền {0}.", formatVnd(due))}` }, { idempotent: true });
+        reported.current = true;
+      } catch (e) {
+        setUnpaidOpen(false);
+        setBusy(false);
+        return setError((e as Error).message);
+      }
+    }
+    setOwed(true);
+    setUnpaidOpen(false);
+    await settle(null);
   }
 
   async function simulateDrive() {
@@ -227,9 +262,10 @@ export default function DriverTrip() {
     const riderPays = paidAmount(summary.trip);
     return (
       <Screen footer={<Button title={tr("Tiếp tục nhận chuyến")} onPress={() => router.replace("/(tabs)")} />}>
-        <H1>{tr("Đã hoàn thành chuyến")}</H1>
-        <PayLine label={tr("Thu của khách")} amount={riderPays} />
-        <TransferCard api={api} tripId={summary.trip.id} role="driver" onAddAccount={() => router.push("/bank")} />
+        <H1>{owed ? tr("Đã kết thúc chuyến") : pick(TRIP_DONE, summary.trip.id)}</H1>
+        <PayLine label={owed ? tr("Khách còn nợ") : tr("Đã thu của khách")} amount={riderPays} />
+        {owed ? <Note>{tr("GoAn đã nhận báo cáo và sẽ liên hệ khách. Bạn theo dõi trong mục Hỗ trợ.")}</Note> : null}
+        {owed ? <TransferCard api={api} tripId={summary.trip.id} role="driver" onAddAccount={() => router.push("/bank")} /> : null}
         <SheetCard style={{ gap: 6 }}>
           <KV k={tr("Phần của bạn")} v={formatVnd(f.driver_payout)} />
           {Number(f.pickup_surcharge) > 0 ? <KV k={tr("Gồm phụ thu đón xa")} v={formatVnd(f.pickup_surcharge)} /> : null}
@@ -237,7 +273,7 @@ export default function DriverTrip() {
           <KV k={tr("Trích ký quỹ")} v={`−${formatVnd(summary.escrow_deducted)}`} />
           <KV k={tr("Thực nhận")} v={formatVnd(summary.driver_actual_payout)} total />
         </SheetCard>
-        <P muted>{tr("Bạn giữ toàn bộ tiền khách trả. Phần nộp lại GoAn {0} đã ghi vào ví.", formatVnd(Math.max(0, riderPays - Number(summary.driver_actual_payout))))}</P>
+        <P muted>{tr(owed ? "Phần nộp lại GoAn {0} vẫn ghi vào ví. GoAn xem lại khi xử lý báo cáo này." : "Bạn giữ toàn bộ tiền khách trả. Phần nộp lại GoAn {0} đã ghi vào ví.", formatVnd(Math.max(0, riderPays - Number(summary.driver_actual_payout))))}</P>
         <RideBack title={tr("Cần xe về?")} note={tr("Gọi xe ôm hoặc taxi về, hoặc bật nhận chuyến tiếp ngay tại đây.")} />
         {summary.route_deviation_detected ? <Note tone="warning">{tr("Quãng đường dài hơn nhiều so với lộ trình gợi ý nên chuyến được chuyển kiểm tra. Bạn có thể giải trình trong mục Hỗ trợ.")}</Note> : null}
       </Screen>
@@ -248,22 +284,30 @@ export default function DriverTrip() {
   const near = distM != null && distM <= 300;
   const title = going ? tr("Tới đón khách")
     : waiting ? (!pickupDone ? tr("Chụp ảnh xe trước khi lái") : forOther ? tr("Nhập mã của người đi") : tr("Đưa mã cho khách quét"))
+    : settling ? (paid || due <= 0 ? tr("Vuốt để hoàn thành chuyến") : tr("Thu tiền của khách"))
     : riding && errand ? (outbound ? tr("Đưa xe đi {0}", work) : working ? tr("Chờ {0} xong", work) : tr("Đưa xe về trả khách"))
     : riding ? tr("Đưa khách về")
     : st === "cancelled_by_rider" ? tr("Khách đã huỷ chuyến") : st === "cancelled_by_driver" ? tr("Bạn đã huỷ chuyến") : tr("Chuyến đã kết thúc");
   const sub = waiting
     ? (billableMin > 0 ? tr("Đã chờ {0} phút, phí chờ {1}", waitedMin, formatVnd(billableMin * WAIT_FEE_PER_MINUTE)) : tr("Đã chờ {0} phút. Miễn phí {1} phút đầu.", waitedMin, WAIT_FREE_MINUTES))
+    : settling ? null
     : working ? (wait.fee > 0 ? tr("Đã chờ {0} phút, phí chờ {1}", wait.waited, formatVnd(wait.fee)) : tr("Đã chờ {0} phút. Giá đã gồm {1} phút.", wait.waited, wait.free))
     : !(going || riding) ? null : live ? tr("Còn {0}, khoảng {1} phút, tới lúc {2}", formatKm(live.km), live.min, formatTime(new Date(now + live.min * 60000).toISOString())) : distM != null ? tr("Còn {0}", formatKm(distM / 1000)) : null;
   const over = st.startsWith("cancelled") || st === "completed" || st === "rated";
 
   const footer = going ? <Button title={tr("Đã đến điểm đón")} loading={busy} onPress={() => post("arrived")} />
-    : waiting && !pickupDone ? <Button title={tr("Chụp ảnh nhận xe")} onPress={() => router.push({ pathname: "/handover", params: { trip: trip.id, phase: "pickup" } })} />
+    : waiting && !pickupDone ? <Button title={tr("Chụp ảnh nhận xe")} onPress={() => router.push({ pathname: "/handover", params: { trip: trip.id } })} />
     : waiting && forOther ? <Button title={tr("Nhập mã 4 số")} onPress={() => { setPin(""); setPinOpen(true); }} />
     : riding && outbound ? <Button title={tr("Đã tới nơi làm việc")} loading={busy} onPress={() => post("errand/arrived")} />
     : riding && working ? <Button title={tr("Xong việc, đưa xe về")} loading={busy} onPress={() => post("errand/done")} />
-    : riding && !dropoffDone ? <Button title={tr("Chụp ảnh trả xe")} onPress={() => router.push({ pathname: "/handover", params: { trip: trip.id, phase: "dropoff" } })} />
-    : riding ? <Button title={tr("Kết thúc chuyến")} loading={busy} onPress={() => finish(null)} />
+    : settling && (paid || due <= 0) ? <SwipeBar title={tr("Vuốt để hoàn thành")} loading={busy} onDone={() => settle(null)} />
+    : settling ? (
+      <>
+        <Button title={tr("Khách đã trả {0}", formatVnd(due))} onPress={() => { setOwed(false); setPaid(true); }} />
+        <Button variant="danger" title={tr("Khách chưa trả tiền")} onPress={() => { setUnpaid(null); setUnpaidOpen(true); }} />
+      </>
+    )
+    : riding ? <Button title={errand ? tr("Đã đưa xe về tới nơi") : tr("Đã tới nơi")} loading={busy} onPress={() => settle(null)} />
     : over ? <Button title={tr("Về ca làm")} onPress={() => router.replace("/(tabs)")} /> : null;
 
   return (
@@ -274,7 +318,7 @@ export default function DriverTrip() {
           <H1>{title}</H1>
           {sub ? <Text style={type.caption}>{sub}</Text> : null}
         </View>
-        {!over ? <TripSteps errand={errand} step={going ? 0 : waiting ? 1 : errand ? (trip.errand_left_at ? 3 : 2) : near ? 3 : 2} /> : null}
+        {!over ? <TripSteps errand={errand} step={going ? 0 : waiting ? 1 : errand ? (trip.errand_left_at ? 3 : 2) : near || settling ? 3 : 2} /> : null}
         {error ?? netError ? <Note tone="danger">{error ?? netError}</Note> : null}
 
         {waiting && pickupDone && !forOther && !qrToken ? <Note>{tr("Đang lấy mã cho khách quét…")}</Note> : null}
@@ -285,6 +329,9 @@ export default function DriverTrip() {
             <Text style={[type.caption, { textAlign: "center" }]}>{tr("Khách quét xong mới lái. Chưa quét thì không tính cước.")}</Text>
           </SheetCard>
         ) : null}
+        {settling ? <PayLine label={paid ? tr("Đã thu của khách") : tr("Thu của khách")} amount={due} /> : null}
+        {settling && !paid && due > 0 ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="driver" onAddAccount={() => router.push("/bank")} /> : null}
+        {settling && due <= 0 ? <P muted>{tr("Ưu đãi đã trả hết chuyến này, bạn không cần thu tiền.")}</P> : null}
         {!over && trip.errand_note ? <Note>{tr("Khách dặn: {0}", trip.errand_note)}</Note> : null}
         {riding && (outbound || working) ? <P muted>{tr("Khách tự trả phí cho nơi làm, bạn không ứng tiền. Chỉ dùng xe cho đúng việc này.")}</P> : null}
         {waiting && !pickupDone ? <P muted>{tr("Bốn góc xe, đồng hồ km và mức xăng. Ảnh bảo vệ bạn nếu có tranh chấp về vết xước.")}</P> : null}
@@ -306,15 +353,16 @@ export default function DriverTrip() {
 
         {!over ? (
           <QuickActions items={[
-            ...(going || (riding && !working) ? [{ icon: "navigation" as const, label: tr("Chỉ đường"), onPress: navigate }] : []),
-            ...(waiting && pickupDone ? [{ icon: "camera" as const, label: tr("Chụp lại ảnh"), onPress: () => router.push({ pathname: "/handover", params: { trip: trip.id, phase: "pickup" } }) }] : []),
+            ...(settling ? [{ icon: "rotate-ccw" as const, label: tr("Chưa tới, chạy tiếp"), onPress: () => run(() => api.del(`/trips/${trip.id}/payment-due`)) }] : []),
+            ...(going || (riding && !working && !settling) ? [{ icon: "navigation" as const, label: tr("Chỉ đường"), onPress: navigate }] : []),
+            ...(waiting && pickupDone ? [{ icon: "camera" as const, label: tr("Chụp lại ảnh"), onPress: () => router.push({ pathname: "/handover", params: { trip: trip.id } }) }] : []),
             { icon: "sos" as const, label: "SOS", danger: true, onPress: () => router.push({ pathname: "/sos", params: { trip: trip.id } }) },
           ]} />
         ) : null}
-        {SIM && (going || (riding && !working)) ? <Button variant="secondary" title={sim ?? (going ? tr("Giả lập chạy tới điểm đón") : tr("Giả lập chở khách tới nơi"))} disabled={!!sim} onPress={simulateDrive} /> : null}
+        {SIM && (going || (riding && !working && !settling)) ? <Button variant="secondary" title={sim ?? (going ? tr("Giả lập chạy tới điểm đón") : tr("Giả lập chở khách tới nơi"))} disabled={!!sim} onPress={simulateDrive} /> : null}
 
         {!over ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /></SheetCard> : null}
-        {riding && !near && (!errand || !!trip.errand_left_at) ? <P muted>{tr("Kết thúc khi còn cách điểm đến dưới 300 m. Khách xuống chỗ khác thì bấm kết thúc và chọn lý do.")}</P> : null}
+        {riding && !settling && !near && (!errand || !!trip.errand_left_at) ? <P muted>{tr("Kết thúc khi còn cách điểm đến dưới 300 m. Khách xuống chỗ khác thì vẫn bấm Đã tới nơi rồi chọn lý do.")}</P> : null}
         {st === "completed" || st === "rated" ? (
           <>
             <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /></SheetCard>
@@ -330,7 +378,10 @@ export default function DriverTrip() {
         reasons={waiting ? CANCEL_AT_PICKUP : CANCEL_BEFORE} value={reason} onChange={setReason} keep={tr("Giữ chuyến")} confirm={tr("Huỷ chuyến")} busy={busy} onConfirm={cancel} />
       <ReasonSheet open={!!farNote} onClose={() => setFarNote(null)} title={tr("Kết thúc ở đây?")}
         note={`${farNote ?? ""}. ${tr("Chọn lý do nếu khách đồng ý kết thúc ở đây. GoAn sẽ xem lại chuyến này trước khi bạn rút tiền.")}`}
-        reasons={FAR_REASONS} value={farReason} onChange={setFarReason} keep={tr("Chạy tiếp")} confirm={tr("Kết thúc chuyến")} busy={busy} onConfirm={() => finish(farReason)} />
+        reasons={FAR_REASONS} value={farReason} onChange={setFarReason} keep={tr("Chạy tiếp")} confirm={tr("Kết thúc chuyến")} busy={busy} onConfirm={() => settle(farReason)} />
+      <ReasonSheet open={unpaidOpen} onClose={() => setUnpaidOpen(false)} title={tr("Khách chưa trả tiền?")}
+        note={tr("Chuyến vẫn kết thúc và GoAn nhận báo cáo để liên hệ khách. Chỉ chọn khi bạn chưa cầm được tiền.")}
+        reasons={UNPAID} value={unpaid} onChange={setUnpaid} keep={tr("Quay lại thu tiền")} confirm={tr("Kết thúc và báo GoAn")} busy={busy} onConfirm={finishUnpaid} />
       <BottomSheet open={pinOpen} onClose={() => setPinOpen(false)} title={tr("Mã của người đi")} note={tr("Hỏi người đi mã 4 số trong tin nhắn GoAn. Nhập sai 5 lần thì chuyến bị khoá.")}>
         <TextInput value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" autoFocus maxLength={4} accessibilityLabel={tr("Mã 4 số")}
           style={{ fontFamily: font.bold, fontSize: 36, letterSpacing: 18, textAlign: "center", paddingVertical: 12, borderRadius: 16, backgroundColor: color.field, color: color.text }} />

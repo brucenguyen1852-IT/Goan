@@ -54,6 +54,7 @@ NEW_COLUMNS = {
         "errand_wait_minutes": "INTEGER NOT NULL DEFAULT 0",
         "errand_wait_fee": "NUMERIC(12, 0) NOT NULL DEFAULT 0",
         "driver_share_rate": "NUMERIC(5, 4)",
+        "settlement": "JSON",
     },
 }
 

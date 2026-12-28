@@ -6535,6 +6535,50 @@
         "title": "PassengerOut",
         "type": "object"
       },
+      "PaymentDueRequest": {
+        "properties": {
+          "far_reason": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Far Reason"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": -90.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": -180.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          }
+        },
+        "title": "PaymentDueRequest",
+        "type": "object"
+      },
       "PaymentMethodsOut": {
         "properties": {
           "zalopay": {
@@ -10028,6 +10072,17 @@
       },
       "TripOut": {
         "properties": {
+          "amount_due": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Due"
+          },
           "cancellation_fee": {
             "title": "Cancellation Fee",
             "type": "string"
@@ -15850,7 +15905,7 @@
         ]
       },
       "post": {
-        "description": "Lập biên bản nhận xe (trước khi bắt đầu) hoặc trả xe (trước khi kết thúc).",
+        "description": "Lập biên bản nhận xe trước khi bắt đầu. Lúc trả xe không bắt buộc nữa, còn nhận từ app cũ.",
         "operationId": "submit_handover_api_v1_driver_trips__trip_id__handover_post",
         "parameters": [
           {
@@ -16010,6 +16065,112 @@
           }
         ],
         "summary": "Trip Meet Code",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/trips/{trip_id}/payment-due": {
+      "delete": {
+        "description": "Chưa tới nơi, chạy tiếp: bỏ số tiền đã chốt.",
+        "operationId": "resume_trip_api_v1_driver_trips__trip_id__payment_due_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Resume Trip",
+        "tags": [
+          "driver"
+        ]
+      },
+      "post": {
+        "description": "Đã tới nơi: chốt số tiền khách phải trả (`amount_due`). Kết thúc chuyến sẽ tính đúng số này.",
+        "operationId": "payment_due_api_v1_driver_trips__trip_id__payment_due_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentDueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Payment Due",
         "tags": [
           "driver"
         ]
@@ -29595,7 +29756,7 @@
       },
       "post": {
         "deprecated": true,
-        "description": "Lập biên bản nhận xe (trước khi bắt đầu) hoặc trả xe (trước khi kết thúc).",
+        "description": "Lập biên bản nhận xe trước khi bắt đầu. Lúc trả xe không bắt buộc nữa, còn nhận từ app cũ.",
         "operationId": "submit_handover_api_v1_trips__trip_id__handover_post",
         "parameters": [
           {
@@ -29880,6 +30041,114 @@
           }
         ],
         "summary": "Trip Passenger",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/payment-due": {
+      "delete": {
+        "deprecated": true,
+        "description": "Chưa tới nơi, chạy tiếp: bỏ số tiền đã chốt.",
+        "operationId": "resume_trip_api_v1_trips__trip_id__payment_due_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Resume Trip",
+        "tags": [
+          "trips"
+        ]
+      },
+      "post": {
+        "deprecated": true,
+        "description": "Đã tới nơi: chốt số tiền khách phải trả (`amount_due`). Kết thúc chuyến sẽ tính đúng số này.",
+        "operationId": "payment_due_api_v1_trips__trip_id__payment_due_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentDueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Payment Due",
         "tags": [
           "trips"
         ]

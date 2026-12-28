@@ -168,9 +168,12 @@ async def trip_transfer(
     trip = await trips_service.get_trip_for_user(db, trip_id, user)
     if settings.PAYMENT_MODE != "cash_to_driver" or trip.driver_id is None:
         return TripTransferOut()
-    if not _still_paying(trip) or trip.final_fare is None:
+    if trip.amount_due is not None:
+        amount = trip.amount_due
+    elif _still_paying(trip) and trip.final_fare is not None:
+        amount = vnd(trip.final_fare - (trip.discount_amount or Decimal("0")))
+    else:
         return TripTransferOut()
-    amount = vnd(trip.final_fare - (trip.discount_amount or Decimal("0")))
     profile = await users_repo.get_driver_profile_by_user(db, trip.driver_id)
     if profile is None or not has_account(profile) or amount <= 0:
         return TripTransferOut()

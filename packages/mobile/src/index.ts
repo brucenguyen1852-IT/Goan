@@ -44,3 +44,4 @@ export * from "./Auth";
 export * from "./Welcome";
 export * from "./AccountScreens";
 export * from "./Transfer";
+export * from "./SwipeBar";

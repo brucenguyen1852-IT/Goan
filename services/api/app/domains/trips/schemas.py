@@ -115,6 +115,7 @@ class TripOut(BaseModel):
     errand_wait_minutes: int = 0
     errand_wait_fee: Decimal = Decimal("0")
     errand_tariff: dict | None = None
+    amount_due: Decimal | None = None
 
 
 class TripContactOut(BaseModel):
@@ -168,6 +169,12 @@ class CompleteTripRequest(BaseModel):
     lng: float | None = None
     far_reason: str | None = Field(default=None, max_length=200)
     idempotency_key: str | None = Field(default=None, max_length=64)
+
+
+class PaymentDueRequest(BaseModel):
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
+    far_reason: str | None = Field(default=None, max_length=200)
 
 
 class CompleteTripResponse(BaseModel):

@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, Text, View, useWindowDimensions } from "react-native";
-import { Button, FUEL_LABEL, Field, H1, Note, P, Screen, color, font, type, type HandoverPhase, tr, lz, Icon } from "@goan/mobile";
+import { Button, FUEL_LABEL, Field, H1, Note, P, Screen, color, font, type, tr, lz, Icon } from "@goan/mobile";
 import { api } from "@/api";
 import { uploadHandoverPhoto } from "@/upload";
 
@@ -14,9 +14,8 @@ const GAP = 12;
 type Shot = { uri: string; key: string | null; error?: string };
 
 export default function HandoverScreen() {
-  const { trip, phase } = useLocalSearchParams<{ trip: string; phase: HandoverPhase }>();
+  const { trip } = useLocalSearchParams<{ trip: string }>();
   const router = useRouter();
-  const pickup = phase !== "dropoff";
   const { width } = useWindowDimensions();
   const tileW = Math.floor((width - 40 - GAP) / 2);
   const [shots, setShots] = useState<(Shot | null)[]>(SHOTS.map(() => null));
@@ -27,7 +26,7 @@ export default function HandoverScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const draft = `goan.handover.${trip}.${pickup ? "pickup" : "dropoff"}`;
+  const draft = `goan.handover.${trip}.pickup`;
   useEffect(() => {
     AsyncStorage.getItem(draft).then((raw) => {
       if (raw) setShots((p) => (JSON.parse(raw) as (Shot | null)[]).map((x, i) => p[i] ?? x));
@@ -61,7 +60,7 @@ export default function HandoverScreen() {
     setError(null);
     try {
       await api.post(`/trips/${trip}/handover`, {
-        phase: pickup ? "pickup" : "dropoff",
+        phase: "pickup",
         photo_keys: shots.filter((x): x is Shot => !!x?.key).map((x) => x.key),
         odometer_km: odo ? Number(odo.replace(/\D/g, "")) : null,
         fuel_level: fuel,
@@ -78,12 +77,10 @@ export default function HandoverScreen() {
   }
 
   return (
-    <Screen back footer={<Button title={pickup ? tr("Lưu biên bản nhận xe") : tr("Lưu biên bản trả xe")} disabled={!coreDone || uploading} loading={busy} onPress={submit} />}>
-      <H1>{pickup ? tr("Biên bản nhận xe") : tr("Biên bản trả xe")}</H1>
+    <Screen back footer={<Button title={tr("Lưu biên bản nhận xe")} disabled={!coreDone || uploading} loading={busy} onPress={submit} />}>
+      <H1>{tr("Biên bản nhận xe")}</H1>
       <P muted>
-        {pickup
-          ? tr("Chụp xe của khách trước khi lái: bốn góc, đồng hồ km và mức xăng. Có vết trầy sẵn thì chụp cận và ghi chú. Đây là bằng chứng bảo vệ bạn nếu khách khiếu nại.")
-          : tr("Chụp lại xe tại điểm trả, cùng các góc như lúc nhận. Khách xem ảnh và xác nhận trong app.")}
+        {tr("Chụp xe của khách trước khi lái: bốn góc, đồng hồ km và mức xăng. Có vết trầy sẵn thì chụp cận và ghi chú. Đây là bằng chứng bảo vệ bạn nếu khách khiếu nại.")}
       </P>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP }}>
         {SHOTS.map((label, i) => {
@@ -128,7 +125,7 @@ export default function HandoverScreen() {
         </View>
       </View>
       <Field label={tr("Đồ trong xe")} value={belongings} onChangeText={setBelongings} placeholder={tr("Ví dụ: túi xách ghế sau, ô dưới ghế phụ")} />
-      <Field label={pickup ? tr("Tình trạng xe khi nhận") : tr("Ghi chú khi trả xe")} value={note} onChangeText={setNote} multiline placeholder={pickup ? tr("Ví dụ: vết trầy sẵn ở cản sau bên trái") : tr("Ví dụ: đã đỗ trong hầm B1")} />
+      <Field label={tr("Tình trạng xe khi nhận")} value={note} onChangeText={setNote} multiline placeholder={tr("Ví dụ: vết trầy sẵn ở cản sau bên trái")} />
       {error ? <Note tone="danger">{error}</Note> : null}
     </Screen>
   );

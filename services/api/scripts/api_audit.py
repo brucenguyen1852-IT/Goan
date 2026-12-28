@@ -366,7 +366,13 @@ def main():
         200,
         rider.get(f"/trips/{trip_id}/gps-history").status_code,
     )
-    handover.submit(driver, trip_id, "dropoff")
+    spot = {"lat": 10.7809, "lng": 106.7009}
+    path = f"/trips/{trip_id}/payment-due"
+    due = "/trips/{id}/payment-due"
+    check("trips", "POST", f"{due} (khách gọi)", 403, rider.post(path, json=spot).status_code)
+    check("trips", "POST", due, 200, driver.post(path, json=spot).status_code)
+    check("trips", "DELETE", due, 200, driver.delete(path).status_code)
+    driver.post(path, json=spot)
     r = driver.post(
         f"/trips/{trip_id}/complete",
         json={"lat": 10.7809, "lng": 106.7009},
@@ -870,7 +876,7 @@ def main():
         from websockets.sync.client import connect as ws_connect
 
         tok = rider.headers["Authorization"].split(" ", 1)[1]
-        with ws_connect(f"ws://127.0.0.1:8000/ws?token={tok}", open_timeout=10) as ws:
+        with ws_connect(f"ws{BASE[4:]}/ws?token={tok}", open_timeout=10) as ws:
             ws.send(json.dumps({"type": "ping"}))
             reply = json.loads(ws.recv(timeout=10))
         check("ws", "WS", "/ws (ping → pong)", 200, 200 if reply.get("type") == "pong" else 0)

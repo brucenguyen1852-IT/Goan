@@ -97,6 +97,8 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "driver_arrived": ("driver",),
     "errand_arrived": ("driver",),
     "errand_done": ("driver",),
+    "payment_due": ("driver",),
+    "resume_trip": ("driver",),
     "accept_trip": ("driver",),
     "decline_trip": ("driver",),
     "pending_offers": ("driver",),

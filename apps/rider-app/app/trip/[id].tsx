@@ -32,6 +32,7 @@ export default function TripScreen() {
   const [tags, setTags] = useState<string[]>([]);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPay, setShowPay] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [handovers, setHandovers] = useState<Handover[]>([]);
   const [passenger, setPassenger] = useState<{ passenger_name: string | null; pin: string | null } | null>(null);
@@ -41,7 +42,7 @@ export default function TripScreen() {
     try {
       const t = await api.get<Trip>(`/trips/${id}`);
       if (mounted.current) { setTrip(t); setNetError(null); }
-      if (["driver_arriving", "in_progress", "completed", "rated"].includes(t.status)) {
+      if (["driver_arriving", "in_progress"].includes(t.status)) {
         const h = await api.get<Handover[]>(`/trips/${id}/handover`).catch(() => null);
         if (h && mounted.current) setHandovers(h);
       }
@@ -151,9 +152,10 @@ export default function TripScreen() {
   const coming = (st === "matched" || st === "driver_arriving") && !arrived;
   const riding = st === "in_progress" || st === "qr_verified";
   const done = st === "completed" || st === "rated";
+  const settling = st === "in_progress" && trip.amount_due != null;
+  const due = Number(trip.amount_due ?? 0);
   const forOther = !!trip.passenger_phone;
   const pickupH = handovers.find((h) => h.phase === "pickup");
-  const dropoffH = handovers.find((h) => h.phase === "dropoff");
   const waitedMin = arrived && trip.driver_arrived_at ? Math.max(0, Math.floor((now - parseTs(trip.driver_arrived_at).getTime()) / 60000)) : 0;
   const searchedSec = trip.requested_at ? Math.max(0, Math.floor((now - parseTs(trip.requested_at).getTime()) / 1000)) : 0;
   const km = live?.km ?? null;
@@ -171,9 +173,10 @@ export default function TripScreen() {
     : st === "no_driver_found" ? tr("Chưa tìm được tài xế")
     : coming ? (etaMin != null ? tr("Tài xế tới sau {0} phút", etaMin) : tr("Tài xế đang đến"))
     : arrived ? tr("Tài xế đã tới điểm đón")
+    : settling ? (errand ? tr("Xe đã về với bạn") : tr("Bạn và xe đã về tới nơi"))
     : riding && errand ? (working ? tr("Xe đang ở nơi {0}", work) : trip.errand_left_at ? tr("Đang đưa xe về") : tr("Đang đưa xe đi {0}", work))
     : riding ? tr("Đang trên đường về")
-    : st === "completed" ? (errand ? tr("Xe đã về với bạn") : tr("Bạn và xe đã về tới nơi"))
+    : st === "completed" ? tr("Cảm ơn bạn đã đi cùng GoAn")
     : st === "rated" ? mine(THANKS, trip?.id)
     : st === "cancelled_by_driver" ? tr("Tài xế đã huỷ chuyến") : tr("Đã huỷ chuyến");
   const sub =
@@ -181,6 +184,7 @@ export default function TripScreen() {
     : st === "no_driver_found" ? tr("Các tài xế gần đây đều đang bận. Bạn không mất phí.")
     : coming && km != null ? tr("Cách bạn {0}, tới lúc {1}", formatKm(km), arriveAt)
     : working ? (wait.fee > 0 ? tr("Đã chờ {0} phút, phí chờ hiện {1}.", wait.waited, formatVnd(wait.fee)) : tr("Đã chờ {0} phút. Giá đã gồm {1} phút.", wait.waited, wait.free))
+    : settling ? (due > 0 ? tr("Trả tài xế xong là chuyến hoàn thành.") : tr("Ưu đãi đã trả hết chuyến này."))
     : riding && km != null ? tr("Còn {0}, khoảng {1} phút, tới lúc {2}", formatKm(km), etaMin ?? 0, arriveAt)
     : riding ? tr("Dự kiến {0}, khoảng {1} phút", formatKm(trip.distance_km), trip.duration_minutes ?? 0)
     : null;
@@ -202,14 +206,14 @@ export default function TripScreen() {
         </View>
         {searching ? <SearchBar /> : null}
         {searching && released ? <Note>{tr("Tài xế vừa nhận không tới được. GoAn đang tìm người khác, bạn không cần đặt lại.")}</Note> : null}
-        {tracking ? <TripSteps errand={errand} step={coming ? 0 : arrived ? 1 : trip.errand_left_at ? 3 : 2} /> : null}
+        {tracking ? <TripSteps errand={errand} step={coming ? 0 : arrived ? 1 : trip.errand_left_at || settling ? 3 : 2} /> : null}
 
         {error ?? netError ? <Note tone="danger">{error ?? netError}</Note> : null}
         {riding && errand && !trip.errand_left_at ? <Note>{tr("Phí của gara hoặc trạm: bạn chuyển thẳng cho họ. Tài xế không ứng tiền thay bạn.")}</Note> : null}
         {st === "no_driver_found" && !errand ? <RideBack title={tr("Đang vội?")} note={tr("Gọi taxi về trước, gửi xe lại quán. Đã uống thì đừng tự lái.")} /> : null}
 
-        {done && trip.final_fare ? <PayLine label={tr("Trả tài xế bằng tiền mặt hoặc chuyển khoản")} amount={paidAmount(trip)} discount={trip.discount_amount} /> : null}
-        {done ? <TransferCard api={api} tripId={trip.id} role="rider" /> : null}
+        {settling && due > 0 ? <PayLine label={tr("Trả tài xế bằng tiền mặt hoặc chuyển khoản")} amount={due} /> : null}
+        {settling && due > 0 ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="rider" /> : null}
 
         {forOther && passenger?.pin && (searching || coming || arrived) ? (
           <SheetCard style={{ gap: 4 }}>
@@ -243,12 +247,7 @@ export default function TripScreen() {
           </SheetCard>
         ) : null}
 
-        {(arrived || riding) && pickupH ? <HandoverRow label={tr("Ảnh xe lúc nhận, {0} ảnh", pickupH.photo_urls.length)} onPress={() => router.push({ pathname: "/handover/[id]", params: { id: trip.id, phase: "pickup" } })} /> : null}
-        {done && dropoffH ? (
-          <HandoverRow alert={dropoffH.rider_status === "pending"}
-            label={dropoffH.rider_status === "pending" ? tr("Kiểm tra xe và xác nhận đã nhận lại") : dropoffH.rider_status === "disputed" ? tr("Trả xe: bạn đã khiếu nại") : tr("Trả xe: đã xác nhận")}
-            onPress={() => router.push({ pathname: "/handover/[id]", params: { id: trip.id, phase: "dropoff" } })} />
-        ) : null}
+        {(arrived || riding) && pickupH ? <HandoverRow label={tr("Ảnh xe lúc nhận, {0} ảnh", pickupH.photo_urls.length)} onPress={() => router.push({ pathname: "/handover/[id]", params: { id: trip.id } })} /> : null}
 
         {tracking ? (
           <QuickActions items={[
@@ -288,6 +287,10 @@ export default function TripScreen() {
           </SheetCard>
         ) : null}
 
+        {done && trip.final_fare ? <PayLine label={tr("Tiền chuyến đi")} amount={paidAmount(trip)} discount={trip.discount_amount} /> : null}
+        {done && !showPay && paidAmount(trip) > 0 ? <Button variant="secondary" title={tr("Chưa trả tài xế? Xem mã chuyển khoản")} onPress={() => setShowPay(true)} /> : null}
+        {done && showPay ? <TransferCard api={api} tripId={trip.id} role="rider" /> : null}
+
         {st === "rated" && driver?.name && !forOther ? (
           <SheetCard>
             <Text style={type.bodyStrong}>{tr("Muốn gặp lại {0}?", driver.name)}</Text>
@@ -296,7 +299,7 @@ export default function TripScreen() {
           </SheetCard>
         ) : null}
         {!done ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /></SheetCard> : null}
-        {!done && trip.estimated_fare ? (
+        {!done && !settling && trip.estimated_fare ? (
           <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 4 }}>
             <Text style={type.caption}>{errand ? tr("Trả tài xế khi nhận lại xe") : tr("Cước ước tính, trả khi tới nơi")}</Text>
             <Text style={type.bodyStrong}>{formatVnd(paidAmount(trip) + (working ? wait.fee : Number(trip.errand_wait_fee ?? 0)))}</Text>
@@ -312,9 +315,9 @@ export default function TripScreen() {
   );
 }
 
-function HandoverRow({ label, onPress, alert }: { label: string; onPress: () => void; alert?: boolean }) {
+function HandoverRow({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: alert ? color.amberSoft : color.paper, opacity: pressed ? 0.75 : 1 })}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: color.paper, opacity: pressed ? 0.75 : 1 })}>
       <Icon name="camera" size={20} />
       <Text style={[type.bodyStrong, { flex: 1 }]}>{label}</Text>
       <Icon name="chevron-right" size={18} color={color.muted} />
