@@ -59,6 +59,27 @@ async def consume_otp_quota(redis: Redis, phone: str) -> None:
             )
 
 
+async def consume_sms_budget(redis: Redis, client_ip: str) -> None:
+    now = datetime.now(timezone.utc)
+    windows = (
+        (f"sms:ip:{client_ip}:{now:%Y%m%d%H}", 3600, settings.SMS_MAX_PER_IP_HOUR, "ip"),
+        (f"sms:sent:{now:%Y%m%d}", 2 * 86400, settings.SMS_MAX_PER_DAY, "day"),
+    )
+    for key, ttl, limit, window in windows:
+        try:
+            count = await redis.incr(key)
+            if count == 1:
+                await redis.expire(key, ttl)
+        except Exception:
+            logger.warning("Redis lỗi khi đếm SMS, cho qua", exc_info=True)
+            return
+        if count > limit:
+            log_event(logger, "sms_budget_exceeded", window=window)
+            raise RateLimitedError(
+                "Đang có quá nhiều yêu cầu gửi mã. Bạn thử lại sau, hoặc đăng nhập bằng Gmail."
+            )
+
+
 PILOT_OTP_LIST = "otp:pilot:recent"
 
 
@@ -75,8 +96,10 @@ async def _remember_pilot_otp(redis: Redis, phone: str, otp: str) -> None:
         logger.warning("Không lưu được OTP chạy thử", exc_info=True)
 
 
-async def request_otp(redis: Redis, phone: str) -> str:
+async def request_otp(redis: Redis, phone: str, client_ip: str) -> str:
     await consume_otp_quota(redis, phone)
+    if not settings.DEBUG and settings.SMS_PROVIDER != "log":
+        await consume_sms_budget(redis, client_ip)
     otp = generate_otp()
     await redis.set(OTP_KEY.format(phone=phone), otp, ex=settings.OTP_TTL_SECONDS)
     await redis.delete(attempts_key(phone))

@@ -199,14 +199,13 @@ Hiện mã đăng nhập chỉ hiện trong Console, mục "Mã đăng nhập". 
 > {code} la ma xac thuc GoAn cua ban. Ma co hieu luc 5 phut. Khong chia se ma nay cho bat ky ai.
 
 4. **Nhắn tôi trước khi bật.** Hai tài khoản thử `0901000111` và `0902000111` có thể là số của người thật. Bật SMS xong phải chạy ngay lệnh gỡ (`python -m scripts.seed_test_accounts` trong `api`); mỗi lần cập nhật máy chủ cũng tự gỡ. Sau đó muốn thử thì dùng số của chính bạn.
-5. Điền vào máy chủ:
+5. Bật bằng lệnh dưới, chạy trên máy Mac. Lệnh hỏi khoá, Brandname, mẫu tin, gửi thử tới số của bạn, nhận được tin mới bật:
 
+```bash
+ssh -t -i ~/.ssh/goan_deploy root@103.167.88.194 bash /opt/goan/deploy/set-sms.sh
 ```
-SMS_PROVIDER=esms
-SMS_API_KEY=
-SMS_SECRET_KEY=
-SMS_BRANDNAME=
-```
+
+Mẫu tin gõ đúng từng chữ như mẫu đã duyệt, chỗ mã ghi `{OTP}`. Trần chi phí: 300 tin một ngày (`SMS_MAX_PER_DAY`), 20 tin một giờ cho mỗi địa chỉ mạng (`SMS_MAX_PER_IP_HOUR`).
 
 **Xong khi:** số Viettel, Mobifone, Vinaphone đều nhận được mã.
 

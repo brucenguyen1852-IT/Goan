@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,8 +34,11 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/request-otp", response_model=OtpRequestResponse)
-async def request_otp(payload: OtpRequest, redis: Redis = Depends(get_redis)) -> OtpRequestResponse:
-    otp = await auth_service.request_otp(redis, payload.phone)
+async def request_otp(
+    payload: OtpRequest, request: Request, redis: Redis = Depends(get_redis)
+) -> OtpRequestResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    otp = await auth_service.request_otp(redis, payload.phone, client_ip)
     return OtpRequestResponse(
         phone=payload.phone,
         expires_in_sec=settings.OTP_TTL_SECONDS,

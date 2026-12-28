@@ -187,6 +187,8 @@ class Settings(BaseSettings):
     SMS_SECRET_KEY: str = ""
     SMS_BRANDNAME: str = ""
     SMS_OTP_TEMPLATE: str = ""
+    SMS_MAX_PER_DAY: int = 300
+    SMS_MAX_PER_IP_HOUR: int = 20
 
     SMTP_HOST: str = "smtp.gmail.com"
     SMTP_PORT: int = 587
