@@ -204,10 +204,10 @@ class Settings(BaseSettings):
     PRIVATE_DEAL_SIDELINE_DAYS: int = 90
 
     APP_RIDER_ANDROID_URL: str = (
-        "https://expo.dev/artifacts/eas/3wJq6VSd83zOEeFWVFOjmy67u8kpFyfM1OCBpZhfkVU.apk"
+        "https://github.com/brucenguyen1852-IT/Goan/releases/download/apk/goan-rider-app.apk"
     )
     APP_DRIVER_ANDROID_URL: str = (
-        "https://expo.dev/artifacts/eas/ZDWY90eO-5bLZ7WhCCNiElktE2EOoMhdhLqq2TQRuM8.apk"
+        "https://github.com/brucenguyen1852-IT/Goan/releases/download/apk/goan-driver-app.apk"
     )
 
     PUBLIC_BASE_URL: str = "http://103.167.88.194:8090"
