@@ -135,6 +135,18 @@ async def my_application(
     return _mine(await service.get_for_user(db, user.id))
 
 
+class PublicPhotoOut(BaseModel):
+    photo_url: str | None
+
+
+@router.get("/photo", response_model=PublicPhotoOut)
+async def my_public_photo(
+    user: User = Depends(get_current_driver), db: AsyncSession = Depends(get_db)
+) -> PublicPhotoOut:
+    """Ảnh khách đang thấy trên thẻ tài xế. Trống khi chưa có ảnh văn phòng hoặc chưa ký hợp đồng."""
+    return PublicPhotoOut(photo_url=await service.public_photo_url(db, user.id))
+
+
 @router.post("/application", response_model=ApplicationOut)
 async def submit_application(
     payload: ApplicationIn,

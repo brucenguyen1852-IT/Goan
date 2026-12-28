@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
+import { Avatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
 import { Illo, type IlloName } from "./Illo";
 import { tr } from "./i18n";
@@ -34,11 +35,11 @@ export const tierName = (r: Rank | null, key?: string | null) => tr(r?.tiers.fin
 
 export const tierMedal = (key?: string | null): IconName => (key === "member" || key === "silver" || key === "diamond" ? `medal-${key}` : "medal");
 
-export function AccountHeader({ name, phone, tier, tierIcon = "medal", onPress, onTier }: { name: string; phone?: string | null; tier: string; tierIcon?: IconName; onPress: () => void; onTier: () => void }) {
+export function AccountHeader({ name, photo, phone, tier, tierIcon = "medal", onPress, onTier }: { name: string; photo?: string | null; phone?: string | null; tier: string; tierIcon?: IconName; onPress: () => void; onTier: () => void }) {
   return (
     <View style={{ gap: 14 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={tr("Sửa hồ sơ")} onPress={() => { tap(); onPress(); }} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 14 }, pressed && { opacity: 0.6 }]}>
-        <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: color.paper, borderWidth: 2, borderColor: color.border, alignItems: "center", justifyContent: "center" }}><Icon name="user" size={38} /></View>
+        {photo === undefined ? <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: color.paper, borderWidth: 2, borderColor: color.border, alignItems: "center", justifyContent: "center" }}><Icon name="user" size={38} /></View> : <Avatar name={name} photo={photo} size={62} />}
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <Text accessibilityRole="header" numberOfLines={1} style={[type.display, { fontSize: 23, lineHeight: 29, flexShrink: 1 }]}>{name}</Text>

@@ -7737,6 +7737,26 @@
         "title": "PromotionOut",
         "type": "object"
       },
+      "PublicPhotoOut": {
+        "properties": {
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url"
+          }
+        },
+        "required": [
+          "photo_url"
+        ],
+        "title": "PublicPhotoOut",
+        "type": "object"
+      },
       "PushTokenOut": {
         "properties": {
           "is_active": {
@@ -14344,6 +14364,33 @@
         ]
       }
     },
+    "/api/v1/driver/drivers/me/photo": {
+      "get": {
+        "description": "Ảnh khách đang thấy trên thẻ tài xế. Trống khi chưa có ảnh văn phòng hoặc chưa ký hợp đồng.",
+        "operationId": "my_public_photo_api_v1_driver_drivers_me_photo_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPhotoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Public Photo",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
     "/api/v1/driver/drivers/me/pickup-range": {
       "get": {
         "operationId": "get_pickup_range_api_v1_driver_drivers_me_pickup_range_get",
@@ -17355,6 +17402,34 @@
         "summary": "Go Online",
         "tags": [
           "users"
+        ]
+      }
+    },
+    "/api/v1/drivers/me/photo": {
+      "get": {
+        "deprecated": true,
+        "description": "Ảnh khách đang thấy trên thẻ tài xế. Trống khi chưa có ảnh văn phòng hoặc chưa ký hợp đồng.",
+        "operationId": "my_public_photo_api_v1_drivers_me_photo_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPhotoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Public Photo",
+        "tags": [
+          "onboarding"
         ]
       }
     },

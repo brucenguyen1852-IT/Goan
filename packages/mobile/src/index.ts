@@ -24,6 +24,7 @@ export * from "./BrandBanner";
 export * from "./location";
 export * from "./Illo";
 export * from "./RoadScene";
+export * from "./Avatar";
 export * from "./cute";
 export * from "./sky";
 export * from "./WeatherCredit";

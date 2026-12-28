@@ -83,6 +83,7 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "raise_sos": ("rider", "driver"),
     "create_share_link": ("rider", "driver"),
     "my_driver_profile": ("driver",),
+    "my_public_photo": ("driver",),
     "submit_ekyc": ("driver",),
     "upload_driver_document": ("driver",),
     "go_online": ("driver",),

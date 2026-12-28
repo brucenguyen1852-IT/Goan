@@ -171,6 +171,14 @@ def main():
     print("\n--- USERS & DRIVERS ---")
     check("users", "GET", "/users/me", 200, rider.get("/users/me").status_code)
     check("users", "GET", "/users/me (không token)", 401, anon.get("/users/me").status_code)
+    check("users", "GET", "/drivers/me/photo", 200, driver.get("/drivers/me/photo").status_code)
+    check(
+        "users",
+        "GET",
+        "/drivers/me/photo (vai trò khách)",
+        403,
+        rider.get("/drivers/me/photo").status_code,
+    )
     check("users", "GET", "/drivers/me", 200, driver.get("/drivers/me").status_code)
     check("users", "GET", "/drivers/me (vai trò khách)", 403, rider.get("/drivers/me").status_code)
     r = driver.post(

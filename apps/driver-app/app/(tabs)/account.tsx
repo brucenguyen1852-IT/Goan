@@ -16,10 +16,12 @@ export default function Account() {
   const [contract, setContract] = useState<Contract | null>(null);
   const [bank, setBank] = useState<BankAccount | null>(null);
   const [wallet, setWallet] = useState<Wallet | null>(null);
+  const [photo, setPhoto] = useState<string | null>();
   const [error, setError] = useState<string | null>(null);
   useFocusEffect(useCallback(() => {
     setError(null);
     Promise.all([api.get<User>("/users/me"), api.get<DriverProfile>("/drivers/me")]).then(([u, p]) => { setMe(u); setProfile(p); }).catch((e: Error) => setError(e.message));
+    api.get<{ photo_url: string | null }>("/drivers/me/photo").then((r) => setPhoto(r.photo_url)).catch(() => undefined);
     api.get<Ticket[]>("/support/tickets").then(setTickets).catch(() => undefined);
     api.get<Contract>("/contracts/current").then(setContract).catch(() => undefined);
     api.get<BankAccount>("/drivers/me/bank-account").then(setBank).catch(() => undefined);
@@ -44,7 +46,7 @@ export default function Account() {
   return (
     <Screen tabs>
       <View style={{ gap: 24 }}>
-        <AccountHeader name={me?.full_name || tr("Tài xế GoAn")} phone={me?.phone} tier={tr("Đối tác tài xế")} tierIcon="steering" onPress={() => router.push("/profile")} onTier={() => router.push("/incentives")} />
+        <AccountHeader name={me?.full_name || tr("Tài xế GoAn")} photo={photo} phone={me?.phone} tier={tr("Đối tác tài xế")} tierIcon="steering" onPress={() => router.push("/profile")} onTier={() => router.push("/incentives")} />
         {pending ? <Note tone="warning">{tr("Bạn chưa hoàn tất xác minh danh tính. Hoàn tất để bắt đầu nhận chuyến.")}</Note> : null}
         {me?.status === "suspended" || me?.status === "banned" ? <Note tone="danger">{tr("Tài khoản đang bị khoá. Gửi khiếu nại để đội rủi ro xem lại quyết định.")}</Note> : null}
         {contract && !contract.signed ? <Pressable accessibilityRole="button" onPress={() => { tap(); router.push("/contract"); }}><Note tone="warning">{tr("Hợp đồng hợp tác chưa ký. Chạm để ký, ký xong mới nhận được chuyến.")}</Note></Pressable> : null}

@@ -1376,4 +1376,6 @@ export const EN: Record<string, string> = {
   "Cài app GoAn Tài xế, đăng nhập bằng Gmail hoặc số đang dùng ở đây.": "Install the GoAn Driver app and use the same Gmail or number as here.",
   "Cần giấy phép lái xe ô tô còn hạn. App tài xế nhận ra tài khoản này, bạn không phải nhập lại.": "A valid car driving licence is required. The driver app recognises this account, so there is nothing to retype.",
   "Nhập mã xác minh của số {0}.": "Enter the verification code for {0}.",
+  "Khách thấy ảnh này khi bạn nhận chuyến. Ảnh chụp tại văn phòng, cần đổi thì nhắn CSKH.": "Riders see this photo when you accept a trip. It was taken at the office. Message support to change it.",
+  "Chưa có ảnh cho khách xem. Ảnh hiện khi văn phòng đã chụp chân dung và bạn đã ký hợp đồng.": "No photo for riders yet. It appears once the office has taken your portrait and you have signed the contract.",
 };
