@@ -18,6 +18,7 @@ from app.domains.auth.schemas import (
     AuthMethods,
     EmailCodeRequest,
     EmailCodeResponse,
+    EmailSignup,
     EmailVerify,
     OtpRequest,
     OtpRequestResponse,
@@ -92,9 +93,24 @@ async def verify_email_code(
         email=payload.email,
         otp=payload.otp,
         role=payload.role,
+    )
+    return tokens
+
+
+@router.post("/email/signup", response_model=TokenPair)
+async def sign_up_with_email(
+    payload: EmailSignup,
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+) -> TokenPair:
+    """Đăng ký bằng Gmail đã xác nhận, kèm số điện thoại đã xác minh bằng mã."""
+    _, tokens = await email_login.sign_up(
+        db,
+        redis,
+        ticket=payload.ticket,
         full_name=payload.full_name,
         phone=payload.phone,
-        accept_terms=payload.accept_terms,
+        phone_otp=payload.phone_otp,
     )
     return tokens
 

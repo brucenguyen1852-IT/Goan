@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, Linking, Pressable, Text, TextInput, View } from "react-native";
 import { ApiError, API_BASE, type Api } from "./api";
+import { HI, mine, NEW_DRIVER, NEW_RIDER } from "./cute";
 import { formatPhone, normalizePhone } from "./format";
 import { tr } from "./i18n";
 import { useSession } from "./session";
+import { Icon } from "./Icon";
 import { color, font } from "./theme";
 import type { OtpRequestResponse, TokenPair } from "./types";
 import { Button, Field, H1, Note, P, Screen, tap } from "./ui";
@@ -13,13 +15,11 @@ export const PRIVACY_URL = `${API_BASE}/api/v1/public/legal/privacy`;
 
 interface AuthMethods { email: boolean; sms?: boolean }
 
-export function useAuthMethods(api: Api, first: AuthMethods): { email: boolean; sms: boolean } {
+export function useAuthMethods(api: Api, first: AuthMethods): { email: boolean; sms?: boolean } {
   const [m, setM] = useState(first);
   useEffect(() => { api.get<AuthMethods>("/auth/methods").then(setM).catch(() => undefined); }, [api]);
-  return { email: m.email, sms: m.sms !== false };
+  return m;
 }
-
-export const useEmailLogin = (api: Api): boolean => useAuthMethods(api, { email: false }).email;
 
 export const isGmail = (v: string) => /^[^@\s]+@(gmail|googlemail)\.com$/i.test(v.trim());
 
@@ -49,7 +49,7 @@ export function AgreeLine({ onDark }: { onDark?: boolean }) {
   const link = { fontFamily: font.semibold, color: onDark ? "#FFFFFF" : color.primaryDeep, textDecorationLine: "underline" } as const;
   return (
     <Text style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 19, textAlign: "center", color: onDark ? "#C3D0DD" : color.muted }}>
-      {onDark ? tr("Khi tiếp tục, bạn đồng ý với") : tr("Khi bấm Tạo tài khoản, bạn đồng ý với")} <Text accessibilityRole="link" style={link} onPress={() => Linking.openURL(TERMS_URL)}>{tr("Điều khoản sử dụng")}</Text> {tr("và")} <Text accessibilityRole="link" style={link} onPress={() => Linking.openURL(PRIVACY_URL)}>{tr("Chính sách bảo mật")}</Text>
+      {onDark ? tr("Khi tiếp tục, bạn đồng ý với") : tr("Khi tạo tài khoản, bạn đồng ý với")} <Text accessibilityRole="link" style={link} onPress={() => Linking.openURL(TERMS_URL)}>{tr("Điều khoản sử dụng")}</Text> {tr("và")} <Text accessibilityRole="link" style={link} onPress={() => Linking.openURL(PRIVACY_URL)}>{tr("Chính sách bảo mật")}</Text>
     </Text>
   );
 }
@@ -79,37 +79,46 @@ function TextLink({ title, onPress }: { title: string; onPress: () => void }) {
   return <Pressable accessibilityRole="button" hitSlop={8} onPress={onPress} style={{ minHeight: 36, justifyContent: "center", alignSelf: "flex-start" }}><Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.primaryDeep }}>{title}</Text></Pressable>;
 }
 
-export function AuthFlow({ api, role, start }: { api: Api; role: "rider" | "driver"; start: AuthMethod }) {
+export type AuthMode = "signup" | "login";
+
+interface Known { ticket?: string; known_name?: string | null; known_phone?: string | null }
+
+const callName = (full: string) => full.trim().split(/\s+/).pop() ?? "";
+
+export function AuthFlow({ api, role, mode, start }: { api: Api; role: "rider" | "driver"; mode: AuthMode; start: AuthMethod }) {
   const driver = role === "driver";
   const can = useAuthMethods(api, { email: true });
-  const [step, setStep] = useState<"id" | "code" | "profile">("id");
+  const [step, setStep] = useState<"id" | "code" | "hello" | "profile" | "phoneCode">("id");
   const [method, setMethod] = useState<AuthMethod>(start);
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [otp, setOtp] = useState("");
+  const [phoneOtp, setPhoneOtp] = useState("");
+  const [known, setKnown] = useState<Known>({});
   const [error, setError] = useState<string | null>(null);
-  const [taken, setTaken] = useState(false);
   const [busy, setBusy] = useState(false);
   const [wait, startWait] = useCooldown();
   const sentTo = useRef("");
-  const gmail = method === "gmail";
+  const gmail = method === "gmail" && can.email;
   const number = normalizePhone(phone);
-  const target = gmail ? email.trim() : formatPhone(number ?? phone);
 
-  const goBack = useCallback(() => { setStep("id"); setOtp(""); setError(null); setTaken(false); }, []);
+  const go = useCallback((to: typeof step) => { setError(null); setStep(to); }, []);
+  const goBack = useCallback(() => {
+    if (step === "phoneCode") { setPhoneOtp(""); return go("profile"); }
+    if (step === "profile" && known.known_name) return go("hello");
+    setOtp("");
+    go("id");
+  }, [step, known, go]);
   useEffect(() => {
     if (step === "id") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => { goBack(); return true; });
     return () => sub.remove();
   }, [step, goBack]);
 
-  const use = (m: AuthMethod) => { setMethod(m); goBack(); };
-
-  async function run(job: () => Promise<void>, failed?: (e: ApiError) => boolean) {
+  async function run(job: () => Promise<void>, failed?: (e: ApiError) => boolean | void) {
     setBusy(true);
     setError(null);
-    setTaken(false);
     try {
       await job();
     } catch (e) {
@@ -119,77 +128,121 @@ export function AuthFlow({ api, role, start }: { api: Api; role: "rider" | "driv
     }
   }
 
-  const send = (again: boolean) => {
-    if (gmail && !isGmail(email)) return setError(tr("Nhập địa chỉ Gmail, ví dụ ten@gmail.com."));
-    if (!gmail && !number) return setError(tr("Số điện thoại gồm 10 chữ số, bắt đầu bằng 0."));
-    const to = gmail ? email.trim().toLowerCase() : number!;
-    if (!again && wait > 0 && sentTo.current === to) { setError(null); return setStep("code"); }
+  const send = (to: "gmail" | "phone", next: "code" | "phoneCode", again: boolean) => {
+    if (to === "gmail" && !isGmail(email)) return setError(tr("Nhập địa chỉ Gmail, ví dụ ten@gmail.com."));
+    if (to === "phone" && !number) return setError(tr("Số điện thoại gồm 10 chữ số, bắt đầu bằng 0."));
+    const target = to === "gmail" ? email.trim().toLowerCase() : number!;
+    if (!again && wait > 0 && sentTo.current === target) return go(next);
     void run(async () => {
-      setOtp(gmail ? await sendEmailCode(api, email) : await sendPhoneCode(api, number!));
-      sentTo.current = to;
+      const code = to === "gmail" ? await sendEmailCode(api, email) : await sendPhoneCode(api, number!);
+      if (next === "code") setOtp(code); else setPhoneOtp(code);
+      sentTo.current = target;
       startWait();
-      setStep("code");
+      setStep(next);
     });
   };
 
-  const enter = (code: string, person?: { full_name: string; accept_terms: true; phone?: string }) => run(async () => {
-    const t = await api.post<TokenPair>(gmail ? "/auth/email/verify" : "/auth/verify-otp", { ...(gmail ? { email: email.trim() } : { phone: number }), otp: code, role, ...person });
-    await useSession.getState().setTokens(t.access_token, t.refresh_token, number ?? undefined);
+  const finish = (t: TokenPair) => useSession.getState().setTokens(t.access_token, t.refresh_token, number ?? undefined);
+
+  const enter = (code: string, person?: { full_name: string; accept_terms: true }) => run(async () => {
+    await finish(await api.post<TokenPair>(gmail ? "/auth/email/verify" : "/auth/verify-otp", { ...(gmail ? { email: email.trim() } : { phone: number }), otp: code, role, ...person }));
   }, (e) => {
-    if (e.code === "signup_required") { setStep("profile"); return true; }
-    if (person && e.status === 401) { setStep("code"); setOtp(""); }
-    else if (!person) setOtp("");
-    else setTaken(gmail && e.code === "conflict");
-    return false;
+    if (e.code === "signup_required") {
+      const k = (e.details ?? {}) as Known;
+      if (gmail) sentTo.current = "";
+      setKnown(k);
+      setName(k.known_name ?? "");
+      setStep(k.known_name ? "hello" : "profile");
+      return true;
+    }
+    if (person && e.status !== 401) return;
+    setOtp("");
+    if (person) setStep("code");
+  });
+
+  const signUp = (code?: string) => run(async () => {
+    await finish(await api.post<TokenPair>("/auth/email/signup", { ticket: known.ticket, full_name: name.trim(), accept_terms: true, ...(code ? { phone: number, phone_otp: code } : {}) }));
+  }, (e) => {
+    setPhoneOtp("");
+    if (e.code === "signup_expired") { setOtp(""); sentTo.current = ""; setStep("id"); }
   });
 
   const typeCode = (v: string) => {
-    setOtp(v);
+    if (step === "code") setOtp(v); else setPhoneOtp(v);
     if (error) setError(null);
-    if (v.length === 6 && !busy) void enter(v);
+    if (v.length === 6 && !busy) void (step === "code" ? enter(v) : signUp(v));
   };
 
-  const create = () => {
+  const accept = () => {
+    if (!gmail) return void enter(otp, { full_name: name.trim(), accept_terms: true });
+    if (known.known_phone) return void signUp();
+    go("profile");
+  };
+
+  const submitProfile = () => {
     if (driver ? name.trim().split(/\s+/).length < 2 : name.trim().length < 2) return setError(driver ? tr("Nhập họ và tên đầy đủ như trên CCCD.") : tr("Nhập họ tên của bạn."));
-    if (!number) return setError(tr("Số điện thoại gồm 10 chữ số, bắt đầu bằng 0."));
-    void enter(otp, { full_name: name.trim().replace(/\s+/g, " "), accept_terms: true, ...(gmail ? { phone: number } : {}) });
+    if (gmail) return send("phone", "phoneCode", false);
+    void enter(otp, { full_name: name.trim().replace(/\s+/g, " "), accept_terms: true });
   };
 
   const alert = error ? <Note tone="danger">{error}</Note> : null;
-  const phoneField = (focus: boolean) => <Field label={tr("Số điện thoại")} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="09xx xxx xxx" value={phone} onChangeText={setPhone} autoFocus={focus} onSubmitEditing={step === "id" ? () => send(false) : undefined} />;
 
-  if (step === "code") return (
-    <Screen back onBack={goBack} footer={<Button title={tr("Tiếp tục")} loading={busy} disabled={otp.length < 6} onPress={() => enter(otp)} />}>
-      <H1>{tr("Nhập mã 6 số")}</H1>
-      <P muted>{gmail ? tr("Mã đã gửi tới {0}. Không thấy thì xem mục Thư rác.", target) : can.sms ? tr("Mã đã gửi qua tin nhắn tới {0}.", target) : tr("GoAn chưa gửi được tin nhắn tới {0}. Nhân viên GoAn sẽ đọc mã cho bạn, hoặc dùng Gmail để nhận mã ngay.", target)}</P>
-      <CodeInput label={tr("Mã 6 số")} value={otp} onChange={typeCode} sms={!gmail} />
+  if (step === "code" || step === "phoneCode") {
+    const toGmail = step === "code" && gmail;
+    const value = step === "code" ? otp : phoneOtp;
+    const target = toGmail ? email.trim() : formatPhone(number ?? phone);
+    return (
+      <Screen back onBack={goBack} footer={<Button title={step === "phoneCode" ? tr("Xác minh và tạo tài khoản") : tr("Tiếp tục")} loading={busy} disabled={value.length < 6} onPress={() => (step === "code" ? enter(value) : signUp(value))} />}>
+        <H1>{step === "phoneCode" ? tr("Xác minh số điện thoại") : tr("Nhập mã 6 số")}</H1>
+        <P muted>{toGmail ? tr("Mã đã gửi tới {0}. Không thấy thì xem mục Thư rác.", target) : can.sms ? tr("Mã đã gửi qua tin nhắn tới {0}.", target) : can.sms === undefined ? tr("Nhập mã xác minh của số {0}.", target) : tr("Mã của số {0} đang ở chỗ nhân viên GoAn. Liên hệ GoAn để nhận mã.", target)}</P>
+        <CodeInput key={step} label={tr("Mã 6 số")} value={value} onChange={typeCode} sms={!toGmail} />
+        {alert}
+        {wait ? <P muted>{tr("Gửi lại mã sau {0} giây", wait)}</P> : <TextLink title={tr("Gửi lại mã")} onPress={() => { if (!busy) send(toGmail ? "gmail" : "phone", step, true); }} />}
+      </Screen>
+    );
+  }
+
+  if (step === "hello") return (
+    <Screen back onBack={goBack} footer={<><AgreeLine /><Button title={driver ? tr("Trở thành GOANer") : tr("Dùng app khách")} loading={busy} onPress={accept} /></>}>
+      <View style={{ paddingTop: 16 }}><Icon name={driver ? "steering" : "car"} size={56} /></View>
+      <H1>{mine(HI, name).replace("{0}", callName(name))}</H1>
+      <P>{driver ? tr("Bạn đã có tài khoản khách GoAn. Bạn muốn trở thành GOANer, nhận chuyến lái hộ và có thêm thu nhập?") : tr("Bạn đang là GOANer. Bạn muốn dùng thêm app khách để đặt người lái hộ?")}</P>
+      <P muted>{gmail && !known.known_phone ? tr("GoAn dùng lại tên của bạn. Bạn chỉ cần xác minh số điện thoại.") : tr("GoAn dùng lại tên và số điện thoại đã xác minh, bạn không phải nhập lại.")}</P>
       {alert}
-      {wait ? <P muted>{tr("Gửi lại mã sau {0} giây", wait)}</P> : <TextLink title={tr("Gửi lại mã")} onPress={() => { if (!busy) send(true); }} />}
-      {!gmail && can.email ? <TextLink title={tr("Dùng Gmail")} onPress={() => use("gmail")} /> : null}
     </Screen>
   );
 
   if (step === "profile") return (
-    <Screen back onBack={goBack} footer={<><AgreeLine /><Button title={tr("Tạo tài khoản")} loading={busy} onPress={create} /></>}>
-      <H1>{driver ? tr("Chào tài xế mới") : tr("Chào bạn mới")}</H1>
-      <P muted>{gmail ? tr("Thêm tên và số điện thoại để hai bên gọi được nhau khi đón.") : tr("Còn một bước: cho GoAn biết tên của bạn.")}</P>
-      <Field label={driver ? tr("Họ và tên như trên CCCD") : tr("Họ và tên")} autoComplete="name" textContentType="name" autoCapitalize="words" value={name} onChangeText={setName} autoFocus onSubmitEditing={gmail ? undefined : create} />
-      {gmail ? phoneField(false) : null}
+    <Screen back onBack={goBack} footer={<><AgreeLine /><Button title={gmail ? tr("Tiếp tục") : tr("Tạo tài khoản")} loading={busy} onPress={submitProfile} /></>}>
+      <H1>{mode === "login" ? tr("Bạn chưa có tài khoản") : mine(driver ? NEW_DRIVER : NEW_RIDER, email || phone)}</H1>
+      <P muted>{gmail ? tr("Điền tên và số điện thoại. GoAn gửi mã để xác minh số này.") : tr("Số điện thoại đã xác minh. Điền tên để tạo tài khoản, Gmail có thể thêm sau.")}</P>
+      <Field label={driver ? tr("Họ và tên như trên CCCD") : tr("Họ và tên")} autoComplete="name" textContentType="name" autoCapitalize="words" value={name} onChangeText={setName} autoFocus={!name} onSubmitEditing={gmail ? undefined : submitProfile} />
+      {gmail ? <Field label={tr("Số điện thoại")} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="09xx xxx xxx" value={phone} onChangeText={setPhone} autoFocus={!!name} onSubmitEditing={submitProfile} /> : null}
       {alert}
-      {taken ? <TextLink title={tr("Đăng nhập bằng số này")} onPress={() => use("phone")} /> : null}
     </Screen>
   );
 
+  const next = () => send(gmail ? "gmail" : "phone", "code", false);
+  const pick = (m: AuthMethod) => { tap(); setMethod(m); setOtp(""); setError(null); };
   return (
-    <Screen back footer={<Button title={tr("Tiếp tục")} loading={busy} onPress={() => send(false)} />}>
-      <H1>{gmail ? tr("Nhập Gmail của bạn") : tr("Nhập số điện thoại")}</H1>
-      <P muted>{tr("GoAn gửi mã 6 số để xác nhận. Chưa có tài khoản thì tạo luôn ở bước sau.")}</P>
+    <Screen back footer={<Button title={tr("Tiếp tục")} loading={busy} onPress={next} />}>
+      <H1>{mode === "login" ? tr("Đăng nhập") : driver ? tr("Đăng ký làm GOANer") : tr("Đăng ký tài khoản")}</H1>
+      {can.email ? (
+        <View accessibilityRole="tablist" style={{ flexDirection: "row", backgroundColor: color.field, borderRadius: 16, padding: 4 }}>
+          {(["gmail", "phone"] as const).map((m) => (
+            <Pressable key={m} accessibilityRole="tab" accessibilityState={{ selected: m === method }} onPress={() => pick(m)}
+              style={{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: m === method ? color.paper : "transparent" }}>
+              <Text style={{ fontFamily: font.semibold, fontSize: 15, color: m === method ? color.text : color.muted }}>{m === "gmail" ? "Gmail" : tr("Số điện thoại")}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {gmail
-        ? <Field key="gmail" label={tr("Địa chỉ Gmail")} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" value={email} onChangeText={setEmail} placeholder="ten@gmail.com" autoFocus onSubmitEditing={() => send(false)} />
-        : phoneField(true)}
-      {!gmail && !can.sms ? <Note tone="warning">{tr("Tin nhắn SMS chưa bật. Dùng Gmail để nhận mã ngay.")}</Note> : null}
+        ? <Field key="gmail" label={tr("Địa chỉ Gmail")} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" value={email} onChangeText={setEmail} placeholder="ten@gmail.com" autoFocus onSubmitEditing={next} />
+        : <Field key="phone" label={tr("Nhập số điện thoại")} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="09xx xxx xxx" value={phone} onChangeText={setPhone} autoFocus onSubmitEditing={next} />}
+      <P muted>{mode === "login" ? tr("GoAn gửi mã 6 số để đăng nhập, không cần mật khẩu.") : gmail ? tr("GoAn gửi mã 6 số vào Gmail, sau đó xác minh số điện thoại của bạn.") : tr("GoAn gửi mã 6 số để xác minh số điện thoại.")}</P>
+      {!gmail && can.sms === false ? <Note>{tr("Tin nhắn SMS chưa bật. Nhân viên GoAn sẽ đọc mã cho bạn.")}</Note> : null}
       {alert}
-      {gmail ? <TextLink title={tr("Dùng số điện thoại")} onPress={() => use("phone")} /> : can.email ? <TextLink title={tr("Dùng Gmail")} onPress={() => use("gmail")} /> : null}
     </Screen>
   );
 }

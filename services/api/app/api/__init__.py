@@ -9,6 +9,7 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "auth_methods": ("public",),
     "request_email_code": ("public",),
     "verify_email_code": ("public",),
+    "sign_up_with_email": ("public",),
     "refresh": ("public",),
     "logout": ("public",),
     "partner_by_qr": ("public",),

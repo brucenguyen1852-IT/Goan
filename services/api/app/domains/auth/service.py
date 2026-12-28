@@ -161,7 +161,11 @@ async def verify_otp_and_login(
     await check_otp(redis, phone, otp)
     if user is None and not (full_name and full_name.strip()):
         await keep_otp(redis, phone)
-        raise SignupRequiredError("Số này chưa có tài khoản. Điền thông tin để đăng ký")
+        twin = await users_repo.get_twin(db, role, phone=phone)
+        raise SignupRequiredError(
+            "Số này chưa có tài khoản. Điền thông tin để đăng ký",
+            details={"known_name": twin.full_name if twin else None},
+        )
     await spend_otp(redis, phone)
 
     if user is not None and not user.phone_verified:

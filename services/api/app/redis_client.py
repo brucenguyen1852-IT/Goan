@@ -6,6 +6,7 @@ _pool = ConnectionPool.from_url(settings.REDIS_URL, decode_responses=True)
 
 DRIVER_GEO_KEY = "driver_locations"
 OTP_KEY = "otp:{phone}"
+SIGNUP_KEY = "signup:{ticket}"
 OTP_QUOTA_KEY = "otp:quota:{phone}:{window}"
 TRIP_LOCK_KEY = "trip:{trip_id}:lock"
 TRIP_OFFER_KEY = "trip:{trip_id}:offers"

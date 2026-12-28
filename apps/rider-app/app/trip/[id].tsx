@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Share, Text, TextInput, View } from "react-native";
-import {
+import { THANKS, mine,
   RideBack, atErrand, errandWait, headingTo, isErrand, serviceName, tripPlace,
   Button, H1, Icon, Note, P, PayLine, TransferCard, PersonCard, Plate, QuickActions, ReasonSheet, RouteLines, SearchBar, SheetCard, TripMap, TripSheet, TripSteps,
   WAIT_FEE_PER_MINUTE, WAIT_FREE_MINUTES, billableWait, color, font, formatKm, formatTime, formatVnd, lz, parsePolyline, useLiveRoute, paidAmount, parseTs, s, tap, tr, type, useRealtime,
@@ -174,7 +174,7 @@ export default function TripScreen() {
     : riding && errand ? (working ? tr("Xe đang ở nơi {0}", work) : trip.errand_left_at ? tr("Đang đưa xe về") : tr("Đang đưa xe đi {0}", work))
     : riding ? tr("Đang trên đường về")
     : st === "completed" ? (errand ? tr("Xe đã về với bạn") : tr("Bạn và xe đã về tới nơi"))
-    : st === "rated" ? tr("Cảm ơn bạn đã đánh giá")
+    : st === "rated" ? mine(THANKS, trip?.id)
     : st === "cancelled_by_driver" ? tr("Tài xế đã huỷ chuyến") : tr("Đã huỷ chuyến");
   const sub =
     searching ? tr("Đã tìm {0}. Bạn có thể huỷ bất cứ lúc nào.", `${Math.floor(searchedSec / 60)}:${String(searchedSec % 60).padStart(2, "0")}`)

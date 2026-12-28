@@ -15,6 +15,8 @@ SENSITIVE_FIELDS = frozenset(
     {
         "password",
         "otp",
+        "phone_otp",
+        "ticket",
         "access_token",
         "refresh_token",
         "token",

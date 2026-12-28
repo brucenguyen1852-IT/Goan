@@ -1,6 +1,6 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, EmailStr, Field
+from pydantic import BaseModel, BeforeValidator, EmailStr, Field, field_validator
 
 from app.core.constants import UserRole
 from app.core.phone import InvalidPhoneError, normalize_phone
@@ -64,9 +64,29 @@ class EmailVerify(BaseModel):
     email: EmailStr = Field(max_length=254)
     otp: str = Field(min_length=4, max_length=8)
     role: UserRole = UserRole.RIDER
-    full_name: str | None = Field(default=None, max_length=120)
-    phone: VietnamPhone | None = None
-    accept_terms: bool = False
+
+
+class EmailSignup(BaseModel):
+    ticket: str = Field(
+        min_length=20,
+        max_length=100,
+        description="Lấy từ `details.ticket` của lỗi `signup_required` khi xác nhận mã Gmail",
+    )
+    full_name: str = Field(max_length=120)
+    phone: VietnamPhone | None = Field(
+        default=None,
+        description="Bỏ trống khi lỗi `signup_required` có `known_phone`: dùng lại số đã xác minh",
+    )
+    phone_otp: str | None = Field(default=None, min_length=4, max_length=8)
+    accept_terms: Literal[True]
+
+    @field_validator("full_name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if len(v) < 2:
+            raise ValueError("Nhập họ tên của bạn")
+        return v
 
 
 class TokenPair(BaseModel):

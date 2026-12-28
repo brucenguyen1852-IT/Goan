@@ -1,4 +1,6 @@
+import json
 import logging
+import secrets
 from datetime import datetime, timezone
 
 from redis.asyncio import Redis
@@ -13,6 +15,7 @@ from app.core.exceptions import (
     ConflictError,
     PermissionDeniedError,
     RateLimitedError,
+    SignupExpiredError,
     SignupRequiredError,
 )
 from app.core.logging import log_event
@@ -22,7 +25,7 @@ from app.domains.auth.schemas import TokenPair
 from app.domains.users import repository as users_repo
 from app.domains.users.models import DriverProfile, User
 from app.integrations import email as mailer
-from app.redis_client import OTP_KEY
+from app.redis_client import OTP_KEY, SIGNUP_KEY
 
 logger = logging.getLogger("goan.auth")
 
@@ -91,59 +94,120 @@ async def _by_login_email(db: AsyncSession, login_email: str, role: UserRole) ->
 
 
 async def verify_and_login(
-    db: AsyncSession,
-    redis: Redis,
-    *,
-    email: str,
-    otp: str,
-    role: UserRole,
-    full_name: str | None,
-    phone: str | None,
-    accept_terms: bool,
+    db: AsyncSession, redis: Redis, *, email: str, otp: str, role: UserRole
 ) -> tuple[User, TokenPair]:
     if role not in auth_service.PUBLIC_SIGNUP_ROLES:
         raise PermissionDeniedError("Không thể đăng nhập với vai trò này")
     login_email = canonical(email)
     identity = _identity(login_email)
     await auth_service.check_otp(redis, identity, otp)
+    await auth_service.spend_otp(redis, identity)
 
     user = await _by_login_email(db, login_email, role)
     if user is not None:
         if user.status is UserStatus.BANNED:
             raise PermissionDeniedError("Tài khoản đã bị khoá")
-        await auth_service.spend_otp(redis, identity)
         return user, await auth_service.issue_tokens(redis, user)
 
-    if not (full_name and full_name.strip() and phone and accept_terms):
-        await auth_service.keep_otp(redis, identity)
-        raise SignupRequiredError("Gmail này chưa có tài khoản. Điền thông tin để đăng ký")
-    if await users_repo.get_user_by_phone(db, phone, role) is not None:
-        await auth_service.count_failed_attempt(redis, identity)
-        raise ConflictError(
-            "Số này đã có tài khoản GoAn. Đăng nhập bằng số điện thoại, rồi liên kết Gmail ở mục "
-            "Đăng nhập và bảo mật."
-        )
-    await auth_service.spend_otp(redis, identity)
-    user = User(
-        phone=phone,
-        phone_verified=False,
-        full_name=full_name.strip(),
-        role=role,
-        email=email.strip().lower(),
-        login_email=login_email,
-        terms_accepted_at=datetime.now(timezone.utc),
+    ticket = secrets.token_urlsafe(32)
+    await redis.set(
+        SIGNUP_KEY.format(ticket=ticket),
+        json.dumps(
+            {"login_email": login_email, "email": email.strip().lower(), "role": role.value}
+        ),
+        ex=settings.SIGNUP_TICKET_TTL_SECONDS,
     )
-    db.add(user)
+    twin = await users_repo.get_twin(db, role, login_email=login_email)
+    phone = await _reusable_phone(db, twin, role)
+    raise SignupRequiredError(
+        "Gmail này chưa có tài khoản. Điền thông tin để đăng ký",
+        details={
+            "ticket": ticket,
+            "known_name": twin.full_name if twin else None,
+            "known_phone": f"{phone[:3]}****{phone[-3:]}" if phone else None,
+        },
+    )
+
+
+async def _reusable_phone(db: AsyncSession, twin: User | None, role: UserRole) -> str | None:
+    if twin is None or not twin.phone_verified:
+        return None
+    taken = await users_repo.get_user_by_phone(db, twin.phone, role)
+    return None if taken else twin.phone
+
+
+async def sign_up(
+    db: AsyncSession,
+    redis: Redis,
+    *,
+    ticket: str,
+    full_name: str,
+    phone: str | None,
+    phone_otp: str | None,
+) -> tuple[User, TokenPair]:
+    key = SIGNUP_KEY.format(ticket=ticket)
+    raw = await redis.get(key)
+    if raw is None:
+        raise SignupExpiredError("Phiên đăng ký đã hết hạn. Nhập lại Gmail để nhận mã mới.")
+    data = json.loads(raw)
+    login_email, role = data["login_email"], UserRole(data["role"])
+
+    if phone:
+        if not phone_otp:
+            raise AppError("Nhập mã 6 số gửi tới số điện thoại")
+        await auth_service.check_otp(redis, phone, phone_otp)
+    else:
+        twin = await users_repo.get_twin(db, role, login_email=login_email)
+        phone = await _reusable_phone(db, twin, role)
+        if phone is None:
+            raise AppError("Nhập số điện thoại để đăng ký")
+
+    user = await users_repo.get_user_by_phone(db, phone, role)
+    if user is not None:
+        if user.status is UserStatus.BANNED:
+            raise PermissionDeniedError("Tài khoản đã bị khoá")
+        if not user.phone_verified:
+            raise PermissionDeniedError(
+                "Số này đang khai trong một tài khoản đăng ký bằng Gmail khác. Đăng nhập bằng "
+                "Gmail đó. Không phải bạn thì liên hệ GoAn."
+            )
+        if user.login_email:
+            raise ConflictError("Số này đã gắn với một Gmail khác. Đăng nhập bằng số điện thoại.")
+
+    if phone_otp:
+        await auth_service.spend_otp(redis, phone)
+    if not await redis.delete(key):
+        raise SignupExpiredError("Phiên đăng ký đã hết hạn. Nhập lại Gmail để nhận mã mới.")
+
+    is_new = user is None
+    if user is None:
+        user = User(
+            phone=phone,
+            phone_verified=True,
+            full_name=full_name,
+            role=role,
+            email=data["email"],
+            login_email=login_email,
+            terms_accepted_at=datetime.now(timezone.utc),
+        )
+        db.add(user)
+    else:
+        user.login_email = login_email
+        user.email = user.email or data["email"]
     try:
         await db.flush()
-        if role is UserRole.DRIVER:
+        if is_new and role is UserRole.DRIVER:
             db.add(DriverProfile(user_id=user.id, license_number=""))
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
         raise ConflictError("Tài khoản vừa được tạo ở máy khác. Đăng nhập lại.") from exc
     await db.refresh(user)
-    log_event(logger, "user_registered", user_id=str(user.id), role=role.value, via="email")
+    if is_new:
+        log_event(logger, "user_registered", user_id=str(user.id), role=role.value, via="email")
+    else:
+        log_event(logger, "login_email_linked", user_id=str(user.id))
+        await _tell_owner(db, user, "Tài khoản GoAn vừa được liên kết với một Gmail để đăng nhập.")
     return user, await auth_service.issue_tokens(redis, user)
 
 

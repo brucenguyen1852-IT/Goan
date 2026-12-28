@@ -18,6 +18,10 @@ class SignupRequiredError(AppError):
     code = "signup_required"
 
 
+class SignupExpiredError(AppError):
+    code = "signup_expired"
+
+
 class NotFoundError(AppError):
     status_code = status.HTTP_404_NOT_FOUND
     code = "not_found"

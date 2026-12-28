@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Alert, Image, Linking, Pressable, Text, View } from "react-native";
 import { maskPhone } from "./Account";
 import type { Api } from "./api";
-import { isGmail, sendEmailCode, sendPhoneCode, useCooldown, useEmailLogin } from "./Auth";
+import { isGmail, sendEmailCode, sendPhoneCode, useAuthMethods, useCooldown } from "./Auth";
 import { LangPicker, ThemePicker } from "./display";
 import { normalizePhone } from "./format";
 import { Icon, type IconName } from "./Icon";
@@ -26,7 +26,7 @@ export function DisplayScreen() {
 }
 
 export function SecurityScreen({ api, role }: { api: Api; role: "rider" | "driver" }) {
-  const gmailOn = useEmailLogin(api);
+  const { email: gmailOn, sms } = useAuthMethods(api, { email: false });
   const [me, setMe] = useState<User | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -107,7 +107,7 @@ export function SecurityScreen({ api, role }: { api: Api; role: "rider" | "drive
       <Button variant="danger" title={tr("Yêu cầu xoá tài khoản")} loading={busy === "del"} onPress={remove} />
 
       <BottomSheet open={!!sheet} onClose={() => setSheet(null)} title={sheet === "phone" ? tr("Xác minh số điện thoại") : tr("Liên kết Gmail")}
-        note={sent ? tr("Nhập mã 6 số vừa gửi tới {0}.", value.trim()) : sheet === "phone" ? tr("Gõ nhầm số thì sửa lại ở đây.") : tr("GoAn gửi mã 6 số vào hộp thư. Không cần mật khẩu Gmail.")}>
+        note={sent && sheet === "phone" && sms === false ? tr("Mã của số {0} đang ở chỗ nhân viên GoAn. Liên hệ GoAn để nhận mã.", value.trim()) : sent ? tr("Nhập mã 6 số vừa gửi tới {0}.", value.trim()) : sheet === "phone" ? tr("Gõ nhầm số thì sửa lại ở đây.") : tr("GoAn gửi mã 6 số vào hộp thư. Không cần mật khẩu Gmail.")}>
         {sent
           ? <Field label={tr("Mã 6 số")} keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} value={otp} onChangeText={setOtp} error={sheetError} autoFocus />
           : <Field label={sheet === "phone" ? tr("Số điện thoại") : tr("Địa chỉ Gmail")} keyboardType={sheet === "phone" ? "phone-pad" : "email-address"} autoCapitalize="none" autoCorrect={false} value={value} onChangeText={setValue} error={sheetError} autoFocus />}

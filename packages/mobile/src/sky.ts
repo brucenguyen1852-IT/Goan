@@ -1,3 +1,4 @@
+import { CARE, mine } from "./cute";
 import { useEffect } from "react";
 import { AppState } from "react-native";
 import type { Api } from "./api";
@@ -122,17 +123,15 @@ export function weatherIcon(w: WeatherNow | null, part: DayPart): IconName | nul
 
 export function weatherCare(w: WeatherNow | null, part: DayPart, who: "rider" | "driver", now = new Date()): string | null {
   if (!w?.condition || w.temp_c == null) return null;
-  const r = who === "rider", c = w.condition, h = now.getHours();
+  const say = (k: keyof (typeof CARE)["rider"]) => mine(CARE[who][k], undefined, now);
+  const c = w.condition, h = now.getHours();
   const day = part === "morning" || part === "noon" || part === "afternoon";
-  if (c === "storm") return r ? tr("Đang có dông. Bạn chờ xe ở chỗ có mái che, tránh đứng dưới cây.") : tr("Đang có dông. Tìm chỗ trú an toàn, ngớt rồi hãy đi tiếp.");
-  if (c === "rain") return r ? tr("Trời mưa, đường trơn. Bạn nhớ mang ô khi ra xe.") : tr("Đường trơn, giữ khoảng cách và nhớ mặc áo mưa.");
-  if (c === "fog") return r ? tr("Sương mù, tầm nhìn kém. Chuyến đi có thể chậm hơn một chút.") : tr("Sương mù, bật đèn chiếu gần và đi chậm lại.");
-  if (c === "drizzle") return r ? tr("Mưa lất phất, bạn nhớ mang ô khi ra xe.") : tr("Mưa phùn làm đường trơn, phanh sớm hơn một chút.");
-  if ((w.wind_kmh ?? 0) >= WINDY) return r ? tr("Gió mạnh, bạn giữ chắc cửa khi lên xuống xe.") : tr("Gió mạnh, chắc tay lái khi qua cầu.");
-  if (day && w.temp_c >= 35) return r ? tr("Nắng gắt, bạn nhớ uống nước và đội mũ khi ra ngoài.") : tr("Nắng gắt, uống nước và nghỉ trong bóng râm giữa các chuyến.");
-  if (w.rain_soon) return r ? tr("Vài giờ tới có thể mưa, bạn nhớ mang theo ô.") : tr("Vài giờ tới có thể mưa, để sẵn áo mưa nhé.");
-  if (w.temp_c <= 18) return r ? tr("Trời lạnh, bạn nhớ khoác thêm áo ấm.") : tr("Trời lạnh, mặc ấm khi đi đón khách.");
-  if (h >= 22 || h < 5) return r ? tr("Khuya rồi. Đã uống rượu bia thì để GoAn lái xe đưa bạn về.") : tr("Khuya rồi, buồn ngủ thì nghỉ một chút trước khi nhận chuyến.");
-  if (day && w.temp_c >= 32) return r ? tr("Trời nóng, bạn nhớ uống đủ nước.") : tr("Trời nóng, nhớ mang theo nước uống.");
-  return r ? tr("Trời dễ chịu, chúc bạn đi đường thong thả.") : tr("Trời dễ chịu, chúc bạn một ca thuận lợi.");
+  if (c === "storm" || c === "rain" || c === "fog" || c === "drizzle") return say(c);
+  if ((w.wind_kmh ?? 0) >= WINDY) return say("wind");
+  if (day && w.temp_c >= 35) return say("scorch");
+  if (w.rain_soon) return say("soon");
+  if (w.temp_c <= 18) return say("cold");
+  if (h >= 22 || h < 5) return say("late");
+  if (day && w.temp_c >= 32) return say("hot");
+  return say("nice");
 }

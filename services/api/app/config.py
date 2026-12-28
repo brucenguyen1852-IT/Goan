@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
     OTP_TTL_SECONDS: int = 300
     OTP_LENGTH: int = 6
+    SIGNUP_TICKET_TTL_SECONDS: int = 1800
     OTP_MAX_ATTEMPTS: int = 5
     OTP_MAX_PER_PHONE_WINDOW: int = 3
     OTP_PHONE_WINDOW_SECONDS: int = 300

@@ -2810,35 +2810,16 @@
         "title": "EmailCodeResponse",
         "type": "object"
       },
-      "EmailVerify": {
+      "EmailSignup": {
         "properties": {
           "accept_terms": {
-            "default": false,
+            "const": true,
             "title": "Accept Terms",
             "type": "boolean"
           },
-          "email": {
-            "format": "email",
-            "maxLength": 254,
-            "title": "Email",
-            "type": "string"
-          },
           "full_name": {
-            "anyOf": [
-              {
-                "maxLength": 120,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Full Name"
-          },
-          "otp": {
-            "maxLength": 8,
-            "minLength": 4,
-            "title": "Otp",
+            "maxLength": 120,
+            "title": "Full Name",
             "type": "string"
           },
           "phone": {
@@ -2850,7 +2831,51 @@
                 "type": "null"
               }
             ],
+            "description": "Bỏ trống khi lỗi `signup_required` có `known_phone`: dùng lại số đã xác minh",
             "title": "Phone"
+          },
+          "phone_otp": {
+            "anyOf": [
+              {
+                "maxLength": 8,
+                "minLength": 4,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Otp"
+          },
+          "ticket": {
+            "description": "Lấy từ `details.ticket` của lỗi `signup_required` khi xác nhận mã Gmail",
+            "maxLength": 100,
+            "minLength": 20,
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "full_name",
+          "accept_terms"
+        ],
+        "title": "EmailSignup",
+        "type": "object"
+      },
+      "EmailVerify": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          },
+          "otp": {
+            "maxLength": 8,
+            "minLength": 4,
+            "title": "Otp",
+            "type": "string"
           },
           "role": {
             "$ref": "#/components/schemas/UserRole",
@@ -11811,6 +11836,49 @@
           }
         },
         "summary": "Request Email Code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/email/signup": {
+      "post": {
+        "deprecated": true,
+        "description": "Đăng ký bằng Gmail đã xác nhận, kèm số điện thoại đã xác minh bằng mã.",
+        "operationId": "sign_up_with_email_api_v1_auth_email_signup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailSignup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sign Up With Email",
         "tags": [
           "auth"
         ]
@@ -25127,6 +25195,48 @@
           }
         },
         "summary": "Request Email Code",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/public/auth/email/signup": {
+      "post": {
+        "description": "Đăng ký bằng Gmail đã xác nhận, kèm số điện thoại đã xác minh bằng mã.",
+        "operationId": "sign_up_with_email_api_v1_public_auth_email_signup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailSignup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sign Up With Email",
         "tags": [
           "public"
         ]

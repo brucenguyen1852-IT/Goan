@@ -110,9 +110,11 @@ khách hay quán báo), luôn vào hàng chờ người xem. Đã xác nhận th
 bằng "Gọi lại" (`trips.preferred_driver_id`, app gửi `rebook_trip_id`) và thưởng người đưa mã (`DRIVER_POINT_BONUS_RATE`, mặc định 0 = tắt).
 
 **Đăng nhập Gmail là mã 6 số qua email** (`auth/email_login.py`), không phải OAuth. `User.login_email` đã xác nhận bằng mã, khác `User.email`
-tự gõ. Hai app không tách đăng ký với đăng nhập: `AuthFlow` (`packages/mobile/src/Auth.tsx`) nhập số hoặc Gmail, nhập mã, chưa có tài khoản thì máy chủ trả `signup_required`
-(chỉ sau khi mã đúng) và app hỏi tên. `/auth/methods` trả `sms=false` khi chưa gửi SMS thật, app đưa Gmail lên trước và nói rõ. Một số điện thoại có thể đứng tên một tài khoản khách và
-một tài khoản tài xế (`uq_users_phone_role`), nên tra theo số phải kèm vai trò; ghép chuyến loại tài xế trùng số với khách. Số điện thoại khai lúc đó có `phone_verified=False`: chưa xác minh thì không đăng nhập bằng số ấy được.
+tự gõ. Trang chào có nút Đăng ký và Đăng nhập, cùng đi qua `AuthFlow` (`packages/mobile/src/Auth.tsx`). Đăng ký
+bằng Gmail: mã Gmail đúng thì máy chủ trả `signup_required` kèm vé (`details.ticket`, 30 phút), rồi `/auth/email/signup` đòi tên, số điện thoại và mã của số đó. Đăng ký bằng số: mã rồi tên, Gmail
+liên kết sau. Đã có tài khoản ở app bên kia thì `details.known_name` cho app chào tên và mời thành GOANer; chỉ trả sau khi mã đúng. `/auth/methods` trả `sms=false` khi chưa gửi SMS thật: mã
+của số nằm ở Console, app phải nói rõ. Một số điện thoại có thể đứng tên một tài khoản khách và
+một tài khoản tài xế (`uq_users_phone_role`), nên tra theo số phải kèm vai trò; ghép chuyến loại tài xế trùng số với khách. Tài khoản Gmail cũ (trước 28/12/2026) có thể còn `phone_verified=False`: chưa xác minh thì không đăng nhập bằng số ấy được.
 
 **Kích hoạt tài xế cần chân dung tại văn phòng và VNeID** (`onboarding/service.py`, `missing_steps()`). VNeID đang là **đối chiếu tay**: nhân viên
 quét mã định danh bằng VNeID của mình rồi gõ lại thông tin, máy chủ so với hồ sơ. Chưa nối API nào của Bộ Công an (cần hợp đồng), nên đừng ghi
@@ -238,7 +240,7 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
 - Chế độ tối là đêm xanh dương đậm với nút cam, không dùng nền đen với nút xanh lá (trùng Grab). Đổi nền tối thì đổi cả `DARK` trong
   `mapBase.ts`. Màu icon ban đêm là phần tử thứ hai trong `TONES`.
 - Nền trời trang chủ (`sky.ts` + `RoadScene.tsx`) vẽ theo giờ mọc/lặn thật và thời tiết từ `/weather`;
-  không có mạng thì chỉ theo giờ. Lời nhắc theo trời ở `weatherCare()`, chỉ nói khi có số liệu thật. Chữ trên nền lấy `sky.ink`, đừng đặt màu cứng.
+  không có mạng thì chỉ theo giờ. Câu chào, câu nhắc nằm ở `cute.ts` (kèm bản tiếng Anh, không qua `i18n.en.ts`), `mine()` chọn theo tài khoản và ngày; `weatherCare()` chỉ nói khi có số liệu thời tiết thật. Báo lỗi, tiền và an toàn giữ lời rõ ràng. Chữ trên nền lấy `sky.ink`, đừng đặt màu cứng.
 - Vòng lặp `Animated.loop` một nhịp phải bọc `spin()` (`RoadScene.tsx`), không thì trên web chạy một vòng rồi đứng.
 - Thư viện native mới phải `require` trễ có bắt lỗi: APK cũ nhận bản JS mới mà thiếu thư viện là sập.
 - Store dùng `create` của `@goan/mobile`, không dùng `zustand` (bản ESM làm app trắng trang trên web).

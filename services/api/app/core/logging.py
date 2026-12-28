@@ -10,6 +10,8 @@ from app.config import settings
 SENSITIVE_KEYS = {
     "national_id_number",
     "otp",
+    "phone_otp",
+    "ticket",
     "password",
     "qr_token",
     "access_token",

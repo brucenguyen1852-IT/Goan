@@ -22,6 +22,15 @@ export interface SessionState {
   clear: () => Promise<void>;
 }
 
+export function accountId(): string | null {
+  try {
+    const part = useSession.getState().accessToken!.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/");
+    return (JSON.parse(atob(part)) as { sub?: string }).sub ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export const useSession = create<SessionState>((set, get) => ({
   ready: false,
   phone: null,
