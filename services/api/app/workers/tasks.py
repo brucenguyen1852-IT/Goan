@@ -137,6 +137,16 @@ def anonymize_expired_chat() -> int:
     return _run(run)
 
 
+@celery_app.task(name="app.workers.tasks.keep_zalo_token")
+def keep_zalo_token() -> bool:
+    from app.integrations import zalo
+
+    async def run(_db):
+        return await zalo.keep_warm()
+
+    return _run(run)
+
+
 @celery_app.task(name="app.workers.tasks.purge_selfie_evidence")
 def purge_selfie_evidence() -> int:
     from app.domains.fraud import selfie

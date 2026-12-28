@@ -187,6 +187,10 @@ class Settings(BaseSettings):
     SMS_SECRET_KEY: str = ""
     SMS_BRANDNAME: str = ""
     SMS_OTP_TEMPLATE: str = ""
+    ZALO_APP_ID: str = ""
+    ZALO_APP_SECRET: str = ""
+    ZALO_OTP_TEMPLATE_ID: str = ""
+    ZALO_OTP_PARAM: str = "otp"
     SMS_MAX_PER_DAY: int = 300
     SMS_MAX_PER_IP_HOUR: int = 20
 

@@ -70,6 +70,10 @@ celery_app.conf.beat_schedule = {
         "task": "app.workers.tasks.anonymize_expired_chat",
         "schedule": crontab(hour=4, minute=30),
     },
+    "keep-zalo-token": {
+        "task": "app.workers.tasks.keep_zalo_token",
+        "schedule": crontab(hour="*/6", minute=20),
+    },
     "purge-selfie-evidence": {
         "task": "app.workers.tasks.purge_selfie_evidence",
         "schedule": crontab(hour=4, minute=45),

@@ -29,7 +29,7 @@ export function PilotOtpPage() {
         {!data ? (
           <Empty>Đang tải…</Empty>
         ) : !data.enabled ? (
-          <Empty>Máy chủ đã gửi SMS thật. Trang này không còn dùng nữa.</Empty>
+          <Empty>Máy chủ đã tự gửi mã cho khách. Trang này không còn dùng nữa.</Empty>
         ) : !data.items.length ? (
           <Empty>Chưa có ai đang chờ mã. Khi tài xế hoặc khách bấm “Gửi mã”, mã sẽ hiện ở đây trong vài giây.</Empty>
         ) : (

@@ -6,6 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 ENVF=../services/api/.env
 DC=(docker compose -f docker-compose.prod.yml)
+. ./apply-env.sh
 
 read -rsp "ApiKey (dán rồi Enter, chữ không hiện): " SMS_API_KEY; echo
 read -rsp "SecretKey (dán rồi Enter, chữ không hiện): " SMS_SECRET_KEY; echo
@@ -35,19 +36,6 @@ read -rp "Điện thoại đã nhận được tin chưa? Gõ co để bật: " 
 [ "$OK" = "co" ] || { echo "Chưa bật. Máy chủ giữ nguyên như cũ."; exit 1; }
 
 echo "3/3 Bật SMS và khởi động lại…"
-umask 077
-BAK="/root/goan-env-$(date +%F-%H%M%S)"
-cp "$ENVF" "$BAK"
-TMP="$(mktemp "$ENVF.XXXXXX")"
-grep -vE '^SMS_(PROVIDER|API_KEY|SECRET_KEY|BRANDNAME|OTP_TEMPLATE)=' "$ENVF" > "$TMP"
-for k in SMS_PROVIDER SMS_API_KEY SMS_SECRET_KEY SMS_BRANDNAME SMS_OTP_TEMPLATE; do printf '%s=%s\n' "$k" "${!k}" >> "$TMP"; done
-mv "$TMP" "$ENVF"
-unset SMS_PROVIDER SMS_API_KEY SMS_SECRET_KEY SMS_BRANDNAME SMS_OTP_TEMPLATE
-if ! "${DC[@]}" up -d --no-build --no-deps --wait api worker beat; then
-  echo "Khởi động lại bị lỗi, đang trả về cấu hình cũ…"
-  cp "$BAK" "$ENVF"
-  "${DC[@]}" up -d --no-build --no-deps --wait api worker beat || echo "Vẫn chưa chạy lại được, báo người kỹ thuật ngay."
-  exit 1
-fi
-"${DC[@]}" exec -T api python -m scripts.seed_test_accounts </dev/null
-echo "Đã bật SMS thật. Bản cấu hình cũ ở $BAK."
+grep -q '^SMS_PROVIDER=zalo$' "$ENVF" && SMS_PROVIDER=zalo
+apply_env SMS_PROVIDER SMS_API_KEY SMS_SECRET_KEY SMS_BRANDNAME SMS_OTP_TEMPLATE
+echo "Đã bật SMS thật. Nếu đang gửi qua Zalo thì SMS là đường dự phòng."

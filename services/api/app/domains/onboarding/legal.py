@@ -70,7 +70,7 @@ _DOCS = {
             ),
             (
                 "Chia sẻ",
-                "Tài xế và khách chỉ thấy tên và số điện thoại được che một phần của nhau trong chuyến. GoAn không bán dữ liệu cá nhân.",
+                "Tài xế và khách chỉ thấy tên và số điện thoại được che một phần của nhau trong chuyến. Để gửi mã xác minh, GoAn chuyển số điện thoại của bạn và mã đó cho Zalo hoặc nhà cung cấp tin nhắn SMS. GoAn không bán dữ liệu cá nhân.",
             ),
             (
                 "Liên kết ví điện tử",

@@ -113,7 +113,8 @@ bằng "Gọi lại" (`trips.preferred_driver_id`, app gửi `rebook_trip_id`) v
 tự gõ. Trang chào có nút Đăng ký và Đăng nhập, cùng đi qua `AuthFlow` (`packages/mobile/src/Auth.tsx`). Đăng ký
 bằng Gmail: mã Gmail đúng thì máy chủ trả `signup_required` kèm vé (`details.ticket`, 30 phút), rồi `/auth/email/signup` đòi tên, số điện thoại và mã của số đó. Đăng ký bằng số: mã rồi tên, Gmail
 liên kết sau. Đã có tài khoản ở app bên kia thì `details.known_name` cho app chào tên và mời thành GOANer; chỉ trả sau khi mã đúng. `/auth/methods` trả `sms=false` khi chưa gửi SMS thật: mã
-của số nằm ở Console, app phải nói rõ. Một số điện thoại có thể đứng tên một tài khoản khách và
+của số nằm ở Console, app phải nói rõ. Mã tới số điện thoại đi theo `SMS_PROVIDER`: `zalo` (`integrations/zalo.py`, có đủ `SMS_*` của eSMS thì SMS là dự phòng), `esms` hoặc `log`;
+refresh token Zalo chỉ dùng một lần nên khoá sống ở bảng `zalo_credentials`, không ở `.env`, và không dùng chung App ID với hệ thống khác. Bật bằng `deploy/set-zalo.sh`, `deploy/set-sms.sh`. Một số điện thoại có thể đứng tên một tài khoản khách và
 một tài khoản tài xế (`uq_users_phone_role`), nên tra theo số phải kèm vai trò; ghép chuyến loại tài xế trùng số với khách. Tài khoản Gmail cũ (trước 28/12/2026) có thể còn `phone_verified=False`: chưa xác minh thì không đăng nhập bằng số ấy được.
 
 **Kích hoạt tài xế cần chân dung tại văn phòng và VNeID** (`onboarding/service.py`, `missing_steps()`). VNeID đang là **đối chiếu tay**: nhân viên
@@ -253,7 +254,7 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
   `EXPO_PUBLIC_API_URL`; GPS nền của app tài xế cần development build, không chạy trong Expo Go.
 
 **Tích hợp ngoài chọn bằng biến môi trường, mặc định ở `config.py` là bản giả lập**: `MAPS_PROVIDER`
-(`haversine` | `osrm`), `SMS_PROVIDER` (`log` | `esms`), `PUSH_PROVIDER` (`mock` | `expo`), `WEATHER_PROVIDER` (`met_no` | `off`; giấy phép
+(`haversine` | `osrm`), `SMS_PROVIDER` (`log` | `esms` | `zalo`), `PUSH_PROVIDER` (`mock` | `expo`), `WEATHER_PROVIDER` (`met_no` | `off`; giấy phép
 buộc ghi nguồn trong app và khai `WEATHER_CONTACT`). Vẫn chỉ có
 mock: cổng thanh toán (`domains/payments/gateway.py`), eKYC (`integrations/ekyc.py`) — vì thế bước
 duyệt tay và mã kích hoạt cấp tại văn phòng là lớp kiểm tra tài xế thật duy nhất — và hoá đơn VAT.

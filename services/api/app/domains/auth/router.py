@@ -38,11 +38,12 @@ async def request_otp(
     payload: OtpRequest, request: Request, redis: Redis = Depends(get_redis)
 ) -> OtpRequestResponse:
     client_ip = request.client.host if request.client else "unknown"
-    otp = await auth_service.request_otp(redis, payload.phone, client_ip)
+    otp, channel = await auth_service.request_otp(redis, payload.phone, client_ip)
     return OtpRequestResponse(
         phone=payload.phone,
         expires_in_sec=settings.OTP_TTL_SECONDS,
         debug_otp=otp if settings.DEBUG else None,
+        channel=channel,
     )
 
 

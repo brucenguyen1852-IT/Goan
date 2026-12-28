@@ -57,7 +57,7 @@ const GROUPS: { name: string; items: Item[] }[] = [
   {
     name: "Chăm sóc khách hàng",
     items: [
-      { to: "/pilot-otp", label: "Mã đăng nhập", title: "Mã đăng nhập (chạy thử, chưa có SMS)", icon: "key", permission: "pii:full:read", element: <PilotOtpPage /> },
+      { to: "/pilot-otp", label: "Mã đăng nhập", title: "Mã đăng nhập (chạy thử, chưa gửi thật)", icon: "key", permission: "pii:full:read", element: <PilotOtpPage /> },
       { to: "/triage", label: "Hộp thư điều phối", icon: "triage", permission: "support:ticket:write", element: <TriagePage /> },
       { to: "/support", label: "Phiếu hỗ trợ", icon: "support", permission: "support:ticket:write", element: <SupportPage /> },
       { to: "/chat-history", label: "Lịch sử chat", icon: "chat", permission: "support:conversation:read_all", element: <ChatHistoryPage /> },

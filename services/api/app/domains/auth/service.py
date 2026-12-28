@@ -96,27 +96,28 @@ async def _remember_pilot_otp(redis: Redis, phone: str, otp: str) -> None:
         logger.warning("Không lưu được OTP chạy thử", exc_info=True)
 
 
-async def request_otp(redis: Redis, phone: str, client_ip: str) -> str:
+async def request_otp(redis: Redis, phone: str, client_ip: str) -> tuple[str, str]:
     await consume_otp_quota(redis, phone)
     if not settings.DEBUG and settings.SMS_PROVIDER != "log":
         await consume_sms_budget(redis, client_ip)
     otp = generate_otp()
     await redis.set(OTP_KEY.format(phone=phone), otp, ex=settings.OTP_TTL_SECONDS)
     await redis.delete(attempts_key(phone))
+    channel = "console"
     if not settings.DEBUG:
         from app.integrations.sms import SmsError, send_otp
 
         try:
-            await send_otp(phone, otp)
+            channel = await send_otp(phone, otp)
         except SmsError as exc:
             await redis.delete(OTP_KEY.format(phone=phone))
             raise AppError(str(exc)) from exc
     if not settings.DEBUG and settings.SMS_PROVIDER == "log":
         await _remember_pilot_otp(redis, phone, otp)
-    log_event(logger, "otp_issued", phone=phone, channel=settings.SMS_PROVIDER)
+    log_event(logger, "otp_issued", phone=phone, channel=channel)
     if settings.DEBUG:
         logger.debug("DEV OTP %s -> %s", phone, otp)
-    return otp
+    return otp, channel
 
 
 def attempts_key(phone: str) -> str:

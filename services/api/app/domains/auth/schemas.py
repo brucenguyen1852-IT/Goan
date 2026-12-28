@@ -28,6 +28,9 @@ class OtpRequestResponse(BaseModel):
     phone: str
     expires_in_sec: int
     debug_otp: str | None = None
+    channel: Literal["zalo", "sms", "console"] = Field(
+        default="console", description="Mã vừa đi đường nào: Zalo, SMS hay nằm ở Console"
+    )
 
 
 class OtpVerify(BaseModel):
@@ -47,7 +50,7 @@ class AuthMethods(BaseModel):
     email: bool = False
     sms: bool = Field(
         default=True,
-        description="false: máy chủ chưa gửi SMS thật, mã chỉ hiện ở Console cho nhân viên đọc",
+        description="false: máy chủ chưa gửi mã qua Zalo hay SMS, mã chỉ hiện ở Console cho nhân viên đọc",
     )
 
 

@@ -84,6 +84,8 @@ async def system_status(
         env=settings.ENV,
         sms_mode="Chạy thử — chưa gửi SMS, mã xem trong Console"
         if settings.SMS_PROVIDER == "log"
+        else "Gửi mã qua Zalo"
+        if settings.SMS_PROVIDER == "zalo"
         else f"Gửi SMS qua {settings.SMS_PROVIDER}",
         checks=checks,
         rider_android_url=links["rider"],

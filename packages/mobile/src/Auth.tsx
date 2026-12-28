@@ -38,9 +38,11 @@ export function useCooldown(): [number, () => void] {
   return [wait, () => setWait(30)];
 }
 
-export async function sendPhoneCode(api: Api, phone: string): Promise<string> {
+export type CodeChannel = NonNullable<OtpRequestResponse["channel"]>;
+
+export async function sendPhoneCode(api: Api, phone: string): Promise<{ code: string; via?: CodeChannel }> {
   const r = await api.post<OtpRequestResponse>("/auth/request-otp", { phone });
-  return __DEV__ && r.debug_otp ? r.debug_otp : "";
+  return { code: __DEV__ && r.debug_otp ? r.debug_otp : "", via: r.channel };
 }
 
 export type AuthMethod = "phone" | "gmail";
@@ -99,6 +101,7 @@ export function AuthFlow({ api, role, mode, start }: { api: Api; role: "rider" |
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [wait, startWait] = useCooldown();
+  const [via, setVia] = useState<CodeChannel | undefined>();
   const sentTo = useRef("");
   const gmail = method === "gmail" && can.email;
   const number = normalizePhone(phone);
@@ -134,7 +137,9 @@ export function AuthFlow({ api, role, mode, start }: { api: Api; role: "rider" |
     const target = to === "gmail" ? email.trim().toLowerCase() : number!;
     if (!again && wait > 0 && sentTo.current === target) return go(next);
     void run(async () => {
-      const code = to === "gmail" ? await sendEmailCode(api, email) : await sendPhoneCode(api, number!);
+      const sent = to === "gmail" ? { code: await sendEmailCode(api, email), via: undefined } : await sendPhoneCode(api, number!);
+      const code = sent.code;
+      setVia(sent.via);
       if (next === "code") setOtp(code); else setPhoneOtp(code);
       sentTo.current = target;
       startWait();
@@ -194,8 +199,8 @@ export function AuthFlow({ api, role, mode, start }: { api: Api; role: "rider" |
     return (
       <Screen back onBack={goBack} footer={<Button title={step === "phoneCode" ? tr("Xác minh và tạo tài khoản") : tr("Tiếp tục")} loading={busy} disabled={value.length < 6} onPress={() => (step === "code" ? enter(value) : signUp(value))} />}>
         <H1>{step === "phoneCode" ? tr("Xác minh số điện thoại") : tr("Nhập mã 6 số")}</H1>
-        <P muted>{toGmail ? tr("Mã đã gửi tới {0}. Không thấy thì xem mục Thư rác.", target) : can.sms ? tr("Mã đã gửi qua tin nhắn tới {0}.", target) : can.sms === undefined ? tr("Nhập mã xác minh của số {0}.", target) : tr("Mã của số {0} đang ở chỗ nhân viên GoAn. Liên hệ GoAn để nhận mã.", target)}</P>
-        <CodeInput key={step} label={tr("Mã 6 số")} value={value} onChange={typeCode} sms={!toGmail} />
+        <P muted>{toGmail ? tr("Mã đã gửi tới {0}. Không thấy thì xem mục Thư rác.", target) : via === "zalo" ? tr("Mã đã gửi vào Zalo của số {0}. Mở Zalo để xem.", target) : via === "sms" || (!via && can.sms) ? tr("Mã đã gửi qua tin nhắn tới {0}.", target) : can.sms === undefined ? tr("Nhập mã xác minh của số {0}.", target) : tr("Mã của số {0} đang ở chỗ nhân viên GoAn. Liên hệ GoAn để nhận mã.", target)}</P>
+        <CodeInput key={step} label={tr("Mã 6 số")} value={value} onChange={typeCode} sms={!toGmail && via !== "zalo"} />
         {alert}
         {wait ? <P muted>{tr("Gửi lại mã sau {0} giây", wait)}</P> : <TextLink title={tr("Gửi lại mã")} onPress={() => { if (!busy) send(toGmail ? "gmail" : "phone", step, true); }} />}
       </Screen>
@@ -241,7 +246,7 @@ export function AuthFlow({ api, role, mode, start }: { api: Api; role: "rider" |
         ? <Field key="gmail" label={tr("Địa chỉ Gmail")} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" value={email} onChangeText={setEmail} placeholder="ten@gmail.com" autoFocus onSubmitEditing={next} />
         : <Field key="phone" label={tr("Nhập số điện thoại")} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="09xx xxx xxx" value={phone} onChangeText={setPhone} autoFocus onSubmitEditing={next} />}
       <P muted>{mode === "login" ? tr("GoAn gửi mã 6 số để đăng nhập, không cần mật khẩu.") : gmail ? tr("GoAn gửi mã 6 số vào Gmail, sau đó xác minh số điện thoại của bạn.") : tr("GoAn gửi mã 6 số để xác minh số điện thoại.")}</P>
-      {!gmail && can.sms === false ? <Note>{tr("Tin nhắn SMS chưa bật. Nhân viên GoAn sẽ đọc mã cho bạn.")}</Note> : null}
+      {!gmail && can.sms === false ? <Note>{tr("GoAn chưa bật gửi mã tự động. Nhân viên GoAn sẽ đọc mã cho bạn.")}</Note> : null}
       {alert}
     </Screen>
   );

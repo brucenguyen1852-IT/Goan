@@ -209,6 +209,19 @@ Mẫu tin gõ đúng từng chữ như mẫu đã duyệt, chỗ mã ghi `{OTP}`
 
 **Xong khi:** số Viettel, Mobifone, Vinaphone đều nhận được mã.
 
+### Gửi mã qua Zalo (đường chính, SMS làm dự phòng)
+
+Mã vào thẳng Zalo của khách, nhà mạng nào cũng nhận được. Số không có Zalo thì tự chuyển sang SMS nếu đã bật mục trên.
+
+1. Ở `developers.zalo.me`, tạo **ứng dụng riêng cho GoAn**, kích hoạt, liên kết với OA và ZBS Account. Đừng dùng chung App ID với hệ thống khác: khoá gia hạn chỉ dùng được một lần, hai bên sẽ làm nhau mất kết nối.
+2. Mẫu tin OTP phải được duyệt, tham số tên `otp`, và app mới được quyền dùng mẫu đó.
+3. Công cụ → API Explorer, chọn ứng dụng GoAn, loại OA Access Token, bấm Cho phép, chép **Refresh Token**.
+4. Chạy trên máy Mac, nhận được mã trong Zalo mới gõ `co`:
+
+```bash
+ssh -t -i ~/.ssh/goan_deploy root@103.167.88.194 bash /opt/goan/deploy/set-zalo.sh
+```
+
 ## 9. Tài khoản ngân hàng và tự khớp tiền tài xế nộp
 
 Làm sau mục 1: khoá webhook không nên đi qua đường chưa mã hoá.

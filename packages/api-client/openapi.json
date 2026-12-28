@@ -1266,7 +1266,7 @@
           },
           "sms": {
             "default": true,
-            "description": "false: máy chủ chưa gửi SMS thật, mã chỉ hiện ở Console cho nhân viên đọc",
+            "description": "false: máy chủ chưa gửi mã qua Zalo hay SMS, mã chỉ hiện ở Console cho nhân viên đọc",
             "title": "Sms",
             "type": "boolean"
           }
@@ -6242,6 +6242,17 @@
       },
       "OtpRequestResponse": {
         "properties": {
+          "channel": {
+            "default": "console",
+            "description": "Mã vừa đi đường nào: Zalo, SMS hay nằm ở Console",
+            "enum": [
+              "zalo",
+              "sms",
+              "console"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
           "debug_otp": {
             "anyOf": [
               {

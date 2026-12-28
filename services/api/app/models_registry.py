@@ -53,6 +53,7 @@ from app.domains.support.models import (
 from app.domains.trips.models import Trip, TripEvent, TripGpsLog, TripRating
 from app.domains.users.models import DriverProfile, User
 from app.domains.wallets.models import WalletLink
+from app.integrations.zalo import ZaloCredential
 
 __all__ = [
     "Base",
@@ -107,6 +108,7 @@ __all__ = [
     "DriverActivationCode",
     "RiderOrder",
     "WalletLink",
+    "ZaloCredential",
     "BankTransfer",
     "TripHandover",
 ]

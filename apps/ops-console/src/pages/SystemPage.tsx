@@ -112,7 +112,7 @@ export function SystemPage() {
                     Tin nhắn mã đăng nhập
                     <div className="small muted">{s.sms_mode}</div>
                   </span>
-                  <Badge kind={s.sms_mode.startsWith("Chạy thử") ? "warn" : "ok"}>{s.sms_mode.startsWith("Chạy thử") ? "Chạy thử" : "SMS thật"}</Badge>
+                  <Badge kind={s.sms_mode.startsWith("Chạy thử") ? "warn" : "ok"}>{s.sms_mode.startsWith("Chạy thử") ? "Chạy thử" : "Gửi thật"}</Badge>
                 </li>
               </ul>
               <p className="small muted" style={{ marginBottom: 0 }}>

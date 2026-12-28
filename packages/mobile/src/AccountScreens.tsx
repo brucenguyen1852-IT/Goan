@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Alert, Image, Linking, Pressable, Text, View } from "react-native";
 import { maskPhone } from "./Account";
 import type { Api } from "./api";
-import { isGmail, sendEmailCode, sendPhoneCode, useAuthMethods, useCooldown } from "./Auth";
+import { type CodeChannel, isGmail, sendEmailCode, sendPhoneCode, useAuthMethods, useCooldown } from "./Auth";
 import { LangPicker, ThemePicker } from "./display";
 import { normalizePhone } from "./format";
 import { Icon, type IconName } from "./Icon";
@@ -34,6 +34,7 @@ export function SecurityScreen({ api, role }: { api: Api; role: "rider" | "drive
   const [sheet, setSheet] = useState<"gmail" | "phone" | null>(null);
   const [value, setValue] = useState("");
   const [sent, setSent] = useState(false);
+  const [via, setVia] = useState<CodeChannel | undefined>();
   const [otp, setOtp] = useState("");
   const [sheetError, setSheetError] = useState<string | null>(null);
   const [wait, startWait] = useCooldown();
@@ -55,7 +56,7 @@ export function SecurityScreen({ api, role }: { api: Api; role: "rider" | "drive
   const sendCode = () => {
     const phone = normalizePhone(value);
     if (sheet === "gmail" ? !isGmail(value) : !phone) return setSheetError(sheet === "gmail" ? tr("Nhập địa chỉ Gmail, ví dụ ten@gmail.com.") : tr("Số điện thoại gồm 10 chữ số, bắt đầu bằng 0."));
-    void run("sheet", async () => { setOtp(sheet === "gmail" ? await sendEmailCode(api, value) : await sendPhoneCode(api, phone!)); setSent(true); startWait(); return ""; }, setSheetError);
+    void run("sheet", async () => { const got = sheet === "gmail" ? { code: await sendEmailCode(api, value), via: undefined } : await sendPhoneCode(api, phone!); setOtp(got.code); setVia(got.via); setSent(true); startWait(); return ""; }, setSheetError);
   };
   const confirm = () => {
     if (!/^\d{6}$/.test(otp)) return setSheetError(tr("Mã gồm 6 chữ số."));
@@ -107,7 +108,7 @@ export function SecurityScreen({ api, role }: { api: Api; role: "rider" | "drive
       <Button variant="danger" title={tr("Yêu cầu xoá tài khoản")} loading={busy === "del"} onPress={remove} />
 
       <BottomSheet open={!!sheet} onClose={() => setSheet(null)} title={sheet === "phone" ? tr("Xác minh số điện thoại") : tr("Liên kết Gmail")}
-        note={sent && sheet === "phone" && sms === false ? tr("Mã của số {0} đang ở chỗ nhân viên GoAn. Liên hệ GoAn để nhận mã.", value.trim()) : sent ? tr("Nhập mã 6 số vừa gửi tới {0}.", value.trim()) : sheet === "phone" ? tr("Gõ nhầm số thì sửa lại ở đây.") : tr("GoAn gửi mã 6 số vào hộp thư. Không cần mật khẩu Gmail.")}>
+        note={sent && sheet === "phone" && (via ? via === "console" : sms === false) ? tr("Mã của số {0} đang ở chỗ nhân viên GoAn. Liên hệ GoAn để nhận mã.", value.trim()) : sent && sheet === "phone" && via === "zalo" ? tr("Mã đã gửi vào Zalo của số {0}. Mở Zalo để xem.", value.trim()) : sent ? tr("Nhập mã 6 số vừa gửi tới {0}.", value.trim()) : sheet === "phone" ? tr("Gõ nhầm số thì sửa lại ở đây.") : tr("GoAn gửi mã 6 số vào hộp thư. Không cần mật khẩu Gmail.")}>
         {sent
           ? <Field label={tr("Mã 6 số")} keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} value={otp} onChangeText={setOtp} error={sheetError} autoFocus />
           : <Field label={sheet === "phone" ? tr("Số điện thoại") : tr("Địa chỉ Gmail")} keyboardType={sheet === "phone" ? "phone-pad" : "email-address"} autoCapitalize="none" autoCorrect={false} value={value} onChangeText={setValue} error={sheetError} autoFocus />}

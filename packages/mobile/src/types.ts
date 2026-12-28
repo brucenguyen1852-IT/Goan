@@ -7,7 +7,7 @@ export type TripStatus =
 export interface Coordinate { lat: number; lng: number }
 
 export interface TokenPair { access_token: string; refresh_token: string; token_type?: string }
-export interface OtpRequestResponse { phone: string; expires_in_sec: number; debug_otp?: string | null }
+export interface OtpRequestResponse { phone: string; expires_in_sec: number; debug_otp?: string | null; channel?: "zalo" | "sms" | "console" }
 
 export interface FareBreakdown {
   base_fee: string; distance_fee: string; time_fee: string; pickup_surcharge: string;

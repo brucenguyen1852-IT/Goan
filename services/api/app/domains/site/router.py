@@ -150,7 +150,7 @@ async def delete_account_page() -> HTMLResponse:
     phone_only = (
         ""
         if by_sms
-        else "<p>Tài khoản chỉ đăng ký bằng số điện thoại thì gửi yêu cầu trong app. Trang này chưa gửi được mã qua tin nhắn.</p>"
+        else "<p>Tài khoản chỉ đăng ký bằng số điện thoại thì gửi yêu cầu trong app. Trang này chưa gửi được mã tới số điện thoại.</p>"
     )
     body = f"""<h1>Xoá tài khoản GoAn</h1>
 <p>Dùng trang này khi bạn đã gỡ app khách hoặc app tài xế GoAn. Chúng tôi gửi một mã để chắc chắn bạn là chủ tài khoản.</p>
