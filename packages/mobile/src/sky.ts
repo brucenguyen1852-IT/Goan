@@ -20,12 +20,12 @@ export interface Sky {
   windy: boolean;
 }
 
-const NAVY = "#12282B", WHITE = "#FFFFFF";
+const NAVY = "#10243A", WHITE = "#FFFFFF";
 const CLEAR: Record<DayPart, [bg: string, far: string]> = {
-  night: ["#24475A", "#35647A"],
+  night: ["#1C4166", "#2F5F8C"],
   dawn: ["#FBDCC8", "#F0B79B"],
-  morning: ["#CBE6F0", "#A5D0E0"],
-  noon: ["#B5DFF0", "#8CC5D9"],
+  morning: ["#CDE4F6", "#A3CBEA"],
+  noon: ["#B6DAF5", "#88BEE6"],
   afternoon: ["#FCE8B5", "#F0CB78"],
   dusk: ["#F7B79A", "#DE8B73"],
 };
@@ -37,11 +37,11 @@ const DAY: Partial<Record<Condition, [string, string]>> = {
   storm: ["#44566E", "#5A6E88"],
 };
 const NIGHT: Partial<Record<Condition, [string, string]>> = {
-  cloudy: ["#2A4654", "#3C6071"],
+  cloudy: ["#28425E", "#3B5C7E"],
   fog: ["#3C5270", "#4B6384"],
-  drizzle: ["#233F4C", "#355867"],
-  rain: ["#1D3742", "#2F505E"],
-  storm: ["#182E38", "#284550"],
+  drizzle: ["#213C57", "#345474"],
+  rain: ["#1B344E", "#2D4C6B"],
+  storm: ["#162B42", "#27425E"],
 };
 
 const WINDY = 30;

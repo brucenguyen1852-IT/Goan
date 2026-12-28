@@ -34,7 +34,7 @@ export function WeatherCare({ sky }: { sky: Sky }) {
   const text = weatherCare(useWeather((s) => s.weather), sky.part, "rider");
   if (!text) return null;
   return (
-    <View style={{ alignSelf: "flex-start", maxWidth: "100%", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: sky.deep ? "rgba(8,30,33,0.55)" : "rgba(255,255,255,0.78)" }}>
+    <View style={{ alignSelf: "flex-start", maxWidth: "100%", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: sky.deep ? "rgba(8,24,42,0.55)" : "rgba(255,255,255,0.78)" }}>
       <Text style={{ fontFamily: font.medium, fontSize: 14, lineHeight: 19, color: sky.ink }}>{text}</Text>
     </View>
   );

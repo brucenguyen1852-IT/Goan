@@ -19,7 +19,7 @@ export default function BecomeDriver() {
       <H1>{tr("Trở thành người lái hộ")}</H1>
       <BrandBanner>
         <Text style={{ fontFamily: font.bold, fontSize: 20, lineHeight: 26, color: color.onColor }}>{tr("Bạn chỉ cần tay lái, không cần xe")}</Text>
-        <Text style={{ fontFamily: font.medium, fontSize: 14, color: "rgba(255,255,255,0.8)" }}>{tr("Tự chọn giờ và phạm vi nhận chuyến.")}</Text>
+        <Text style={{ fontFamily: font.medium, fontSize: 14, color: "rgba(255,255,255,0.88)" }}>{tr("Tự chọn giờ và phạm vi nhận chuyến.")}</Text>
       </BrandBanner>
       {error ? <Note tone="danger">{error}</Note> : null}
       <Section title={tr("Bốn bước để bắt đầu")}>

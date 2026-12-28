@@ -109,18 +109,18 @@ export default function Earnings() {
         <View style={{ position: "absolute", right: 18, top: 16 }}><Illo name="coins" size={80} /></View>
         {debt > 0 ? (
           <>
-            <Text style={{ color: "rgba(255,255,255,0.76)", fontFamily: font.regular, fontSize: 14, lineHeight: 20, paddingRight: 84 }}>{tr("Phần cần nộp lại GoAn từ các chuyến thu tiền mặt")}</Text>
+            <Text style={{ color: "rgba(255,255,255,0.88)", fontFamily: font.regular, fontSize: 14, lineHeight: 20, paddingRight: 84 }}>{tr("Phần cần nộp lại GoAn từ các chuyến thu tiền mặt")}</Text>
             <Text style={{ color: "#FFFFFF", fontFamily: font.bold, fontSize: 38, letterSpacing: -1 }}>{formatVnd(debt)}</Text>
-            <Text style={{ color: "rgba(255,255,255,0.76)", fontFamily: font.regular, fontSize: 14, lineHeight: 20, paddingRight: 84 }}>{tr("Vượt 500.000đ sẽ tạm ngưng nhận chuyến.")}</Text>
+            <Text style={{ color: "rgba(255,255,255,0.88)", fontFamily: font.regular, fontSize: 14, lineHeight: 20, paddingRight: 84 }}>{tr("Vượt 500.000đ sẽ tạm ngưng nhận chuyến.")}</Text>
             <Pressable accessibilityRole="button" onPress={() => router.push("/debt")} style={{ marginTop: 8, minHeight: 52, borderRadius: 16, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" }}>
-              <Text style={{ fontFamily: font.bold, fontSize: 16.5, color: "#0B3B3C" }}>{tr("Nộp bằng mã QR ngân hàng")}</Text>
+              <Text style={{ fontFamily: font.bold, fontSize: 16.5, color: "#0B3A63" }}>{tr("Nộp bằng mã QR ngân hàng")}</Text>
             </Pressable>
           </>
         ) : (
           <>
-            <Text style={{ color: "rgba(255,255,255,0.76)", fontFamily: font.regular, fontSize: 14, lineHeight: 20, paddingRight: 84 }}>{tr("Số dư khả dụng")}</Text>
+            <Text style={{ color: "rgba(255,255,255,0.88)", fontFamily: font.regular, fontSize: 14, lineHeight: 20, paddingRight: 84 }}>{tr("Số dư khả dụng")}</Text>
             <Text style={{ color: color.onColor, fontFamily: font.bold, fontSize: 40, letterSpacing: -1 }}>{formatVnd(wallet?.available_balance)}</Text>
-            <Text style={{ color: "rgba(255,255,255,0.76)", fontFamily: font.regular, fontSize: 14, lineHeight: 20 }}>{tr("Đang chờ 24 giờ:")} {formatVnd(wallet?.pending_balance)}</Text>
+            <Text style={{ color: "rgba(255,255,255,0.88)", fontFamily: font.regular, fontSize: 14, lineHeight: 20 }}>{tr("Đang chờ 24 giờ:")} {formatVnd(wallet?.pending_balance)}</Text>
             <Pressable accessibilityRole="button" disabled={Number(wallet?.available_balance ?? 0) <= 0} onPress={() => { setAmount(String(Math.floor(Number(wallet?.available_balance ?? 0)))); setOpen(true); }} style={{ marginTop: 8, minHeight: 52, borderRadius: 16, backgroundColor: color.paper, alignItems: "center", justifyContent: "center", opacity: Number(wallet?.available_balance ?? 0) > 0 ? 1 : 0.5 }}>
               <Text style={{ fontFamily: font.semibold, fontSize: 17, color: color.text }}>{tr("Rút tiền")}</Text>
             </Pressable>

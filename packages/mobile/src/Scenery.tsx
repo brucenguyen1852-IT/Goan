@@ -2,10 +2,10 @@ import { type ReactNode } from "react";
 import Svg, { G, Circle, Path, Rect } from "react-native-svg";
 
 export const ART = {
-  line: "#111827", main: "#F59E0B", deep: "#D97706", sun: "#FCD34D", glow: "#FEF3C7", road: "#F97316", teal: "#0D4F4F", tealLight: "#2A8C88",
-  body: "#3FA7A0", bodyDeep: "#22706D", roof: "#A9DDD6",
-  wall: "#F6F1E7", wallShade: "#E4DCCB", window: "#D5E8EA", tyre: "#20303A", glow2: "#FFD58A",
-  tree: "#4FA08B", hill: "#9ACDB9", hillFar: "#6FB3A2", cream: "#FFFBEB", sand: "#FEF3C7", glass: "#E0F2FE", steel: "#CBD5E1", slate: "#475569", coral: "#F26D5B", skin: "#F7CFA9", hair: "#4B3B32", blush: "#FB928E",
+  line: "#0B2947", main: "#F87121", deep: "#D9560C", sun: "#FCD34D", glow: "#FEF3C7", road: "#F87121", blue: "#1770B6", blueLight: "#2F8AD2",
+  body: "#2F8AD2", bodyDeep: "#14568C", roof: "#A9D3F2",
+  wall: "#F6F1E7", wallShade: "#E4DCCB", window: "#DCEBF7", tyre: "#1C2C3E", glow2: "#FFD58A",
+  tree: "#4B9C86", hill: "#A3CDEC", hillFar: "#6BAADC", cream: "#FFFBEB", sand: "#FEF3C7", glass: "#E0F2FE", steel: "#CBD5E1", slate: "#475569", coral: "#F26D5B", skin: "#F7CFA9", hair: "#4B3B32", blush: "#FB928E",
 } as const;
 interface At { x: number; y: number; s?: number }
 const at = ({ x, y, s = 1 }: At) => `translate(${x} ${y}) scale(${s})`;
@@ -16,7 +16,7 @@ export function House({ lit, ...p }: At & { lit?: boolean }) {
     <G transform={at(p)}><G transform="translate(-32 -57)">
       <Path d="M13 27H37V57H13Z" fill={ART.wall} />
       <Path d="M37 36H54V57H37Z" fill={ART.wallShade} />
-      <Path d="M9 28L25 13L41 28Z" fill={ART.teal} /><Path d="M36 32H57V36.500H36Z" fill={ART.teal} />
+      <Path d="M9 28L25 13L41 28Z" fill={ART.blue} /><Path d="M36 32H57V36.500H36Z" fill={ART.blue} />
       <Rect x={17} y={32} width={7} height={8} rx={0.8} fill={win} /><Rect x={27} y={32} width={7} height={8} rx={0.8} fill={win} />
       <Rect x={41} y={41} width={10} height={16} rx={0.8} fill={ART.bodyDeep} /><Path d="M41 45.500H51M41 50H51" stroke={ART.wallShade} strokeOpacity={0.35} strokeWidth={0.9} />
       <Rect x={17} y={45} width={7} height={12} rx={0.8} fill={ART.road} /><Rect x={27} y={45} width={7} height={7} rx={0.8} fill={win} />
@@ -29,7 +29,7 @@ export function Tree({ fill = ART.tree, ...p }: At & { fill?: string }) {
     <G transform={at(p)}>
       <Path d="M0 0V-14" stroke="#5B4A40" strokeWidth={2.2} strokeLinecap="round" />
       <Path d="M0 -36C6 -36 10 -29 10 -21.500C10 -14 6 -8 0 -8S-10 -14 -10 -21.500C-10 -29 -6 -36 0 -36Z" fill={fill} />
-      <Path d="M0 -36C6 -36 10 -29 10 -21.500C10 -14 6 -8 0 -8C4 -14 5 -26 0 -36Z" fill="#0D4F4F" opacity={0.16} />
+      <Path d="M0 -36C6 -36 10 -29 10 -21.500C10 -14 6 -8 0 -8C4 -14 5 -26 0 -36Z" fill="#0B3A63" opacity={0.16} />
     </G>
   );
 }
@@ -69,7 +69,7 @@ export function CarSide({ lights, ...p }: At & { lights?: boolean }) {
       <Path d="M10 51.500H126" stroke="#000000" strokeOpacity={0.22} strokeWidth={4} strokeLinecap="round" />
       <Path d="M26 27L40 12C43.500 8.800 47 7.500 52 7.500H74C80 7.500 84.500 9 89 12.500L107 27Z" fill={ART.bodyDeep} />
       <Path d="M35 26L44.500 14.800C46.500 12.600 49 11.500 52.500 11.500H63V26ZM66.500 26V11.500H74C78.500 11.500 82 12.600 85.500 15.300L98.500 26Z" fill={ART.window} />
-      <Rider x={51} shirt={ART.coral} /><Rider x={77} shirt={ART.teal} />
+      <Rider x={51} shirt={ART.coral} /><Rider x={77} shirt={ART.blue} />
       <Path d="M6 40C5.500 32 8.500 28.500 18 27L30 25.500H98C116 27 127 29.500 130 34.500C131.800 37.500 131.500 41 130.500 44C130 45.500 128.500 46.500 126.500 46.500H11C7.500 46.500 6.200 44 6 40Z" fill={ART.body} />
       <Path d="M6 40.500H131.300C131.200 42 130.900 43 130.500 44C130 45.500 128.500 46.500 126.500 46.500H11C7.500 46.500 6.200 44 6 40.500Z" fill={ART.bodyDeep} />
       <Path d="M64.700 27V40.500M69 31.500H74.500M37 31.500H42.500" stroke={ART.bodyDeep} strokeWidth={1.3} strokeLinecap="round" />
@@ -109,7 +109,7 @@ export function Hills({ width, height }: { width: number; height: number | "100%
 }
 
 export function Person(p: At) {
-  return <G transform={at(p)}><Circle cy={-4.2} r={5} fill={ART.teal} /><Path d="M-9 9C-9 3.500 -5 2.300 0 2.300S9 3.500 9 9Z" fill={ART.teal} /></G>;
+  return <G transform={at(p)}><Circle cy={-4.2} r={5} fill={ART.blue} /><Path d="M-9 9C-9 3.500 -5 2.300 0 2.300S9 3.500 9 9Z" fill={ART.blue} /></G>;
 }
 
 export function PinBody({ fill, children, ...p }: At & { fill: string; children?: ReactNode }) {

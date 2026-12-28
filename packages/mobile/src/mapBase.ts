@@ -2,14 +2,14 @@ const TILES = "https://tiles.openfreemap.org/planet";
 const GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
 
 const LIGHT = {
-  land: "#F1F3F1", green: "#DCEBDF", sand: "#F3EEDF", water: "#C5DBEB", building: "#E4E8E6", buildingLine: "#D7DCDA",
-  road: "#FFFFFF", roadEdge: "#D8DEDB", main: "#FFFFFF", mainEdge: "#C7D0CC", high: "#FBEFD2", highEdge: "#E3CE9B",
-  text: "#4C5663", strong: "#222B36", halo: "#FFFFFF", waterText: "#4F7C9C", poi: "#7B6A4F", rail: "#CBD2CF", num: "#8A939D",
+  land: "#F1F3F6", green: "#DCEBDF", sand: "#F3EEDF", water: "#C3DCF0", building: "#E4E8ED", buildingLine: "#D6DCE3",
+  road: "#FFFFFF", roadEdge: "#D7DDE4", main: "#FFFFFF", mainEdge: "#C5CED8", high: "#FBEFD2", highEdge: "#E3CE9B",
+  text: "#4C5663", strong: "#1D2B3A", halo: "#FFFFFF", waterText: "#3F78A8", poi: "#7B6A4F", rail: "#CAD1D9", num: "#8A939D",
 };
 const DARK: typeof LIGHT = {
-  land: "#102A2D", green: "#143A34", sand: "#28342F", water: "#0D3A4D", building: "#17383B", buildingLine: "#204649",
-  road: "#285255", roadEdge: "#0A1F21", main: "#346466", mainEdge: "#0A1F21", high: "#5A5546", highEdge: "#0A1F21",
-  text: "#A3BFBF", strong: "#E0F0EE", halo: "#102A2D", waterText: "#7FB5CC", poi: "#C2B28E", rail: "#2C5558", num: "#789798",
+  land: "#0F2338", green: "#14383A", sand: "#28323A", water: "#0E3A60", building: "#17304A", buildingLine: "#203D5A",
+  road: "#284764", roadEdge: "#0A1828", main: "#345878", mainEdge: "#0A1828", high: "#5A5546", highEdge: "#0A1828",
+  text: "#A3B7CA", strong: "#E0ECF7", halo: "#0F2338", waterText: "#7FB4E0", poi: "#C2B28E", rail: "#2C4A68", num: "#7890A8",
 };
 
 const REG = ["Noto Sans Regular"];

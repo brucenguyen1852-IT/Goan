@@ -218,13 +218,13 @@ export default function Shift() {
         fitKey={`${!!here}-${again}-${picking && range ? range.radius_km : ""}`} fitTo={here ? around(here, picking && range ? range.radius_km / 111 : 0.011) : undefined} fitPad={{ top: 110, right: 20, bottom: 330, left: 20 }}
         initialRegion={{ latitude: here?.lat ?? DRIVER_DEMO_START.lat, longitude: here?.lng ?? DRIVER_DEMO_START.lng, latitudeDelta: 0.045, longitudeDelta: 0.045 }}>
         {zones.map((z) => (
-          <Circle key={z.id} center={{ latitude: z.lat, longitude: z.lng }} radius={z.radius_m} fillColor="rgba(249,115,22,0.13)" strokeColor="rgba(234,88,12,0.5)" />
+          <Circle key={z.id} center={{ latitude: z.lat, longitude: z.lng }} radius={z.radius_m} fillColor="rgba(248,113,33,0.13)" strokeColor="rgba(234,88,12,0.5)" />
         ))}
         {picking ? null : zones.map((z) => (
           <ZoneMarker key={`l${z.id}`} at={{ latitude: z.lat, longitude: z.lng }} name={z.name} note={z.is_new_zone ? tr("Có trợ cấp đón xa") : tr("Nhiều khách")} />
         ))}
-        {home?.home_lat != null && home.radius_km ? <Circle center={{ latitude: home.home_lat, longitude: home.home_lng! }} radius={home.radius_km * 1000} fillColor="rgba(42,140,136,0.10)" strokeColor="rgba(42,140,136,0.55)" /> : null}
-        {picking && here && range ? <Circle center={{ latitude: here.lat, longitude: here.lng }} radius={range.radius_km * 1000} fillColor="rgba(13,79,79,0.10)" strokeColor="rgba(13,79,79,0.8)" /> : null}
+        {home?.home_lat != null && home.radius_km ? <Circle center={{ latitude: home.home_lat, longitude: home.home_lng! }} radius={home.radius_km * 1000} fillColor="rgba(47,138,210,0.10)" strokeColor="rgba(47,138,210,0.55)" /> : null}
+        {picking && here && range ? <Circle center={{ latitude: here.lat, longitude: here.lng }} radius={range.radius_km * 1000} fillColor="rgba(23,112,182,0.10)" strokeColor="rgba(23,112,182,0.8)" /> : null}
         {here ? <MeMarker at={here} active={online} /> : null}
       </GoMap>
 

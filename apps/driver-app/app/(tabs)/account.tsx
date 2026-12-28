@@ -72,7 +72,7 @@ export default function Account() {
 
         <BrandBanner accessibilityLabel={tr("Mã QR cho quán, gara")} onPress={() => router.push("/qr-points")}>
           <Text style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 22, color: color.onColor }}>{tr("Đưa mã QR cho quán, gara quen")}</Text>
-          <Text style={{ fontFamily: font.medium, fontSize: 13.5, lineHeight: 19, color: "rgba(255,255,255,0.78)" }}>{tr("Khách quét mã của bạn, bạn được mời trước.")}</Text>
+          <Text style={{ fontFamily: font.medium, fontSize: 13.5, lineHeight: 19, color: "rgba(255,255,255,0.88)" }}>{tr("Khách quét mã của bạn, bạn được mời trước.")}</Text>
         </BrandBanner>
 
         <MenuGroup title={tr("Hỗ trợ và hợp tác")}>

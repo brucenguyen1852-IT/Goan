@@ -26,7 +26,7 @@ export function RoadScene({ width, sky: given }: { width: number; sky?: Sky }) {
   const covered = c !== "clear" && c !== "partly";
   const wet = c === "rain" || c === "drizzle" || c === "storm";
   const sun = covered ? undefined : SUN[part];
-  const cloud = night ? (c === "storm" ? "#3A5460" : "#6E8E9C") : c === "storm" ? "#7F96A0" : covered ? "#EDF1F4" : "#FFFFFF";
+  const cloud = night ? (c === "storm" ? "#3A506B" : "#6E89A6") : c === "storm" ? "#7F92A6" : covered ? "#EDF1F4" : "#FFFFFF";
   const clouds: [number, number, number][] = c === "partly" ? [[sun ? sun[0] - 40 : 250, 30, 0.68], [138, 8, 0.62]]
     : covered && c !== "fog" ? [[232, 6, 0.95], [312, 14, 0.8], [140, 8, 0.68]] : [];
   return (
@@ -44,17 +44,17 @@ export function RoadScene({ width, sky: given }: { width: number; sky?: Sky }) {
         <Svg width={width} height={(GROUND + SKY) * k} viewBox={`0 ${-SKY} 390 ${GROUND + SKY}`}>
           <Path d="M-4 100V54H26V36H60V62H80V46H110V100ZM226 100V68H248V52H276V100Z" fill={sky.far} />
           <Path d="M8 64h7v7H8zM36 46h7v7h-7zM36 60h7v7h-7zM47 60h7v7h-7zM88 56h6v7h-6zM98 70h6v7h-6zM256 62h6v7h-6z" fill={lights ? LAMP : "#FFFFFF"} opacity={lights ? 1 : 0.7} />
-          <Path d="M-6 140V94C40 82 90 92 140 90S250 82 300 88S370 86 398 90V140Z" fill={deep ? "#1F5A5B" : ART.hill} />
+          <Path d="M-6 140V94C40 82 90 92 140 90S250 82 300 88S370 86 398 90V140Z" fill={deep ? "#24527E" : ART.hill} />
           <Tree x={284} y={99} s={0.95} /><Tree x={16} y={99} s={0.8} />
           <House x={332} y={99.5} s={1.2} lit={lights} />
           <Tree x={378} y={99} s={0.85} />
-          <Rect x={-4} y={99} width={398} height={40} fill={deep ? "#4B6068" : ART.slate} />
+          <Rect x={-4} y={99} width={398} height={40} fill={deep ? "#465C74" : ART.slate} />
           <Path d="M-6 112H396" stroke={ART.cream} strokeWidth={2} strokeDasharray="18 14" />
           {wet ? <Path d="M20 107h46M300 106h40M96 109h22" stroke="#FFFFFF" strokeWidth={2.5} strokeLinecap="round" opacity={0.35} /> : null}
           <CarSide x={176} y={107} lights={lights} />
         </Svg>
         {c === "fog" ? <Fog k={k} width={width} night={night} /> : null}
-        {sky.windy && c !== "fog" ? <Wind k={k} width={width} color={deep ? "#BFD8DC" : c === "clear" || c === "partly" ? sky.far : "#FFFFFF"} /> : null}
+        {sky.windy && c !== "fog" ? <Wind k={k} width={width} color={deep ? "#BFD4E8" : c === "clear" || c === "partly" ? sky.far : "#FFFFFF"} /> : null}
         {wet ? <Rain width={width} height={(97 + SKY) * k} heavy={c !== "drizzle"} color={deep ? "#A9C3E2" : "#FFFFFF"} /> : null}
       </View>
     </View>

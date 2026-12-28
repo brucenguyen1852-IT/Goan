@@ -36,7 +36,7 @@ export default function GiftCards() {
       {store ? (
         <>
           <BrandBanner style={{ minHeight: 168 }}>
-            <Text style={{ fontFamily: font.medium, fontSize: 14, color: "rgba(255,255,255,0.8)" }}>{tr("Một chuyến về nhà an toàn")}</Text>
+            <Text style={{ fontFamily: font.medium, fontSize: 14, color: "rgba(255,255,255,0.88)" }}>{tr("Một chuyến về nhà an toàn")}</Text>
             <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: font.bold, fontSize: 32, lineHeight: 40, color: color.onColor }}>{formatVnd(amount ?? 0)}</Text>
           </BrandBanner>
           <View accessibilityRole="radiogroup" accessibilityLabel={tr("Mệnh giá")} style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>

@@ -17,7 +17,7 @@ import { tap } from "./ui";
 
 export { callSupported };
 
-const TEAL = "#0D4F4F", DEEP = "#083536", GREEN = "#1C7547", RED = "#C93B33";
+const BLUE = "#1465A6", DEEP = "#0B3A63", GREEN = "#1C7547", RED = "#C93B33";
 const KEEP = "goan-call";
 const CONNECT_MS = 25_000;
 
@@ -217,7 +217,7 @@ function Session({ target, api: a }: { target: Target; api: Api }) {
                 </>
               ) : (
                 <>
-                  <Round icon={muted ? "mic-off" : "mic"} label={muted ? tr("Bật tiếng") : tr("Tắt tiếng")} bg={muted ? "#FFFFFF" : "rgba(255,255,255,0.16)"} fg={muted ? TEAL : "#FFFFFF"} onPress={() => setMuted((v) => !v)} />
+                  <Round icon={muted ? "mic-off" : "mic"} label={muted ? tr("Bật tiếng") : tr("Tắt tiếng")} bg={muted ? "#FFFFFF" : "rgba(255,255,255,0.16)"} fg={muted ? BLUE : "#FFFFFF"} onPress={() => setMuted((v) => !v)} />
                   <Round icon="phone-down" label={tr("Gác máy")} bg={RED} onPress={hangUp} />
                 </>
               )}
@@ -256,7 +256,7 @@ function CallScreen({ name, line, canShrink, onShrink, children }: { name: strin
       </View>
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 28, zIndex: 1 }}>
         <View style={{ width: 104, height: 104, borderRadius: 52, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", marginBottom: 8 }}>
-          <Text allowFontScaling={false} style={{ fontFamily: font.bold, fontSize: 36, letterSpacing: -1, color: TEAL }}>
+          <Text allowFontScaling={false} style={{ fontFamily: font.bold, fontSize: 36, letterSpacing: -1, color: BLUE }}>
             {who.trim().split(/\s+/).slice(-2).map((w) => w[0]?.toUpperCase() ?? "").join("")}
           </Text>
         </View>

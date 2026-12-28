@@ -145,7 +145,7 @@ function ExpoGoMarker({ anchor = "center", size, live, children, ...rest }: Mark
 function LibreMarker(props: MarkerProps) {
   const id = useId();
   const body: ReactElement = isValidElement(props.children) ? (props.children as ReactElement) : (
-    <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: props.pinColor ?? "#0D4F4F", borderWidth: 3, borderColor: "#FFFFFF" }} />
+    <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: props.pinColor ?? "#1770B6", borderWidth: 3, borderColor: "#FFFFFF" }} />
   );
   return (
     <ML.Marker id={`m${id}`} lngLat={lngLat(props.coordinate)} anchor={props.anchor ?? "center"} style={{ zIndex: props.zIndex ?? 0 }}>
@@ -170,7 +170,7 @@ function LibreLine(props: LineProps) {
         id={`ll${id}`}
         type="line"
         layout={{ "line-cap": props.dash ? "butt" : "round", "line-join": "round" }}
-        paint={{ "line-color": props.strokeColor ?? "#F97316", "line-width": props.strokeWidth ?? 4, ...(props.dash ? { "line-dasharray": props.dash.map((d) => d / (props.strokeWidth ?? 4)) } : null) }}
+        paint={{ "line-color": props.strokeColor ?? "#F87121", "line-width": props.strokeWidth ?? 4, ...(props.dash ? { "line-dasharray": props.dash.map((d) => d / (props.strokeWidth ?? 4)) } : null) }}
       />
     </ML.GeoJSONSource>
   );
@@ -196,8 +196,8 @@ function LibreCircle(props: { center: LatLng; radius: number; fillColor?: string
   const data = useMemo(() => circlePolygon(props.center, props.radius), [props.center.latitude, props.center.longitude, props.radius]);
   return (
     <ML.GeoJSONSource id={`c${id}`} data={data}>
-      <ML.Layer id={`cf${id}`} type="fill" paint={{ "fill-color": props.fillColor ?? "rgba(13,79,79,0.12)" }} />
-      <ML.Layer id={`cl${id}`} type="line" paint={{ "line-color": props.strokeColor ?? "rgba(13,79,79,0.5)", "line-width": 1 }} />
+      <ML.Layer id={`cf${id}`} type="fill" paint={{ "fill-color": props.fillColor ?? "rgba(23,112,182,0.12)" }} />
+      <ML.Layer id={`cl${id}`} type="line" paint={{ "line-color": props.strokeColor ?? "rgba(23,112,182,0.5)", "line-width": 1 }} />
     </ML.GeoJSONSource>
   );
 }

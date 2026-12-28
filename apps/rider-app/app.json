@@ -75,7 +75,7 @@
       [
         "expo-notifications",
         {
-          "color": "#0D4F4F",
+          "color": "#1770B6",
           "defaultChannel": "trip"
         }
       ]
@@ -84,12 +84,12 @@
       "typedRoutes": true
     },
     "icon": "./assets/icon.png",
-    "primaryColor": "#0D4F4F",
+    "primaryColor": "#1770B6",
     "web": {
       "favicon": "./assets/favicon.png",
       "name": "GoAn",
       "shortName": "GoAn",
-      "themeColor": "#0D4F4F",
+      "themeColor": "#1770B6",
       "backgroundColor": "#FFFFFF",
       "bundler": "metro",
       "output": "single"

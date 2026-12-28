@@ -248,22 +248,22 @@ _PAGE = """<!doctype html>
 <style>
 :root{color-scheme:light}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:#0D4F4F;color:#fff;font:17px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;justify-content:space-between}
+body{margin:0;min-height:100vh;background:#1465A6;color:#fff;font:17px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;justify-content:space-between}
 main{padding:40px 24px 28px;max-width:520px;width:100%;margin:0 auto}
 .brand{font-weight:800;font-size:22px;letter-spacing:-.02em}
-.brand i{display:inline-block;width:28px;height:4px;border-radius:2px;background:#F97316;margin-left:8px;vertical-align:middle}
+.brand i{display:inline-block;width:28px;height:4px;border-radius:2px;background:#F87121;margin-left:8px;vertical-align:middle}
 h1{font-size:34px;line-height:1.15;letter-spacing:-.02em;margin:44px 0 14px;text-wrap:balance}
-p{margin:0;color:#D5E6E4}
-.place{margin-top:28px;padding-left:16px;border-left:4px solid #F97316}
+p{margin:0;color:#DDECF8}
+.place{margin-top:28px;padding-left:16px;border-left:4px solid #F87121}
 .place b,.place span{display:block}
 .place b{color:#fff;font-size:19px}
-.act{background:#fff;color:#14302F;border-radius:26px 26px 0 0;padding:24px 24px 34px}
+.act{background:#fff;color:#10243A;border-radius:26px 26px 0 0;padding:24px 24px 34px}
 .act div{max-width:472px;margin:0 auto}
 a{display:block;text-align:center;text-decoration:none;font-weight:700;border-radius:16px;padding:16px}
-a:focus-visible{outline:3px solid #F97316;outline-offset:3px}
-.go{background:#0D4F4F;color:#fff}
-.get{margin-top:10px;border:2px solid #0D4F4F;color:#0D4F4F}
-small{display:block;margin-top:14px;color:#4C6664;font-size:14px;text-align:center}
+a:focus-visible{outline:3px solid #F87121;outline-offset:3px}
+.go{background:#1465A6;color:#fff}
+.get{margin-top:10px;border:2px solid #1465A6;color:#1465A6}
+small{display:block;margin-top:14px;color:#4D6175;font-size:14px;text-align:center}
 </style></head><body>
 <main><div class="brand">GoAn<i></i></div><h1>__TITLE__</h1><p>__BODY__</p>__PLACE__</main>
 <section class="act"><div>
@@ -281,17 +281,17 @@ _POSTER = """<!doctype html>
 <style>
 @page{size:A6;margin:0}
 *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-body{margin:0;background:#E7ECEB;font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
-.sheet{width:105mm;height:148mm;margin:0 auto;background:#0D4F4F;color:#fff;padding:8mm;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden}
+body{margin:0;background:#E8EFF6;font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
+.sheet{width:105mm;height:148mm;margin:0 auto;background:#1465A6;color:#fff;padding:8mm;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden}
 h1{font-size:25pt;line-height:1.1;letter-spacing:-.02em;margin:0}
-p{margin:2.5mm 0 0;font-size:11.5pt;line-height:1.35;color:#D5E6E4}
+p{margin:2.5mm 0 0;font-size:11.5pt;line-height:1.35;color:#DDECF8}
 .qr{background:#fff;border-radius:5mm;padding:3mm;margin:5mm 0 4mm;width:66mm;height:66mm}
 .qr svg{display:block;width:100%;height:100%}
 .how{font-size:11.5pt;font-weight:700}
-.foot{margin-top:auto;width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:4mm;border-top:1mm solid #F97316;padding-top:3mm}
+.foot{margin-top:auto;width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:4mm;border-top:1mm solid #F87121;padding-top:3mm}
 .foot b{font-size:14pt}
-.foot span{font-size:9.5pt;color:#D5E6E4;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hint{text-align:center;color:#4C6664;padding:14px 20px;font-size:15px}
+.foot span{font-size:9.5pt;color:#DDECF8;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hint{text-align:center;color:#4D6175;padding:14px 20px;font-size:15px}
 @media print{body{background:none}.hint{display:none}.sheet{margin:0}}
 </style></head><body>
 <div class="hint">Mở trình đơn của trình duyệt rồi chọn In. Khổ giấy A6, bật in nền.</div>

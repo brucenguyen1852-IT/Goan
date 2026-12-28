@@ -49,7 +49,7 @@ export function PinShape({ kind }: { kind: PinKind }) {
   return (
     <Svg width={PIN.width} height={PIN.height} viewBox="0 0 48 58">
       <Ellipse cx={24} cy={54.5} rx={7} ry={2.4} fill="#0A1018" opacity={0.22} />
-      <PinBody x={24} y={54} s={0.92} fill={kind === "pickup" ? ART.tealLight : ART.road}>
+      <PinBody x={24} y={54} s={0.92} fill={kind === "pickup" ? ART.blueLight : ART.road}>
         {kind === "pickup" ? <Person x={32} y={27} s={0.95} /> : kind === "work" ? <Wrench /> : <House x={32} y={38.5} s={0.45} />}
       </PinBody>
     </Svg>
@@ -129,7 +129,7 @@ export function CarMarker({ at, title }: { at: LL; title?: string }) {
 export function MeMarker({ at, active }: { at: LL; active: boolean }) {
   return (
     <GoMarker coordinate={pt(at)} title={tr("Bạn")} zIndex={3}>
-      <View style={{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: active ? "rgba(13,79,79,0.24)" : "rgba(110,133,142,0.24)" }}>
+      <View style={{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: active ? "rgba(23,112,182,0.24)" : "rgba(110,133,142,0.24)" }}>
         <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" }}><Icon name="steering" size={34} solid={active} /></View>
       </View>
     </GoMarker>
@@ -142,11 +142,11 @@ export function DriversMap({ center, radiusKm, spots, bottom, nonce }: { center:
     <GoMap provider={MAP_PROVIDER} customMapStyle={MAP_STYLE} style={{ flex: 1 }}
       fitTo={around(center, radiusKm / 111)} fitKey={`${center.lat.toFixed(4)},${center.lng.toFixed(4)},${nonce}`} fitPad={{ top: insets.top + 20, right: 8, bottom, left: 8 }}
       initialRegion={{ ...pt(center), latitudeDelta: 0.07, longitudeDelta: 0.07 }}>
-      <Circle center={pt(center)} radius={radiusKm * 1000} fillColor="rgba(13,79,79,0.08)" strokeColor="rgba(13,79,79,0.45)" />
+      <Circle center={pt(center)} radius={radiusKm * 1000} fillColor="rgba(23,112,182,0.08)" strokeColor="rgba(23,112,182,0.45)" />
       <PinMarker at={pt(center)} kind="pickup" title={tr("Điểm đón")} />
       {spots.map((p) => (
         <GoMarker key={`${p.lat},${p.lng}`} coordinate={pt(p)} title={tr("Tài xế đang rảnh")} zIndex={3}>
-          <View style={[{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFFFFF", borderWidth: 2, borderColor: "#0D4F4F", alignItems: "center", justifyContent: "center" }]}><Icon name="steering" size={26} /></View>
+          <View style={[{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFFFFF", borderWidth: 2, borderColor: "#1770B6", alignItems: "center", justifyContent: "center" }]}><Icon name="steering" size={26} /></View>
         </GoMarker>
       ))}
     </GoMap>
@@ -171,10 +171,10 @@ export function RouteLine({ points, tone = "main" }: { points: Pt[]; tone?: "mai
   if (points.length < 2) return null;
   const dark = scheme() === "dark";
   const loud = tone === "main" || tone === "approach";
-  const fill = tone === "main" ? ART.road : tone === "approach" ? ART.tealLight : tone === "done" ? (dark ? "#4A525C" : "#B4BDC4") : dark ? "#7A4A26" : "#FDBA84";
+  const fill = tone === "main" ? ART.road : tone === "approach" ? ART.blueLight : tone === "done" ? (dark ? "#4A525C" : "#B4BDC4") : dark ? "#7A4A26" : "#FDBA84";
   return (
     <>
-      <Polyline coordinates={points} strokeColor={loud ? (dark ? "#06171A" : ART.line) : dark ? "#0A1F21" : "#FFFFFF"} strokeWidth={tone === "main" ? 11 : 9} />
+      <Polyline coordinates={points} strokeColor={loud ? (dark ? "#061220" : ART.line) : dark ? "#0A1828" : "#FFFFFF"} strokeWidth={tone === "main" ? 11 : 9} />
       <Polyline coordinates={points} strokeColor={fill} strokeWidth={tone === "done" ? 4.5 : tone === "main" ? 7 : 5.5} />
       {tone === "main" ? <Lane coordinates={points} strokeColor="rgba(255,255,255,0.95)" strokeWidth={1.8} dash={[7, 8]} /> : null}
     </>

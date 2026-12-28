@@ -32,15 +32,15 @@ _HOME_CSS = """
 .hero{background:var(--deep);color:#fff;overflow:hidden}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:24px;align-items:end;padding-top:44px}
 .hero h1{font-size:clamp(40px,6.4vw,68px);line-height:1.04;letter-spacing:-.035em;margin:0 0 20px}
-.hero p{color:#D5E6E4;font-size:19px;max-width:34em}
+.hero p{color:#D6E7F6;font-size:19px;max-width:34em}
 .hero .say{position:relative;z-index:1;padding-bottom:72px}
-.hero .button{background:#fff;color:var(--deep);margin-top:10px}.hero .button:hover{background:#DDEBE9}
+.hero .button{background:#fff;color:var(--deep);margin-top:10px}.hero .button:hover{background:#DDECF8}
 .hero svg.scene{display:block;width:100%;height:auto;overflow:visible}
 .trip{position:relative;padding:64px 0 24px}
 .trip ol{list-style:none;margin:0;padding:0;position:relative}
 .trip ol:before{content:"";position:absolute;left:15px;top:14px;bottom:30px;width:8px;border-radius:4px;background:var(--road)}
 .trip li{position:relative;padding:0 0 44px 64px;max-width:760px}
-.trip li:before{content:"";position:absolute;left:5px;top:5px;width:28px;height:28px;border-radius:50%;background:#fff;border:8px solid var(--teal)}
+.trip li:before{content:"";position:absolute;left:5px;top:5px;width:28px;height:28px;border-radius:50%;background:#fff;border:8px solid var(--blue)}
 .trip li:last-child:before{background:var(--road);border-color:var(--road)}
 .trip h2{margin:0 0 6px;font-size:26px}
 .trip p{margin:0;color:var(--soft);font-size:18px}
@@ -52,13 +52,13 @@ _HOME_CSS = """
 """
 
 _SCENE = """<svg class="scene" viewBox="0 0 460 400" role="img" aria-label="Đường về nhà trong đêm: xe đang rời quán, ngôi nhà đã sáng đèn">
-<circle cx="372" cy="62" r="26" fill="#F4E7C5"/><circle cx="384" cy="54" r="23" fill="#0A3335"/>
-<g fill="#D5E6E4"><circle cx="62" cy="48" r="2"/><circle cx="150" cy="92" r="1.6"/><circle cx="236" cy="40" r="2"/><circle cx="298" cy="112" r="1.6"/><circle cx="430" cy="130" r="2"/></g>
-<path d="M-1600 250 Q-300 262 0 214 Q110 160 230 196 T460 172 Q700 120 2000 190 V420 H-1600Z" fill="#0D4F4F"/>
-<path d="M362 200 C362 262 196 232 196 306 S 250 372 250 460" fill="none" stroke="#082A2B" stroke-width="58" stroke-linecap="butt"/>
-<path d="M362 200 C362 262 196 232 196 306 S 250 372 250 460" fill="none" stroke="#F97316" stroke-width="6" stroke-dasharray="20 14"/>
-<g><path d="M318 158 l44 -36 44 36 v52 h-88z" fill="#EEF4F3"/><path d="M308 162 l54 -45 54 45" fill="none" stroke="#F97316" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><rect x="352" y="176" width="20" height="34" fill="#0A3335"/><rect x="328" y="172" width="16" height="16" fill="#F6B04C"/><rect x="380" y="172" width="16" height="16" fill="#F6B04C"/></g>
-<g transform="translate(150 262)"><rect x="0" y="22" width="92" height="28" rx="11" fill="#fff"/><path d="M16 24 Q22 2 38 2 H58 Q70 2 80 24Z" fill="#fff"/><path d="M25 22 Q29 9 39 9 H45 V22Z M50 9 H57 Q65 9 71 22 H50Z" fill="#0A3335"/><circle cx="22" cy="51" r="9.5" fill="#0A3335" stroke="#fff" stroke-width="4"/><circle cx="70" cy="51" r="9.5" fill="#0A3335" stroke="#fff" stroke-width="4"/><path d="M92 32 l58 -13 v34z" fill="#F6B04C" opacity=".38"/><rect x="86" y="28" width="6" height="8" rx="2" fill="#F6B04C"/></g>
+<circle cx="372" cy="62" r="26" fill="#F4E7C5"/><circle cx="384" cy="54" r="23" fill="#0B3A63"/>
+<g fill="#D6E7F6"><circle cx="62" cy="48" r="2"/><circle cx="150" cy="92" r="1.6"/><circle cx="236" cy="40" r="2"/><circle cx="298" cy="112" r="1.6"/><circle cx="430" cy="130" r="2"/></g>
+<path d="M-1600 250 Q-300 262 0 214 Q110 160 230 196 T460 172 Q700 120 2000 190 V420 H-1600Z" fill="#1465A6"/>
+<path d="M362 200 C362 262 196 232 196 306 S 250 372 250 460" fill="none" stroke="#082B4A" stroke-width="58" stroke-linecap="butt"/>
+<path d="M362 200 C362 262 196 232 196 306 S 250 372 250 460" fill="none" stroke="#F87121" stroke-width="6" stroke-dasharray="20 14"/>
+<g><path d="M318 158 l44 -36 44 36 v52 h-88z" fill="#EFF5FA"/><path d="M308 162 l54 -45 54 45" fill="none" stroke="#F87121" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><rect x="352" y="176" width="20" height="34" fill="#0B3A63"/><rect x="328" y="172" width="16" height="16" fill="#F6B04C"/><rect x="380" y="172" width="16" height="16" fill="#F6B04C"/></g>
+<g transform="translate(150 262)"><rect x="0" y="22" width="92" height="28" rx="11" fill="#fff"/><path d="M16 24 Q22 2 38 2 H58 Q70 2 80 24Z" fill="#fff"/><path d="M25 22 Q29 9 39 9 H45 V22Z M50 9 H57 Q65 9 71 22 H50Z" fill="#0B3A63"/><circle cx="22" cy="51" r="9.5" fill="#0B3A63" stroke="#fff" stroke-width="4"/><circle cx="70" cy="51" r="9.5" fill="#0B3A63" stroke="#fff" stroke-width="4"/><path d="M92 32 l58 -13 v34z" fill="#F6B04C" opacity=".38"/><rect x="86" y="28" width="6" height="8" rx="2" fill="#F6B04C"/></g>
 </svg>"""
 
 
@@ -99,8 +99,8 @@ _DELETE_CSS = """
 form{margin:22px 0;padding:24px;background:var(--wash);border-radius:18px}
 fieldset{border:0;margin:0 0 18px;padding:0}legend,label.f{font-weight:700;padding:0;display:block;margin-bottom:6px}
 .pick{display:flex;flex-wrap:wrap;gap:8px 24px}.pick label{display:flex;gap:8px;align-items:center;min-height:36px}
-input[type=radio]{width:20px;height:20px;accent-color:var(--teal);margin:0}
-input.t{width:100%;max-width:380px;font:inherit;padding:12px 14px;border:1.5px solid #8FA6A3;border-radius:12px;background:#fff;color:var(--ink);margin-bottom:16px}
+input[type=radio]{width:20px;height:20px;accent-color:var(--blue);margin:0}
+input.t{width:100%;max-width:380px;font:inherit;padding:12px 14px;border:1.5px solid #7D93A8;border-radius:12px;background:#fff;color:var(--ink);margin-bottom:16px}
 #say{margin:14px 0 0;font-weight:700}#say.bad{color:#B3261E}[hidden]{display:none!important}
 """
 

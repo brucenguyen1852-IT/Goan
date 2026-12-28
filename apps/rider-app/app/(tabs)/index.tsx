@@ -218,7 +218,7 @@ export default function Home() {
           <Appear>
             <BrandBanner road={false} onPress={() => router.push(`/trip/${active.id}`)} style={{ minHeight: 0, paddingVertical: 14 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#FB8A3C" }} />
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#FB8A45" }} />
                 <Text style={{ flex: 1, fontFamily: font.semibold, fontSize: 15, color: "#FFFFFF" }}>{tr("Chuyến đang diễn ra, chạm để mở")}</Text>
                 <Icon name="chevron-right" size={18} color="#FFFFFF" />
               </View>
@@ -283,10 +283,10 @@ export default function Home() {
         ) : (
           <BrandBanner onPress={() => startSearch({ later: true })} accessibilityLabel={tr("Tiệc tối nay? Hẹn tài xế từ bây giờ")}>
             <Text style={{ fontFamily: font.bold, fontSize: 18, lineHeight: 23, letterSpacing: -0.3, color: "#FFFFFF" }}>{tr("Tiệc tối nay? Hẹn tài xế từ bây giờ")}</Text>
-            <Text style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: "rgba(255,255,255,0.78)" }}>{tr("Tài xế tới đúng giờ bạn chọn. Huỷ miễn phí trước 30 phút.")}</Text>
+            <Text style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: "rgba(255,255,255,0.88)" }}>{tr("Tài xế tới đúng giờ bạn chọn. Huỷ miễn phí trước 30 phút.")}</Text>
             <View style={{ alignSelf: "flex-start", marginTop: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: "#FFFFFF", flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Icon name="calendar" size={15} color="#0B3B3C" />
-              <Text style={{ fontFamily: font.semibold, fontSize: 13.5, color: "#0B3B3C" }}>{tr("Hẹn ngay")}</Text>
+              <Icon name="calendar" size={15} color="#0B3A63" />
+              <Text style={{ fontFamily: font.semibold, fontSize: 13.5, color: "#0B3A63" }}>{tr("Hẹn ngay")}</Text>
             </View>
           </BrandBanner>
         )}

@@ -227,12 +227,12 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
   nền màu, `-on` cho mục đang chọn, `-lg` cho cỡ lớn). Hình lớn dùng `Illo.tsx`, cảnh và mảnh ghép ở `Scenery.tsx`, hình
   trên bản đồ ở `MapKit.tsx`, chung màu `ART`. Chỉ biểu tượng nhỏ có nét viền xanh đen; cảnh lớn là mảng phẳng không viền. Không vẽ mắt, má hồng,
   miệng cười lên bất cứ hình nào. Không cài thêm bộ icon ngoài.
-- Màu thương hiệu lấy từ logo: xanh cổ vịt sâu `#0D4F4F` (`primary`, `brand`) và cam tươi `#F97316` (`accent`: tuyến đường, điểm
-  đến, tiến độ). Không đặt chữ trắng lên cam (tương phản 2,8:1). Chữ đặt lên `primary` dùng `onPrimary`: ban ngày nút cổ vịt chữ
+- Màu thương hiệu lấy từ logo: xanh dương `#1770B6` (`primary`; mảng nền lớn dùng `brand` đậm hơn một chút để chữ dễ đọc) và cam
+  `#F87121` (`accent`: tuyến đường, điểm đến, tiến độ). Không đặt chữ trắng lên cam (tương phản 2,9:1). Chữ đặt lên `primary` dùng `onPrimary`: ban ngày nút xanh chữ
   trắng, ban đêm nút cam chữ đậm; nền đậm (`brand`, `danger`) dùng `onColor`. Xanh lá (`positive`) chỉ mang nghĩa tốt, xong, đang
   bật; không làm nút. Bộ logo vectơ (sáng, tối, phẳng để in, biểu tượng app) ở `docs/brand`.
-- Chế độ tối là đêm cổ vịt với nút cam, không dùng nền đen với nút xanh lá (trùng Grab). Đổi nền tối thì đổi cả `DARK` trong
-  `mapBase.ts`. Icon có mảng xanh đen cần thêm bản `-dk`, `Icon.tsx` tự chọn.
+- Chế độ tối là đêm xanh dương đậm với nút cam, không dùng nền đen với nút xanh lá (trùng Grab). Đổi nền tối thì đổi cả `DARK` trong
+  `mapBase.ts`. Icon có mảng xanh cần thêm bản `-dk`, `Icon.tsx` tự chọn.
 - Nền trời trang chủ (`sky.ts` + `RoadScene.tsx`) vẽ theo giờ mọc/lặn thật và thời tiết từ `/weather`;
   không có mạng thì chỉ theo giờ. Lời nhắc theo trời ở `weatherCare()`, chỉ nói khi có số liệu thật. Chữ trên nền lấy `sky.ink`, đừng đặt màu cứng.
 - Vòng lặp `Animated.loop` một nhịp phải bọc `spin()` (`RoadScene.tsx`), không thì trên web chạy một vòng rồi đứng.

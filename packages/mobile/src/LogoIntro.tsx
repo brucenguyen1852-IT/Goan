@@ -2,15 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
 
-const TEAL = "#0D4F4F";
-const ORANGE = "#F97316";
+const BLUE = "#1770B6";
+const ORANGE = "#F87121";
 const EASE = Easing.bezier(0.22, 1, 0.36, 1);
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 const G_PATH = "M 244 185 L 296 185 C 316 185, 329.6 196, 329.6 214 A 94 94 0 1 1 246.5 112.59 L 252 125.5 L 257.5 114.49 A 94 94 0 0 1 305.85 143.1 L 279.84 166.5 A 59 59 0 1 0 294.3 215 L 244 215 Q 240 215 240 211 L 240 189 Q 240 185 244 185 Z";
 const ROAD = "M 295 185 L 308 185 C 322 185, 331 190, 336 200 L 372 300 L 236 300 A 94 94 0 0 0 329.6 214 C 329.6 196, 316 185, 295 185 Z";
 const LANE = "M 308 187 C 327 189, 336 199, 336 218 C 336 248, 322 278, 291 297";
-const WHEEL = "M 204 251 Q 219 245 227 248 Q 235 244 243 248 Q 251 245 266 251 L 265 259 Q 252 257 245 265 L 241 285 L 229 285 L 225 265 Q 218 257 205 259 Z";
+const WHEEL = "M 207.4 250 Q 219 245.4 227 248.3 Q 235 244 243 248.3 Q 251 245.4 262.6 250 A 28 28 0 1 1 207.4 250 Z M 209.2 258.8 Q 219.4 258.6 223.6 264 Q 215.6 262.8 209.2 258.8 Z M 260.8 258.8 Q 250.6 258.6 246.4 264 Q 254.4 262.8 260.8 258.8 Z";
 const PIN = "M 252 121 C 246 111, 237 96, 233.34 88.66 A 22 22 0 1 1 270.66 88.66 C 267 96, 258 111, 252 121 Z M 252 68 A 9 9 0 1 0 252 86 A 9 9 0 1 0 252 68 Z";
 
 function around(ox: number, oy: number, k: number, box: number, t: object[]) {
@@ -75,9 +75,9 @@ export function LogoIntro({ onDone }: { onDone?: () => void }) {
             <Svg width={box} height={box} viewBox="0 0 500 500">
               <Defs>
                 <LinearGradient id="introRoad" x1="0.1" y1="0" x2="0.3" y2="1">
-                  <Stop offset="0" stopColor="#FB8A3C" />
-                  <Stop offset="0.45" stopColor="#F97316" />
-                  <Stop offset="1" stopColor="#EE6608" />
+                  <Stop offset="0" stopColor="#FB8037" />
+                  <Stop offset="0.45" stopColor="#F87121" />
+                  <Stop offset="1" stopColor="#EA641A" />
                 </LinearGradient>
               </Defs>
               <Path d={ROAD} fill="url(#introRoad)" />
@@ -90,14 +90,14 @@ export function LogoIntro({ onDone }: { onDone?: () => void }) {
         <Animated.View style={[layer, { opacity: v.core, transform: around(252, 210, k, box, [{ scale: v.core.interpolate({ inputRange: [0, 1], outputRange: [0.88, 1] }) }]) }]}>
           <Animated.View style={[layer, { transform: around(235, 255, k, box, [{ rotate: v.wheel.interpolate({ inputRange: [0, 0.62, 1], outputRange: ["-34deg", "5deg", "0deg"] }) }]) }]}>
             <Svg width={box} height={box} viewBox="0 0 500 500">
-              <Circle cx={235} cy={255} r={30.5} fill="none" stroke={TEAL} strokeWidth={7} />
-              <Path d={WHEEL} fill={TEAL} />
+              <Circle cx={235} cy={255} r={30.5} fill="none" stroke={BLUE} strokeWidth={7} />
+              <Path d={WHEEL} fill={BLUE} fillRule="evenodd" />
               <Circle cx={235} cy={255} r={5.8} fill="#FFFFFF" />
             </Svg>
           </Animated.View>
           <View style={layer}>
             <Svg width={box} height={box} viewBox="0 0 500 500">
-              <Path d={G_PATH} fill={TEAL} />
+              <Path d={G_PATH} fill={BLUE} />
             </Svg>
           </View>
         </Animated.View>
@@ -112,8 +112,8 @@ export function LogoIntro({ onDone }: { onDone?: () => void }) {
           <Svg width={box} height={box} viewBox="0 0 500 500">
             <Defs>
               <LinearGradient id="introPin" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#FB8A3C" />
-                <Stop offset="1" stopColor="#EE6608" />
+                <Stop offset="0" stopColor="#FB8037" />
+                <Stop offset="1" stopColor="#EA641A" />
               </LinearGradient>
             </Defs>
             <Path d={PIN} fill="url(#introPin)" fillRule="evenodd" />
@@ -121,12 +121,12 @@ export function LogoIntro({ onDone }: { onDone?: () => void }) {
         </Animated.View>
 
         <Animated.View style={{ position: "absolute", left: 0, width: box, top: 318 * k, alignItems: "center", opacity: v.title, transform: [{ translateY: v.title.interpolate({ inputRange: [0, 1], outputRange: [14 * k, 0] }) }] }}>
-          <Text allowFontScaling={false} style={{ fontFamily: "Montserrat_800ExtraBold", fontSize: 82 * k, lineHeight: 92 * k, letterSpacing: -1.5 * k, color: TEAL }}>
+          <Text allowFontScaling={false} style={{ fontFamily: "Montserrat_800ExtraBold", fontSize: 82 * k, lineHeight: 92 * k, letterSpacing: -1.5 * k, color: BLUE }}>
             Go<Text style={{ color: ORANGE }}>An</Text>
           </Text>
         </Animated.View>
         <Animated.View style={{ position: "absolute", left: -40, width: box + 80, top: 408 * k, alignItems: "center", opacity: v.tag, transform: [{ translateY: v.tag.interpolate({ inputRange: [0, 1], outputRange: [8 * k, 0] }) }] }}>
-          <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: "Montserrat_700Bold", fontSize: 13 * k, lineHeight: 18 * k, letterSpacing: 2 * k, color: TEAL }}>
+          <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: "Montserrat_700Bold", fontSize: 13 * k, lineHeight: 18 * k, letterSpacing: 2 * k, color: BLUE }}>
             <Text style={{ color: ORANGE }}>—  </Text>LÁI HỘ AN TOÀN - VỀ NHÀ AN TÂM<Text style={{ color: ORANGE }}>  —</Text>
           </Text>
         </Animated.View>

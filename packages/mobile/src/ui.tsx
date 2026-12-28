@@ -166,7 +166,7 @@ export function Row({ title, subtitle, icon, right, onPress, last }: { title: st
 }
 
 export function StopDot({ kind, size = 12 }: { kind: "pickup" | "dropoff"; size?: number }) {
-  return <View style={{ width: size, height: size, borderRadius: kind === "pickup" ? size / 2 : 4, borderWidth: 2, borderColor: color.ink, backgroundColor: kind === "pickup" ? "#2A8C88" : color.accent }} />;
+  return <View style={{ width: size, height: size, borderRadius: kind === "pickup" ? size / 2 : 4, borderWidth: 2, borderColor: color.ink, backgroundColor: kind === "pickup" ? "#2F8AD2" : color.accent }} />;
 }
 
 export function Plate({ value }: { value: string }) {

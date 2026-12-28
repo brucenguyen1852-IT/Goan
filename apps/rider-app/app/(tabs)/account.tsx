@@ -60,7 +60,7 @@ export default function Account() {
 
         {store?.open ? <BrandBanner accessibilityLabel={tr("Tặng một chuyến về nhà an toàn")} onPress={() => router.push("/gift-cards")}>
           <Text style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 22, color: color.onColor }}>{tr("Tặng một chuyến về nhà an toàn")}</Text>
-          <Text style={{ fontFamily: font.medium, fontSize: 13.5, lineHeight: 19, color: "rgba(255,255,255,0.78)" }}>{tr("Gửi thẻ quà cho người thân qua số điện thoại.")}</Text>
+          <Text style={{ fontFamily: font.medium, fontSize: 13.5, lineHeight: 19, color: "rgba(255,255,255,0.88)" }}>{tr("Gửi thẻ quà cho người thân qua số điện thoại.")}</Text>
         </BrandBanner> : null}
 
         <MenuGroup title={tr("Hỗ trợ và hợp tác")}>
