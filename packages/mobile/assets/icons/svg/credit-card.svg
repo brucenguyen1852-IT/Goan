@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-<rect x="8" y="16" width="48" height="33" rx="6" fill="#E2E8F0" stroke="#0B2947" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="8" y="23" width="48" height="7" fill="#1770B6" stroke="#0B2947" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="14" y="34" width="9" height="7" rx="2" fill="#F87121" stroke="#0B2947" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="43.5" cy="40.5" r="4.2" fill="#2F8AD2" stroke="#0B2947" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="48.5" cy="40.5" r="4.2" fill="#F87121" opacity="0.92" stroke="#0B2947" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 12 232 232" fill="currentColor"><path d="M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48ZM136,176H120a8,8,0,0,1,0-16h16a8,8,0,0,1,0,16Zm64,0H168a8,8,0,0,1,0-16h32a8,8,0,0,1,0,16ZM32,88V64H224V88Z"/></svg>

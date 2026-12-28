@@ -39,5 +39,6 @@ export * from "./Vouchers";
 export * from "./Scenery";
 export * from "./logoAssets";
 export * from "./Auth";
+export * from "./Welcome";
 export * from "./AccountScreens";
 export * from "./Transfer";

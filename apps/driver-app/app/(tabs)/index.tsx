@@ -235,11 +235,11 @@ export default function Shift() {
         </View>
         <View style={{ flex: 1 }} />
         <Pressable accessibilityRole="button" onPress={() => router.push("/home-mode")} style={[pill, home?.radius_km ? { backgroundColor: color.ink } : null]}>
-          <Icon name="home" size={18} color={home?.radius_km ? color.onInk : color.text} />
+          <Icon name="home" size={18} color={home?.radius_km ? color.onInk : undefined} />
           <Text style={{ fontFamily: font.semibold, fontSize: 14, color: home?.radius_km ? color.onInk : color.text }}>{home?.radius_km ? tr("Về nhà · {0} km", home.radius_km) : tr("Về nhà")}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={tr("Về vị trí của tôi")} onPress={() => { tap(); setAgain((n) => n + 1); }} style={[pill, { width: 42, paddingHorizontal: 0, justifyContent: "center" }]}>
-          <Icon name="crosshair" size={18} color={color.text} />
+          <Icon name="crosshair" size={18} />
         </Pressable>
       </SafeAreaView>
       {picking ? null : <View pointerEvents="none" style={{ paddingHorizontal: 16, paddingTop: 8 }}><WeatherStrip sky={sky} /></View>}

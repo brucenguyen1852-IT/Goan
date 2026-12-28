@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { Icon, type IconName } from "./Icon";
 import { tr } from "./i18n";
-import { color, font } from "./theme";
+import { color, font, scheme } from "./theme";
 import { tap } from "./ui";
 
 type Route = { key: string; name: string };
@@ -55,7 +55,7 @@ function Item({ focused, icon, label, badge, peak, onPress }: { focused: boolean
   return (
     <Pressable accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={badge ? tr("{0}, {1} tin chưa đọc", label, badge) : label} onPress={onPress}
       style={{ flex: 1, height: peak + BASE, alignItems: "center", paddingTop: peak + SINK - DRAW / 2 }}>
-      <View style={{ width: DRAW, height: DRAW, alignItems: "center", justifyContent: "center" }}><Icon name={icon} size={DRAW / 1.18} solid={focused} /><Badge n={badge} /></View>
+      <View style={{ width: DRAW, height: DRAW, alignItems: "center", justifyContent: "center" }}><Icon name={icon} size={DRAW * 0.94} mono color={focused ? (scheme() === "dark" ? "#5DB2F7" : color.primary) : color.disabled} /><Badge n={badge} /></View>
       <Text numberOfLines={1} style={{ marginTop: 10, fontFamily: focused ? font.bold : font.medium, fontSize: 11.5, lineHeight: 16, color: focused ? color.ink : color.muted }}>{label}</Text>
     </Pressable>
   );
@@ -95,7 +95,7 @@ export function AppTabBar(all: Props & { icons: Record<string, IconName>; badges
             {action && i === middle ? (
               <Pressable accessibilityRole="button" accessibilityLabel={action.label} onPress={() => { tap(); action.onPress(); }}
                 style={({ pressed }) => ({ width: ACTION, height: ACTION, marginHorizontal: GAP, marginTop: peak + SINK - ACTION / 2, borderRadius: ACTION / 2, backgroundColor: color.primary, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
-                <Icon name={action.icon} size={32} solid mono color={color.onPrimary} />
+                <Icon name={action.icon} size={32} mono color={color.onPrimary} />
               </Pressable>
             ) : null}
             <Item peak={peak} focused={focused} icon={icons[r.name] ?? "home"} label={label} badge={all.badges?.[r.name] ?? 0} onPress={() => {

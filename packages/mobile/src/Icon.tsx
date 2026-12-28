@@ -1,7 +1,7 @@
 import { Image, type ImageSourcePropType } from "react-native";
 import { color as palette, scheme } from "./theme";
 
-const PICTURES = {
+const GLYPHS = {
   "alert-octagon": require("../assets/icons/alert-octagon.png"),
   "alert-triangle": require("../assets/icons/alert-triangle.png"),
   "arrow-left": require("../assets/icons/arrow-left.png"),
@@ -32,14 +32,12 @@ const PICTURES = {
   "headset": require("../assets/icons/headset.png"),
   "heart": require("../assets/icons/heart.png"),
   "home": require("../assets/icons/home.png"),
+  "id-card": require("../assets/icons/id-card.png"),
   "image": require("../assets/icons/image.png"),
   "list": require("../assets/icons/list.png"),
   "log-out": require("../assets/icons/log-out.png"),
+  "mail": require("../assets/icons/mail.png"),
   "map-pin": require("../assets/icons/map-pin.png"),
-  "medal": require("../assets/icons/medal.png"),
-  "medal-member": require("../assets/icons/medal-member.png"),
-  "medal-silver": require("../assets/icons/medal-silver.png"),
-  "medal-diamond": require("../assets/icons/medal-diamond.png"),
   "message-circle": require("../assets/icons/message-circle.png"),
   "mic": require("../assets/icons/mic.png"),
   "mic-off": require("../assets/icons/mic-off.png"),
@@ -48,6 +46,7 @@ const PICTURES = {
   "phone": require("../assets/icons/phone.png"),
   "phone-down": require("../assets/icons/phone-down.png"),
   "power": require("../assets/icons/power.png"),
+  "qr": require("../assets/icons/qr.png"),
   "rain": require("../assets/icons/rain.png"),
   "range": require("../assets/icons/range.png"),
   "rotate-ccw": require("../assets/icons/rotate-ccw.png"),
@@ -72,135 +71,68 @@ const PICTURES = {
   "x": require("../assets/icons/x.png"),
 } satisfies Record<string, ImageSourcePropType>;
 
-export type IconName = keyof typeof PICTURES;
+const SOLID_ART = {
+  "calendar": require("../assets/icons/3d/calendar.png"),
+  "car": require("../assets/icons/3d/car.png"),
+  "credit-card": require("../assets/icons/3d/credit-card.png"),
+  "file-text": require("../assets/icons/3d/file-text.png"),
+  "gift": require("../assets/icons/3d/gift.png"),
+  "home": require("../assets/icons/3d/home.png"),
+  "list": require("../assets/icons/3d/list.png"),
+  "medal": require("../assets/icons/3d/medal.png"),
+  "medal-diamond": require("../assets/icons/3d/medal-diamond.png"),
+  "medal-member": require("../assets/icons/3d/medal-member.png"),
+  "medal-silver": require("../assets/icons/3d/medal-silver.png"),
+  "message-circle": require("../assets/icons/3d/message-circle.png"),
+  "search": require("../assets/icons/3d/search.png"),
+  "shield": require("../assets/icons/3d/shield.png"),
+  "steering": require("../assets/icons/3d/steering.png"),
+  "steering-dk": require("../assets/icons/3d/steering-dk.png"),
+  "ticket": require("../assets/icons/3d/ticket.png"),
+  "users": require("../assets/icons/3d/users.png"),
+  "wallet": require("../assets/icons/3d/wallet.png"),
+} satisfies Record<string, ImageSourcePropType>;
 
-const SOLIDS: Partial<Record<IconName, ImageSourcePropType>> = {
-  "clock": require("../assets/icons/clock-on.png"),
-  "home": require("../assets/icons/home-on.png"),
-  "message-circle": require("../assets/icons/message-circle-on.png"),
-  "steering": require("../assets/icons/steering-on.png"),
-  "user": require("../assets/icons/user-on.png"),
-  "wallet": require("../assets/icons/wallet-on.png"),
+type Glyph = keyof typeof GLYPHS;
+export type IconName = Glyph | "medal" | "medal-member" | "medal-silver" | "medal-diamond";
+
+const TONES = {
+  blue: ["#1770B6", "#5DB2F7"],
+  orange: ["#F87121", "#FB8A45"],
+  green: ["#1F9D62", "#46D08C"],
+  gold: ["#F2A81B", "#FFC94F"],
+  pink: ["#E0486A", "#FF7C98"],
+  brown: ["#9A6432", "#DCA469"],
+  red: ["#D23A31", "#FF8A84"],
+  grey: ["#7C97AF", "#9FB8CF"],
+} as const;
+const TONE_OF: Partial<Record<string, keyof typeof TONES>> = {
+  "home": "blue", "user": "blue", "car": "blue", "steering": "blue", "clock": "blue", "calendar": "blue", "message-circle": "blue", "credit-card": "blue", "headset": "blue", "globe": "blue", "crosshair": "blue", "navigation": "blue", "search": "blue", "file-text": "blue", "user-check": "blue", "mail": "blue", "id-card": "blue", "device": "blue", "cloud-moon": "blue", "rain": "blue", "drizzle": "blue", "storm": "blue", "send": "blue", "share-2": "blue", "camera": "blue", "image": "blue", "demand": "blue", "qr": "blue", "user-plus": "blue",
+  "map-pin": "orange", "ticket": "orange", "tag": "orange", "gift": "orange", "users": "orange", "range": "orange", "flag": "orange", "bell": "orange", "mic": "orange",
+  "wallet": "green", "shield": "green", "phone": "green", "rotate-ccw": "green", "check-circle": "green",
+  "star-solid": "gold", "sun": "gold", "moon": "gold", "cloud-sun": "gold",
+  "heart": "pink",
+  "briefcase": "brown",
+  "sos": "red", "alert-octagon": "red", "alert-triangle": "red", "phone-down": "red", "mic-off": "red",
+  "cloud": "grey", "fog": "grey", "wind": "grey",
 };
 
-const MONOS: Partial<Record<IconName, ImageSourcePropType>> = {
-  "arrow-left": require("../assets/icons/arrow-left-mono.png"),
-  "camera": require("../assets/icons/camera-mono.png"),
-  "car": require("../assets/icons/car-mono.png"),
-  "check": require("../assets/icons/check-mono.png"),
-  "chevron-down": require("../assets/icons/chevron-down-mono.png"),
-  "chevron-right": require("../assets/icons/chevron-right-mono.png"),
-  "chevron-up": require("../assets/icons/chevron-up-mono.png"),
-  "demand": require("../assets/icons/demand-mono.png"),
-  "home": require("../assets/icons/home-mono.png"),
-  "mic": require("../assets/icons/mic-mono.png"),
-  "mic-off": require("../assets/icons/mic-off-mono.png"),
-  "phone-down": require("../assets/icons/phone-down-mono.png"),
-  "phone": require("../assets/icons/phone-mono.png"),
-  "rotate-ccw": require("../assets/icons/rotate-ccw-mono.png"),
-  "send": require("../assets/icons/send-mono.png"),
-  "star": require("../assets/icons/star-mono.png"),
-  "star-solid": require("../assets/icons/star-solid-mono.png"),
-  "steering": require("../assets/icons/steering-on-mono.png"),
-  "user": require("../assets/icons/user-mono.png"),
-  "x": require("../assets/icons/x-mono.png"),
-};
+const ART_FROM = 26;
 
-const LARGE: Partial<Record<IconName, ImageSourcePropType>> = {
-  "calendar": require("../assets/icons/calendar-lg.png"),
-  "car": require("../assets/icons/car-lg.png"),
-  "file-text": require("../assets/icons/file-text-lg.png"),
-  "gift": require("../assets/icons/gift-lg.png"),
-  "list": require("../assets/icons/list-lg.png"),
-  "medal": require("../assets/icons/medal-lg.png"),
-  "medal-member": require("../assets/icons/medal-member-lg.png"),
-  "medal-silver": require("../assets/icons/medal-silver-lg.png"),
-  "medal-diamond": require("../assets/icons/medal-diamond-lg.png"),
-  "message-circle": require("../assets/icons/message-circle-lg.png"),
-  "search": require("../assets/icons/search-lg.png"),
-  "shield": require("../assets/icons/shield-lg.png"),
-  "steering": require("../assets/icons/steering-lg.png"),
-  "ticket": require("../assets/icons/ticket-lg.png"),
-  "users": require("../assets/icons/users-lg.png"),
-  "wallet": require("../assets/icons/wallet-lg.png"),
-};
-
-const NIGHT: Record<string, ImageSourcePropType> = {
-  "alert-octagon": require("../assets/icons/alert-octagon-dk.png"),
-  "alert-triangle": require("../assets/icons/alert-triangle-dk.png"),
-  "bell": require("../assets/icons/bell-dk.png"),
-  "briefcase": require("../assets/icons/briefcase-dk.png"),
-  "calendar": require("../assets/icons/calendar-dk.png"),
-  "calendar-lg": require("../assets/icons/calendar-lg-dk.png"),
-  "camera": require("../assets/icons/camera-dk.png"),
-  "car": require("../assets/icons/car-dk.png"),
-  "car-lg": require("../assets/icons/car-lg-dk.png"),
-  "check-circle": require("../assets/icons/check-circle-dk.png"),
-  "clock": require("../assets/icons/clock-dk.png"),
-  "clock-on": require("../assets/icons/clock-on-dk.png"),
-  "credit-card": require("../assets/icons/credit-card-dk.png"),
-  "crosshair": require("../assets/icons/crosshair-dk.png"),
-  "demand": require("../assets/icons/demand-dk.png"),
-  "device": require("../assets/icons/device-dk.png"),
-  "file-text": require("../assets/icons/file-text-dk.png"),
-  "file-text-lg": require("../assets/icons/file-text-lg-dk.png"),
-  "flag": require("../assets/icons/flag-dk.png"),
-  "gift": require("../assets/icons/gift-dk.png"),
-  "gift-lg": require("../assets/icons/gift-lg-dk.png"),
-  "globe": require("../assets/icons/globe-dk.png"),
-  "headset": require("../assets/icons/headset-dk.png"),
-  "home": require("../assets/icons/home-dk.png"),
-  "home-on": require("../assets/icons/home-on-dk.png"),
-  "image": require("../assets/icons/image-dk.png"),
-  "list": require("../assets/icons/list-dk.png"),
-  "list-lg": require("../assets/icons/list-lg-dk.png"),
-  "log-out": require("../assets/icons/log-out-dk.png"),
-  "medal": require("../assets/icons/medal-dk.png"),
-  "medal-lg": require("../assets/icons/medal-lg-dk.png"),
-  "medal-member": require("../assets/icons/medal-member-dk.png"),
-  "medal-member-lg": require("../assets/icons/medal-member-lg-dk.png"),
-  "medal-silver": require("../assets/icons/medal-silver-dk.png"),
-  "medal-silver-lg": require("../assets/icons/medal-silver-lg-dk.png"),
-  "medal-diamond": require("../assets/icons/medal-diamond-dk.png"),
-  "medal-diamond-lg": require("../assets/icons/medal-diamond-lg-dk.png"),
-  "message-circle-on": require("../assets/icons/message-circle-on-dk.png"),
-  "phone": require("../assets/icons/phone-dk.png"),
-  "power": require("../assets/icons/power-dk.png"),
-  "share-2": require("../assets/icons/share-2-dk.png"),
-  "shield": require("../assets/icons/shield-dk.png"),
-  "shield-lg": require("../assets/icons/shield-lg-dk.png"),
-  "sos": require("../assets/icons/sos-dk.png"),
-  "steering-on": require("../assets/icons/steering-on-dk.png"),
-  "user-check": require("../assets/icons/user-check-dk.png"),
-  "user-on": require("../assets/icons/user-on-dk.png"),
-  "user-plus": require("../assets/icons/user-plus-dk.png"),
-  "users": require("../assets/icons/users-dk.png"),
-  "users-lg": require("../assets/icons/users-lg-dk.png"),
-  "wallet": require("../assets/icons/wallet-dk.png"),
-  "wallet-lg": require("../assets/icons/wallet-lg-dk.png"),
-  "wallet-on": require("../assets/icons/wallet-on-dk.png"),
-};
-
-function pick(name: IconName, solid?: boolean, large?: boolean): ImageSourcePropType {
-  const night = scheme() === "dark";
-  if (solid && SOLIDS[name]) return (night ? NIGHT[`${name}-on`] : undefined) ?? SOLIDS[name]!;
-  if (large && LARGE[name]) return (night ? NIGHT[`${name}-lg`] : undefined) ?? LARGE[name]!;
-  return (night ? NIGHT[name] : undefined) ?? PICTURES[name];
+function art(name: IconName, size: number): ImageSourcePropType | undefined {
+  if (size < ART_FROM && name in GLYPHS) return undefined;
+  const dark = scheme() === "dark" ? `${name}-dk` : name;
+  return (SOLID_ART as Record<string, ImageSourcePropType>)[dark] ?? (SOLID_ART as Record<string, ImageSourcePropType>)[name];
 }
 
-export function Icon({ name, size = 22, color, solid, mono, style }: {
-  name: IconName; size?: number; color?: string;
-  solid?: boolean;
-  mono?: boolean;
-  style?: object;
-}) {
-  const flat = mono || (!!color && color !== palette.text && (color === palette.disabled || /^#fff(fff)?$/i.test(color)));
-  const cut = flat ? MONOS[name] : undefined;
-  const draw = cut ? size : Math.round(size * 1.18);
-  const pull = (size - draw) / 2;
+export function Icon({ name, size = 22, color, mono, style }: { name: IconName; size?: number; color?: string; mono?: boolean; style?: object }) {
+  const picture = color || mono ? undefined : art(name, size);
+  const tone = TONE_OF[name];
+  const tint = color ?? (tone && !mono ? TONES[tone][scheme() === "dark" ? 1 : 0] : palette.text);
+  const draw = mono ? size : Math.round(size * (picture ? 1.22 : 1.1));
   return (
-    <Image source={cut ?? pick(name, solid, size >= 40)} fadeDuration={0} resizeMode="contain"
+    <Image source={picture ?? GLYPHS[name as Glyph] ?? SOLID_ART.medal} fadeDuration={0} resizeMode="contain"
       accessible={false} accessibilityElementsHidden importantForAccessibility="no"
-      style={[{ width: draw, height: draw, margin: pull }, cut ? { tintColor: color ?? palette.text } : null, style]} />
+      style={[{ width: draw, height: draw, margin: (size - draw) / 2 }, picture ? null : { tintColor: tint }, style]} />
   );
 }

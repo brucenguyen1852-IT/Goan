@@ -168,12 +168,12 @@ export default function Quote() {
 
           <View style={{ backgroundColor: color.paper, borderRadius: 20, paddingHorizontal: 14 }}>
             <Pressable accessibilityRole="button" onPress={() => { setDraftName(other?.name ?? ""); setDraftPhone(other?.phone ?? ""); setOtherOpen(true); }} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: color.line }}>
-              <Icon name="user" size={22} color={other ? color.primaryDeep : color.text} />
+              <Icon name="user" size={22} color={other ? color.primaryDeep : undefined} />
               <View style={{ flex: 1 }}><Text style={type.bodyStrong}>{other ? tr("Đặt hộ {0}", other.name || other.phone) : tr("Người đi: tôi")}</Text><Text style={type.caption}>{other ? tr("{0} nhận mã nhận xe qua tin nhắn", other.phone) : tr("Đặt cho bạn bè, người nhà")}</Text></View>
               <Icon name="chevron-right" size={18} color={color.muted} />
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/promotions", params: { pick: "1" } })} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: color.line }}>
-              <Icon name="tag" size={22} color={promo ? color.primaryDeep : color.text} />
+              <Icon name="tag" size={22} color={promo ? color.primaryDeep : undefined} />
               <View style={{ flex: 1 }}><Text style={type.bodyStrong}>{promo ? promo.promotion.title : tr("Ưu đãi")}</Text><Text style={[type.caption, promoError ? { color: color.danger } : null]}>{promoError ?? (promo ? tr("Mã {0}, giảm {1}", promo.promotion.code, formatVnd(promo.discount)) : tr("Chọn hoặc nhập mã"))}</Text></View>
               {promoCode ? <Pressable accessibilityRole="button" accessibilityLabel={tr("Bỏ mã")} hitSlop={10} onPress={() => setDraft({ promoCode: null })}><Icon name="x" size={18} color={color.muted} /></Pressable> : <Icon name="chevron-right" size={18} color={color.muted} />}
             </Pressable>

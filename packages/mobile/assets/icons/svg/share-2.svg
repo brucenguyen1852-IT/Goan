@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-<line x1="18" y1="32" x2="45" y2="17" stroke="#0B2947" stroke-width="8.5" stroke-linecap="round"/>
-  <line x1="18" y1="32" x2="45" y2="17" stroke="#CBD5E1" stroke-width="3.6" stroke-linecap="round"/>
-  <line x1="18" y1="32" x2="45" y2="47" stroke="#0B2947" stroke-width="8.5" stroke-linecap="round"/>
-  <line x1="18" y1="32" x2="45" y2="47" stroke="#CBD5E1" stroke-width="3.6" stroke-linecap="round"/>
-  <circle cx="17" cy="32" r="8.5" fill="#1770B6" stroke="#0B2947" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="46" cy="16.5" r="8.5" fill="#F87121" stroke="#0B2947" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="46" cy="47.5" r="8.5" fill="#F87121" stroke="#0B2947" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="14.5" cy="29.5" r="2" fill="#FFFFFF" opacity="0.45"/>
-  <circle cx="43.5" cy="14" r="2" fill="#FFFFFF" opacity="0.55"/>
-  <circle cx="43.5" cy="45" r="2" fill="#FFFFFF" opacity="0.55"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 12 232 232" fill="currentColor"><path d="M212,200a36,36,0,1,1-69.85-12.25l-53-34.05a36,36,0,1,1,0-51.4l53-34a36.09,36.09,0,1,1,8.67,13.45l-53,34.05a36,36,0,0,1,0,24.5l53,34.05A36,36,0,0,1,212,200Z"/></svg>

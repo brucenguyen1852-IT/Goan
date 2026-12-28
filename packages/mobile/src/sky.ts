@@ -15,33 +15,32 @@ export interface Sky {
   bg: string;
   ink: string;
   deep: boolean;
-  far: string;
   lights: boolean;
   windy: boolean;
 }
 
 const NAVY = "#10243A", WHITE = "#FFFFFF";
-const CLEAR: Record<DayPart, [bg: string, far: string]> = {
-  night: ["#1C4166", "#2F5F8C"],
-  dawn: ["#FBDCC8", "#F0B79B"],
-  morning: ["#CDE4F6", "#A3CBEA"],
-  noon: ["#B6DAF5", "#88BEE6"],
-  afternoon: ["#FCE8B5", "#F0CB78"],
-  dusk: ["#F7B79A", "#DE8B73"],
+const CLEAR: Record<DayPart, string> = {
+  night: "#0C2745",
+  dawn: "#FBCDB4",
+  morning: "#BCE0FA",
+  noon: "#A9D8F8",
+  afternoon: "#BFDDF0",
+  dusk: "#F8B993",
 };
-const DAY: Partial<Record<Condition, [string, string]>> = {
-  cloudy: ["#C3CFDA", "#99AABB"],
-  fog: ["#DADFE2", "#C1C9CE"],
-  drizzle: ["#B0C0CE", "#8AA0B3"],
-  rain: ["#9FB2C3", "#768DA3"],
-  storm: ["#44566E", "#5A6E88"],
+const DAY: Partial<Record<Condition, string>> = {
+  cloudy: "#C3CFDA",
+  fog: "#DADFE2",
+  drizzle: "#B0C0CE",
+  rain: "#9FB2C3",
+  storm: "#44566E",
 };
-const NIGHT: Partial<Record<Condition, [string, string]>> = {
-  cloudy: ["#28425E", "#3B5C7E"],
-  fog: ["#3C5270", "#4B6384"],
-  drizzle: ["#213C57", "#345474"],
-  rain: ["#1B344E", "#2D4C6B"],
-  storm: ["#162B42", "#27425E"],
+const NIGHT: Partial<Record<Condition, string>> = {
+  cloudy: "#1B3552",
+  fog: "#2C4562",
+  drizzle: "#18324D",
+  rain: "#142C46",
+  storm: "#11263D",
 };
 
 const WINDY = 30;
@@ -61,9 +60,9 @@ export function dayPart(now: Date, w: WeatherNow | null): DayPart {
 
 export function skyFor(part: DayPart, condition: Condition, windKmh = 0): Sky {
   const night = part === "night";
-  const [bg, far] = (night ? NIGHT : DAY)[condition] ?? CLEAR[part];
+  const bg = (night ? NIGHT : DAY)[condition] ?? CLEAR[part];
   const deep = night || condition === "storm";
-  return { part, condition, bg, far, deep, ink: deep ? WHITE : NAVY, lights: deep || part === "dusk" || condition === "fog" || condition === "rain", windy: windKmh >= WINDY };
+  return { part, condition, bg, deep, ink: deep ? WHITE : NAVY, lights: deep || part === "dusk" || condition === "fog" || condition === "rain", windy: windKmh >= WINDY };
 }
 
 interface SkyStore { weather: WeatherNow | null; tick: number }

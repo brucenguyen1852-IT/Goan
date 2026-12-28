@@ -3,7 +3,6 @@ import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import { Icon, type IconName } from "./Icon";
 import { Illo, type IlloName } from "./Illo";
 import { tr } from "./i18n";
-import { Hills } from "./Scenery";
 import { color, elevation, font, type } from "./theme";
 import { formatVnd } from "./format";
 import type { DriverProfile, Rank } from "./types";
@@ -18,7 +17,7 @@ export function MenuRow({ icon, title, subtitle, value, onPress, last, danger }:
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={() => { tap(); onPress(); }}
       style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 12, minHeight: 60 }, pressed && { opacity: 0.6 }]}>
-      <Icon name={icon} size={25} color={danger ? color.danger : color.text} />
+      <Icon name={icon} size={25} color={danger ? color.danger : undefined} />
       <View style={{ flex: 1, minWidth: 0, borderBottomWidth: last ? 0 : 1, borderBottomColor: color.line, alignSelf: "stretch", justifyContent: "center", paddingVertical: 4, marginVertical: -12, flexDirection: "row", alignItems: "center", gap: 8 }}>
         <View style={{ flex: 1, minWidth: 0, paddingVertical: 12 }}>
           <Text style={[type.bodyStrong, danger && { color: color.danger }]}>{title}</Text>

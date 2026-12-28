@@ -31,6 +31,9 @@ class DriverApplication(Base):
     license_years: Mapped[int] = mapped_column(Integer, nullable=False)
     area: Mapped[str] = mapped_column(String(80), nullable=False)
     docs: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    docs_source: Mapped[str] = mapped_column(
+        String(10), default="photo", server_default="photo", nullable=False
+    )
     status: Mapped[str] = mapped_column(String(20), default="submitted", nullable=False)
     staff_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     video_room_url: Mapped[str | None] = mapped_column(String(255), nullable=True)

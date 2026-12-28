@@ -53,6 +53,10 @@ class ApplicationIn(BaseModel):
     license_years: int = Field(ge=0, le=60)
     area: str = Field(min_length=2, max_length=80)
     docs: dict[str, str]
+    docs_source: Literal["photo", "vneid"] = Field(
+        default="photo",
+        description="photo: chụp giấy tờ gốc. vneid: ảnh giấy tờ lấy từ ứng dụng VNeID, không cần mặt sau CCCD",
+    )
 
     @field_validator("national_id")
     @classmethod
@@ -72,6 +76,7 @@ class ApplicationOut(BaseModel):
     email: str | None = None
     license_class: str | None = None
     area: str | None = None
+    docs_source: Literal["photo", "vneid"] = "photo"
     staff_note: str | None = None
     video_call_url: str | None = None
     appointment_at: datetime | None = None
@@ -99,6 +104,7 @@ def _mine(app: DriverApplication | None) -> ApplicationOut:
         email=app.email,
         license_class=app.license_class,
         area=app.area,
+        docs_source="vneid" if app.docs_source == "vneid" else "photo",
         staff_note=app.staff_note,
         video_call_url=app.video_room_url if live and app.status == "submitted" else None,
         appointment_at=app.appointment_at,
@@ -125,7 +131,7 @@ async def submit_application(
     user: User = Depends(get_current_driver),
     db: AsyncSession = Depends(get_db),
 ) -> ApplicationOut:
-    """Gửi hồ sơ đăng ký: thông tin + ảnh CCCD 2 mặt, GPLX, chân dung (tải trước qua /drivers/me/documents)."""
+    """Gửi hồ sơ đăng ký: thông tin, ảnh chân dung, ảnh CCCD và GPLX chụp bản gốc hoặc lấy từ VNeID (tải trước qua /drivers/me/documents)."""
     return _mine(await service.submit(db, user, payload.model_dump()))
 
 
@@ -172,6 +178,7 @@ class OpsApplicationOut(BaseModel):
     license_years: int
     area: str
     docs: dict[str, str]
+    docs_source: str
     staff_note: str | None
     video_room_url: str | None
     video_verified_at: datetime | None
@@ -207,6 +214,7 @@ async def _ops_out(db: AsyncSession, app: DriverApplication, staff: StaffUser) -
         license_years=app.license_years,
         area=app.area,
         docs={k: service.doc_url(v) for k, v in (app.docs or {}).items()},
+        docs_source=app.docs_source,
         staff_note=app.staff_note,
         video_room_url=app.video_room_url,
         video_verified_at=app.video_verified_at,

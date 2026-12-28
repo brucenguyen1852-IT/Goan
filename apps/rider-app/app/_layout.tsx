@@ -12,7 +12,7 @@ import { usePushRegistration } from "@/push";
 
 SplashScreen.preventAutoHideAsync();
 
-const SAFE_ROUTE = /^\/(|trips|support|account|earnings|welcome|phone|email|otp|onboarding|display)$/;
+const SAFE_ROUTE = /^\/(|trips|support|account|earnings|welcome|enter|onboarding|display)$/;
 
 function useAuthGate(ready: boolean) {
   const signedIn = useSession((s) => !!s.accessToken);
@@ -61,7 +61,7 @@ export default function RootLayout() {
   if (!ready) return null;
   return (
     <SafeAreaProvider>
-      <StatusBar style={path === "/" ? (sky.deep ? "light" : "dark") : path.startsWith("/scan") ? "light" : statusBarStyle()} />
+      <StatusBar style={path === "/" ? (sky.deep ? "light" : "dark") : path.startsWith("/scan") || path === "/welcome" ? "light" : statusBarStyle()} />
       <Stack key={displayKey} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.paper } }}>
         <Stack.Screen name="scan/[id]" options={{ presentation: "fullScreenModal" }} />
       </Stack>

@@ -15,7 +15,7 @@ import { usePushRegistration } from "@/push";
 
 SplashScreen.preventAutoHideAsync();
 
-const SAFE_ROUTE = /^\/(|trips|support|account|earnings|welcome|phone|email|otp|onboarding|display)$/;
+const SAFE_ROUTE = /^\/(|trips|support|account|earnings|welcome|enter|onboarding|display)$/;
 
 function RealtimeBridge() {
   const router = useRouter();
@@ -79,11 +79,12 @@ export default function RootLayout() {
     if (!signedIn && !inAuth) router.replace("/(auth)/welcome");
     else if (signedIn && inAuth) router.replace("/(tabs)");
   }, [fontsLoaded, ready, signedIn, segments, router]);
-  const displayKey = useDisplayKey(SAFE_ROUTE.test(usePathname()));
+  const path = usePathname();
+  const displayKey = useDisplayKey(SAFE_ROUTE.test(path));
   if (!fontsLoaded || !ready) return null;
   return (
     <SafeAreaProvider>
-      <StatusBar style={statusBarStyle()} />
+      <StatusBar style={path === "/welcome" ? "light" : statusBarStyle()} />
       {signedIn ? <RealtimeBridge /> : null}
       <Stack key={displayKey} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.paper } }}>
         <Stack.Screen name="selfie" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />

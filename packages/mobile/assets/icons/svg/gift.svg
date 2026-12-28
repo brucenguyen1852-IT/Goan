@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-<path d="M 32 22 C 26 11 16 12 18 19 C 19.5 23 26 23 32 22 Z" fill="#F87121" stroke="#0B2947" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 32 22 C 38 11 48 12 46 19 C 44.5 23 38 23 32 22 Z" fill="#F87121" stroke="#0B2947" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="13" y="29" width="38" height="27" rx="5" fill="#1770B6" stroke="#0B2947" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="10" y="20" width="44" height="11" rx="4" fill="#2F8AD2" stroke="#0B2947" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="27.5" y="20" width="9" height="36" fill="#F87121" stroke="#0B2947" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="13" y="38.5" width="38" height="7" fill="#F87121" stroke="#0B2947" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="27.5" y="20" width="9" height="36" fill="#F87121" stroke="none"/>
-  <line x1="27.5" y1="20" x2="27.5" y2="56" stroke="#0B2947" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
-  <line x1="36.5" y1="20" x2="36.5" y2="56" stroke="#0B2947" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="32" cy="21" r="4.2" fill="#D9560C" stroke="#0B2947" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 12 232 232" fill="currentColor"><path d="M216,72H180.92c.39-.33.79-.65,1.17-1A29.53,29.53,0,0,0,192,49.57,32.62,32.62,0,0,0,158.44,16,29.53,29.53,0,0,0,137,25.91a54.94,54.94,0,0,0-9,14.48,54.94,54.94,0,0,0-9-14.48A29.53,29.53,0,0,0,97.56,16,32.62,32.62,0,0,0,64,49.57,29.53,29.53,0,0,0,73.91,71c.38.33.78.65,1.17,1H40A16,16,0,0,0,24,88v32a16,16,0,0,0,16,16v64a16,16,0,0,0,16,16h60a4,4,0,0,0,4-4V120H40V88h80v32h16V88h80v32H136v92a4,4,0,0,0,4,4h60a16,16,0,0,0,16-16V136a16,16,0,0,0,16-16V88A16,16,0,0,0,216,72ZM84.51,59a13.69,13.69,0,0,1-4.5-10A16.62,16.62,0,0,1,96.59,32h.49a13.69,13.69,0,0,1,10,4.5c8.39,9.48,11.35,25.2,12.39,34.92C109.71,70.39,94,67.43,84.51,59Zm87,0c-9.49,8.4-25.24,11.36-35,12.4C137.7,60.89,141,45.5,149,36.51a13.69,13.69,0,0,1,10-4.5h.49A16.62,16.62,0,0,1,176,49.08,13.69,13.69,0,0,1,171.49,59Z"/></svg>

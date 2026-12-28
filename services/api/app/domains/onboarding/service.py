@@ -22,6 +22,7 @@ from app.domains.onboarding.models import DriverActivationCode, DriverApplicatio
 from app.domains.users.models import DriverProfile, User
 
 DOC_KINDS = ("id_front", "id_back", "license", "selfie")
+DOCS_NEEDED = {"photo": DOC_KINDS, "vneid": ("id_front", "license", "selfie")}
 DOC_LABEL = {
     "id_front": "CCCD mặt trước",
     "id_back": "CCCD mặt sau",
@@ -140,7 +141,8 @@ async def submit(db: AsyncSession, user: User, data: dict) -> DriverApplication:
     if app is not None and app.status not in ("needs_changes",):
         raise ConflictError("Hồ sơ đã gửi, đang chờ GoAn xử lý")
     docs = data["docs"]
-    for kind in DOC_KINDS:
+    source = data["docs_source"]
+    for kind in DOCS_NEEDED[source]:
         ref = docs.get(kind) or ""
         if not ref.startswith(f"private://driver-docs/{user.id}/"):
             raise AppError(f"Thiếu ảnh: {DOC_LABEL[kind]}")
@@ -158,7 +160,8 @@ async def submit(db: AsyncSession, user: User, data: dict) -> DriverApplication:
         "license_number": data["license_number"].upper(),
         "license_years": data["license_years"],
         "area": data["area"],
-        "docs": {k: docs[k] for k in DOC_KINDS},
+        "docs": {k: docs[k] for k in DOCS_NEEDED[source]},
+        "docs_source": source,
         "status": "submitted",
         "staff_note": None,
         "vneid_verified_at": None,

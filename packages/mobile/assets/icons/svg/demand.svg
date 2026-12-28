@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-<path d="M 14 32 Q 30 28 48 13" fill="none" stroke="#F87121" stroke-width="3.6" stroke-linecap="round"/>
-  <path d="M 41 12 L 49.5 11.5 L 48.5 20" fill="none" stroke="#F87121" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="11" y="40" width="11" height="14" rx="3" fill="#E2E8F0" stroke="#0B2947" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="26.5" y="33" width="11" height="21" rx="3" fill="#FCD34D" stroke="#0B2947" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="42" y="24" width="11" height="30" rx="3" fill="#1770B6" stroke="#0B2947" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <line x1="8" y1="54" x2="56" y2="54" stroke="#0B2947" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 12 232 232" fill="currentColor"><path d="M236,208a12,12,0,0,1-12,12H32a12,12,0,0,1-12-12V48a12,12,0,0,1,24,0v99l43.51-43.52a12,12,0,0,1,17,0L128,127l43-43H160a12,12,0,0,1,0-24h40a12,12,0,0,1,12,12v40a12,12,0,0,1-24,0V101l-51.51,51.52a12,12,0,0,1-17,0L96,129,44,181v15H224A12,12,0,0,1,236,208Z"/></svg>

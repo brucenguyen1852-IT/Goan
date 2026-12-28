@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-<path d="M 15 9 L 38 9 L 50 21 L 50 51 C 50 54.3 47.3 57 44 57 L 19 57 C 15.7 57 13 54.3 13 51 L 13 15 C 13 11.7 15.7 9 19 9 Z" fill="#FFFFFF" stroke="#0B2947" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 38 9 L 38 18 C 38 19.7 39.3 21 41 21 L 50 21 Z" fill="#FCD34D" stroke="#0B2947" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <line x1="21" y1="28" x2="42" y2="28" stroke="#2F8AD2" stroke-width="3.2" stroke-linecap="round"/>
-  <line x1="21" y1="36" x2="42" y2="36" stroke="#F87121" stroke-width="3.2" stroke-linecap="round"/>
-  <line x1="21" y1="44" x2="36" y2="44" stroke="#94A3B8" stroke-width="3.2" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 12 232 232" fill="currentColor"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,176H96a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Zm0-32H96a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Zm-8-56V44l44,44Z"/></svg>

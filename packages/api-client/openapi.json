@@ -446,6 +446,16 @@
             "title": "Docs",
             "type": "object"
           },
+          "docs_source": {
+            "default": "photo",
+            "description": "photo: chụp giấy tờ gốc. vneid: ảnh giấy tờ lấy từ ứng dụng VNeID, không cần mặt sau CCCD",
+            "enum": [
+              "photo",
+              "vneid"
+            ],
+            "title": "Docs Source",
+            "type": "string"
+          },
           "email": {
             "format": "email",
             "title": "Email",
@@ -528,6 +538,15 @@
               }
             ],
             "title": "Area"
+          },
+          "docs_source": {
+            "default": "photo",
+            "enum": [
+              "photo",
+              "vneid"
+            ],
+            "title": "Docs Source",
+            "type": "string"
           },
           "email": {
             "anyOf": [
@@ -4803,6 +4822,10 @@
             "title": "Docs",
             "type": "object"
           },
+          "docs_source": {
+            "title": "Docs Source",
+            "type": "string"
+          },
           "email": {
             "title": "Email",
             "type": "string"
@@ -4967,6 +4990,7 @@
           "license_years",
           "area",
           "docs",
+          "docs_source",
           "staff_note",
           "video_room_url",
           "video_verified_at",
@@ -13607,7 +13631,7 @@
         ]
       },
       "post": {
-        "description": "Gửi hồ sơ đăng ký: thông tin + ảnh CCCD 2 mặt, GPLX, chân dung (tải trước qua /drivers/me/documents).",
+        "description": "Gửi hồ sơ đăng ký: thông tin, ảnh chân dung, ảnh CCCD và GPLX chụp bản gốc hoặc lấy từ VNeID (tải trước qua /drivers/me/documents).",
         "operationId": "submit_application_api_v1_driver_drivers_me_application_post",
         "requestBody": {
           "content": {
@@ -16607,7 +16631,7 @@
       },
       "post": {
         "deprecated": true,
-        "description": "Gửi hồ sơ đăng ký: thông tin + ảnh CCCD 2 mặt, GPLX, chân dung (tải trước qua /drivers/me/documents).",
+        "description": "Gửi hồ sơ đăng ký: thông tin, ảnh chân dung, ảnh CCCD và GPLX chụp bản gốc hoặc lấy từ VNeID (tải trước qua /drivers/me/documents).",
         "operationId": "submit_application_api_v1_drivers_me_application_post",
         "requestBody": {
           "content": {

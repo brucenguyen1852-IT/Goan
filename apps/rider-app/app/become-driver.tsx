@@ -9,7 +9,7 @@ export default function BecomeDriver() {
   useEffect(() => { api.get<Company>("/info/company").then((c) => setUrl(c.driver_app_android_url)).catch((e: Error) => setError(e.message)); }, []);
   const canInstall = Platform.OS !== "ios" && !!url;
   const steps: [IconName, string][] = [
-    ["device", tr("Cài app GoAn Tài xế và đăng nhập bằng số điện thoại.")],
+    ["device", tr("Cài app GoAn Tài xế, đăng ký bằng số điện thoại hoặc Gmail.")],
     ["camera", tr("Gửi ảnh CCCD, giấy phép lái xe và ảnh chân dung.")],
     ["user-check", tr("Tới văn phòng GoAn đối chiếu giấy tờ, ký hợp đồng và nhận mã kích hoạt.")],
     ["steering", tr("Bật nhận chuyến và bắt đầu chạy.")],

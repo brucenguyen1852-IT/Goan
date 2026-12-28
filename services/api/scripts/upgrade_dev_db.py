@@ -14,6 +14,7 @@ NEW_COLUMNS = {
         "vneid_verified_at": "DATETIME",
         "vneid_verified_by": "CHAR(32)",
         "license_expires_on": "DATE",
+        "docs_source": "VARCHAR(10) DEFAULT 'photo' NOT NULL",
     },
     "driver_profiles": {
         "pickup_radius_km": "INTEGER",

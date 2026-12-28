@@ -18,6 +18,7 @@ export interface Registration {
   license_years: number;
   area: string;
   docs: Record<string, string>;
+  docs_source: string;
   staff_note: string | null;
   video_room_url: string | null;
   video_verified_at: string | null;
@@ -37,6 +38,7 @@ export interface Registration {
 
 const KIND = { submitted: "warn", needs_changes: "muted", video_verified: "warn", appointment: "warn", activated: "ok", rejected: "bad" } as const;
 const DOC = { id_front: "CCCD mặt trước", id_back: "CCCD mặt sau", license: "GPLX", selfie: "Chân dung" } as Record<string, string>;
+const DOC_VNEID = { id_front: "Căn cước trên VNeID", license: "GPLX trên VNeID" } as Record<string, string>;
 const FILTERS = [
   { v: "", label: "Tất cả" },
   { v: "submitted", label: "Chờ gọi video" },
@@ -241,7 +243,7 @@ export function RegistrationsPage() {
                 {Object.entries(item.docs).map(([k, url]) => (
                   <a key={k} href={url} target="_blank" rel="noreferrer" style={{ display: "block", textDecoration: "none" }}>
                     <img src={url} alt={DOC[k] ?? k} style={{ width: "100%", aspectRatio: k === "selfie" ? "3 / 4" : "16 / 10", objectFit: "cover", borderRadius: 8, background: "#F2F4F7" }} />
-                    <span className="small muted">{DOC[k] ?? k}</span>
+                    <span className="small muted">{(item.docs_source === "vneid" ? DOC_VNEID[k] : undefined) ?? DOC[k] ?? k}</span>
                   </a>
                 ))}
               </div>
@@ -253,6 +255,8 @@ export function RegistrationsPage() {
                 <dt>GPLX</dt><dd>Hạng {item.license_class} · <span className="mono">{item.license_number}</span> · {item.license_years} năm cầm lái</dd>
                 {item.date_of_birth ? (<><dt>Ngày sinh</dt><dd>{day(item.date_of_birth)}</dd></>) : null}
                 {item.vneid_verified_at ? (<><dt>VNeID</dt><dd>Đã khớp lúc {when(item.vneid_verified_at)}. GPLX {item.license_expires_on ? `hạn đến ${day(item.license_expires_on)}` : "không thời hạn"}</dd></>) : null}
+                <dt>Nguồn giấy tờ</dt><dd>{item.docs_source === "vneid" ? "Ảnh tài xế gửi từ VNeID, cần đối chiếu lại khi gọi video và tại văn phòng" : "Chụp bản gốc"}</dd>
+                {item.address ? (<><dt>Địa chỉ</dt><dd>{item.address}</dd></>) : null}
                 <dt>Khu vực</dt><dd>{item.area}</dd>
                 {item.video_verified_at ? (<><dt>Xác minh video</dt><dd>{when(item.video_verified_at)}</dd></>) : null}
                 {item.appointment_at ? (<><dt>Hẹn văn phòng</dt><dd>{when(item.appointment_at)}</dd></>) : null}

@@ -328,7 +328,7 @@ export function ChatView({ api, id: given, role, onBack }: { api: Api; id: strin
             <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: 12 }}>
               {id ? (
                 <Pressable accessibilityRole="button" accessibilityLabel={tr("Gửi ảnh")} onPress={attach} style={{ width: 44, height: 46, alignItems: "center", justifyContent: "center" }}>
-                  <Icon name="image" size={25} color={color.text} />
+                  <Icon name="image" size={25} />
                 </Pressable>
               ) : null}
               <TextInput accessibilityLabel={tr("Tin nhắn")} placeholder={tr("Nhập tin nhắn")} placeholderTextColor={color.muted} value={text} onChangeText={onType} multiline maxLength={2000} {...(Platform.OS === "web" ? { rows: 1 } : {})}

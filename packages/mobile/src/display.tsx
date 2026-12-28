@@ -116,15 +116,15 @@ export function LangPicker() {
   );
 }
 
-export function LangButton() {
+export function LangButton({ onDark }: { onDark?: boolean }) {
   const { setLangPref } = useDisplay();
   const next: Lang = getLang() === "vi" ? "en" : "vi";
   const name = next === "vi" ? "Tiếng Việt" : "English";
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={name} onPress={() => { tap(); setLangPref(next); }}
-      style={({ pressed }) => ({ alignSelf: "flex-end", height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: color.border, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 8, opacity: pressed ? 0.7 : 1 })}>
+      style={({ pressed }) => ({ alignSelf: "flex-end", height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: onDark ? "rgba(255,255,255,0.32)" : color.border, backgroundColor: onDark ? "rgba(6,20,36,0.5)" : "transparent", paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 8, opacity: pressed ? 0.7 : 1 })}>
       <Flag lang={next} size={24} />
-      <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.text }}>{name}</Text>
+      <Text style={{ fontFamily: font.semibold, fontSize: 14, color: onDark ? "#FFFFFF" : color.text }}>{name}</Text>
     </Pressable>
   );
 }

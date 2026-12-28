@@ -113,7 +113,7 @@ function RoundButton({ icon, label, onPress, fill }: { icon: IconName; label: st
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }}
       style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: fill ? color.primary : color.field, opacity: pressed ? 0.75 : 1 })}>
-      <Icon name={icon} size={20} color={fill ? color.onPrimary : color.text} mono={fill} />
+      <Icon name={icon} size={20} color={fill ? color.onPrimary : undefined} />
     </Pressable>
   );
 }
@@ -124,7 +124,7 @@ export function QuickActions({ items }: { items: { icon: IconName; label: string
       {items.map((a) => (
         <Pressable key={a.label} accessibilityRole="button" onPress={() => { tap(); a.onPress(); }}
           style={({ pressed }) => ({ flex: 1, minHeight: 48, borderRadius: 16, paddingHorizontal: 8, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", backgroundColor: a.danger ? color.roseSoft : color.paper, opacity: pressed ? 0.75 : 1 })}>
-          <Icon name={a.icon} size={18} color={a.danger ? color.danger : color.text} />
+          <Icon name={a.icon} size={18} color={a.danger ? color.danger : undefined} />
           <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 14, color: a.danger ? color.danger : color.text }}>{a.label}</Text>
         </Pressable>
       ))}

@@ -130,7 +130,7 @@ export function MeMarker({ at, active }: { at: LL; active: boolean }) {
   return (
     <GoMarker coordinate={pt(at)} title={tr("Bạn")} zIndex={3}>
       <View style={{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: active ? "rgba(23,112,182,0.24)" : "rgba(110,133,142,0.24)" }}>
-        <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" }}><Icon name="steering" size={34} solid={active} /></View>
+        <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" }}><Icon name="steering" size={34} mono color={active ? "#1770B6" : "#6E858E"} /></View>
       </View>
     </GoMarker>
   );
@@ -146,7 +146,7 @@ export function DriversMap({ center, radiusKm, spots, bottom, nonce }: { center:
       <PinMarker at={pt(center)} kind="pickup" title={tr("Điểm đón")} />
       {spots.map((p) => (
         <GoMarker key={`${p.lat},${p.lng}`} coordinate={pt(p)} title={tr("Tài xế đang rảnh")} zIndex={3}>
-          <View style={[{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFFFFF", borderWidth: 2, borderColor: "#1770B6", alignItems: "center", justifyContent: "center" }]}><Icon name="steering" size={26} /></View>
+          <View style={[{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFFFFF", borderWidth: 2, borderColor: "#1770B6", alignItems: "center", justifyContent: "center" }]}><Icon name="steering" size={26} mono color="#1770B6" /></View>
         </GoMarker>
       ))}
     </GoMap>
@@ -234,7 +234,7 @@ export function MapButton({ icon, label, text, onPress, style }: { icon: IconNam
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }}
       style={({ pressed }) => [{ position: "absolute", minWidth: 44, height: 44, borderRadius: 22, paddingHorizontal: text ? 14 : 0, flexDirection: "row", gap: 7, backgroundColor: color.paper, alignItems: "center", justifyContent: "center" }, elevation(), pressed && { opacity: 0.8 }, style]}>
-      <Icon name={icon} size={20} color={color.text} />
+      <Icon name={icon} size={20} />
       {text ? <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.text }}>{text}</Text> : null}
     </Pressable>
   );

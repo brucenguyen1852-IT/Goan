@@ -110,11 +110,12 @@ khách hay quán báo), luôn vào hàng chờ người xem. Đã xác nhận th
 bằng "Gọi lại" (`trips.preferred_driver_id`, app gửi `rebook_trip_id`) và thưởng người đưa mã (`DRIVER_POINT_BONUS_RATE`, mặc định 0 = tắt).
 
 **Đăng nhập Gmail là mã 6 số qua email** (`auth/email_login.py`), không phải OAuth. `User.login_email` đã xác nhận bằng mã, khác `User.email`
-tự gõ. Số điện thoại khai lúc đó có `phone_verified=False`: chưa xác minh thì không đăng nhập bằng số ấy được.
+tự gõ. Đăng ký và đăng nhập của cả hai app là `AuthFlow` (`packages/mobile/src/Auth.tsx`). Số điện thoại khai lúc đó có `phone_verified=False`: chưa xác minh thì không đăng nhập bằng số ấy được.
 
 **Kích hoạt tài xế cần chân dung tại văn phòng và VNeID** (`onboarding/service.py`, `missing_steps()`). VNeID đang là **đối chiếu tay**: nhân viên
 quét mã định danh bằng VNeID của mình rồi gõ lại thông tin, máy chủ so với hồ sơ. Chưa nối API nào của Bộ Công an (cần hợp đồng), nên đừng ghi
-"xác thực tự động" ở giao diện. Ảnh văn phòng là ảnh gốc cho selfie mỗi ca, tài xế đã kích hoạt không tự thay được.
+"xác thực tự động" ở giao diện. Hồ sơ có hai nguồn giấy tờ (`docs_source`): `photo` chụp bản gốc, `vneid` là ảnh màn hình tài xế tự lấy từ VNeID, vẫn chưa phải bằng
+chứng. App tự điền từ mã QR trên thẻ CCCD; mã QR trong VNeID thì không đọc được. Ảnh văn phòng là ảnh gốc cho selfie mỗi ca, tài xế đã kích hoạt không tự thay được.
 
 **Selfie trong ca so khuôn mặt trên chính máy chủ** (`fraud/selfie.py`, `integrations/face.py`): model chạy ở tiến trình con để trả lại RAM.
 Chỉ gọi khi tài xế rảnh, không bao giờ giữa chuyến. Ba lần không khớp thì tạm dừng nhận chuyến chờ người xem, máy không tự khoá ai.
@@ -223,16 +224,17 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
 - Chữ trên giao diện bọc `tr("câu tiếng Việt")`, câu gốc là khoá; bản dịch thêm vào `i18n.en.ts`,
   thiếu thì app hiện tiếng Việt chứ không báo lỗi. Hằng số cấp module chứa chữ hoặc màu phải bọc
   `lz(() => …)`, không thì không đổi theo ngôn ngữ và sáng/tối.
-- Biểu tượng chỉ lấy từ `Icon.tsx`: bản gốc vectơ ở `assets/icons/svg`, app dùng PNG kết xuất từ đó (`-mono` cho nút
-  nền màu, `-on` cho mục đang chọn, `-lg` cho cỡ lớn). Hình lớn dùng `Illo.tsx`, cảnh và mảnh ghép ở `Scenery.tsx`, hình
-  trên bản đồ ở `MapKit.tsx`, chung màu `ART`. Chỉ biểu tượng nhỏ có nét viền xanh đen; cảnh lớn là mảng phẳng không viền. Không vẽ mắt, má hồng,
-  miệng cười lên bất cứ hình nào. Không cài thêm bộ icon ngoài.
+- Biểu tượng chỉ lấy từ `Icon.tsx`. Cỡ nhỏ là bộ Phosphor (MIT, `assets/icons/svg` là bản gốc) kết xuất thành PNG một màu rồi tô bằng
+  `tintColor`: không truyền `color` thì lấy màu theo `TONE_OF`, có `mono` thì theo màu chữ. Từ 26 điểm trở lên tự đổi sang hình 3D của GoAn
+  (`assets/icons/3d`), trừ khi truyền `color` hoặc `mono`; trên nền nút phải truyền `color`. Hình trên bản đồ ở `MapKit.tsx`, mảnh ghép ở `Scenery.tsx`.
+- Cảnh Cầu Rồng (`RoadScene.tsx`) ghép từ các lớp ảnh ở `assets/scene` (ngày, chiều, đêm) chạy bằng `Animated`; mã vẽ gốc của cảnh và icon 3D ở
+  `docs/brand/nguon`. Dải cây chạy lặp đúng 390 điểm, đổi hình phải giữ bước lặp.
 - Màu thương hiệu lấy từ logo: xanh dương `#1770B6` (`primary`; mảng nền lớn dùng `brand` đậm hơn một chút để chữ dễ đọc) và cam
   `#F87121` (`accent`: tuyến đường, điểm đến, tiến độ). Không đặt chữ trắng lên cam (tương phản 2,9:1). Chữ đặt lên `primary` dùng `onPrimary`: ban ngày nút xanh chữ
   trắng, ban đêm nút cam chữ đậm; nền đậm (`brand`, `danger`) dùng `onColor`. Xanh lá (`positive`) chỉ mang nghĩa tốt, xong, đang
   bật; không làm nút. Bộ logo vectơ (sáng, tối, phẳng để in, biểu tượng app) ở `docs/brand`.
 - Chế độ tối là đêm xanh dương đậm với nút cam, không dùng nền đen với nút xanh lá (trùng Grab). Đổi nền tối thì đổi cả `DARK` trong
-  `mapBase.ts`. Icon có mảng xanh cần thêm bản `-dk`, `Icon.tsx` tự chọn.
+  `mapBase.ts`. Màu icon ban đêm là phần tử thứ hai trong `TONES`.
 - Nền trời trang chủ (`sky.ts` + `RoadScene.tsx`) vẽ theo giờ mọc/lặn thật và thời tiết từ `/weather`;
   không có mạng thì chỉ theo giờ. Lời nhắc theo trời ở `weatherCare()`, chỉ nói khi có số liệu thật. Chữ trên nền lấy `sky.ink`, đừng đặt màu cứng.
 - Vòng lặp `Animated.loop` một nhịp phải bọc `spin()` (`RoadScene.tsx`), không thì trên web chạy một vòng rồi đứng.
