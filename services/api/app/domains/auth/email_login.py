@@ -115,8 +115,9 @@ async def verify_and_login(
         return user, await auth_service.issue_tokens(redis, user)
 
     if not (full_name and full_name.strip() and phone and accept_terms):
+        await auth_service.keep_otp(redis, identity)
         raise SignupRequiredError("Gmail này chưa có tài khoản. Điền thông tin để đăng ký")
-    if await users_repo.get_user_by_phone(db, phone) is not None:
+    if await users_repo.get_user_by_phone(db, phone, role) is not None:
         await auth_service.count_failed_attempt(redis, identity)
         raise ConflictError(
             "Số này đã có tài khoản GoAn. Đăng nhập bằng số điện thoại, rồi liên kết Gmail ở mục "
@@ -185,7 +186,7 @@ async def verify_phone(db: AsyncSession, redis: Redis, user: User, *, phone: str
     if user.phone_verified:
         raise ConflictError("Số điện thoại của bạn đã được xác minh")
     await auth_service.check_otp(redis, phone, otp)
-    owner = await users_repo.get_user_by_phone(db, phone)
+    owner = await users_repo.get_user_by_phone(db, phone, user.role)
     if owner is not None and owner.id != user.id:
         raise ConflictError("Số này đang thuộc một tài khoản GoAn khác")
     await auth_service.spend_otp(redis, phone)

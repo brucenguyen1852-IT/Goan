@@ -70,6 +70,10 @@ async def main() -> None:
                 if name not in existing[table]:
                     await conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
                     added.append(f"{table}.{name}")
+        await conn.execute(text("DROP INDEX IF EXISTS ix_users_phone"))
+        await conn.execute(
+            text("CREATE UNIQUE INDEX IF NOT EXISTS uq_users_phone_role ON users (phone, role)")
+        )
     print("Nâng cấp DB xong" + (f": thêm {', '.join(added)}" if added else " (đã mới nhất)"))
 
 

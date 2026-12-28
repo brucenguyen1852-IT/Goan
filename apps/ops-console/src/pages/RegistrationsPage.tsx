@@ -252,7 +252,7 @@ export function RegistrationsPage() {
                 <dt>Điện thoại</dt><dd>{item.phone && !item.phone.includes("*") ? <a className="mono" href={`tel:${item.phone}`}>{item.phone}</a> : <span className="mono">{item.phone ?? "—"}</span>}</dd>
                 <dt>Email</dt><dd>{item.email}</dd>
                 <dt>CCCD</dt><dd className="mono">{item.national_id}</dd>
-                <dt>GPLX</dt><dd>Hạng {item.license_class} · <span className="mono">{item.license_number}</span> · {item.license_years} năm cầm lái</dd>
+                <dt>GPLX</dt><dd>Hạng {item.license_class} · <span className="mono">{item.license_number}</span> · khoảng {item.license_years} năm cầm lái</dd>
                 {item.date_of_birth ? (<><dt>Ngày sinh</dt><dd>{day(item.date_of_birth)}</dd></>) : null}
                 {item.vneid_verified_at ? (<><dt>VNeID</dt><dd>Đã khớp lúc {when(item.vneid_verified_at)}. GPLX {item.license_expires_on ? `hạn đến ${day(item.license_expires_on)}` : "không thời hạn"}</dd></>) : null}
                 <dt>Nguồn giấy tờ</dt><dd>{item.docs_source === "vneid" ? "Ảnh tài xế gửi từ VNeID, cần đối chiếu lại khi gọi video và tại văn phòng" : "Chụp bản gốc"}</dd>

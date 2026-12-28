@@ -3,12 +3,14 @@ import logging
 from datetime import datetime, timezone
 
 from redis.asyncio import Redis
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.constants import UserRole, UserStatus
 from app.core.exceptions import (
     AppError,
+    ConflictError,
     PermissionDeniedError,
     RateLimitedError,
     SignupRequiredError,
@@ -117,17 +119,21 @@ async def check_otp(redis: Redis, phone: str, otp: str) -> None:
     key = OTP_KEY.format(phone=phone)
     stored = await redis.get(key)
     if stored is None:
-        raise UnauthorizedError("OTP đã hết hạn, vui lòng gửi lại")
+        raise UnauthorizedError("Mã đã hết hạn, bấm Gửi lại mã")
     if isinstance(stored, bytes):
         stored = stored.decode()
     if not hmac.compare_digest(str(stored), str(otp)):
         await count_failed_attempt(redis, phone)
-        raise UnauthorizedError("OTP không đúng")
+        raise UnauthorizedError("Mã chưa đúng, bạn kiểm tra lại")
+
+
+async def keep_otp(redis: Redis, phone: str) -> None:
+    await redis.expire(OTP_KEY.format(phone=phone), settings.OTP_TTL_SECONDS)
 
 
 async def spend_otp(redis: Redis, phone: str) -> None:
     if not await redis.delete(OTP_KEY.format(phone=phone)):
-        raise UnauthorizedError("OTP đã hết hạn, vui lòng gửi lại")
+        raise UnauthorizedError("Mã đã hết hạn, bấm Gửi lại mã")
     await redis.delete(attempts_key(phone))
 
 
@@ -143,14 +149,19 @@ async def verify_otp_and_login(
     email: str | None = None,
     accept_terms: bool = False,
 ) -> tuple[User, TokenPair]:
-    user = await users_repo.get_user_by_phone(db, phone)
+    user = await users_repo.get_user_by_phone(
+        db, phone, role
+    ) or await users_repo.get_user_by_phone(db, phone, UserRole.ADMIN)
 
     if user is None:
-        _validate_signup(phone, role, full_name, license_number)
+        _validate_role(phone, role)
     elif user.status is UserStatus.BANNED:
         raise PermissionDeniedError("Tài khoản đã bị khoá")
 
     await check_otp(redis, phone, otp)
+    if user is None and not (full_name and full_name.strip()):
+        await keep_otp(redis, phone)
+        raise SignupRequiredError("Số này chưa có tài khoản. Điền thông tin để đăng ký")
     await spend_otp(redis, phone)
 
     if user is not None and not user.phone_verified:
@@ -160,30 +171,32 @@ async def verify_otp_and_login(
         )
 
     if user is None:
-        user = User(phone=phone, full_name=full_name or "", role=role, email=email or None)
+        user = User(
+            phone=phone, full_name=(full_name or "").strip(), role=role, email=email or None
+        )
         if accept_terms:
             user.terms_accepted_at = datetime.now(timezone.utc)
         db.add(user)
-        await db.flush()
-        if role is UserRole.DRIVER:
-            db.add(DriverProfile(user_id=user.id, license_number=license_number or ""))
-        await db.commit()
+        try:
+            await db.flush()
+            if role is UserRole.DRIVER:
+                db.add(DriverProfile(user_id=user.id, license_number=license_number or ""))
+            await db.commit()
+        except IntegrityError as exc:
+            await db.rollback()
+            raise ConflictError("Tài khoản vừa được tạo ở máy khác. Đăng nhập lại.") from exc
         await db.refresh(user)
         log_event(logger, "user_registered", user_id=str(user.id), role=role.value)
 
     return user, await issue_tokens(redis, user)
 
 
-def _validate_signup(
-    phone: str, role: UserRole, full_name: str | None, license_number: str | None
-) -> None:
+def _validate_role(phone: str, role: UserRole) -> None:
     if role not in PUBLIC_SIGNUP_ROLES:
         log_event(logger, "signup_role_rejected", phone=phone, requested_role=role.value)
         raise PermissionDeniedError(
             "Không thể tự đăng ký với vai trò này. Tài khoản nội bộ do quản trị viên tạo."
         )
-    if not full_name:
-        raise SignupRequiredError("Số này chưa có tài khoản. Điền thông tin để đăng ký")
 
 
 async def issue_tokens(redis: Redis, user: User, *, family: str | None = None) -> TokenPair:

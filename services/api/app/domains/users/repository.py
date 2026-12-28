@@ -3,11 +3,13 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.constants import UserRole
 from app.domains.users.models import DriverProfile, User
 
 
-async def get_user_by_phone(db: AsyncSession, phone: str) -> User | None:
-    return (await db.execute(select(User).where(User.phone == phone))).scalar_one_or_none()
+async def get_user_by_phone(db: AsyncSession, phone: str, role: UserRole) -> User | None:
+    stmt = select(User).where(User.phone == phone, User.role == role)
+    return (await db.execute(stmt)).scalar_one_or_none()
 
 
 async def get_user(db: AsyncSession, user_id: uuid.UUID) -> User | None:

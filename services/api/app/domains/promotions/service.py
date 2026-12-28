@@ -561,7 +561,12 @@ async def transfer(db: AsyncSession, user: User, code: str, phone: str) -> Promo
     if err:
         raise AppError(err)
     target = (
-        await db.execute(select(User).where(User.phone == normalize_phone(phone)))
+        await db.execute(
+            select(User)
+            .where(User.phone == normalize_phone(phone))
+            .order_by((User.role == user.role).desc())
+            .limit(1)
+        )
     ).scalar_one_or_none()
     if target is None or target.status != UserStatus.ACTIVE:
         raise NotFoundError("Không tìm thấy tài khoản GoAn với số điện thoại này")

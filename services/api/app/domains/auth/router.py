@@ -64,7 +64,9 @@ async def verify_otp(
 
 @router.get("/methods", response_model=AuthMethods)
 async def auth_methods() -> AuthMethods:
-    return AuthMethods(email=email_login.enabled())
+    return AuthMethods(
+        email=email_login.enabled(), sms=settings.DEBUG or settings.SMS_PROVIDER.lower() != "log"
+    )
 
 
 @router.post("/email/request", response_model=EmailCodeResponse)

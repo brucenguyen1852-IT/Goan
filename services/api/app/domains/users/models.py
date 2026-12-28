@@ -29,10 +29,13 @@ from app.database import Base
 
 class User(Base, TimestampMixin):
     __tablename__ = "users"
-    __table_args__ = (Index("uq_users_login_email_role", "login_email", "role", unique=True),)
+    __table_args__ = (
+        Index("uq_users_login_email_role", "login_email", "role", unique=True),
+        Index("uq_users_phone_role", "phone", "role", unique=True),
+    )
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    phone: Mapped[str] = mapped_column(String(20), unique=True, nullable=False, index=True)
+    phone: Mapped[str] = mapped_column(String(20), nullable=False)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     role: Mapped[UserRole] = mapped_column(pg_enum(UserRole, "user_role"), nullable=False)
     national_id_number: Mapped[str | None] = mapped_column(String(255), nullable=True)

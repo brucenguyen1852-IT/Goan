@@ -11,14 +11,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Illo, type IlloName } from "./Illo";
 import { HIT, color, elevation, font, onSchemeChange, radius, space, type } from "./theme";
 
-export function Screen({ children, scroll = true, footer, edges, back, canvas, tabs }: { children: ReactNode; scroll?: boolean; footer?: ReactNode; edges?: ("top" | "bottom")[]; back?: boolean; canvas?: boolean; tabs?: boolean }) {
+export function Screen({ children, scroll = true, footer, edges, back, onBack, canvas, tabs }: { children: ReactNode; scroll?: boolean; footer?: ReactNode; edges?: ("top" | "bottom")[]; back?: boolean; onBack?: () => void; canvas?: boolean; tabs?: boolean }) {
   const router = useRouter();
   return (
     <KeyboardAvoidingView behavior="padding" style={[s.screen, canvas !== false && { backgroundColor: color.canvas }]}>
     <SafeAreaView style={{ flex: 1 }} edges={edges ?? ["top"]}>
       {back ? (
         <View style={{ height: 54, justifyContent: "center", paddingHorizontal: 8 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={tr("Quay lại")} hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={{ width: 44, height: 44, marginLeft: 6, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: color.paper }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("Quay lại")} hitSlop={8} onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/")))} style={{ width: 44, height: 44, marginLeft: 6, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: color.paper }}>
             <Icon name="arrow-left" size={22} color={color.ink} />
           </Pressable>
         </View>

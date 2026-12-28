@@ -457,9 +457,16 @@
             "type": "string"
           },
           "email": {
-            "format": "email",
-            "title": "Email",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "email",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
           },
           "full_name": {
             "maxLength": 120,
@@ -484,15 +491,20 @@
             "type": "integer"
           },
           "national_id": {
-            "description": "12 số CCCD",
-            "title": "National Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "12 số CCCD. Bỏ trống khi bổ sung hồ sơ: giữ số đã gửi lần trước",
+            "title": "National Id"
           }
         },
         "required": [
           "full_name",
-          "email",
-          "national_id",
           "license_class",
           "license_number",
           "license_years",
@@ -539,6 +551,14 @@
             ],
             "title": "Area"
           },
+          "docs_done": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Docs Done",
+            "type": "array"
+          },
           "docs_source": {
             "default": "photo",
             "enum": [
@@ -580,6 +600,39 @@
               }
             ],
             "title": "License Class"
+          },
+          "license_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Number"
+          },
+          "license_years": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Years"
+          },
+          "national_id_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "National Id Last4"
           },
           "office_address": {
             "default": "Văn phòng GoAn: 151 Phan Thanh, Thanh Khê, Đà Nẵng",
@@ -1209,6 +1262,12 @@
           "phone": {
             "default": true,
             "title": "Phone",
+            "type": "boolean"
+          },
+          "sms": {
+            "default": true,
+            "description": "false: máy chủ chưa gửi SMS thật, mã chỉ hiện ở Console cho nhân viên đọc",
+            "title": "Sms",
             "type": "boolean"
           }
         },

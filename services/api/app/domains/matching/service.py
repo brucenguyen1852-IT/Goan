@@ -20,6 +20,7 @@ from app.core.constants import (
     TripActorType,
     TripEventType,
     TripStatus,
+    UserRole,
     UserStatus,
 )
 from app.core.exceptions import AppError, ConflictError, NotFoundError, PermissionDeniedError
@@ -37,7 +38,7 @@ from app.domains.trips.errands import ERRAND_NAMES
 from app.domains.trips.models import Trip
 from app.domains.trips.state_machine import assert_transition
 from app.domains.users import repository as users_repo
-from app.domains.users.models import DriverProfile
+from app.domains.users.models import DriverProfile, User
 from app.redis_client import (
     DRIVER_GEO_KEY,
     TRIP_DECLINED_KEY,
@@ -219,11 +220,21 @@ async def _first_choices(db: AsyncSession, trip: Trip) -> list[uuid.UUID]:
     return list(dict.fromkeys(d for d in ordered if d is not None))
 
 
+async def _own_driver_account(db: AsyncSession, trip: Trip) -> set[str]:
+    rider = await db.get(User, trip.rider_id)
+    if rider is None:
+        return set()
+    twin = await users_repo.get_user_by_phone(db, rider.phone, UserRole.DRIVER)
+    return {str(twin.id)} if twin is not None else set()
+
+
 async def send_wave(db: AsyncSession, redis: Redis, trip: Trip) -> list[NearbyDriver]:
     offer_key = TRIP_OFFER_KEY.format(trip_id=trip.id)
     ttl = max(int((search_deadline(trip) - datetime.now(timezone.utc)).total_seconds()), 0) + 60
     already = await _members(redis, offer_key)
     declined = await _members(redis, TRIP_DECLINED_KEY.format(trip_id=trip.id))
+
+    own = await _own_driver_account(db, trip)
 
     async def nearby(only: uuid.UUID | None = None) -> list[NearbyDriver]:
         return await find_nearby_drivers(
@@ -233,7 +244,7 @@ async def send_wave(db: AsyncSession, redis: Redis, trip: Trip) -> list[NearbyDr
             lng=trip.pickup_lng,
             dropoff_lat=trip.dropoff_lat,
             dropoff_lng=trip.dropoff_lng,
-            exclude=already | declined,
+            exclude=already | declined | own,
             only=only,
         )
 
@@ -404,6 +415,8 @@ async def accept_offer(
     is_invited = await cast(Awaitable[bool], redis.sismember(offer_key, str(driver_user_id)))
     if not is_invited:
         raise PermissionDeniedError("Tài xế không nằm trong danh sách được mời chuyến này")
+    if str(driver_user_id) in await _own_driver_account(db, trip):
+        raise PermissionDeniedError("Không nhận được chuyến do chính bạn đặt")
 
     lock_key = TRIP_LOCK_KEY.format(trip_id=trip.id)
     acquired = await redis.set(

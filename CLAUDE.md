@@ -110,12 +110,14 @@ khách hay quán báo), luôn vào hàng chờ người xem. Đã xác nhận th
 bằng "Gọi lại" (`trips.preferred_driver_id`, app gửi `rebook_trip_id`) và thưởng người đưa mã (`DRIVER_POINT_BONUS_RATE`, mặc định 0 = tắt).
 
 **Đăng nhập Gmail là mã 6 số qua email** (`auth/email_login.py`), không phải OAuth. `User.login_email` đã xác nhận bằng mã, khác `User.email`
-tự gõ. Đăng ký và đăng nhập của cả hai app là `AuthFlow` (`packages/mobile/src/Auth.tsx`). Số điện thoại khai lúc đó có `phone_verified=False`: chưa xác minh thì không đăng nhập bằng số ấy được.
+tự gõ. Hai app không tách đăng ký với đăng nhập: `AuthFlow` (`packages/mobile/src/Auth.tsx`) nhập số hoặc Gmail, nhập mã, chưa có tài khoản thì máy chủ trả `signup_required`
+(chỉ sau khi mã đúng) và app hỏi tên. `/auth/methods` trả `sms=false` khi chưa gửi SMS thật, app đưa Gmail lên trước và nói rõ. Một số điện thoại có thể đứng tên một tài khoản khách và
+một tài khoản tài xế (`uq_users_phone_role`), nên tra theo số phải kèm vai trò; ghép chuyến loại tài xế trùng số với khách. Số điện thoại khai lúc đó có `phone_verified=False`: chưa xác minh thì không đăng nhập bằng số ấy được.
 
 **Kích hoạt tài xế cần chân dung tại văn phòng và VNeID** (`onboarding/service.py`, `missing_steps()`). VNeID đang là **đối chiếu tay**: nhân viên
 quét mã định danh bằng VNeID của mình rồi gõ lại thông tin, máy chủ so với hồ sơ. Chưa nối API nào của Bộ Công an (cần hợp đồng), nên đừng ghi
 "xác thực tự động" ở giao diện. Hồ sơ có hai nguồn giấy tờ (`docs_source`): `photo` chụp bản gốc, `vneid` là ảnh màn hình tài xế tự lấy từ VNeID, vẫn chưa phải bằng
-chứng. App tự điền từ mã QR trên thẻ CCCD; mã QR trong VNeID thì không đọc được. Ảnh văn phòng là ảnh gốc cho selfie mỗi ca, tài xế đã kích hoạt không tự thay được.
+chứng. Tài xế chưa duyệt bị giữ ở `/onboarding` ngay khi mở app (`(tabs)/_layout.tsx`, `src/gate.ts` nhớ lần cuối để mất mạng cũng không lọt vào trang nhận chuyến). App tự điền từ mã QR trên thẻ CCCD; mã QR trong VNeID thì không đọc được. Ảnh văn phòng là ảnh gốc cho selfie mỗi ca, tài xế đã kích hoạt không tự thay được.
 
 **Selfie trong ca so khuôn mặt trên chính máy chủ** (`fraud/selfie.py`, `integrations/face.py`): model chạy ở tiến trình con để trả lại RAM.
 Chỉ gọi khi tài xế rảnh, không bao giờ giữa chuyến. Ba lần không khớp thì tạm dừng nhận chuyến chờ người xem, máy không tự khoá ai.

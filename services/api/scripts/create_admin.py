@@ -31,7 +31,8 @@ async def create_admin(raw_phone: str, full_name: str) -> int:
         return 1
 
     async with SessionFactory() as db:
-        existing = (await db.execute(select(User).where(User.phone == phone))).scalar_one_or_none()
+        rows = (await db.execute(select(User).where(User.phone == phone))).scalars().all()
+        existing = next((u for u in rows if u.role is UserRole.ADMIN), rows[0] if rows else None)
         if existing is not None:
             if existing.role is UserRole.ADMIN:
                 print(f"{phone} đã là quản trị viên rồi.")

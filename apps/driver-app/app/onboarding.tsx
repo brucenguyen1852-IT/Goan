@@ -1,16 +1,18 @@
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ActivityIndicator, Image, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import { Button, Field, H1, Note, P, Screen, color, font, useSession, tr, lz, locale, Pressy, Icon, parseTs, type IconName, type User } from "@goan/mobile";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ActivityIndicator, BackHandler, Image, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Button, Field, H1, Note, P, Screen, color, font, useSession, tr, lz, locale, Icon, parseTs, type IconName, type User } from "@goan/mobile";
 import { api } from "@/api";
 import { CccdScan, type CccdInfo } from "@/CccdScan";
+import { dropDraft, readDraft, saveDraft, saveGate } from "@/gate";
 import { uploadImage, uploadOfficePortrait, type DocKind } from "@/upload";
 
 type Source = "photo" | "vneid";
 type Status = "none" | "submitted" | "needs_changes" | "video_verified" | "appointment" | "activated" | "rejected";
 interface Application {
   status: Status; status_label: string; full_name?: string | null; email?: string | null; license_class?: string | null; area?: string | null; docs_source?: Source;
+  license_number?: string | null; license_years?: number | null; national_id_last4?: string | null; docs_done?: string[];
   staff_note?: string | null; video_call_url?: string | null; appointment_at?: string | null; activated_at?: string | null; office_address: string;
   office_portrait?: "none" | "waiting" | "confirmed"; vneid_verified?: boolean;
 }
@@ -41,16 +43,17 @@ const stepIndex = (s: Status) => (s === "none" || s === "needs_changes" ? 0 : s 
 export default function Onboarding() {
   const router = useRouter();
   const [app, setApp] = useState<Application | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const a = await api.get<Application>("/drivers/me/application");
+      setFailed(false);
       setApp(a);
+      saveGate(a.status === "activated" ? "ok" : "onboarding");
       if (a.status === "activated") router.replace("/(tabs)");
     } catch {
-    } finally {
-      setLoading(false);
+      setFailed(true);
     }
   }, [router]);
   useFocusEffect(useCallback(() => {
@@ -59,11 +62,17 @@ export default function Onboarding() {
     return () => clearInterval(t);
   }, [load]));
 
-  if (loading || !app) {
+  if (!app && failed) return (
+    <Screen footer={<><Button title={tr("Thử lại")} onPress={() => { setFailed(false); load(); }} /><Button variant="secondary" title={tr("Đăng xuất")} onPress={() => useSession.getState().clear()} /></>}>
+      <H1>{tr("Chưa tải được hồ sơ")}</H1>
+      <P muted>{tr("Kiểm tra mạng rồi thử lại.")}</P>
+    </Screen>
+  );
+  if (!app || app.status === "activated") {
     return <Screen><View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 120 }}><ActivityIndicator color={color.primary} /></View></Screen>;
   }
   if (app.status === "none" || app.status === "needs_changes") return <ApplicationForm old={app} onDone={setApp} />;
-  return <StatusView app={app} reload={load} onChange={setApp} onActivated={(a) => { setApp(a); router.replace("/(tabs)"); }} />;
+  return <StatusView app={app} reload={load} onChange={setApp} onActivated={(a) => { saveGate("ok"); setApp(a); router.replace("/(tabs)"); }} />;
 }
 
 function Progress({ status }: { status: Status }) {
@@ -88,6 +97,15 @@ function Progress({ status }: { status: Status }) {
   );
 }
 
+function TopRow() {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 32 }}>
+      <Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.muted }}>{tr("Đăng ký tài xế")}</Text>
+      <Pressable accessibilityRole="button" hitSlop={10} onPress={() => useSession.getState().clear()}><Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.primaryDeep }}>{tr("Đăng xuất")}</Text></Pressable>
+    </View>
+  );
+}
+
 function OfficeTask({ icon, title, note, done, children }: { icon: "camera" | "shield"; title: string; note: string; done: boolean; children?: ReactNode }) {
   return (
     <View style={{ padding: 16, borderRadius: 18, backgroundColor: color.paper, gap: 12 }}>
@@ -105,6 +123,7 @@ function OfficeTask({ icon, title, note, done, children }: { icon: "camera" | "s
 }
 
 function StatusView({ app, reload, onChange, onActivated }: { app: Application; reload: () => Promise<void>; onChange: (a: Application) => void; onActivated: (a: Application) => void }) {
+  const router = useRouter();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -152,11 +171,13 @@ function StatusView({ app, reload, onChange, onActivated }: { app: Application; 
       footer={
         app.video_call_url ? <Button variant="go" title={tr("Tham gia cuộc gọi video")} onPress={() => Linking.openURL(app.video_call_url!)} />
         : canActivate ? <Button title={tr("Kích hoạt tài khoản")} loading={busy} onPress={activate} />
-        : <Button variant="secondary" title={tr("Đăng xuất")} onPress={() => useSession.getState().clear()} />
+        : <Button variant="secondary" title={tr("Nhắn GoAn hỗ trợ")} onPress={() => router.push("/chat/support")} />
       }
     >
       <ScrollView contentContainerStyle={{ gap: 16, padding: 20, paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await reload(); setRefreshing(false); }} />}>
-        <H1>{app.status === "rejected" ? tr("Hồ sơ không được duyệt") : canActivate ? tr("Lên văn phòng để kích hoạt") : tr("Hồ sơ đang chờ xác minh")}</H1>
+        <TopRow />
+        {app.status === "submitted" ? <View style={{ width: 84, height: 84, borderRadius: 42, alignItems: "center", justifyContent: "center", backgroundColor: color.primarySoft }}><Icon name="clock" size={46} /></View> : null}
+        <H1>{app.status === "rejected" ? tr("Hồ sơ không được duyệt") : canActivate ? tr("Lên văn phòng để kích hoạt") : tr("Hồ sơ đang chờ duyệt")}</H1>
         {app.status === "rejected" ? <Note tone="danger">{app.staff_note || tr("Liên hệ tổng đài GoAn để biết thêm.")}</Note> : <Progress status={app.status} />}
 
         {app.video_call_url ? (
@@ -167,7 +188,7 @@ function StatusView({ app, reload, onChange, onActivated }: { app: Application; 
         ) : null}
 
         {app.status === "submitted" && !app.video_call_url ? (
-          <P muted>{tr("GoAn đã nhận hồ sơ của")} {app.full_name}{tr(". Nhân viên sẽ gọi video trong giờ hành chính để xác minh. Khi có cuộc gọi, app báo và hiện nút Tham gia ở màn hình này.")}</P>
+          <P muted>{tr("GoAn đã nhận hồ sơ của {0}. Nhân viên sẽ gọi video trong giờ hành chính để xác minh. Bạn có thể đóng app, có cuộc gọi GoAn sẽ báo.", app.full_name ?? "")}</P>
         ) : null}
 
         {canActivate ? (
@@ -193,79 +214,130 @@ function StatusView({ app, reload, onChange, onActivated }: { app: Application; 
   );
 }
 
-function Choice({ icon, title, note, onPress }: { icon: IconName; title: string; note: string; onPress: () => void }) {
+const AREAS = ["Hải Châu", "Thanh Khê", "Sơn Trà", "Ngũ Hành Sơn", "Liên Chiểu", "Cẩm Lệ", "Hoà Vang"];
+const YEARS: { value: number; label: string }[] = lz(() => [{ value: 1, label: tr("Dưới 2 năm") }, { value: 3, label: tr("2 đến 5 năm") }, { value: 6, label: tr("Trên 5 năm") }]);
+const yearsChoice = (n?: number | null) => (n == null ? null : n < 2 ? 1 : n <= 5 ? 3 : 6);
+
+function Chips({ label, items, on, onPick, many }: { label: string; items: { key: string; label: string }[]; on: (key: string) => boolean; onPick: (key: string) => void; many?: boolean }) {
   return (
-    <Pressy accessibilityLabel={title} onPress={onPress} style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: 20, backgroundColor: color.paper, borderWidth: 1, borderColor: color.border }}>
-      <View style={{ width: 52, height: 52, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: color.primarySoft }}><Icon name={icon} size={28} /></View>
-      <View style={{ flex: 1, gap: 3 }}>
-        <Text style={{ fontFamily: font.bold, fontSize: 17, color: color.text }}>{title}</Text>
-        <Text style={{ fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: color.muted }}>{note}</Text>
+    <View style={{ gap: 8 }}>
+      <Text style={{ fontFamily: font.medium, fontSize: 14, color: color.muted }}>{label}</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {items.map((c) => {
+          const active = on(c.key);
+          return (
+            <Pressable key={c.key} accessibilityRole={many ? "checkbox" : "radio"} accessibilityLabel={c.label} accessibilityState={many ? { checked: active } : { selected: active }} onPress={() => onPick(c.key)} style={{ minWidth: 52, height: 44, paddingHorizontal: 15, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: active ? color.primary : color.border, backgroundColor: active ? color.primary : color.paper }}>
+              <Text style={{ fontFamily: font.semibold, fontSize: 14.5, color: active ? color.onPrimary : color.text }}>{c.label}</Text>
+            </Pressable>
+          );
+        })}
       </View>
-      <Icon name="chevron-right" size={18} color={color.muted} />
-    </Pressy>
+    </View>
   );
+}
+
+function Steps({ at }: { at: 1 | 2 }) {
+  return (
+    <View accessibilityLabel={tr("Bước {0} trên 2", at)} style={{ gap: 8 }}>
+      <View style={{ flexDirection: "row", gap: 6 }}>{[1, 2].map((i) => <View key={i} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i <= at ? color.accent : color.border }} />)}</View>
+      <Text style={{ fontFamily: font.medium, fontSize: 13.5, color: color.muted }}>{tr("Bước {0} trên 2", at)}</Text>
+    </View>
+  );
+}
+
+interface Draft {
+  step: 1 | 2; source: Source; refs: Partial<Record<DocKind, string>>; card: CccdInfo | null;
+  f: { full_name: string; national_id: string; license_class: string; license_number: string; years: number | null; area: string[] };
 }
 
 function ApplicationForm({ old, onDone }: { old: Application; onDone: (a: Application) => void }) {
   const note = old.status === "needs_changes" ? old.staff_note : null;
-  const [source, setSource] = useState<Source | null>(null);
-  const [f, setF] = useState({ full_name: old.full_name ?? "", email: old.email ?? "", national_id: "", license_class: old.license_class ?? "B2", license_number: "", license_years: "", area: old.area ?? "" });
-  const [card, setCard] = useState<CccdInfo | null>(null);
+  const [d, setD] = useState<Draft>(() => readDraft<Draft>() ?? {
+    step: 1, source: old.docs_source ?? "photo", refs: {}, card: null,
+    f: { full_name: old.full_name ?? "", national_id: "", license_class: old.license_class ?? "B2", license_number: old.license_number ?? "", years: yearsChoice(old.license_years), area: (old.area ?? "").split(",").map((a) => a.trim()).filter((a) => AREAS.includes(a)) },
+  });
+  const [thumbs, setThumbs] = useState<Partial<Record<DocKind, string>>>({});
+  const [sending, setSending] = useState<Partial<Record<DocKind, boolean>>>({});
   const [scanning, setScanning] = useState(false);
-  const [photos, setPhotos] = useState<Partial<Record<DocKind, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }));
+  const { f, source, refs } = d;
+  const sent = useRef(false);
+  const latest = useRef(source);
+  latest.current = source;
+  const set = (v: Partial<Draft["f"]>) => { setError(null); setD((p) => ({ ...p, f: { ...p.f, ...v } })); };
+  const go = (step: 1 | 2) => { setError(null); setD((p) => ({ ...p, step })); };
 
+  useEffect(() => { if (!sent.current) saveDraft(d); }, [d]);
   useEffect(() => {
-    api.get<User>("/users/me").then((me) => setF((p) => ({ ...p, full_name: p.full_name || me.full_name || "", email: p.email || me.email || "" }))).catch(() => undefined);
+    api.get<User>("/users/me").then((u) => setD((p) => (p.f.full_name ? p : { ...p, f: { ...p.f, full_name: u.full_name ?? "" } }))).catch(() => undefined);
   }, []);
+  useEffect(() => {
+    if (d.step === 1) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { go(1); return true; });
+    return () => sub.remove();
+  }, [d.step]);
+
+  const slots = SLOTS[source];
+  const kept = (k: DocKind) => source === (old.docs_source ?? "photo") && !!old.docs_done?.includes(k);
+  const has = (k: DocKind) => !!refs[k] || kept(k);
+
+  function change(next: Source) {
+    if (next === source) return;
+    setError(null);
+    setThumbs((t) => ({ selfie: t.selfie }));
+    setD((p) => ({ ...p, source: next, refs: p.refs.selfie ? { selfie: p.refs.selfie } : {} }));
+  }
 
   async function shoot(slot: Slot) {
     setError(null);
-    if (slot.from === "library") {
-      const r = await ImagePicker.launchImageLibraryAsync({ quality: 0.8, mediaTypes: ["images"] });
-      if (!r.canceled && r.assets[0]) setPhotos((p) => ({ ...p, [slot.key]: r.assets[0]!.uri }));
-      return;
+    let r: ImagePicker.ImagePickerResult;
+    if (slot.from === "library") r = await ImagePicker.launchImageLibraryAsync({ quality: 0.8, mediaTypes: ["images"] });
+    else {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) return setError(tr("Cần quyền camera để chụp giấy tờ. Mở Cài đặt của máy để cho phép."));
+      r = await ImagePicker.launchCameraAsync({ quality: 0.7, cameraType: slot.from === "front" ? ImagePicker.CameraType.front : ImagePicker.CameraType.back });
     }
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) return setError(tr("Cần quyền camera để chụp giấy tờ."));
-    const r = await ImagePicker.launchCameraAsync({ quality: 0.7, cameraType: slot.from === "front" ? ImagePicker.CameraType.front : ImagePicker.CameraType.back });
-    if (!r.canceled && r.assets[0]) setPhotos((p) => ({ ...p, [slot.key]: r.assets[0]!.uri }));
+    const uri = r.canceled ? null : r.assets[0]?.uri;
+    if (!uri) return;
+    setSending((p) => ({ ...p, [slot.key]: true }));
+    try {
+      const ref = await uploadImage(uri, "document", slot.key);
+      if (slot.key !== "selfie" && latest.current !== source) return;
+      setThumbs((p) => ({ ...p, [slot.key]: uri }));
+      setD((p) => ({ ...p, refs: { ...p.refs, [slot.key]: ref } }));
+    } catch (e) {
+      setError(`${slot.label}: ${(e as Error).message}`);
+    } finally {
+      setSending((p) => ({ ...p, [slot.key]: false }));
+    }
   }
 
-  if (!source) return (
-    <Screen footer={<Button variant="secondary" title={tr("Đăng xuất")} onPress={() => useSession.getState().clear()} />}>
-      <H1>{tr("Gửi giấy tờ cho GoAn")}</H1>
-      <P muted>{tr("Tài khoản đã tạo. Chọn cách gửi CCCD và giấy phép lái xe để GoAn duyệt.")}</P>
-      {note ? <Note tone="danger">{tr("Cần bổ sung:")} {note}</Note> : null}
-      <Choice icon="id-card" title={tr("Dùng VNeID")} note={tr("Lấy ảnh căn cước và GPLX trong VNeID. Cần tài khoản mức 2.")} onPress={() => { setPhotos({}); setSource("vneid"); }} />
-      <Choice icon="camera" title={tr("Chụp giấy tờ")} note={tr("Chụp CCCD hai mặt và GPLX bản gốc bằng camera.")} onPress={() => { setPhotos({}); setSource("photo"); }} />
-      <Progress status={old.status} />
-    </Screen>
-  );
-  const slots = SLOTS[source];
+  function next() {
+    if (Object.values(sending).some(Boolean)) return setError(tr("Đợi ảnh tải lên xong đã."));
+    const missing = slots.find((s) => !has(s.key));
+    if (missing) return setError(tr("Còn thiếu ảnh: {0}.", missing.label));
+    go(2);
+  }
 
   async function submit() {
-    const nid = f.national_id.replace(/\s/g, "");
+    const nid = f.national_id.replace(/\D/g, "");
     if (f.full_name.trim().split(/\s+/).length < 2) return setError(tr("Nhập họ và tên đầy đủ như trên CCCD."));
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) return setError(tr("Email chưa đúng."));
-    if (!/^\d{12}$/.test(nid)) return setError(tr("Số CCCD gồm 12 chữ số."));
+    if (!/^\d{12}$/.test(nid) && !(nid === "" && old.national_id_last4)) return setError(tr("Số CCCD gồm 12 chữ số."));
     if (f.license_number.trim().length < 6) return setError(tr("Nhập số GPLX."));
-    const years = Number(f.license_years);
-    if (!Number.isInteger(years) || years < 0 || years > 60) return setError(tr("Số năm cầm lái chưa đúng."));
-    if (!f.area.trim()) return setError(tr("Chọn khu vực bạn hay chạy."));
-    const missing = slots.find((s) => !photos[s.key]);
-    if (missing) return setError(tr("Còn thiếu ảnh: {0}.", missing.label));
+    if (f.years === null) return setError(tr("Chọn số năm cầm lái."));
+    if (!f.area.length) return setError(tr("Chọn khu vực bạn hay chạy."));
     setBusy(true);
     setError(null);
     try {
-      const refs = await Promise.all(slots.map(async (s) => [s.key, await uploadImage(photos[s.key]!, "document", s.key)] as const));
-      onDone(await api.post<Application>("/drivers/me/application", {
-        full_name: f.full_name.trim(), email: f.email.trim(), national_id: nid, license_class: f.license_class, license_number: f.license_number.trim(),
-        license_years: years, area: f.area.trim(), docs: Object.fromEntries(refs), docs_source: source,
-        ...(card && card.national_id === nid ? { date_of_birth: card.date_of_birth, address: card.address } : {}),
-      }));
+      const a = await api.post<Application>("/drivers/me/application", {
+        full_name: f.full_name.trim(), ...(nid ? { national_id: nid } : {}), license_class: f.license_class, license_number: f.license_number.trim(),
+        license_years: f.years, area: f.area.join(", ").slice(0, 80), docs: refs, docs_source: source,
+        ...(d.card && d.card.national_id === nid ? { date_of_birth: d.card.date_of_birth, address: d.card.address } : {}),
+      });
+      sent.current = true;
+      dropDraft();
+      onDone(a);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -273,53 +345,58 @@ function ApplicationForm({ old, onDone }: { old: Application; onDone: (a: Applic
     }
   }
 
+  const needs = note ? <Note tone="danger">{tr("Cần bổ sung:")} {note}</Note> : null;
+  const alert = error ? <Note tone="danger">{error}</Note> : null;
+
+  if (d.step === 1) return (
+    <Screen footer={<>{alert}<Button title={tr("Tiếp tục")} onPress={next} /></>}>
+      <TopRow />
+      <Steps at={1} />
+      <H1>{tr("Ảnh giấy tờ")}</H1>
+      {needs}
+      <View accessibilityRole="tablist" style={{ flexDirection: "row", padding: 4, gap: 4, borderRadius: 16, backgroundColor: color.field }}>
+        {([["photo", tr("Chụp giấy tờ"), "camera"], ["vneid", tr("Dùng VNeID"), "id-card"]] as [Source, string, IconName][]).map(([key, label, icon]) => {
+          const on = source === key;
+          return (
+            <Pressable key={key} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} onPress={() => change(key)} style={{ flex: 1, height: 46, borderRadius: 12, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.paper : "transparent" }}>
+              <Icon name={icon} size={19} color={on ? undefined : color.muted} />
+              <Text style={{ fontFamily: font.semibold, fontSize: 15, color: on ? color.text : color.muted }}>{label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {source === "vneid" ? <P muted>{tr("Mở VNeID, vào Ví giấy tờ, chụp màn hình thẻ căn cước và giấy phép lái xe rồi chọn ảnh ở đây. Máy không cho chụp màn hình thì chuyển sang Chụp giấy tờ. Không đưa mật khẩu hay mã OTP cho ai.")}</P> : null}
+      <View style={{ gap: 10 }}>
+        {slots.map((s) => {
+          const ok = has(s.key), up = sending[s.key], lib = s.from === "library";
+          return (
+            <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={lib ? tr("Chọn {0}", s.label) : tr("Chụp {0}", s.label)} disabled={up} onPress={() => shoot(s)} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 76, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: ok ? color.primary : color.border, backgroundColor: color.paper }}>
+              {thumbs[s.key] ? <Image source={{ uri: thumbs[s.key] }} style={{ width: 52, height: 52, borderRadius: 10 }} accessibilityIgnoresInvertColors /> : <View style={{ width: 52, height: 52, borderRadius: 10, backgroundColor: color.field, alignItems: "center", justifyContent: "center" }}><Icon name={lib ? "image" : "camera"} size={24} /></View>}
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: font.semibold, fontSize: 15.5, color: color.text }}>{s.label}</Text>
+                <Text style={{ fontFamily: font.regular, fontSize: 13, color: color.muted }}>{ok ? (lib ? tr("Đã tải lên. Chạm để chọn lại") : tr("Đã tải lên. Chạm để chụp lại")) : s.hint}</Text>
+              </View>
+              {up ? <ActivityIndicator color={color.primary} /> : ok ? <Icon name="check-circle" size={24} color={color.positive} /> : <Icon name="chevron-right" size={18} color={color.muted} />}
+            </Pressable>
+          );
+        })}
+      </View>
+    </Screen>
+  );
+
   return (
-    <Screen footer={<Button title={tr("Gửi hồ sơ cho GoAn")} loading={busy} onPress={submit} />}>
-      <H1>{source === "vneid" ? tr("Hồ sơ từ VNeID") : tr("Hồ sơ chụp giấy tờ")}</H1>
-      <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { setSource(null); setError(null); }}><Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.primaryDeep }}>{tr("Đổi cách gửi")}</Text></Pressable>
-      <P muted>{tr("Hồ sơ được nhân viên GoAn xem từng bộ. Sau khi gọi video xác minh, bạn lên văn phòng làm thủ tục và nhận mã kích hoạt.")}</P>
-      {note ? <Note tone="danger">{tr("Cần bổ sung:")} {note}</Note> : null}
-      <Button variant="secondary" title={card ? tr("Đã điền từ CCCD. Quét lại") : tr("Quét mã QR trên CCCD để tự điền")} onPress={() => setScanning(true)} />
-      <CccdScan open={scanning} onClose={() => setScanning(false)} onRead={(info) => { setCard(info); setF((p) => ({ ...p, full_name: info.full_name, national_id: info.national_id })); setScanning(false); setError(null); }} />
-      <Field label={tr("Họ và tên như trên CCCD")} autoComplete="name" value={f.full_name} onChangeText={set("full_name")} />
-      <Field label="Email" keyboardType="email-address" autoCapitalize="none" autoComplete="email" value={f.email} onChangeText={set("email")} />
-      <Field label={tr("Số CCCD gắn chip")} keyboardType="number-pad" maxLength={14} value={f.national_id} onChangeText={set("national_id")} />
-      <View style={{ gap: 8 }}>
-        <Text style={{ fontFamily: font.medium, fontSize: 14, color: color.muted }}>{tr("Hạng GPLX")}</Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {CLASSES.map((c) => {
-            const on = f.license_class === c;
-            return (
-              <Pressable key={c} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => set("license_class")(c)} style={{ minWidth: 52, height: 40, paddingHorizontal: 14, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.text : color.field }}>
-                <Text style={{ fontFamily: font.semibold, fontSize: 14.5, color: on ? color.paper : color.text }}>{c}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-      <Field label={tr("Số GPLX")} autoCapitalize="characters" value={f.license_number} onChangeText={set("license_number")} />
-      <Field label={tr("Số năm cầm lái ô tô")} keyboardType="number-pad" maxLength={2} value={f.license_years} onChangeText={set("license_years")} />
-      <Field label={tr("Khu vực hay chạy (VD: Hải Châu, Sơn Trà)")} value={f.area} onChangeText={set("area")} />
-      <Text style={{ fontFamily: font.semibold, fontSize: 17, color: color.text, marginTop: 6 }}>{tr("Ảnh giấy tờ")}</Text>
-      {source === "vneid" ? (
-        <View style={{ padding: 14, borderRadius: 14, backgroundColor: color.primarySoft, gap: 6 }}>
-          {[tr("1. Mở VNeID, vào Ví giấy tờ, mở thẻ căn cước rồi chụp màn hình."), tr("2. Làm lại với giấy phép lái xe."), tr("3. Quay lại đây và chọn hai ảnh vừa chụp.")].map((t) => <Text key={t} style={{ fontFamily: font.regular, fontSize: 14.5, lineHeight: 21, color: color.text }}>{t}</Text>)}
-          <Text style={{ fontFamily: font.regular, fontSize: 13.5, lineHeight: 19, color: color.muted }}>{tr("Máy không cho chụp màn hình VNeID thì chọn Chụp giấy tờ. Nhân viên GoAn đối chiếu lại với VNeID của bạn tại văn phòng. Không gửi mật khẩu hay mã OTP cho ai.")}</Text>
-        </View>
-      ) : null}
-      <View style={{ gap: 8 }}>
-        {slots.map((s) => (
-          <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={s.from === "library" ? tr("Chọn {0}", s.label) : tr("Chụp {0}", s.label)} onPress={() => shoot(s)} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 68, padding: 10, borderRadius: 12, backgroundColor: photos[s.key] ? color.primarySoft : color.field }}>
-            {photos[s.key] ? <Image source={{ uri: photos[s.key] }} style={{ width: 48, height: 48, borderRadius: 8 }} accessibilityIgnoresInvertColors /> : <View style={{ width: 48, height: 48, borderRadius: 8, backgroundColor: color.paper, alignItems: "center", justifyContent: "center" }}><Icon name={s.from === "library" ? "image" : "camera"} size={22} /></View>}
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: font.semibold, fontSize: 15.5, color: color.text }}>{s.label}</Text>
-              <Text style={{ fontFamily: font.regular, fontSize: 13, color: color.muted }}>{s.hint}</Text>
-            </View>
-            <Text style={{ fontFamily: font.medium, fontSize: 14, color: photos[s.key] ? color.primaryDeep : color.muted }}>{s.from === "library" ? (photos[s.key] ? tr("Chọn lại") : tr("Chọn ảnh")) : photos[s.key] ? tr("Chụp lại") : tr("Chụp")}</Text>
-          </Pressable>
-        ))}
-      </View>
-      {error ? <Note tone="danger">{error}</Note> : null}
+    <Screen back onBack={() => go(1)} footer={<>{alert}<Button title={tr("Gửi hồ sơ cho GoAn")} loading={busy} onPress={submit} /></>}>
+      <Steps at={2} />
+      <H1>{tr("Thông tin của bạn")}</H1>
+      {needs}
+      <Button variant="secondary" title={d.card ? tr("Đã điền từ CCCD. Quét lại") : tr("Quét mã QR trên CCCD để tự điền")} onPress={() => setScanning(true)} />
+      <CccdScan open={scanning} onClose={() => setScanning(false)} onRead={(info) => { setD((p) => ({ ...p, card: info, f: { ...p.f, full_name: info.full_name, national_id: info.national_id } })); setScanning(false); setError(null); }} />
+      <Field label={tr("Họ và tên như trên CCCD")} autoComplete="name" autoCapitalize="words" value={f.full_name} onChangeText={(v) => set({ full_name: v })} />
+      <Field label={tr("Số CCCD gắn chip")} keyboardType="number-pad" maxLength={14} value={f.national_id} onChangeText={(v) => set({ national_id: v })} placeholder={old.national_id_last4 ? tr("Đã có số đuôi {0}, bỏ trống để giữ", old.national_id_last4) : tr("12 chữ số")} />
+      <Chips label={tr("Hạng GPLX")} items={CLASSES.map((c) => ({ key: c, label: c }))} on={(k) => f.license_class === k} onPick={(k) => set({ license_class: k })} />
+      <Field label={tr("Số GPLX")} autoCapitalize="characters" value={f.license_number} onChangeText={(v) => set({ license_number: v })} />
+      <Chips label={tr("Số năm cầm lái ô tô")} items={YEARS.map((y) => ({ key: String(y.value), label: y.label }))} on={(k) => String(f.years) === k} onPick={(k) => set({ years: Number(k) })} />
+      <Chips many label={tr("Khu vực hay chạy, chọn một hoặc nhiều")} items={AREAS.map((a) => ({ key: a, label: a }))} on={(k) => f.area.includes(k)} onPick={(k) => set({ area: f.area.includes(k) ? f.area.filter((a) => a !== k) : [...f.area, k] })} />
     </Screen>
   );
 }

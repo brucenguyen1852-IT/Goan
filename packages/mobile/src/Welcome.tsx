@@ -1,7 +1,9 @@
-import { Image, Linking, Text, View } from "react-native";
+import { Image, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { PRIVACY_URL, TERMS_URL } from "./Auth";
+import type { Api } from "./api";
+import { AgreeLine, useAuthMethods, type AuthMethod } from "./Auth";
+import { Icon } from "./Icon";
 import { LangButton } from "./display";
 import { tr } from "./i18n";
 import { LOGO } from "./logoAssets";
@@ -10,11 +12,12 @@ import { Pressy } from "./ui";
 
 const ROAD = require("../assets/night-road.jpg");
 const FILL = { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 } as const;
-const button = { minHeight: 56, borderRadius: 16, alignItems: "center", justifyContent: "center" } as const;
-const label = { fontFamily: font.bold, fontSize: 18 } as const;
+const button = { minHeight: 56, borderRadius: 16, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 10 } as const;
+const label = { fontFamily: font.bold, fontSize: 17 } as const;
 
-export function WelcomeScreen({ title, badge, onSignup, onLogin }: { title: string; badge?: string; onSignup: () => void; onLogin: () => void }) {
-  const link = { fontFamily: font.semibold, color: "#FFFFFF", textDecorationLine: "underline" } as const;
+export function WelcomeScreen({ api, title, badge, onStart }: { api: Api; title: string; badge?: string; onStart: (by: AuthMethod) => void }) {
+  const can = useAuthMethods(api, { email: true });
+  const ways: AuthMethod[] = !can.email ? ["phone"] : can.sms ? ["phone", "gmail"] : ["gmail", "phone"];
   return (
     <View style={{ flex: 1, backgroundColor: "#07131F" }}>
       <Image source={ROAD} fadeDuration={0} resizeMode="cover" accessible={false} style={[FILL, { width: "100%", height: "100%" }]} />
@@ -35,14 +38,21 @@ export function WelcomeScreen({ title, badge, onSignup, onLogin }: { title: stri
         <View style={{ flex: 1, alignItems: "center", paddingTop: "3%" }}>
           <Image source={LOGO.fullDark} accessibilityLabel={tr("GoAn — Lái hộ an toàn, về nhà an tâm")} resizeMode="contain" style={{ width: 212, height: 224 }} />
         </View>
-        <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 28, lineHeight: 35, letterSpacing: -0.6, color: "#FFFFFF", marginBottom: 20 }}>{title}</Text>
+        <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 28, lineHeight: 35, letterSpacing: -0.6, color: "#FFFFFF", marginBottom: 6 }}>{title}</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: 15.5, lineHeight: 22, color: "#C3D0DD", marginBottom: 18 }}>{tr("Đăng ký hoặc đăng nhập, không cần mật khẩu")}</Text>
         <View style={{ gap: 12 }}>
-          <Pressy accessibilityLabel={tr("Đăng ký")} onPress={onSignup} style={[button, { backgroundColor: "#FB8A45" }]}><Text style={[label, { color: "#2A1303" }]}>{tr("Đăng ký")}</Text></Pressy>
-          <Pressy accessibilityLabel={tr("Đăng nhập")} onPress={onLogin} style={[button, { backgroundColor: "rgba(255,255,255,0.12)", borderWidth: 1, borderColor: "rgba(255,255,255,0.4)" }]}><Text style={[label, { color: "#FFFFFF" }]}>{tr("Đăng nhập")}</Text></Pressy>
+          {ways.map((by, i) => {
+            const title = by === "phone" ? tr("Tiếp tục bằng số điện thoại") : tr("Tiếp tục bằng Gmail");
+            const ink = i ? "#FFFFFF" : "#2A1303";
+            return (
+              <Pressy key={by} accessibilityLabel={title} onPress={() => onStart(by)} style={[button, i ? { backgroundColor: "rgba(255,255,255,0.12)", borderWidth: 1, borderColor: "rgba(255,255,255,0.4)" } : { backgroundColor: "#FB8A45" }]}>
+                <Icon name={by === "phone" ? "device" : "mail"} size={21} color={ink} />
+                <Text style={[label, { color: ink }]}>{title}</Text>
+              </Pressy>
+            );
+          })}
         </View>
-        <Text style={{ marginTop: 16, fontFamily: font.regular, fontSize: 13, lineHeight: 19, textAlign: "center", color: "#C3D0DD" }}>
-          {tr("Xem")} <Text style={link} onPress={() => Linking.openURL(TERMS_URL)}>{tr("Điều khoản sử dụng")}</Text> {tr("và")} <Text style={link} onPress={() => Linking.openURL(PRIVACY_URL)}>{tr("Chính sách bảo mật")}</Text>
-        </Text>
+        <View style={{ marginTop: 16 }}><AgreeLine onDark /></View>
       </SafeAreaView>
     </View>
   );

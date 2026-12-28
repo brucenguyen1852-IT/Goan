@@ -44,8 +44,10 @@ def _clean_class(v: str) -> str:
 
 class ApplicationIn(BaseModel):
     full_name: str = Field(min_length=4, max_length=120)
-    email: EmailStr
-    national_id: str = Field(description="12 số CCCD")
+    email: EmailStr | None = None
+    national_id: str | None = Field(
+        default=None, description="12 số CCCD. Bỏ trống khi bổ sung hồ sơ: giữ số đã gửi lần trước"
+    )
     date_of_birth: str | None = Field(default=None, max_length=10)
     address: str | None = Field(default=None, max_length=255)
     license_class: str
@@ -60,8 +62,8 @@ class ApplicationIn(BaseModel):
 
     @field_validator("national_id")
     @classmethod
-    def _cccd(cls, v: str) -> str:
-        return _clean_cccd(v)
+    def _cccd(cls, v: str | None) -> str | None:
+        return _clean_cccd(v) if v else None
 
     @field_validator("license_class")
     @classmethod
@@ -76,6 +78,10 @@ class ApplicationOut(BaseModel):
     email: str | None = None
     license_class: str | None = None
     area: str | None = None
+    license_number: str | None = None
+    license_years: int | None = None
+    national_id_last4: str | None = None
+    docs_done: list[str] = []
     docs_source: Literal["photo", "vneid"] = "photo"
     staff_note: str | None = None
     video_call_url: str | None = None
@@ -104,6 +110,10 @@ def _mine(app: DriverApplication | None) -> ApplicationOut:
         email=app.email,
         license_class=app.license_class,
         area=app.area,
+        license_number=app.license_number,
+        license_years=app.license_years,
+        national_id_last4=app.national_id_last4,
+        docs_done=sorted(app.docs),
         docs_source="vneid" if app.docs_source == "vneid" else "photo",
         staff_note=app.staff_note,
         video_call_url=app.video_room_url if live and app.status == "submitted" else None,

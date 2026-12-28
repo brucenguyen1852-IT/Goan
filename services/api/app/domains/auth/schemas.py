@@ -45,6 +45,10 @@ class AuthMethods(BaseModel):
 
     phone: bool = True
     email: bool = False
+    sms: bool = Field(
+        default=True,
+        description="false: máy chủ chưa gửi SMS thật, mã chỉ hiện ở Console cho nhân viên đọc",
+    )
 
 
 class EmailCodeRequest(BaseModel):

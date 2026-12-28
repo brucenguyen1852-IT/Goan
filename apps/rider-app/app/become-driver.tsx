@@ -27,7 +27,7 @@ export default function BecomeDriver() {
           {steps.map(([icon, t], i) => <View key={t} style={{ flexDirection: "row", gap: 12, alignItems: "center" }}><Icon name={icon} size={30} /><Text style={[type.body, { flex: 1 }]}>{i + 1}. {t}</Text></View>)}
         </View>
       </Section>
-      <P muted>{tr("Cần giấy phép lái xe ô tô còn hạn. Tài khoản tài xế tách riêng với tài khoản khách này, dùng một số điện thoại khác.")}</P>
+      <P muted>{tr("Cần giấy phép lái xe ô tô còn hạn. Dùng luôn số điện thoại này cho app tài xế được.")}</P>
       {Platform.OS === "ios" ? <Note>{tr("App tài xế cho iPhone chưa có trên App Store. Dùng máy Android hoặc nhắn CSKH để được hướng dẫn.")}</Note> : null}
     </Screen>
   );

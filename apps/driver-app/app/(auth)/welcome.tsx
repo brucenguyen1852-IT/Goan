@@ -1,8 +1,8 @@
 import { useRouter } from "expo-router";
 import { WelcomeScreen, tr } from "@goan/mobile";
+import { api } from "@/api";
 
 export default function Welcome() {
   const router = useRouter();
-  const open = (mode: "signup" | "login") => router.push({ pathname: "/(auth)/enter", params: { mode } });
-  return <WelcomeScreen title={tr("Lái hộ gần nhà, nhận tiền rõ ràng từng chuyến")} badge={tr("Dành cho tài xế")} onSignup={() => open("signup")} onLogin={() => open("login")} />;
+  return <WelcomeScreen api={api} title={tr("Lái hộ gần nhà, nhận tiền rõ ràng từng chuyến")} badge={tr("Dành cho tài xế")} onStart={(by) => router.push({ pathname: "/(auth)/enter", params: { by } })} />;
 }

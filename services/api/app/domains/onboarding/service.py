@@ -140,18 +140,21 @@ async def submit(db: AsyncSession, user: User, data: dict) -> DriverApplication:
     app = await get_for_user(db, user.id)
     if app is not None and app.status not in ("needs_changes",):
         raise ConflictError("Hồ sơ đã gửi, đang chờ GoAn xử lý")
-    docs = data["docs"]
     source = data["docs_source"]
+    kept = app.docs if app is not None and app.docs_source == source else {}
+    docs = {**kept, **{k: v for k, v in data["docs"].items() if v}}
     for kind in DOCS_NEEDED[source]:
         ref = docs.get(kind) or ""
         if not ref.startswith(f"private://driver-docs/{user.id}/"):
             raise AppError(f"Thiếu ảnh: {DOC_LABEL[kind]}")
         if not (DOC_ROOT / str(user.id) / ref.rsplit("/", 1)[-1]).is_file():
             raise AppError(f"Ảnh {DOC_LABEL[kind]} không hợp lệ, chụp lại")
-    nid = data["national_id"]
+    nid = data.get("national_id") or (national_id_full(app) if app is not None else None)
+    if not nid:
+        raise AppError("Thiếu số CCCD")
     fields = {
         "full_name": data["full_name"].strip(),
-        "email": data["email"].lower(),
+        "email": (data.get("email") or user.email or "").lower(),
         "national_id_enc": encrypt_national_id(nid),
         "national_id_last4": nid[-4:],
         "date_of_birth": data.get("date_of_birth"),
@@ -209,7 +212,7 @@ async def activate(db: AsyncSession, user: User, code: str) -> DriverApplication
     app.status = "activated"
     app.activated_at = now
     user.full_name = app.full_name
-    user.email = app.email
+    user.email = app.email or user.email
     user.national_id_number = app.national_id_enc
     user.national_id_verified = True
     profile = await db.scalar(select(DriverProfile).where(DriverProfile.user_id == user.id))
