@@ -1,7 +1,7 @@
 # App điện thoại, bấm tay trong tab Actions → Mobile → Run workflow.
 #   preview: đẩy bản mới cho iPhone/Android mở bằng Expo Go (không cần cài app, không cần máy Mac)
 #   apk:     build file APK Android cài thật ngay trên máy chủ GitHub (~30 phút, không tốn lượt build
-#            của Expo), rồi tải lên Expo để có link cài. Link nằm ở cuối bước "Tải APK lên Expo".
+#            của Expo), rồi để ở mục Releases, thẻ "apk". Link cố định, bản mới đè bản cũ.
 # Cần secret EXPO_TOKEN (expo.dev → Account settings → Access tokens).
 name: Mobile
 
@@ -19,6 +19,9 @@ on:
 
 env:
   EXPO_PUBLIC_API_URL: http://103.167.88.194:8090
+
+permissions:
+  contents: write
 
 jobs:
   mobile:
@@ -60,6 +63,18 @@ jobs:
         env:
           # Điện thoại thật đều là ARM; bỏ x86 để build nhanh hơn và file nhẹ đi một nửa.
           ORG_GRADLE_PROJECT_reactNativeArchitectures: armeabi-v7a,arm64-v8a
-      - name: Tải APK lên Expo
+      - uses: actions/upload-artifact@v4
         if: inputs.target != 'preview'
-        run: eas upload --platform android --build-path "$RUNNER_TEMP/${{ matrix.app }}.apk" --non-interactive
+        with:
+          name: goan-${{ matrix.app }}
+          path: ${{ runner.temp }}/${{ matrix.app }}.apk
+          retention-days: 14
+      - name: Đưa APK lên Releases
+        if: inputs.target != 'preview'
+        run: |
+          mv "$RUNNER_TEMP/$APP.apk" "$RUNNER_TEMP/goan-$APP.apk"
+          gh release view apk >/dev/null 2>&1 || gh release create apk --target "$GITHUB_SHA" --title "GoAn cho Android" --notes "File cài app GoAn cho Android." || gh release view apk >/dev/null
+          gh release upload apk "$RUNNER_TEMP/goan-$APP.apk" --clobber
+        env:
+          APP: ${{ matrix.app }}
+          GH_TOKEN: ${{ github.token }}
