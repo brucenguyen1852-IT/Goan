@@ -76,3 +76,13 @@ export function paidAmount(t: { final_fare: string | null; estimated_fare?: stri
 }
 
 export const parseTs = (iso: string) => parseServerDate(iso);
+
+export const dayText = (iso: string | null | undefined) => (iso ? iso.split("-").reverse().join("/") : "");
+export const typeDay = (v: string) => { const d = v.replace(/\D/g, "").slice(0, 8); return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("/"); };
+export function dayToIso(v: string): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);
+  if (!m) return null;
+  const iso = `${m[3]}-${m[2]}-${m[1]}`;
+  const d = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(iso) ? iso : null;
+}

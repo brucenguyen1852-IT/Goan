@@ -54,7 +54,7 @@ _DOCS = {
         [
             (
                 "Dữ liệu thu thập",
-                "Số điện thoại, họ tên, email (nếu cung cấp), dòng xe, biển số và hạn đăng kiểm (nếu cung cấp, để nhắc hạn), vị trí trong chuyến, lịch sử chuyến. Với tài xế: thêm CCCD, GPLX, ảnh chân dung, ảnh selfie xác minh trong ca.",
+                "Số điện thoại, họ tên, email (nếu cung cấp), dòng xe, biển số và hạn đăng kiểm (nếu cung cấp, để nhắc hạn), vị trí trong chuyến, lịch sử chuyến. Với tài xế: thêm ảnh và thông tin trên CCCD, GPLX (gồm ngày sinh, giới tính, nơi thường trú), ảnh chân dung, ảnh selfie xác minh trong ca.",
             ),
             (
                 "Mục đích",
@@ -62,7 +62,7 @@ _DOCS = {
             ),
             (
                 "Bảo vệ",
-                "Số CCCD được mã hoá khi lưu. Ảnh giấy tờ lưu ở vùng riêng, chỉ nhân viên có quyền mới xem qua đường dẫn có thời hạn.",
+                "Số CCCD được mã hoá khi lưu. App đọc chữ và mã QR trên giấy tờ ngay trên điện thoại, không gửi ảnh cho bên thứ ba. Ảnh giấy tờ lưu ở vùng riêng, chỉ nhân viên có quyền mới xem qua đường dẫn có thời hạn.",
             ),
             (
                 "So khuôn mặt tài xế",

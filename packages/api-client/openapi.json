@@ -485,9 +485,48 @@
             "title": "Full Name",
             "type": "string"
           },
+          "gender": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Nam",
+                  "Nữ"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
           "license_class": {
             "title": "License Class",
             "type": "string"
+          },
+          "license_expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Expires On"
+          },
+          "license_issued_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Issued On"
           },
           "license_number": {
             "maxLength": 50,
@@ -512,6 +551,28 @@
             ],
             "description": "12 số CCCD. Bỏ trống khi bổ sung hồ sơ: giữ số đã gửi lần trước",
             "title": "National Id"
+          },
+          "national_id_issued_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "National Id Issued On"
+          },
+          "scan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScanIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -539,6 +600,17 @@
             ],
             "title": "Activated At"
           },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
           "appointment_at": {
             "anyOf": [
               {
@@ -561,6 +633,17 @@
               }
             ],
             "title": "Area"
+          },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
           },
           "docs_done": {
             "default": [],
@@ -611,6 +694,18 @@
               }
             ],
             "title": "License Class"
+          },
+          "license_expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Expires On"
           },
           "license_number": {
             "anyOf": [
@@ -6861,6 +6956,17 @@
             "title": "Full Name",
             "type": "string"
           },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -6882,6 +6988,18 @@
             ],
             "title": "License Expires On"
           },
+          "license_issued_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Issued On"
+          },
           "license_number": {
             "title": "License Number",
             "type": "string"
@@ -6900,6 +7018,18 @@
           "national_id": {
             "title": "National Id",
             "type": "string"
+          },
+          "national_id_issued_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "National Id Issued On"
           },
           "office_portrait_at": {
             "anyOf": [
@@ -6946,6 +7076,13 @@
               }
             ],
             "title": "Phone"
+          },
+          "scanned": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scanned",
+            "type": "array"
           },
           "staff_note": {
             "anyOf": [
@@ -7000,6 +7137,13 @@
               }
             ],
             "title": "Vneid Verified At"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
           }
         },
         "required": [
@@ -7012,9 +7156,14 @@
           "national_id",
           "date_of_birth",
           "address",
+          "gender",
+          "national_id_issued_on",
           "license_class",
           "license_number",
           "license_years",
+          "license_issued_on",
+          "scanned",
+          "warnings",
           "area",
           "docs",
           "docs_source",
@@ -11438,6 +11587,56 @@
           "polyline"
         ],
         "title": "RouteLine",
+        "type": "object"
+      },
+      "ScanIn": {
+        "description": "Phần app đọc được từ ảnh giấy tờ, chỉ để nhân viên biết chỗ nào cần xem kỹ.",
+        "properties": {
+          "fields": {
+            "default": [],
+            "items": {
+              "enum": [
+                "full_name",
+                "national_id",
+                "date_of_birth",
+                "address",
+                "license_class",
+                "license_number",
+                "license_expires_on"
+              ],
+              "type": "string"
+            },
+            "maxItems": 7,
+            "title": "Fields",
+            "type": "array"
+          },
+          "license_birth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Birth"
+          },
+          "license_name": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "pattern": "^[^\\W\\d_]+( [^\\W\\d_]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Name"
+          }
+        },
+        "title": "ScanIn",
         "type": "object"
       },
       "SdpIn": {
@@ -26537,6 +26736,7 @@
     },
     "/api/v1/ops/driver-applications/{app_id}/appointment": {
       "post": {
+        "description": "Hẹn tài xế lên văn phòng. Hẹn được ngay sau khi xem hồ sơ, không bắt buộc gọi video trước.",
         "operationId": "set_appointment_api_v1_ops_driver_applications__app_id__appointment_post",
         "parameters": [
           {

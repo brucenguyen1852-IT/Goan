@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["CardTextModule"] },
+  "android": { "modules": ["vn.goan.cardtext.CardTextModule"] }
+}

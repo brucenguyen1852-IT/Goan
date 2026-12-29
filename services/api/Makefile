@@ -1,4 +1,4 @@
-.PHONY: install dev lint fmt type check migrate seed openapi smoke audit chain \
+.PHONY: install dev lint fmt type check migrate seed openapi smoke audit chain signup \
 	secrets-init secrets-new secrets-edit secrets-decrypt secrets-add-key secrets-check
 
 install:
@@ -36,6 +36,10 @@ smoke:
 # Nối chuyến, nhắc đăng kiểm, thưởng mã, báo mã người đi. Cần server đang chạy.
 chain:
 	python -m scripts.chain_e2e
+
+# Tài xế gửi hồ sơ quét từ giấy tờ, Console xem và hẹn lên văn phòng. Cần server đang chạy.
+signup:
+	python -m scripts.driver_signup_e2e
 
 # Quét ngang toàn bộ bề mặt API: mọi endpoint, mọi vai trò, cả trường hợp phải bị từ chối.
 audit:

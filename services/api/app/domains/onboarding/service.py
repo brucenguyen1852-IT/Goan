@@ -46,7 +46,7 @@ CHECKLIST_REQUIRED = (
 STATUS_LABEL = {
     "submitted": "Chờ GoAn xem hồ sơ",
     "needs_changes": "Cần bổ sung",
-    "video_verified": "Đã xác minh video, chờ hẹn lên văn phòng",
+    "video_verified": "Đã gọi video, chờ hẹn lên văn phòng",
     "appointment": "Đã hẹn lên văn phòng",
     "activated": "Đã kích hoạt",
     "rejected": "Không được duyệt",
@@ -69,6 +69,9 @@ DOC_TYPES = ("image/jpeg", "image/png", "image/webp", "image/heic")
 DOC_MAX_BYTES = 8 * 1024 * 1024
 DOC_MAX_PER_KIND = 15
 OFFICE_STATUSES = ("video_verified", "appointment")
+BOOKABLE_STATUSES = ("submitted", *OFFICE_STATUSES)
+CARD_FIELDS = ("date_of_birth", "address", "gender", "national_id_issued_on")
+LICENSE_FIELDS = ("license_issued_on", "license_expires_on")
 
 
 def assert_room(user_id: uuid.UUID, kind: str) -> None:
@@ -89,6 +92,22 @@ async def save_doc(user_id: uuid.UUID, kind: str, file: UploadFile) -> tuple[str
     folder.mkdir(parents=True, exist_ok=True)
     (folder / name).write_bytes(data)
     return f"private://driver-docs/{user_id}/{name}", len(data)
+
+
+async def save_portrait(user_id: uuid.UUID, kind: str, file: UploadFile) -> tuple[str, int]:
+    from app.integrations.face import UNAVAILABLE, get_face_matcher
+
+    ref, size = await save_doc(user_id, kind, file)
+    path = DOC_ROOT / str(user_id) / ref.rsplit("/", 1)[-1]
+    problem = await get_face_matcher().check(path)
+    if problem is not None and problem != UNAVAILABLE:
+        path.unlink(missing_ok=True)
+        raise AppError(PORTRAIT_PROBLEM.get(problem, PORTRAIT_PROBLEM["no_face"]))
+    return ref, size
+
+
+def _today() -> date:
+    return datetime.now(timezone(timedelta(hours=7))).date()
 
 
 def _hash_code(code: str) -> str:
@@ -155,22 +174,33 @@ async def submit(db: AsyncSession, user: User, data: dict) -> DriverApplication:
     docs = {**kept, **{k: v for k, v in data["docs"].items() if v}}
     for kind in DOCS_NEEDED[source]:
         ref = docs.get(kind) or ""
-        if not ref.startswith(f"private://driver-docs/{user.id}/"):
+        if not ref.startswith(f"private://driver-docs/{user.id}/{kind}-"):
             raise AppError(f"Thiếu ảnh: {DOC_LABEL[kind]}")
         if not (DOC_ROOT / str(user.id) / ref.rsplit("/", 1)[-1]).is_file():
             raise AppError(f"Ảnh {DOC_LABEL[kind]} không hợp lệ, chụp lại")
-    nid = data.get("national_id") or (national_id_full(app) if app is not None else None)
+    old_nid = national_id_full(app) if app is not None else None
+    nid = data.get("national_id") or old_nid
     if not nid:
         raise AppError("Thiếu số CCCD")
+    number = data["license_number"].upper()
+    expires = data.get("license_expires_on")
+    if expires is not None and expires < _today():
+        raise AppError("Giấy phép lái xe đã hết hạn. Gia hạn xong rồi gửi lại hồ sơ")
+    card = {k: data.get(k) for k in CARD_FIELDS}
+    paper = {k: data.get(k) for k in LICENSE_FIELDS}
+    if app is not None and nid == old_nid:
+        card = {k: v or getattr(app, k) for k, v in card.items()}
+    if app is not None and number == app.license_number:
+        paper = {k: v or getattr(app, k) for k, v in paper.items()}
     fields = {
         "full_name": data["full_name"].strip(),
         "email": (data.get("email") or user.email or "").lower(),
         "national_id_enc": encrypt_national_id(nid),
         "national_id_last4": nid[-4:],
-        "date_of_birth": data.get("date_of_birth"),
-        "address": data.get("address"),
+        **card,
+        **paper,
         "license_class": data["license_class"],
-        "license_number": data["license_number"].upper(),
+        "license_number": number,
         "license_years": data["license_years"],
         "area": data["area"],
         "docs": {k: docs[k] for k in DOCS_NEEDED[source]},
@@ -179,8 +209,24 @@ async def submit(db: AsyncSession, user: User, data: dict) -> DriverApplication:
         "staff_note": None,
         "vneid_verified_at": None,
         "vneid_verified_by": None,
-        "license_expires_on": None,
     }
+    scan = dict(data.get("scan") or {"fields": []})
+    if app is not None and app.scan:
+        old = {k: getattr(app, k, None) for k in app.scan["fields"]} | {"national_id": old_nid}
+        same = {k for k in app.scan["fields"] if {**fields, "national_id": nid}[k] == old[k]}
+        scan["fields"] = sorted({*scan["fields"], *same})
+        if number == app.license_number:
+            for k in ("license_name", "license_birth"):
+                scan[k] = scan.get(k) or app.scan.get(k)
+    fields["scan"] = scan
+    if app is not None and (nid, number) != (old_nid, app.license_number):
+        fields |= {
+            "checklist": {},
+            "office_portrait": None,
+            "office_portrait_at": None,
+            "office_portrait_confirmed_at": None,
+            "office_portrait_confirmed_by": None,
+        }
     if app is None:
         app = DriverApplication(user_id=user.id, **fields)
         db.add(app)
@@ -250,21 +296,34 @@ def missing_steps(app: DriverApplication) -> list[str]:
     return missing
 
 
+def warnings(app: DriverApplication) -> list[str]:
+    nid = national_id_full(app)
+    found = []
+    if app.date_of_birth and nid[4:6] != app.date_of_birth[2:4]:
+        found.append("Năm sinh không khớp với số CCCD")
+    if app.gender and int(nid[3]) % 2 != (app.gender == "Nữ"):
+        found.append("Giới tính không khớp với số CCCD")
+    scan = app.scan or {}
+    name, born = scan.get("license_name"), scan.get("license_birth")
+    if name and _plain(name) != _plain(app.full_name):
+        found.append(f'Tên máy đọc trên bằng lái là "{name}", khác tên trong hồ sơ')
+    if born and app.date_of_birth and born != app.date_of_birth:
+        found.append("Ngày sinh máy đọc trên bằng lái khác ngày sinh trong hồ sơ")
+    if app.license_number == nid:
+        found.append("Số bằng lái trùng số CCCD, có thể chụp nhầm thẻ")
+    if app.license_expires_on is not None and app.license_expires_on < _today():
+        found.append("Bằng lái đã hết hạn")
+    return found
+
+
 def _assert_at_office(app: DriverApplication) -> None:
     if app.status not in OFFICE_STATUSES:
         raise ConflictError("Hồ sơ chưa tới bước làm thủ tục tại văn phòng")
 
 
 async def set_portrait(db: AsyncSession, app: DriverApplication, file: UploadFile) -> None:
-    from app.integrations.face import UNAVAILABLE, get_face_matcher
-
     _assert_at_office(app)
-    ref, _ = await save_doc(app.user_id, PORTRAIT_KIND, file)
-    path = DOC_ROOT / str(app.user_id) / ref.rsplit("/", 1)[-1]
-    problem = await get_face_matcher().check(path)
-    if problem is not None and problem != UNAVAILABLE:
-        path.unlink(missing_ok=True)
-        raise AppError(PORTRAIT_PROBLEM.get(problem, PORTRAIT_PROBLEM["no_face"]))
+    ref, _ = await save_portrait(app.user_id, PORTRAIT_KIND, file)
     app.office_portrait = ref
     app.office_portrait_at = datetime.now(timezone.utc)
     app.office_portrait_confirmed_at = None
@@ -316,8 +375,7 @@ async def verify_vneid(
         raise ConflictError(
             f"VNeID không khớp hồ sơ: {', '.join(wrong)}. Kiểm tra lại, hoặc yêu cầu tài xế sửa hồ sơ"
         )
-    today = datetime.now(timezone(timedelta(hours=7))).date()
-    if license_expires_on is not None and license_expires_on < today:
+    if license_expires_on is not None and license_expires_on < _today():
         raise ConflictError("Giấy phép lái xe đã hết hạn")
     same_tail = await db.scalars(
         select(DriverApplication).where(
@@ -339,7 +397,7 @@ async def verify_vneid(
 
 async def issue_code(db: AsyncSession, app: DriverApplication, staff_id) -> str:
     if app.status not in OFFICE_STATUSES:
-        raise ConflictError("Cần xác minh video trước khi cấp mã")
+        raise ConflictError("Cần hẹn lịch lên văn phòng trước khi cấp mã")
     missing = missing_steps(app)
     if missing:
         raise ConflictError("Chưa hoàn tất kiểm tra tại văn phòng: " + "; ".join(missing))

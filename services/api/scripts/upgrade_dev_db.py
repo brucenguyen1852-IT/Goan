@@ -16,6 +16,10 @@ NEW_COLUMNS = {
         "vneid_verified_by": "CHAR(32)",
         "license_expires_on": "DATE",
         "docs_source": "VARCHAR(10) DEFAULT 'photo' NOT NULL",
+        "gender": "VARCHAR(3)",
+        "national_id_issued_on": "DATE",
+        "license_issued_on": "DATE",
+        "scan": "JSON",
     },
     "driver_profiles": {
         "pickup_radius_km": "INTEGER",

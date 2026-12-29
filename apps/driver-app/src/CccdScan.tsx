@@ -3,18 +3,9 @@ import { useRef, useState } from "react";
 import { Linking, Modal, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Icon, font, tr } from "@goan/mobile";
+import { readCccd, type CardInfo } from "@/cards";
 
-export interface CccdInfo { national_id: string; full_name: string; date_of_birth: string | null; address: string | null }
-
-export function readCccd(raw: string): CccdInfo | null {
-  const part = raw.trim().split("|").map((s) => s.trim());
-  const [id, , name, born, , address] = part;
-  if (part.length < 6 || !id || !/^\d{12}$/.test(id) || !name) return null;
-  const d = /^(\d{2})(\d{2})(\d{4})$/.exec(born ?? "");
-  return { national_id: id, full_name: name, date_of_birth: d ? `${d[3]}-${d[2]}-${d[1]}` : null, address: address ? address.slice(0, 255) : null };
-}
-
-export function CccdScan({ open, onClose, onRead }: { open: boolean; onClose: () => void; onRead: (info: CccdInfo) => void }) {
+export function CccdScan({ open, onClose, onRead }: { open: boolean; onClose: () => void; onRead: (info: CardInfo) => void }) {
   const insets = useSafeAreaInsets();
   const [perm, ask] = useCameraPermissions();
   const [wrong, setWrong] = useState(false);

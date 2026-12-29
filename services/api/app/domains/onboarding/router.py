@@ -43,6 +43,26 @@ def _clean_class(v: str) -> str:
     return v
 
 
+class ScanIn(BaseModel):
+    """Phần app đọc được từ ảnh giấy tờ, chỉ để nhân viên biết chỗ nào cần xem kỹ."""
+
+    fields: list[
+        Literal[
+            "full_name",
+            "national_id",
+            "date_of_birth",
+            "address",
+            "license_class",
+            "license_number",
+            "license_expires_on",
+        ]
+    ] = Field(default=[], max_length=7)
+    license_name: str | None = Field(
+        default=None, max_length=60, pattern=r"^[^\W\d_]+( [^\W\d_]+)*$"
+    )
+    license_birth: date | None = None
+
+
 class ApplicationIn(BaseModel):
     full_name: str = Field(min_length=4, max_length=120)
     email: EmailStr | None = None
@@ -51,9 +71,14 @@ class ApplicationIn(BaseModel):
     )
     date_of_birth: str | None = Field(default=None, max_length=10)
     address: str | None = Field(default=None, max_length=255)
+    gender: Literal["Nam", "Nữ"] | None = None
+    national_id_issued_on: date | None = None
     license_class: str
     license_number: str = Field(min_length=6, max_length=50)
     license_years: int = Field(ge=0, le=60)
+    license_issued_on: date | None = None
+    license_expires_on: date | None = None
+    scan: ScanIn | None = None
     area: str = Field(min_length=2, max_length=80)
     docs: dict[str, str]
     docs_source: Literal["photo", "vneid"] = Field(
@@ -81,6 +106,9 @@ class ApplicationOut(BaseModel):
     area: str | None = None
     license_number: str | None = None
     license_years: int | None = None
+    license_expires_on: date | None = None
+    date_of_birth: str | None = None
+    address: str | None = None
     national_id_last4: str | None = None
     docs_done: list[str] = []
     docs_source: Literal["photo", "vneid"] = "photo"
@@ -113,6 +141,9 @@ def _mine(app: DriverApplication | None) -> ApplicationOut:
         area=app.area,
         license_number=app.license_number,
         license_years=app.license_years,
+        license_expires_on=app.license_expires_on,
+        date_of_birth=app.date_of_birth,
+        address=app.address,
         national_id_last4=app.national_id_last4,
         docs_done=sorted(app.docs),
         docs_source="vneid" if app.docs_source == "vneid" else "photo",
@@ -155,7 +186,9 @@ async def submit_application(
     db: AsyncSession = Depends(get_db),
 ) -> ApplicationOut:
     """Gửi hồ sơ đăng ký: thông tin, ảnh chân dung, ảnh CCCD và GPLX chụp bản gốc hoặc lấy từ VNeID (tải trước qua /drivers/me/documents)."""
-    return _mine(await service.submit(db, user, payload.model_dump()))
+    data = payload.model_dump(exclude={"scan"})
+    data["scan"] = payload.scan.model_dump(mode="json") if payload.scan else None
+    return _mine(await service.submit(db, user, data))
 
 
 @router.post("/office-portrait", response_model=ApplicationOut)
@@ -196,9 +229,14 @@ class OpsApplicationOut(BaseModel):
     national_id: str
     date_of_birth: str | None
     address: str | None
+    gender: str | None
+    national_id_issued_on: date | None
     license_class: str
     license_number: str
     license_years: int
+    license_issued_on: date | None
+    scanned: list[str]
+    warnings: list[str]
     area: str
     docs: dict[str, str]
     docs_source: str
@@ -250,9 +288,14 @@ async def _ops_out(db: AsyncSession, app: DriverApplication, staff: StaffUser) -
         national_id=service.national_id_full(app) if full else f"********{app.national_id_last4}",
         date_of_birth=app.date_of_birth,
         address=app.address,
+        gender=app.gender,
+        national_id_issued_on=app.national_id_issued_on,
         license_class=app.license_class,
         license_number=app.license_number,
         license_years=app.license_years,
+        license_issued_on=app.license_issued_on,
+        scanned=(app.scan or {}).get("fields", []),
+        warnings=service.warnings(app),
         area=app.area,
         docs={k: service.doc_url(v) for k, v in (app.docs or {}).items()},
         docs_source=app.docs_source,
@@ -433,9 +476,10 @@ async def set_appointment(
     staff: StaffUser = Depends(require_permission("driver:profile:approve")),
     db: AsyncSession = Depends(get_db),
 ) -> OpsApplicationOut:
+    """Hẹn tài xế lên văn phòng. Hẹn được ngay sau khi xem hồ sơ, không bắt buộc gọi video trước."""
     app = await _get(db, app_id)
-    if app.status not in ("video_verified", "appointment"):
-        raise ConflictError("Cần xác minh video trước khi hẹn lịch")
+    if app.status not in service.BOOKABLE_STATUSES:
+        raise ConflictError("Hồ sơ này chưa hẹn lịch được")
     app.status = "appointment"
     app.appointment_at = payload.at
     app.staff_note = payload.note

@@ -32,6 +32,7 @@ Backend chạy trong `services/api` với venv đã kích hoạt (`source .venv/
 | Sinh lại contract API | `make -C services/api openapi` rồi `pnpm --filter @goan/api-client generate` (gộp: `pnpm api:client`) |
 | Smoke E2E (server thật) | `make -C services/api smoke` — 33 bước, một luồng nghiệp vụ |
 | Nối chuyến, đăng kiểm, thưởng mã | `make -C services/api chain` — cần server đang chạy; chia phần: `python -m scripts.chain_e2e moi tron bo dua` |
+| Tài xế gửi hồ sơ, hẹn văn phòng | `make -C services/api signup` — cần server đang chạy và đã chạy `scripts.seed_iam` một lần |
 | Rà soát ngang API | `make -C services/api audit` — mọi endpoint, mọi vai trò, cả trường hợp phải bị từ chối |
 | Frontend | `pnpm build` · `pnpm typecheck` (turbo, từ thư mục gốc). `src/generated/` không commit nên clone mới phải chạy `pnpm --filter @goan/api-client generate` trước |
 | Một app | `pnpm --filter @goan/ops-console dev` (tương tự `rider-app`, `driver-app`) |
@@ -121,7 +122,12 @@ một tài khoản tài xế (`uq_users_phone_role`), nên tra theo số phải 
 **Kích hoạt tài xế cần chân dung tại văn phòng và VNeID** (`onboarding/service.py`, `missing_steps()`). VNeID đang là **đối chiếu tay**: nhân viên
 quét mã định danh bằng VNeID của mình rồi gõ lại thông tin, máy chủ so với hồ sơ. Chưa nối API nào của Bộ Công an (cần hợp đồng), nên đừng ghi
 "xác thực tự động" ở giao diện. Hồ sơ có hai nguồn giấy tờ (`docs_source`): `photo` chụp bản gốc, `vneid` là ảnh màn hình tài xế tự lấy từ VNeID, vẫn chưa phải bằng
-chứng. Tài xế chưa duyệt bị giữ ở `/onboarding` ngay khi mở app (`(tabs)/_layout.tsx`, `src/gate.ts` nhớ lần cuối để mất mạng cũng không lọt vào trang nhận chuyến). App tự điền từ mã QR trên thẻ CCCD; mã QR trong VNeID thì không đọc được. Ảnh văn phòng là ảnh gốc cho selfie mỗi ca, tài xế đã kích hoạt không tự thay được.
+chứng. Tài xế chưa duyệt bị giữ ở `/onboarding` ngay khi mở app (`(tabs)/_layout.tsx`, `src/gate.ts` nhớ lần cuối để mất mạng cũng không lọt vào trang nhận chuyến). Ảnh văn phòng là ảnh gốc cho selfie mỗi ca, tài xế đã kích hoạt không tự thay được.
+
+**App tài xế tự đọc CCCD và bằng lái ngay trên máy** (`apps/driver-app/src/cards.ts`, khung chụp `DocCamera.tsx`): mã QR trên CCCD trước, không có thì đọc chữ bằng
+module riêng `modules/card-text` (ML Kit trên Android, Vision trên iOS). Ảnh giấy tờ không được gửi cho bên thứ ba để đọc. APK cũ và Expo Go không có module thì chỉ đọc được QR, phần còn lại tài xế gõ. Đọc
+được chữ không có nghĩa là giấy tờ thật: máy chủ chỉ so chéo (`warnings()` ở `onboarding/service.py`) để nhân viên xem kỹ, không tự từ chối ai, trừ bằng lái đã hết hạn. Nhân viên hẹn thẳng lên văn phòng từ hồ sơ mới, gọi video là
+việc tuỳ chọn. Đổi cách đọc thẻ thì phải dựng APK mới; đổi luồng hồ sơ thì chạy `make signup`.
 
 **Selfie trong ca so khuôn mặt trên chính máy chủ** (`fraud/selfie.py`, `integrations/face.py`): model chạy ở tiến trình con để trả lại RAM.
 Chỉ gọi khi tài xế rảnh, không bao giờ giữa chuyến. Ba lần không khớp thì tạm dừng nhận chuyến chờ người xem, máy không tự khoá ai.

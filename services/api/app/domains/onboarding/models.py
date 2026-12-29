@@ -26,9 +26,13 @@ class DriverApplication(Base):
     national_id_last4: Mapped[str] = mapped_column(String(4), nullable=False)
     date_of_birth: Mapped[str | None] = mapped_column(String(10), nullable=True)
     address: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    gender: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    national_id_issued_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     license_class: Mapped[str] = mapped_column(String(10), nullable=False)
     license_number: Mapped[str] = mapped_column(String(50), nullable=False)
     license_years: Mapped[int] = mapped_column(Integer, nullable=False)
+    license_issued_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    scan: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     area: Mapped[str] = mapped_column(String(80), nullable=False)
     docs: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     docs_source: Mapped[str] = mapped_column(

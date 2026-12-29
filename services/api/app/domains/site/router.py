@@ -76,7 +76,7 @@ _FAQ = (
         (
             (
                 "Đăng ký mất bao lâu?",
-                "Gửi giấy tờ trong app khoảng 10 phút. Sau đó GoAn gọi video và hẹn bạn lên văn phòng một lần.",
+                "Chụp giấy tờ trong app khoảng 10 phút. Sau đó GoAn hẹn bạn lên văn phòng một lần.",
             ),
             ("GoAn giữ bao nhiêu mỗi chuyến?", "{fee}% cước. Bạn nhận {share}%."),
             (
@@ -323,7 +323,7 @@ async def safety_page() -> HTMLResponse:
 <div class="wrap"><section class="part"><h2 class="big">Trước khi một tài xế được nhận chuyến</h2>{
         parts.steps(
             (
-                ("Xem giấy tờ", "CCCD, bằng lái còn hạn, gọi video đối mặt."),
+                ("Xem giấy tờ", "CCCD và bằng lái còn hạn, xem từng ảnh trước khi hẹn gặp."),
                 (
                     "Đối chiếu bản gốc",
                     "Mang giấy tờ thật và VNeID tới văn phòng, nhân viên so từng mục.",
@@ -422,7 +422,7 @@ async def driver_page(db: AsyncSession = Depends(get_db)) -> HTMLResponse:
                     "Đăng ký trong app",
                     "Bằng số điện thoại hoặc Gmail. Chụp CCCD, bằng lái hoặc lấy ảnh từ VNeID.",
                 ),
-                ("GoAn gọi video", "Nhân viên xem giấy tờ và gọi bạn vài phút."),
+                ("GoAn hẹn lịch", "Nhân viên xem giấy tờ rồi báo giờ hẹn trong app."),
                 (
                     "Lên văn phòng một lần",
                     "Mang giấy tờ gốc, đối chiếu VNeID, chụp chân dung, lái thử, ký hợp đồng.",

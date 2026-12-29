@@ -324,7 +324,7 @@ input.search { width: 300px; }
 .bubble img { display: block; max-width: 240px; max-height: 240px; border-radius: 8px; }
 .talk-sys { text-align: center; color: var(--muted); font-size: 12px; margin: 0; }
 .composer { border-top: 1px solid var(--line); padding: 12px 18px 16px; display: grid; gap: 10px; justify-items: end; }
-.composer.note { background: var(--amber-soft); }
+.composer.note, .case-note.warn { background: var(--amber-soft); }
 .composer-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; width: 100%; }
 .composer textarea { width: 100%; resize: vertical; }
 .closed-note { margin: 0; padding: 14px 18px; border-top: 1px solid var(--line); color: var(--ink-2); }

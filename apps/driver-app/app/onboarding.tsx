@@ -2,9 +2,11 @@ import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, BackHandler, Image, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import { Button, Field, H1, Note, P, Screen, color, font, useSession, tr, lz, locale, Icon, parseTs, type IconName, type User } from "@goan/mobile";
+import { Button, Field, H1, Note, P, Screen, color, dayText, dayToIso, font, useSession, tr, typeDay, lz, locale, Icon, parseTs, type IconName, type User } from "@goan/mobile";
 import { api } from "@/api";
-import { CccdScan, type CccdInfo } from "@/CccdScan";
+import { CccdScan } from "@/CccdScan";
+import { DocCamera, type Shot } from "@/DocCamera";
+import { plain, readPhoto, sameCard, type CardInfo, type Found } from "@/cards";
 import { dropDraft, readDraft, saveDraft, saveGate } from "@/gate";
 import { uploadImage, uploadOfficePortrait, type DocKind } from "@/upload";
 
@@ -12,33 +14,33 @@ type Source = "photo" | "vneid";
 type Status = "none" | "submitted" | "needs_changes" | "video_verified" | "appointment" | "activated" | "rejected";
 interface Application {
   status: Status; status_label: string; full_name?: string | null; email?: string | null; license_class?: string | null; area?: string | null; docs_source?: Source;
-  license_number?: string | null; license_years?: number | null; national_id_last4?: string | null; docs_done?: string[];
+  license_number?: string | null; license_years?: number | null; license_expires_on?: string | null; date_of_birth?: string | null; address?: string | null; national_id_last4?: string | null; docs_done?: string[];
   staff_note?: string | null; video_call_url?: string | null; appointment_at?: string | null; activated_at?: string | null; office_address: string;
   office_portrait?: "none" | "waiting" | "confirmed"; vneid_verified?: boolean;
 }
 
-interface Slot { key: DocKind; label: string; hint: string; from: "camera" | "front" | "library" }
+interface Slot extends Shot { from: "camera" | "library" }
 const SLOTS: Record<Source, Slot[]> = lz(() => ({
   photo: [
     { key: "id_front", label: tr("CCCD mặt trước"), hint: tr("Đặt thẳng, đủ 4 góc, không loá"), from: "camera" },
     { key: "id_back", label: tr("CCCD mặt sau"), hint: tr("Rõ phần chip và mã QR"), from: "camera" },
     { key: "license", label: tr("Giấy phép lái xe"), hint: tr("Mặt có ảnh và hạng bằng"), from: "camera" },
-    { key: "selfie", label: tr("Ảnh chân dung"), hint: tr("Nhìn thẳng, không đeo kính râm, khẩu trang"), from: "front" },
+    { key: "selfie", label: tr("Ảnh chân dung"), hint: tr("Nhìn thẳng, không đeo kính râm, khẩu trang"), from: "camera" },
   ],
   vneid: [
     { key: "id_front", label: tr("Căn cước trong VNeID"), hint: tr("Ảnh màn hình thẻ căn cước, thấy rõ số và họ tên"), from: "library" },
     { key: "license", label: tr("GPLX trong VNeID"), hint: tr("Ảnh màn hình giấy phép lái xe, thấy rõ hạng và số"), from: "library" },
-    { key: "selfie", label: tr("Ảnh chân dung"), hint: tr("Nhìn thẳng, không đeo kính râm, khẩu trang"), from: "front" },
+    { key: "selfie", label: tr("Ảnh chân dung"), hint: tr("Nhìn thẳng, không đeo kính râm, khẩu trang"), from: "camera" },
   ],
 }));
 const CLASSES = ["B1", "B2", "B", "C1", "C", "D", "E"];
 const STEPS: { key: string; label: string }[] = lz(() => ([
   { key: "send", label: tr("Gửi hồ sơ trong app") },
-  { key: "video", label: tr("GoAn gọi video xác minh") },
-  { key: "office", label: tr("Làm thủ tục tại văn phòng") },
+  { key: "book", label: tr("GoAn xem hồ sơ, hẹn lịch") },
+  { key: "office", label: tr("Kiểm tra giấy tờ tại văn phòng") },
   { key: "code", label: tr("Nhập mã kích hoạt") },
 ]));
-const stepIndex = (s: Status) => (s === "none" || s === "needs_changes" ? 0 : s === "submitted" ? 1 : s === "activated" ? 4 : 2);
+const stepIndex = (s: Status) => (s === "none" || s === "needs_changes" ? 0 : s === "submitted" || s === "video_verified" ? 1 : s === "activated" ? 4 : 2);
 
 export default function Onboarding() {
   const router = useRouter();
@@ -145,24 +147,7 @@ function StatusView({ app, reload, onChange, onActivated }: { app: Application; 
   }
 
   const [shooting, setShooting] = useState(false);
-  const [photoError, setPhotoError] = useState<string | null>(null);
   const portrait = app.office_portrait ?? "none";
-
-  async function shootPortrait() {
-    setPhotoError(null);
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) return setPhotoError(tr("Cần quyền camera để chụp chân dung."));
-    const r = await ImagePicker.launchCameraAsync({ quality: 0.7, cameraType: ImagePicker.CameraType.front });
-    if (r.canceled || !r.assets[0]) return;
-    setShooting(true);
-    try {
-      onChange(await uploadOfficePortrait<Application>(r.assets[0].uri));
-    } catch (e) {
-      setPhotoError((e as Error).message);
-    } finally {
-      setShooting(false);
-    }
-  }
 
   const when = app.appointment_at ? parseTs(app.appointment_at).toLocaleString(locale(), { weekday: "long", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : null;
   return (
@@ -188,7 +173,7 @@ function StatusView({ app, reload, onChange, onActivated }: { app: Application; 
         ) : null}
 
         {app.status === "submitted" && !app.video_call_url ? (
-          <P muted>{tr("GoAn đã nhận hồ sơ của {0}. Nhân viên sẽ gọi video trong giờ hành chính để xác minh. Bạn có thể đóng app, có cuộc gọi GoAn sẽ báo.", app.full_name ?? "")}</P>
+          <P muted>{tr("GoAn đã nhận hồ sơ của {0}. Nhân viên xem hồ sơ rồi hẹn bạn lên văn phòng trong giờ hành chính. Bạn có thể đóng app, có lịch GoAn sẽ báo.", app.full_name ?? "")}</P>
         ) : null}
 
         {canActivate ? (
@@ -203,8 +188,9 @@ function StatusView({ app, reload, onChange, onActivated }: { app: Application; 
               note={app.vneid_verified ? tr("CCCD và GPLX đã khớp với VNeID.") : tr("Trước khi đến: VNeID đã lên mức 2 và có GPLX trong Ví giấy tờ. Tại văn phòng: mở mã QR định danh cho nhân viên quét. Không đưa mật khẩu hay mã OTP cho ai.")} />
             <OfficeTask icon="camera" title={tr("Ảnh chân dung tại văn phòng")} done={portrait === "confirmed"}
               note={portrait === "confirmed" ? tr("Nhân viên đã xác nhận ảnh của bạn.") : portrait === "waiting" ? tr("Đã gửi ảnh. Nhờ nhân viên xác nhận trên máy của họ.") : tr("Chỉ chụp khi đã ở văn phòng. Nhìn thẳng, đủ sáng, bỏ mũ và kính râm.")}>
-              {photoError ? <Note tone="danger">{photoError}</Note> : null}
-              {portrait !== "confirmed" ? <Button variant="secondary" title={portrait === "waiting" ? tr("Chụp lại") : tr("Chụp chân dung")} loading={shooting} onPress={shootPortrait} /> : null}
+              {portrait !== "confirmed" ? <Button variant="secondary" title={portrait === "waiting" ? tr("Chụp lại") : tr("Chụp chân dung")} onPress={() => setShooting(true)} /> : null}
+              <DocCamera shot={shooting ? { key: "selfie", label: tr("Ảnh chân dung tại văn phòng"), hint: tr("Nhìn thẳng, đủ sáng, bỏ mũ và kính râm.") } : null} onClose={() => setShooting(false)}
+                onSend={async (uri) => { onChange(await uploadOfficePortrait<Application>(uri)); setShooting(false); }} />
             </OfficeTask>
             <Field label={tr("Mã kích hoạt")} autoCapitalize="characters" autoCorrect={false} maxLength={9} value={code} onChangeText={setCode} error={error} />
           </>
@@ -245,27 +231,69 @@ function Steps({ at }: { at: 1 | 2 }) {
   );
 }
 
+type ReadField = "full_name" | "national_id" | "date_of_birth" | "address" | "license_class" | "license_number" | "license_expires_on";
 interface Draft {
-  step: 1 | 2; source: Source; refs: Partial<Record<DocKind, string>>; card: CccdInfo | null;
-  f: { full_name: string; national_id: string; license_class: string; license_number: string; years: number | null; area: string[] };
+  step: 1 | 2; source: Source; refs: Partial<Record<DocKind, string>>;
+  f: Record<ReadField, string> & { years: number | null; area: string[] };
+  auto: Partial<Record<ReadField, string>>; extra: CardInfo; qr: string | null; hand: string[];
+}
+
+const CCCD_FIELDS: ReadField[] = ["full_name", "national_id", "date_of_birth", "address"];
+const LICENSE_FIELDS: ReadField[] = ["license_class", "license_number", "license_expires_on"];
+
+function startDraft(old: Application): Draft {
+  const blank: Draft = {
+    step: 1, source: old.docs_source ?? "photo", refs: {}, auto: {}, extra: {}, qr: null, hand: old.status === "needs_changes" ? [...CCCD_FIELDS, ...LICENSE_FIELDS] : [],
+    f: {
+      full_name: old.full_name ?? "", national_id: "", date_of_birth: dayText(old.date_of_birth), address: old.address ?? "",
+      license_class: old.license_class ?? "", license_number: old.license_number ?? "", license_expires_on: dayText(old.license_expires_on),
+      years: yearsChoice(old.license_years), area: (old.area ?? "").split(",").map((a) => a.trim()).filter((a) => AREAS.includes(a)),
+    },
+  };
+  const kept = readDraft<Partial<Draft>>();
+  return kept ? { ...blank, ...kept, f: { ...blank.f, ...kept.f } } : blank;
+}
+
+function fill(p: Draft, from: string, { info, exact }: Found): Draft {
+  const license = from === "license";
+  if (!license && !exact && (from === "id_back" || (p.qr && (p.qr !== from || sameCard(p.auto, info))))) return p;
+  const same = !!info.full_name && !exact && plain(info.full_name) === plain(p.f.full_name);
+  const read: Partial<Record<ReadField, string>> = {
+    full_name: same ? p.f.full_name : info.full_name, national_id: info.national_id, date_of_birth: dayText(info.date_of_birth), address: info.address,
+    license_class: info.license_class, license_number: info.license_number, license_expires_on: dayText(info.license_expires_on),
+  };
+  const f = { ...p.f }, auto = { ...p.auto };
+  for (const k of license ? LICENSE_FIELDS : CCCD_FIELDS) {
+    const v = read[k];
+    if (!exact && f[k] && p.hand.includes(k)) continue;
+    if (v) f[k] = auto[k] = v;
+    else if (auto[k]) {
+      if (f[k] === auto[k]) f[k] = "";
+      delete auto[k];
+    }
+  }
+  const { gender, national_id_issued_on, license_issued_on, license_name, license_birth } = info;
+  return {
+    ...p, f, auto,
+    extra: { ...p.extra, ...(license ? { license_issued_on, license_name, license_birth } : { gender, national_id_issued_on }) },
+    qr: license ? p.qr : exact ? from : null,
+  };
 }
 
 function ApplicationForm({ old, onDone }: { old: Application; onDone: (a: Application) => void }) {
   const note = old.status === "needs_changes" ? old.staff_note : null;
-  const [d, setD] = useState<Draft>(() => readDraft<Draft>() ?? {
-    step: 1, source: old.docs_source ?? "photo", refs: {}, card: null,
-    f: { full_name: old.full_name ?? "", national_id: "", license_class: old.license_class ?? "B2", license_number: old.license_number ?? "", years: yearsChoice(old.license_years), area: (old.area ?? "").split(",").map((a) => a.trim()).filter((a) => AREAS.includes(a)) },
-  });
+  const [d, setD] = useState<Draft>(() => startDraft(old));
   const [thumbs, setThumbs] = useState<Partial<Record<DocKind, string>>>({});
   const [sending, setSending] = useState<Partial<Record<DocKind, boolean>>>({});
   const [scanning, setScanning] = useState(false);
+  const [shot, setShot] = useState<Slot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { f, source, refs } = d;
   const sent = useRef(false);
   const latest = useRef(source);
   latest.current = source;
-  const set = (v: Partial<Draft["f"]>) => { setError(null); setD((p) => ({ ...p, f: { ...p.f, ...v } })); };
+  const set = (v: Partial<Draft["f"]>) => { setError(null); setD((p) => ({ ...p, f: { ...p.f, ...v }, hand: [...new Set([...p.hand, ...Object.keys(v)])] })); };
   const go = (step: 1 | 2) => { setError(null); setD((p) => ({ ...p, step })); };
 
   useEffect(() => { if (!sent.current) saveDraft(d); }, [d]);
@@ -289,23 +317,38 @@ function ApplicationForm({ old, onDone }: { old: Application; onDone: (a: Applic
     setD((p) => ({ ...p, source: next, refs: p.refs.selfie ? { selfie: p.refs.selfie } : {} }));
   }
 
-  async function shoot(slot: Slot) {
+  function keep(slot: Slot, uri: string, ref: string, found: Found | null) {
+    setThumbs((p) => ({ ...p, [slot.key]: uri }));
+    setD((p) => { const next = { ...p, refs: { ...p.refs, [slot.key]: ref } }; return found ? fill(next, slot.key, found) : next; });
+  }
+
+  async function send(slot: Slot, uri: string, found: Found | null) {
+    const following = has(slot.key) ? undefined : slots.find((s) => s.from === "camera" && s.key !== slot.key && !has(s.key));
     setError(null);
-    let r: ImagePicker.ImagePickerResult;
-    if (slot.from === "library") r = await ImagePicker.launchImageLibraryAsync({ quality: 0.8, mediaTypes: ["images"] });
-    else {
-      const perm = await ImagePicker.requestCameraPermissionsAsync();
-      if (!perm.granted) return setError(tr("Cần quyền camera để chụp giấy tờ. Mở Cài đặt của máy để cho phép."));
-      r = await ImagePicker.launchCameraAsync({ quality: 0.7, cameraType: slot.from === "front" ? ImagePicker.CameraType.front : ImagePicker.CameraType.back });
-    }
-    const uri = r.canceled ? null : r.assets[0]?.uri;
-    if (!uri) return;
     setSending((p) => ({ ...p, [slot.key]: true }));
     try {
       const ref = await uploadImage(uri, "document", slot.key);
       if (slot.key !== "selfie" && latest.current !== source) return;
-      setThumbs((p) => ({ ...p, [slot.key]: uri }));
-      setD((p) => ({ ...p, refs: { ...p.refs, [slot.key]: ref } }));
+      keep(slot, uri, ref, found);
+      setShot((now) => (now?.key === slot.key ? following ?? null : now));
+    } catch (e) {
+      setError(`${slot.label}: ${(e as Error).message}`);
+      throw e;
+    } finally {
+      setSending((p) => ({ ...p, [slot.key]: false }));
+    }
+  }
+
+  async function open(slot: Slot) {
+    setError(null);
+    if (slot.from === "camera") return setShot(slot);
+    const r = await ImagePicker.launchImageLibraryAsync({ quality: 0.8, mediaTypes: ["images"] });
+    const uri = r.canceled ? null : r.assets[0]?.uri;
+    if (!uri || slot.key === "selfie") return;
+    setSending((p) => ({ ...p, [slot.key]: true }));
+    try {
+      const [ref, found] = await Promise.all([uploadImage(uri, "document", slot.key), readPhoto(uri, slot.key)]);
+      if (latest.current === source) keep(slot, uri, ref, found);
     } catch (e) {
       setError(`${slot.label}: ${(e as Error).message}`);
     } finally {
@@ -313,10 +356,10 @@ function ApplicationForm({ old, onDone }: { old: Application; onDone: (a: Applic
     }
   }
 
+  const missing = slots.find((s) => !has(s.key) && !sending[s.key]);
   function next() {
+    if (missing) return void open(missing);
     if (Object.values(sending).some(Boolean)) return setError(tr("Đợi ảnh tải lên xong đã."));
-    const missing = slots.find((s) => !has(s.key));
-    if (missing) return setError(tr("Còn thiếu ảnh: {0}.", missing.label));
     go(2);
   }
 
@@ -324,7 +367,12 @@ function ApplicationForm({ old, onDone }: { old: Application; onDone: (a: Applic
     const nid = f.national_id.replace(/\D/g, "");
     if (f.full_name.trim().split(/\s+/).length < 2) return setError(tr("Nhập họ và tên đầy đủ như trên CCCD."));
     if (!/^\d{12}$/.test(nid) && !(nid === "" && old.national_id_last4)) return setError(tr("Số CCCD gồm 12 chữ số."));
+    const born = dayToIso(f.date_of_birth), expires = dayToIso(f.license_expires_on);
+    if (!born) return setError(tr("Nhập ngày sinh đủ ngày, tháng, năm như trên CCCD."));
+    if (f.address.trim().length < 5) return setError(tr("Nhập nơi thường trú như trên CCCD."));
+    if (!f.license_class) return setError(tr("Chọn hạng GPLX."));
     if (f.license_number.trim().length < 6) return setError(tr("Nhập số GPLX."));
+    if (!expires) return setError(tr("Nhập ngày hết hạn ghi trên bằng lái."));
     if (f.years === null) return setError(tr("Chọn số năm cầm lái."));
     if (!f.area.length) return setError(tr("Chọn khu vực bạn hay chạy."));
     setBusy(true);
@@ -333,7 +381,9 @@ function ApplicationForm({ old, onDone }: { old: Application; onDone: (a: Applic
       const a = await api.post<Application>("/drivers/me/application", {
         full_name: f.full_name.trim(), ...(nid ? { national_id: nid } : {}), license_class: f.license_class, license_number: f.license_number.trim(),
         license_years: f.years, area: f.area.join(", ").slice(0, 80), docs: refs, docs_source: source,
-        ...(d.card && d.card.national_id === nid ? { date_of_birth: d.card.date_of_birth, address: d.card.address } : {}),
+        date_of_birth: born, address: f.address.trim(), license_expires_on: expires, license_issued_on: d.extra.license_issued_on,
+        ...(nid && nid === d.auto.national_id ? { gender: d.extra.gender, national_id_issued_on: d.extra.national_id_issued_on } : {}),
+        scan: { fields: (Object.keys(d.auto) as ReadField[]).filter((k) => d.auto[k] === f[k]), license_name: d.extra.license_name, license_birth: d.extra.license_birth },
       });
       sent.current = true;
       dropDraft();
@@ -349,7 +399,7 @@ function ApplicationForm({ old, onDone }: { old: Application; onDone: (a: Applic
   const alert = error ? <Note tone="danger">{error}</Note> : null;
 
   if (d.step === 1) return (
-    <Screen footer={<>{alert}<Button title={tr("Tiếp tục")} onPress={next} /></>}>
+    <Screen footer={<>{alert}<Button title={!missing ? tr("Tiếp tục") : missing.from === "library" ? tr("Chọn {0}", missing.label) : tr("Chụp {0}", missing.label)} onPress={next} /></>}>
       <TopRow />
       <Steps at={1} />
       <H1>{tr("Ảnh giấy tờ")}</H1>
@@ -365,12 +415,13 @@ function ApplicationForm({ old, onDone }: { old: Application; onDone: (a: Applic
           );
         })}
       </View>
-      {source === "vneid" ? <P muted>{tr("Mở VNeID, vào Ví giấy tờ, chụp màn hình thẻ căn cước và giấy phép lái xe rồi chọn ảnh ở đây. Máy không cho chụp màn hình thì chuyển sang Chụp giấy tờ. Không đưa mật khẩu hay mã OTP cho ai.")}</P> : null}
+      {source === "vneid" ? <P muted>{tr("Mở VNeID, vào Ví giấy tờ, chụp màn hình thẻ căn cước và giấy phép lái xe rồi chọn ảnh ở đây. Máy không cho chụp màn hình thì chuyển sang Chụp giấy tờ. Không đưa mật khẩu hay mã OTP cho ai.")}</P> : <P muted>{tr("Đặt từng thẻ vào khung rồi chụp. App tự đọc và điền thông tin, bạn chỉ cần xem lại.")}</P>}
+      <DocCamera shot={shot} onClose={() => setShot(null)} onSend={(uri, found) => send(shot!, uri, found)} />
       <View style={{ gap: 10 }}>
         {slots.map((s) => {
           const ok = has(s.key), up = sending[s.key], lib = s.from === "library";
           return (
-            <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={lib ? tr("Chọn {0}", s.label) : tr("Chụp {0}", s.label)} disabled={up} onPress={() => shoot(s)} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 76, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: ok ? color.primary : color.border, backgroundColor: color.paper }}>
+            <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={lib ? tr("Chọn {0}", s.label) : tr("Chụp {0}", s.label)} disabled={up} onPress={() => open(s)} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 76, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: ok ? color.primary : color.border, backgroundColor: color.paper }}>
               {thumbs[s.key] ? <Image source={{ uri: thumbs[s.key] }} style={{ width: 52, height: 52, borderRadius: 10 }} accessibilityIgnoresInvertColors /> : <View style={{ width: 52, height: 52, borderRadius: 10, backgroundColor: color.field, alignItems: "center", justifyContent: "center" }}><Icon name={lib ? "image" : "camera"} size={24} /></View>}
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: 15.5, color: color.text }}>{s.label}</Text>
@@ -389,12 +440,16 @@ function ApplicationForm({ old, onDone }: { old: Application; onDone: (a: Applic
       <Steps at={2} />
       <H1>{tr("Thông tin của bạn")}</H1>
       {needs}
-      <Button variant="secondary" title={d.card ? tr("Đã điền từ CCCD. Quét lại") : tr("Quét mã QR trên CCCD để tự điền")} onPress={() => setScanning(true)} />
-      <CccdScan open={scanning} onClose={() => setScanning(false)} onRead={(info) => { setD((p) => ({ ...p, card: info, f: { ...p.f, full_name: info.full_name, national_id: info.national_id } })); setScanning(false); setError(null); }} />
+      {Object.keys(d.auto).length ? <P muted>{tr("Đã điền từ ảnh giấy tờ. So lại từng dòng với thẻ thật, sai chỗ nào sửa chỗ đó.")}</P> : null}
+      {d.qr ? null : <Button variant="secondary" title={tr("Quét mã QR trên CCCD để tự điền")} onPress={() => setScanning(true)} />}
+      <CccdScan open={scanning} onClose={() => setScanning(false)} onRead={(info) => { setD((p) => fill(p, "scan", { info, exact: true })); setScanning(false); setError(null); }} />
       <Field label={tr("Họ và tên như trên CCCD")} autoComplete="name" autoCapitalize="words" value={f.full_name} onChangeText={(v) => set({ full_name: v })} />
       <Field label={tr("Số CCCD gắn chip")} keyboardType="number-pad" maxLength={14} value={f.national_id} onChangeText={(v) => set({ national_id: v })} placeholder={old.national_id_last4 ? tr("Đã có số đuôi {0}, bỏ trống để giữ", old.national_id_last4) : tr("12 chữ số")} />
+      <Field label={tr("Ngày sinh")} keyboardType="number-pad" value={f.date_of_birth} onChangeText={(v) => set({ date_of_birth: typeDay(v) })} placeholder={tr("ngày/tháng/năm")} />
+      <Field label={tr("Nơi thường trú")} value={f.address} maxLength={255} multiline style={{ paddingVertical: 15 }} onChangeText={(v) => set({ address: v.replace(/\n/g, " ") })} />
       <Chips label={tr("Hạng GPLX")} items={CLASSES.map((c) => ({ key: c, label: c }))} on={(k) => f.license_class === k} onPick={(k) => set({ license_class: k })} />
       <Field label={tr("Số GPLX")} autoCapitalize="characters" value={f.license_number} onChangeText={(v) => set({ license_number: v })} />
+      <Field label={tr("Bằng lái có giá trị đến")} keyboardType="number-pad" value={f.license_expires_on} onChangeText={(v) => set({ license_expires_on: typeDay(v) })} placeholder={tr("ngày/tháng/năm")} />
       <Chips label={tr("Số năm cầm lái ô tô")} items={YEARS.map((y) => ({ key: String(y.value), label: y.label }))} on={(k) => String(f.years) === k} onPick={(k) => set({ years: Number(k) })} />
       <Chips many label={tr("Khu vực hay chạy, chọn một hoặc nhiều")} items={AREAS.map((a) => ({ key: a, label: a }))} on={(k) => f.area.includes(k)} onPick={(k) => set({ area: f.area.includes(k) ? f.area.filter((a) => a !== k) : [...f.area, k] })} />
     </Screen>

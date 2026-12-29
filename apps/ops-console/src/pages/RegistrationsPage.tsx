@@ -31,9 +31,14 @@ interface Registration {
   national_id: string;
   date_of_birth: string | null;
   address: string | null;
+  gender: string | null;
+  national_id_issued_on: string | null;
   license_class: string;
   license_number: string;
   license_years: number;
+  license_issued_on: string | null;
+  scanned: string[];
+  warnings: string[];
   area: string;
   docs: Record<string, string>;
   docs_source: string;
@@ -56,22 +61,22 @@ interface Registration {
 }
 
 const TABS: { key: Status; label: string; empty: string }[] = [
-  { key: "submitted", label: "Xem giấy tờ", empty: "Không có hồ sơ nào chờ xem. Hồ sơ mới sẽ tự hiện ở đây." },
-  { key: "video_verified", label: "Cần hẹn lịch", empty: "Không có ai chờ hẹn lên văn phòng." },
+  { key: "submitted", label: "Hồ sơ mới", empty: "Không có hồ sơ nào chờ xem. Hồ sơ mới sẽ tự hiện ở đây." },
+  { key: "video_verified", label: "Đã gọi, chờ hẹn", empty: "Không có ai đã gọi video mà chưa hẹn lịch." },
   { key: "appointment", label: "Đã hẹn", empty: "Chưa có lịch hẹn nào." },
   { key: "needs_changes", label: "Chờ bổ sung", empty: "Không có tài xế nào đang bổ sung giấy tờ." },
   { key: "activated", label: "Đã kích hoạt", empty: "Chưa có tài xế nào được kích hoạt." },
   { key: "rejected", label: "Từ chối", empty: "Chưa từ chối hồ sơ nào." },
 ];
 const STATE: Record<Status, { text: string; kind: "ok" | "warn" | "bad" | "muted" }> = {
-  submitted: { text: "Chờ xem giấy tờ", kind: "warn" },
+  submitted: { text: "Chờ hẹn lịch", kind: "warn" },
   needs_changes: { text: "Chờ tài xế bổ sung", kind: "muted" },
-  video_verified: { text: "Chờ hẹn lịch", kind: "warn" },
+  video_verified: { text: "Đã gọi video, chờ hẹn", kind: "warn" },
   appointment: { text: "Đã hẹn văn phòng", kind: "warn" },
   activated: { text: "Đã kích hoạt", kind: "ok" },
   rejected: { text: "Đã từ chối", kind: "bad" },
 };
-const STEPS = ["Xem giấy tờ, gọi video", "Hẹn lên văn phòng", "Làm thủ tục tại văn phòng", "Tài xế nhập mã"];
+const STEPS = ["Xem hồ sơ, hẹn lịch", "Kiểm tra tại văn phòng", "Tài xế nhập mã"];
 const DOCS: [string, string, string][] = [
   ["selfie", "Chân dung", "Chân dung"],
   ["id_front", "CCCD mặt trước", "Căn cước trên VNeID"],
@@ -84,9 +89,8 @@ const REFUSE = ["GPLX đã hết hạn", "Chưa đủ số năm cầm lái", "Gi
 const day = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split("-").reverse().join("/") : s);
 
 function stepOf(r: Registration): number {
-  if (r.status === "activated") return 4;
-  if (r.status === "video_verified") return 1;
-  if (r.status === "appointment") return r.code_expires_at && !r.missing_steps.length ? 3 : 2;
+  if (r.status === "activated") return 3;
+  if (r.status === "appointment") return r.code_expires_at && !r.missing_steps.length ? 2 : 1;
   return 0;
 }
 
@@ -179,6 +183,8 @@ export function RegistrationsPage() {
     if (r) setCode({ name: item.full_name, code: r.code, hours: r.expires_in_hours });
   }
 
+  const read = (field: string) => (item?.scanned.includes(field) ? <> <span className="small muted">đọc từ ảnh</span></> : null);
+
   return (
     <>
       <div className="bar">
@@ -238,8 +244,11 @@ export function RegistrationsPage() {
             ) : null}
             {item.staff_note ? <p className="case-note"><b>{item.status === "needs_changes" ? "Đã yêu cầu tài xế:" : item.status === "rejected" ? "Lý do từ chối:" : "Ghi chú:"}</b> {item.staff_note}</p> : null}
 
+            {item.warnings.length && item.status !== "activated" && item.status !== "rejected" ? (
+              <div className="case-note warn" role="note"><b>Xem kỹ khi gặp tài xế</b><ul className="look">{item.warnings.map((w) => <li key={w}>{w}</li>)}</ul></div>
+            ) : null}
+            {canAct && (item.status === "submitted" || item.status === "video_verified" || item.status === "appointment") ? <AppointmentStep key={item.appointment_at ?? "new"} item={item} busy={busy} post={post} /> : null}
             {canAct && item.status === "submitted" ? <VideoStep item={item} busy={busy} post={post} ask={ask} /> : null}
-            {canAct && (item.status === "video_verified" || item.status === "appointment") ? <AppointmentStep key={item.appointment_at ?? "new"} item={item} busy={busy} post={post} /> : null}
             {canAct && (item.status === "video_verified" || item.status === "appointment") ? <OfficeStep item={item} busy={busy} error={error} run={run} post={post} onIssue={() => void issue()} /> : null}
             {canAct && item.status === "rejected" ? (
               <div className="task"><p>Từ chối nhầm, hoặc tài xế đã khắc phục? Mở lại để tài xế nộp lại giấy tờ.</p><Button disabled={busy} onClick={() => void requestChanges("Mở lại hồ sơ")}>Mở lại hồ sơ</Button></div>
@@ -247,15 +256,18 @@ export function RegistrationsPage() {
             {item.status === "activated" ? <p className="case-note">Tài khoản hoạt động từ {when(item.activated_at)}{item.done_by.code ? `, mã do ${item.done_by.code} cấp` : ""}.</p> : null}
 
             <Documents item={item} />
-            <h3 className="facts-title">Tài xế tự khai</h3>
+            <h3 className="facts-title">Thông tin tài xế gửi</h3>
+            {item.scanned.length ? <p className="hint">Dòng có chữ "đọc từ ảnh" là app trên máy tài xế tự đọc, dòng còn lại do tài xế gõ. Dòng nào cũng phải so với ảnh và bản gốc.</p> : null}
             <dl className="facts">
               <dt>Điện thoại</dt><dd>{item.phone && !item.phone.includes("*") ? <a className="mono" href={`tel:${item.phone}`}>{item.phone}</a> : item.phone ?? "—"}</dd>
               <dt>Email</dt><dd>{item.email || "—"}</dd>
-              <dt>Số CCCD</dt><dd className="mono">{item.national_id}</dd>
-              <dt>Ngày sinh</dt><dd>{item.date_of_birth ? day(item.date_of_birth) : "—"}</dd>
-              <dt>Địa chỉ</dt><dd>{item.address ?? "—"}</dd>
-              <dt>Bằng lái</dt><dd>Hạng {item.license_class}, số <span className="mono">{item.license_number}</span>, khoảng {item.license_years} năm cầm lái</dd>
-              {item.vneid_verified_at ? <><dt>Hạn bằng lái</dt><dd>{item.license_expires_on ? day(item.license_expires_on) : "Không thời hạn"}</dd></> : null}
+              <dt>Số CCCD</dt><dd><span className="mono">{item.national_id}</span>{item.national_id_issued_on ? `, cấp ngày ${day(item.national_id_issued_on)}` : ""}{read("national_id")}</dd>
+              <dt>Họ tên</dt><dd>{item.full_name}{read("full_name")}</dd>
+              <dt>Ngày sinh</dt><dd>{item.date_of_birth ? day(item.date_of_birth) : "—"}{item.gender ? `, ${item.gender}` : ""}{read("date_of_birth")}</dd>
+              <dt>Nơi thường trú</dt><dd>{item.address ?? "—"}{read("address")}</dd>
+              <dt>Bằng lái</dt><dd>Hạng {item.license_class}{read("license_class")}, số <span className="mono">{item.license_number}</span>{read("license_number")}</dd>
+              <dt>Kinh nghiệm</dt><dd>Khoảng {item.license_years} năm cầm lái</dd>
+              <dt>Hạn bằng lái</dt><dd>{item.license_expires_on ? day(item.license_expires_on) : item.vneid_verified_at ? "Không thời hạn" : "—"}{item.license_issued_on ? `, cấp ngày ${day(item.license_issued_on)}` : ""}{read("license_expires_on")}</dd>
               <dt>Khu vực chạy</dt><dd>{item.area}</dd>
               {item.video_verified_at ? <><dt>Xem giấy tờ</dt><dd>{when(item.video_verified_at)}{item.done_by.video ? `, ${item.done_by.video}` : ""}</dd></> : null}
             </dl>
@@ -285,20 +297,16 @@ function VideoStep({ item, busy, post, ask }: { item: Registration; busy: boolea
     } else tab?.close();
   }
   async function pass() {
-    const note = await ask({ title: "Giấy tờ và người khớp nhau?", body: "Hồ sơ chuyển sang bước hẹn lên văn phòng. Tài xế nhận thông báo.", confirm: "Khớp, sang bước hẹn", field: { label: "Ghi chú, không bắt buộc", placeholder: "Ví dụ: GPLX còn hạn tới 2031" } });
+    const note = await ask({ title: "Giấy tờ và người khớp nhau?", body: "Hồ sơ được ghi là đã gọi video, còn chờ hẹn lịch. Tài xế nhận thông báo.", confirm: "Đã khớp", field: { label: "Ghi chú, không bắt buộc", placeholder: "Ví dụ: GPLX còn hạn tới 2031" } });
     if (note !== null) await post("video-verified", { note: note || null });
   }
   return (
     <div className="task">
-      <h3>Xem giấy tờ rồi gọi video</h3>
-      <ul className="look">
-        <li>Ảnh rõ, đủ bốn góc, không bị loá.</li>
-        <li>Họ tên, ngày sinh, số giấy tờ trùng với phần tài xế gõ.</li>
-        <li>Trong cuộc gọi: mặt khớp ảnh CCCD, tài xế cầm CCCD và GPLX bản gốc lên camera.</li>
-      </ul>
+      <h3>Chưa chắc thì gọi video trước</h3>
+      <p className="hint">Không bắt buộc. Trong cuộc gọi, tài xế cầm CCCD và GPLX bản gốc lên camera để bạn so mặt với ảnh.</p>
       <div className="actions">
-        <Button kind="primary" disabled={busy} onClick={() => void call()}>{item.video_room_url ? "Gọi lại video" : "Gọi video"}</Button>
-        <Button disabled={busy} onClick={() => void pass()}>Đã khớp, sang bước hẹn</Button>
+        <Button disabled={busy} onClick={() => void call()}>{item.video_room_url ? "Gọi lại video" : "Gọi video"}</Button>
+        {item.video_room_url ? <Button disabled={busy} onClick={() => void pass()}>Đã gọi, người và giấy tờ khớp</Button> : null}
       </div>
     </div>
   );
@@ -313,7 +321,7 @@ function tomorrow(hour: number): string {
 
 function AppointmentStep({ item, busy, post }: { item: Registration; busy: boolean; post: Post }) {
   const [at, setAt] = useState("");
-  const [edit, setEdit] = useState(item.status === "video_verified");
+  const [edit, setEdit] = useState(item.status !== "appointment");
   const late = item.appointment_at && utc(item.appointment_at).getTime() < Date.now();
   if (!edit) {
     return (
@@ -326,6 +334,7 @@ function AppointmentStep({ item, busy, post }: { item: Registration; busy: boole
   return (
     <div className="task">
       <h3>Hẹn lên văn phòng</h3>
+      {item.status === "submitted" ? <p className="hint">Xem ảnh giấy tờ bên dưới trước khi hẹn: ảnh rõ, đủ bốn góc, chữ trùng với thông tin tài xế gửi. Chưa ổn thì bấm Yêu cầu bổ sung.</p> : null}
       <div className="form-row">
         <label>Ngày giờ hẹn<input type="datetime-local" value={at} min={localValue(new Date())} onChange={(e) => setAt(e.target.value)} /></label>
         <div className="chips">
