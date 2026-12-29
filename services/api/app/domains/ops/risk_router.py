@@ -227,6 +227,7 @@ _INTERNAL_KEYS = {
     "decision",
     "block_online",
     "selfie",
+    "selfie_turned",
     "reference",
     "message_id",
 }
@@ -264,7 +265,8 @@ def _out(
             RiskPhoto(label=label, url=doc_url(d[key]))
             for key, label in (
                 ("reference", "Ảnh gốc tại văn phòng"),
-                ("selfie", "Selfie vừa chụp"),
+                ("selfie", "Selfie nhìn thẳng"),
+                ("selfie_turned", "Selfie quay đầu"),
             )
             if str(d.get(key) or "").startswith("private://driver-docs/")
         ],
@@ -304,7 +306,7 @@ async def risk_decide(
     from app.domains.fraud import service as fraud_service
     from app.domains.trips import repository as trips_repo
 
-    item = await db.get(FraudReviewQueue, item_id, with_for_update=True)
+    item = await selfie.lock_item(db, item_id)
     if item is None:
         raise NotFoundError("Không tìm thấy mục cần duyệt")
     if item.status is not FraudReviewStatus.PENDING:

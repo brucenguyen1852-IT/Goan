@@ -61,6 +61,8 @@ PORTRAIT_PROBLEM = {
     "many_faces": "Trong ảnh có hơn một người. Chụp lại chỉ một mình tài xế",
     "too_small": "Đứng quá xa. Đưa máy lại gần rồi chụp lại",
     "too_dark": "Ảnh quá tối. Ra chỗ sáng hơn rồi chụp lại",
+    "not_straight": "Mặt đang quay sang một bên. Nhìn thẳng vào máy rồi chụp lại",
+    "blurry": "Ảnh bị nhoè. Giữ máy yên rồi chụp lại",
     "unreadable": "Không đọc được ảnh này. Chụp lại dạng JPG",
 }
 DOC_TYPES = ("image/jpeg", "image/png", "image/webp", "image/heic")

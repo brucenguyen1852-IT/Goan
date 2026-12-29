@@ -6,6 +6,8 @@
   const vnd = (value) => `${Math.round(Number(value)).toLocaleString("vi-VN")}đ`;
   const km = (value) => Number(value).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
   const picked = { from: null, to: null };
+  const finding = { from: null, to: null };
+  const token = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
   let errand = box.dataset.kind === "errand";
   let turn = 0;
   let wanted = false;
@@ -47,6 +49,7 @@
   };
   const fail = () => {
     broken = true;
+    view = null;
     $("map").hidden = true;
   };
   const locate = async (key) => {
@@ -54,10 +57,12 @@
     hint();
     $("map").hidden = false;
     opening ??= import(`${box.dataset.map}${tries ? `&lan=${tries}` : ""}`).then((m) =>
-      m.openMap($("canvas"), { lib: box.dataset.lib, worker: box.dataset.worker, style: box.dataset.style, onMove: move, onFail: fail }),
+      m.openMap($("canvas"), { lib: box.dataset.lib, worker: box.dataset.worker, key: box.dataset.key, style: box.dataset.style, onMove: move, onFail: fail }),
     );
     try {
-      view = await opening;
+      const opened = await opening;
+      if (broken) return;
+      view = opened;
       view.put(key, picked[key]);
     } catch {
       opening = null;
@@ -102,6 +107,7 @@
     let at = -1;
     let timer = 0;
     let ask = 0;
+    let session = "";
     const show = (open) => {
       list.hidden = !open;
       input.setAttribute("aria-expanded", String(open));
@@ -120,20 +126,36 @@
       clearTimeout(timer);
       found = [];
     };
-    const choose = (place) => {
+    const choose = async (place) => {
       drop();
-      picked[key] = place;
       input.value = [place.name, place.address].filter(Boolean).join(", ");
       show(false);
       reset();
+      let spot = place;
+      if (place.place_id) {
+        const params = new URLSearchParams({ place_id: place.place_id, session, name: place.name });
+        session = "";
+        say("Đang lấy vị trí…");
+        const job = fetch(`/api/v1/public/site/places/spot?${params}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        finding[key] = job;
+        const found = await job;
+        if (finding[key] !== job) return;
+        finding[key] = null;
+        if (!found) return say("Chưa lấy được vị trí này. Chọn lại địa chỉ.", true);
+        spot = { ...place, ...found };
+        input.value = [spot.name, spot.address].filter(Boolean).join(", ");
+        say("");
+      }
+      picked[key] = spot;
       locate(key);
     };
     const search = async () => {
       const mine = (ask += 1);
       const q = input.value.trim();
       if (q.length < 2) return show(false);
+      session ||= token();
       try {
-        const r = await fetch(`/api/v1/public/site/places?q=${encodeURIComponent(q)}`);
+        const r = await fetch(`/api/v1/public/site/places?${new URLSearchParams({ q, session })}`);
         if (!r.ok) throw new Error();
         found = await r.json();
       } catch {
@@ -160,7 +182,7 @@
         }),
       );
       note.textContent = found.length
-        ? "Địa chỉ © OpenStreetMap, Overture Maps"
+        ? found.some((p) => p.place_id) ? "Địa chỉ từ Google" : "Địa chỉ © OpenStreetMap, Overture Maps"
         : "Không tìm thấy. Chọn tên đường gần đó rồi kéo ghim trên bản đồ.";
       mark(-1);
       show(true);
@@ -169,6 +191,7 @@
     };
     input.addEventListener("input", () => {
       picked[key] = null;
+      finding[key] = null;
       reset();
       view?.put(key, null);
       if (!picked.from && !picked.to) $("map").hidden = true;
@@ -197,7 +220,7 @@
       drop();
     });
     input.addEventListener("focus", () => {
-      if (!picked[key] && input.value.trim().length > 1) search();
+      if (!picked[key] && !finding[key] && input.value.trim().length > 1) search();
     });
   };
   combo("from");
@@ -237,6 +260,7 @@
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    await Promise.all([finding.from, finding.to]);
     const missing = ["from", "to"].find((key) => !picked[key]);
     if (missing) {
       say("Chọn một địa chỉ trong danh sách gợi ý.", true);

@@ -25,6 +25,9 @@ interface RiskItem {
 const EVIDENCE_LABEL: Record<string, string> = {
   match_score: "Điểm so khuôn mặt",
   threshold: "Ngưỡng coi là khớp",
+  mismatches: "Số lần không khớp mặt trước đó",
+  same_score: "Hai ảnh selfie cùng một người",
+  live_score: "Điểm người thật (dưới 0,5 là nghi ảnh chụp lại)",
   jump_m: "Quãng nhảy vị trí (m)",
   speed_kmh: "Tốc độ suy ra (km/h)",
   distance_m: "Khoảng cách khách – tài xế (m)",

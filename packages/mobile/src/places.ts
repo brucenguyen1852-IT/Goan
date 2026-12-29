@@ -1,12 +1,21 @@
 import * as Location from "expo-location";
 import { Platform } from "react-native";
 import { tr } from "./i18n";
-import type { Api } from "./api";
+import { uuid, type Api } from "./api";
 import { CITY_CENTER } from "./demo";
 import { haversineKm } from "./format";
 
 type LatLng = { lat: number; lng: number };
 export interface FoundPlace extends LatLng { name: string; address: string; level?: "exact" | "near" | "street" }
+
+export interface PlaceHint { name: string; address: string; level?: FoundPlace["level"]; lat: number | null; lng: number | null; place_id?: string | null; distance_m?: number | null; session?: string }
+
+const SESSION_MS = 150_000;
+let asking = { id: "", at: 0 };
+function session(): string {
+  if (!asking.id || Date.now() - asking.at > SESSION_MS) asking = { id: uuid(), at: Date.now() };
+  return asking.id;
+}
 
 const BASE = "https://nominatim.openstreetmap.org";
 
@@ -39,19 +48,29 @@ async function searchPhoton(query: string, near: LatLng): Promise<FoundPlace[]> 
     });
 }
 
-export async function searchPlaces(api: Api, query: string, near: LatLng = CITY_CENTER): Promise<FoundPlace[]> {
-  const params = new URLSearchParams({ q: query.slice(0, 160), lat: near.lat.toFixed(5), lng: near.lng.toFixed(5) });
-  const own = await api.get<FoundPlace[]>(`/geo/search?${params}`).catch(() => null);
+export async function searchPlaces(api: Api, query: string, near: LatLng = CITY_CENTER): Promise<PlaceHint[]> {
+  const id = session();
+  const params = new URLSearchParams({ session: id, q: query.slice(0, 160), lat: near.lat.toFixed(5), lng: near.lng.toFixed(5) });
+  const own = await api.get<PlaceHint[]>(`/geo/suggest?${params}`).catch(() => null);
+  if (own?.some((h) => h.place_id)) return own.map((h) => ({ ...h, session: id }));
   if (own && own.length >= 3) return own;
   const wide = await searchPhoton(query, near).catch(() => null);
   if (!own && !wide) throw new Error(tr("Không tìm được địa chỉ lúc này. Thử lại sau ít giây."));
-  const hits = own ?? [];
+  const hits = (own ?? []).filter((h): h is PlaceHint & FoundPlace => h.lat !== null && h.lng !== null);
   return [...hits, ...(wide ?? []).filter((p) => !hits.some((h) => haversineKm(h, p) < 0.15))].slice(0, 8);
 }
 
 const within = <T,>(work: Promise<T>, ms: number, other: T): Promise<T> => Promise.race([work.catch(() => other), new Promise<T>((r) => setTimeout(() => r(other), ms))]);
 
-export async function sharpen(p: FoundPlace): Promise<FoundPlace> {
+export async function sharpen(api: Api, h: PlaceHint): Promise<FoundPlace> {
+  if (h.place_id && h.session) {
+    asking = { id: "", at: 0 };
+    const params = new URLSearchParams({ place_id: h.place_id, session: h.session, name: h.name.slice(0, 200) });
+    const spot = await api.get<Omit<FoundPlace, "address">>(`/geo/place?${params}`);
+    return { ...spot, address: h.address };
+  }
+  if (h.lat === null || h.lng === null) throw new Error(tr("Chưa lấy được vị trí này. Thử lại hoặc chọn trên bản đồ"));
+  const p: FoundPlace = { lat: h.lat, lng: h.lng, name: h.name, address: h.address, level: h.level };
   const house = /^(\d+\w?) \D/.exec(p.name)?.[1];
   if (p.level !== "street" || !house || Platform.OS === "web") return p;
   const look = async () => {

@@ -98,6 +98,7 @@ export interface DriverProfile {
   escrow_status: "accumulating" | "fulfilled"; rating_avg: string; total_trips: number; fraud_strikes: number; approval_status?: string; selfie_required?: boolean;
 }
 export interface GoOnlineResponse { online_status: string; qr_token: string }
+export interface SelfieChallenge { turn: "left" | "right" }
 export interface SelfieCheckResult { status: "passed" | "retry" | "review" | "manual"; reason: string | null; attempts_left: number | null }
 export interface Wallet { driver_id: string; available_balance: string; pending_balance: string; updated_at: string }
 export interface WalletTransaction {

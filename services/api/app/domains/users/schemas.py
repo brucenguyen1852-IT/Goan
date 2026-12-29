@@ -63,6 +63,10 @@ class EkycResult(BaseModel):
     national_id_masked: str | None
 
 
+class SelfieChallenge(BaseModel):
+    turn: Literal["left", "right"]
+
+
 class SelfieCheckResult(BaseModel):
     """Không trả điểm giống nhau: đó là thước đo cho người đang thử ảnh giả."""
 

@@ -22,12 +22,15 @@ UNAVAILABLE = "unavailable"
 @dataclass(frozen=True)
 class FaceResult:
     score: float | None = None
+    same: float | None = None
+    live: float | None = None
+    right_way: bool = True
     problem: str | None = None
     on: str | None = None
 
 
 class FaceMatcher(Protocol):
-    async def compare(self, reference: Path, selfie: Path) -> FaceResult: ...
+    async def compare(self, reference: Path, selfie: Path, side: Path, turn: str) -> FaceResult: ...
 
     async def check(self, photo: Path) -> str | None: ...
 
@@ -38,14 +41,13 @@ class LocalFaceMatcher:
     def __init__(self) -> None:
         self._one_at_a_time = asyncio.Semaphore(1)
 
-    async def _run(self, *photos: Path, mode: tuple[str, ...] = ()) -> dict:
+    async def _run(self, *args: Path | str) -> dict:
         async with self._one_at_a_time:
             process = await asyncio.create_subprocess_exec(
                 sys.executable,
                 "-I",
                 str(WORKER),
-                *mode,
-                *(str(p.resolve()) for p in photos),
+                *(str(a.resolve()) if isinstance(a, Path) else a for a in args),
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL,
                 env={**os.environ, "OPENCV_IO_MAX_IMAGE_PIXELS": "60000000"},
@@ -61,18 +63,17 @@ class LocalFaceMatcher:
             raise RuntimeError(f"face worker exit {process.returncode}")
         return json.loads(out)
 
-    async def compare(self, reference: Path, selfie: Path) -> FaceResult:
+    async def compare(self, reference: Path, selfie: Path, side: Path, turn: str) -> FaceResult:
         try:
-            r = await self._run(reference, selfie)
+            return FaceResult(**await self._run(reference, selfie, side, turn))
         except Exception as exc:
             logger.error("face_compare_failed: %s", type(exc).__name__)
             alerts.report(exc, "so khuôn mặt selfie")
             return FaceResult(problem=UNAVAILABLE)
-        return FaceResult(score=r.get("score"), problem=r.get("problem"), on=r.get("on"))
 
     async def check(self, photo: Path) -> str | None:
         try:
-            return (await self._run(photo)).get("problem")
+            return (await self._run("--portrait", photo)).get("problem")
         except Exception as exc:
             logger.error("face_check_failed: %s", type(exc).__name__)
             alerts.report(exc, "kiểm tra ảnh chân dung")
@@ -81,7 +82,7 @@ class LocalFaceMatcher:
     async def thumbnail(self, photo: Path, target: Path) -> bool:
         part = target.with_name(f"{uuid.uuid4().hex}.jpg")
         try:
-            if not (await self._run(photo, part, mode=("--thumb",))).get("ok"):
+            if not (await self._run("--thumb", photo, part)).get("ok"):
                 return False
             part.replace(target)
             return True
@@ -95,10 +96,10 @@ class LocalFaceMatcher:
 
 class MockFaceMatcher:
     def __init__(self, result: FaceResult | None = None, problem: str | None = None) -> None:
-        self.result = result or FaceResult(score=0.9)
+        self.result = result or FaceResult(score=0.9, same=0.9, live=0.99)
         self.problem = problem
 
-    async def compare(self, reference: Path, selfie: Path) -> FaceResult:
+    async def compare(self, reference: Path, selfie: Path, side: Path, turn: str) -> FaceResult:
         return self.result
 
     async def check(self, photo: Path) -> str | None:

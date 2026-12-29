@@ -1,4 +1,5 @@
 import asyncio
+import uuid
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -7,10 +8,19 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from redis.asyncio import Redis
 
 from app.core import alerts
-from app.core.exceptions import AppError, RateLimitedError
+from app.core.exceptions import AppError, NotFoundError, RateLimitedError
 from app.core.phone import InvalidPhoneError, normalize_phone
-from app.domains.geo.index import Level, Spot, get_index
-from app.domains.geo.router import CENTER
+from app.domains.geo.index import Spot
+from app.domains.geo.router import (
+    CENTER,
+    PLACE_ID,
+    SESSION,
+    PlaceHint,
+    PlaceSpot,
+    find_hints,
+    find_spot,
+)
+from app.integrations import google_maps
 from app.redis_client import get_redis
 
 router = APIRouter(prefix="/public/site", tags=["public"], include_in_schema=False)
@@ -23,15 +33,6 @@ KINDS = {
     "gara": "Gara, rửa xe, đăng kiểm",
     "khac": "Khác",
 }
-
-
-class SitePlace(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    name: str
-    address: str
-    lat: float
-    lng: float
-    level: Level
 
 
 class PartnerLead(BaseModel):
@@ -52,10 +53,25 @@ class PartnerLead(BaseModel):
             raise ValueError(str(exc)) from exc
 
 
-@router.get("/places", response_model=list[SitePlace])
-async def site_places(q: str = Query(min_length=1, max_length=160)) -> list[SitePlace]:
+@router.get("/places", response_model=list[PlaceHint])
+async def site_places(
+    q: str = Query(min_length=1, max_length=160),
+    session: str | None = Query(default=None, pattern=r"^[A-Za-z0-9-]{16,64}$"),
+) -> list[PlaceHint]:
     """Gợi ý địa chỉ cho ô xem giá trên website, không cần đăng nhập."""
-    return [SitePlace.model_validate(f) for f in get_index().search(q, Spot(*CENTER), 6)[:6]]
+    return (await find_hints(q, Spot(*CENTER), session or uuid.uuid4().hex, web=True))[:6]
+
+
+@router.get("/places/spot", response_model=PlaceSpot)
+async def site_place_spot(
+    place_id: str = PLACE_ID,
+    session: str = SESSION,
+    name: str = Query(min_length=1, max_length=200),
+) -> PlaceSpot:
+    """Toạ độ của gợi ý vừa chọn trên website."""
+    if not google_maps.web_enabled():
+        raise NotFoundError("Chưa lấy được vị trí này. Gõ lại địa chỉ")
+    return await find_spot(place_id, session, name, web=True)
 
 
 def _quotas(ip: str) -> tuple[tuple[str, int, int], ...]:

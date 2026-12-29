@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Text } from "react-native";
 import { api } from "@/api";
-import { sharpen, type FoundPlace, CITY_CENTER, DEMO, DEMO_START, Empty, Field, H1, Note, Row, Screen, Section, color, formatKm, haversineKm, searchPlaces, type, tr, Icon } from "@goan/mobile";
+import { sharpen, type PlaceHint, CITY_CENTER, DEMO, DEMO_START, Empty, Field, H1, Note, Row, Screen, Section, color, formatKm, haversineKm, searchPlaces, type, tr, Icon } from "@goan/mobile";
 import { useRider, type Place } from "@/store";
 
 export default function Search() {
@@ -14,7 +14,7 @@ export default function Search() {
   const { pickup, recent, home, work, favorites, setDraft, rememberDropoff, savePlace } = useRider();
   const origin = pickup ?? (DEMO ? DEMO_START : CITY_CENTER);
   const [q, setQ] = useState(typed ?? "");
-  const [results, setResults] = useState<FoundPlace[]>([]);
+  const [results, setResults] = useState<PlaceHint[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
@@ -41,15 +41,28 @@ export default function Search() {
     return () => { stale = true; clearTimeout(t); };
   }, [q, origin.lat, origin.lng]);
 
-  const list: (Place & FoundPlace)[] = q.trim().length >= 2 ? results : (saving ? recent : [home, work, ...favorites, ...recent]).filter((p): p is Place => !!p);
+  const list: PlaceHint[] = q.trim().length >= 2 ? results : (saving ? recent : [home, work, ...favorites, ...recent]).filter((p): p is Place => !!p);
 
-  async function pick(p: Place & FoundPlace) {
+  async function pick(h: PlaceHint) {
     if (opening) return;
-    if (p.level && (forPickup || saving || p.level !== "exact")) {
-      setOpening(true);
-      const { lat, lng, name, address, level } = await sharpen(p);
-      return router.replace({ pathname: "/pick-point", params: { k: k ?? "dropoff", ...(go ? { go } : {}), lat: String(lat), lng: String(lng), name, address, level, q } });
+    setOpening(true);
+    setError(null);
+    try {
+      const p = await sharpen(api, h);
+      if (p.level && (forPickup || saving || p.level !== "exact")) {
+        const { lat, lng, name, address, level } = p;
+        return router.replace({ pathname: "/pick-point", params: { k: k ?? "dropoff", ...(go ? { go } : {}), lat: String(lat), lng: String(lng), name, address, level, q } });
+      }
+      await take(p);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setOpening(false);
     }
+  }
+
+  async function take({ lat, lng, name, address }: Place) {
+    const p: Place = { lat, lng, name, address };
     if (saving) {
       await savePlace(saving, p);
       if (go) {
@@ -74,6 +87,8 @@ export default function Search() {
     router.replace("/quote");
   }
 
+  const km = (h: PlaceHint) => (h.lat !== null && h.lng !== null ? formatKm(haversineKm(origin, { lat: h.lat, lng: h.lng })) : h.distance_m ? formatKm(h.distance_m / 1000) : "");
+
   return (
     <Screen back>
       <H1>{saving === "home" ? tr("Địa chỉ nhà") : saving === "work" ? tr("Địa chỉ công ty") : saving === "other" ? tr("Thêm địa chỉ quen") : forPickup ? tr("Đón ở đâu?") : forErrand ? tr("Đưa xe tới đâu?") : tr("Về đâu?")}</H1>
@@ -83,12 +98,12 @@ export default function Search() {
       {error ? <Note tone="danger">{error}</Note> : null}
       <Section>
         {list.map((p, i) => (
-          <Row key={`${p.lat},${p.lng},${i}`} title={p.name} subtitle={p.address} icon={<Icon name="map-pin" size={20} />}
-            right={!forPickup && !saving ? <Text style={type.caption}>{formatKm(haversineKm(origin, p))}</Text> : null} onPress={() => pick(p)} last={i === list.length - 1} />
+          <Row key={`${p.place_id ?? `${p.lat},${p.lng}`},${i}`} title={p.name} subtitle={p.address} icon={<Icon name="map-pin" size={20} />}
+            right={!forPickup && !saving && km(p) ? <Text style={type.caption}>{km(p)}</Text> : null} onPress={() => pick(p)} last={i === list.length - 1} />
         ))}
         {!list.length ? <Empty illo="search" title={busy ? tr("Đang tìm…") : q.trim().length >= 2 ? tr("Không tìm thấy. Thử thêm tên quận hoặc thành phố.") : tr("Gõ ít nhất 2 ký tự, ví dụ: cầu Rồng, chợ Hàn, 45 Lê Lợi.")} /> : null}
       </Section>
-      {q.trim().length >= 2 && list.length ? <Text style={[type.caption, { textAlign: "center" }]}>{tr("Dữ liệu địa chỉ © OpenStreetMap")}</Text> : null}
+      {q.trim().length >= 2 && list.length ? <Text style={[type.caption, { textAlign: "center" }]}>{list.some((p) => p.place_id) ? tr("Địa chỉ từ Google") : tr("Dữ liệu địa chỉ © OpenStreetMap")}</Text> : null}
     </Screen>
   );
 }

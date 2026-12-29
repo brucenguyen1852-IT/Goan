@@ -5,6 +5,7 @@ import segno
 from app.config import settings
 from app.core.money import vnd
 from app.domains.site.layout import asset
+from app.integrations import google_maps
 
 
 def dong(value: object) -> str:
@@ -71,7 +72,8 @@ def booker(kind: str = "ride") -> str:
         )
 
     ride = kind == "ride"
-    return f"""<section class="book" id="xem-gia" aria-label="Xem giá trước" data-kind="{kind}" data-open="{settings.ERRAND_START_HOUR}" data-close="{settings.ERRAND_END_HOUR}" data-ride-note="{ride_note()}" data-errand-note="{errand_note()}" data-map="{asset("ban-do.js")}" data-lib="{asset("maplibre/maplibre-gl.js")}" data-worker="{asset("maplibre/maplibre-gl-worker.js")}" data-style="{asset("ban-do.json")}">
+    key = settings.GOOGLE_MAPS_WEB_KEY if google_maps.web_enabled() else ""
+    return f"""<section class="book" id="xem-gia" aria-label="Xem giá trước" data-kind="{kind}" data-open="{settings.ERRAND_START_HOUR}" data-close="{settings.ERRAND_END_HOUR}" data-ride-note="{ride_note()}" data-errand-note="{errand_note()}" data-key="{escape(key)}" data-map="{asset("ban-do-google.js" if key else "ban-do.js")}" data-lib="{asset("maplibre/maplibre-gl.js")}" data-worker="{asset("maplibre/maplibre-gl-worker.js")}" data-style="{asset("ban-do.json")}">
 <div class="kind"><button type="button" value="ride" aria-pressed="{str(ride).lower()}">Lái hộ về nhà</button><button type="button" value="errand" aria-pressed="{str(not ride).lower()}">Đưa xe đi việc</button></div>
 <form method="post">{place("from", "Đón ở đâu", "Tên quán hoặc địa chỉ")}{place("to", "Về đâu", "Địa chỉ nhà bạn")}
 <div class="f"><label for="b-when">Lúc nào</label><select id="b-when" data-i="when"><option value="">Đi ngay</option></select></div><button>Xem giá</button></form>

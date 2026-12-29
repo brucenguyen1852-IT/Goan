@@ -19,6 +19,8 @@ on:
 
 env:
   EXPO_PUBLIC_API_URL: https://goan.dpdns.org
+  # Trống thì app Android cài từ APK giữ bản đồ cũ, xem app.config.js.
+  GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
 
 permissions:
   contents: write

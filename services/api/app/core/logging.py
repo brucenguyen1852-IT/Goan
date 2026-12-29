@@ -73,6 +73,8 @@ def setup_logging() -> None:
     handler.addFilter(RedactUrlFilter())
     for name in ("uvicorn.access", "uvicorn.error", "uvicorn"):
         logging.getLogger(name).addFilter(RedactUrlFilter())
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(logging.DEBUG if settings.DEBUG else logging.INFO)

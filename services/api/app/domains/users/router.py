@@ -16,6 +16,7 @@ from app.domains.users.schemas import (
     EkycSubmit,
     GoOnlineResponse,
     LocationUpdate,
+    SelfieChallenge,
     SelfieCheckResult,
     UserOut,
 )
@@ -192,15 +193,27 @@ async def update_location(
     await users_service.update_location(db, redis, profile, payload.lat, payload.lng)
 
 
+@router.post("/drivers/me/selfie-challenge", response_model=SelfieChallenge)
+async def selfie_challenge(
+    profile: DriverProfile = Depends(get_driver_profile),
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+) -> SelfieChallenge:
+    """Máy chủ chọn hướng quay đầu cho lần chụp này, để một tấm ảnh có sẵn không đủ qua."""
+    turn = await selfie_service.challenge(db, redis, profile)
+    return SelfieChallenge.model_validate({"turn": turn})
+
+
 @router.post("/drivers/me/selfie-check", response_model=SelfieCheckResult)
 async def selfie_check(
     file: UploadFile = File(...),
+    turned: UploadFile | None = File(None),
     profile: DriverProfile = Depends(get_driver_profile),
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
 ) -> SelfieCheckResult:
     """Selfie ngẫu nhiên chống tráo tài xế. Không khớp thì nhân viên xem lại, máy không tự khoá."""
-    outcome = await selfie_service.submit(db, redis, profile, file)
+    outcome = await selfie_service.submit(db, redis, profile, file, turned)
     return SelfieCheckResult.model_validate(outcome, from_attributes=True)
 
 

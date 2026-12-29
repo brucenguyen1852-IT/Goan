@@ -51,7 +51,7 @@ async def decide_review_item(
     admin: User = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
 ) -> FraudReviewItemOut:
-    item = await db.get(FraudReviewQueue, item_id, with_for_update=True)
+    item = await selfie.lock_item(db, item_id)
     if item is None:
         raise NotFoundError("Không tìm thấy mục review")
     if item.status is not FraudReviewStatus.PENDING:

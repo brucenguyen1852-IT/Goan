@@ -1,10 +1,11 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.constants import TimeBand
+from app.core.middleware import signed_in
 from app.database import get_db
 from app.domains.pricing import service as pricing_service
 from app.domains.pricing.schemas import (
@@ -13,11 +14,16 @@ from app.domains.pricing.schemas import (
     FareEstimateRequest,
     FareEstimateResponse,
 )
+from app.integrations import google_maps
 
 router = APIRouter(prefix="/pricing", tags=["pricing"])
 
 
-@router.post("/estimate", response_model=FareEstimateResponse)
+async def mark_guest(request: Request) -> None:
+    google_maps.guest.set(not signed_in(request))
+
+
+@router.post("/estimate", response_model=FareEstimateResponse, dependencies=[Depends(mark_guest)])
 async def estimate_fare(
     payload: FareEstimateRequest, db: AsyncSession = Depends(get_db)
 ) -> FareEstimateResponse:
@@ -48,7 +54,9 @@ async def estimate_fare(
     )
 
 
-@router.post("/errand-estimate", response_model=ErrandEstimateResponse)
+@router.post(
+    "/errand-estimate", response_model=ErrandEstimateResponse, dependencies=[Depends(mark_guest)]
+)
 async def estimate_errand(payload: ErrandEstimateRequest) -> ErrandEstimateResponse:
     """Giá trọn gói đưa xe đi việc, báo trước khi khách đặt. Ngoài giờ vẫn báo giá để khách hẹn."""
     from app.domains.trips import errands

@@ -124,7 +124,8 @@ chứng. Tài xế chưa duyệt bị giữ ở `/onboarding` ngay khi mở app 
 
 **Selfie trong ca so khuôn mặt trên chính máy chủ** (`fraud/selfie.py`, `integrations/face.py`): model chạy ở tiến trình con để trả lại RAM.
 Chỉ gọi khi tài xế rảnh, không bao giờ giữa chuyến. Ba lần không khớp thì tạm dừng nhận chuyến chờ người xem, máy không tự khoá ai.
-Chưa phát hiện được ảnh chụp lại từ màn hình.
+Mỗi lượt là hai ảnh: nhìn thẳng rồi quay đầu theo hướng máy chủ chọn (`/drivers/me/selfie-challenge`, dùng một lần), kèm mô hình phân biệt ảnh chụp lại (`FACE_LIVE_THRESHOLD`).
+Không khớp mặt mới tạm dừng; nghi ảnh chụp lại hay quay ngược hướng thì chỉ vào hàng chờ. Số đo để chọn ngưỡng ở `integrations/face_models/README.md`.
 Vì vậy **không bao giờ đưa ảnh chân dung gốc cho khách**: thẻ tài xế dùng ảnh nhỏ cắt riêng (`onboarding.public_photo_url`), chỉ khi tài xế đã ký bản hợp đồng hiện hành.
 
 **Xoá tài khoản là gỡ danh tính, không xoá dòng** (`users/erasure.py`): bảng mới chứa thông tin nhận ra được người thì phải thêm vào `erase()`.
@@ -181,6 +182,11 @@ Beat chỉ được chạy **một** bản, tách khỏi worker: hai bản là t
 **Tìm địa chỉ là kho riêng trên máy chủ** (`geo/index.py`, `/geo/search`, `/geo/reverse`), dựng từ OpenStreetMap và Overture Maps bằng `python -m scripts.build_places` (cần `pip install duckdb`) ra
 `app/data/places.tsv.gz`; nên dựng lại vài tháng một lần. Dòng có loại mở đầu bằng `~` là từ Overture, vị trí chỉ gần đúng: chỉ dùng để gợi ý (`near`), không bao giờ thành `exact`. `level`: `exact` có đúng số nhà, `near` suy từ nhà bên cạnh, `street` chỉ chắc tên đường. Không phải
 `exact`, hoặc là điểm đón, địa chỉ lưu, thì app phải mở `PointPicker` cho người dùng đặt ghim. Khung dưới của `PointPicker` giữ chiều cao cố định, đổi là bản đồ trượt khỏi mũi ghim.
+
+**Google Maps là lớp trên, kho riêng và OSRM là dự phòng** (`integrations/google_maps.py`, bật bằng `deploy/set-google.sh`). Dùng API trên `maps.googleapis.com` (khoá của dự án không mở được bản New).
+`/geo/suggest` trả gợi ý có `place_id` nhưng **không có toạ độ**; chọn rồi mới gọi `/geo/place` với cùng `session` (tách ra là Google tính tiền từng chữ gõ). Mỗi loại lượt gọi có trần theo ngày ở
+`GOOGLE_DAILY_CAPS`, website được một phần tư; hết trần hoặc Google lỗi thì tự về nguồn cũ. Khoá nằm trong địa chỉ gọi, nên `httpx` không được ghi log mức INFO. Website chỉ dùng Google khi có `GOOGLE_MAPS_WEB_KEY`
+(bản đồ `ban-do-google.js`, CSP nới ở `layout.py`). APK dùng Google khi secret GitHub `GOOGLE_MAPS_ANDROID_KEY` có lúc build (`app.config.js` nâng `versionCode` lên 10, `maps.native.tsx` so số này vì APK cũ không có khoá mở bản đồ Google là sập).
 
 **Chat và hỗ trợ có bốn ràng buộc không được đụng vào.** (1) Khử trùng theo
 `(conversation_id, client_msg_id)` — ràng buộc UNIQUE ở DB, kèm nhánh bắt `IntegrityError`;
@@ -279,7 +285,7 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
   `EXPO_PUBLIC_API_URL`; GPS nền của app tài xế cần development build, không chạy trong Expo Go.
 
 **Tích hợp ngoài chọn bằng biến môi trường, mặc định ở `config.py` là bản giả lập**: `MAPS_PROVIDER`
-(`haversine` | `osrm`), `SMS_PROVIDER` (`log` | `esms` | `zalo`), `PUSH_PROVIDER` (`mock` | `expo`), `WEATHER_PROVIDER` (`met_no` | `off`; giấy phép
+(`haversine` | `osrm` | `google`), `SMS_PROVIDER` (`log` | `esms` | `zalo`), `PUSH_PROVIDER` (`mock` | `expo`), `WEATHER_PROVIDER` (`met_no` | `off`; giấy phép
 buộc ghi nguồn trong app và khai `WEATHER_CONTACT`). Vẫn chỉ có
 mock: cổng thanh toán (`domains/payments/gateway.py`), eKYC (`integrations/ekyc.py`) — vì thế bước
 duyệt tay và mã kích hoạt cấp tại văn phòng là lớp kiểm tra tài xế thật duy nhất — và hoá đơn VAT.

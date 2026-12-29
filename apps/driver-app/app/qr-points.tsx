@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Linking, Modal, Pressable, Share, Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
-import { sharpen, preciseFix, type FoundPlace, BottomSheet, Button, CITY_CENTER, Card, Empty, Field, H1, Icon, Note, P, PointPicker, Screen, color, font, searchPlaces, tap, tr, type, uuid, type IconName, type QrPoint } from "@goan/mobile";
+import { sharpen, preciseFix, type FoundPlace, type PlaceHint, BottomSheet, Button, CITY_CENTER, Card, Empty, Field, H1, Icon, Note, P, PointPicker, Screen, color, font, searchPlaces, tap, tr, type, uuid, type IconName, type QrPoint } from "@goan/mobile";
 import { api } from "@/api";
 
 type Hit = { lat: number; lng: number; name: string; address: string };
@@ -66,7 +66,7 @@ function AddPoint({ onBack, onDone }: { onBack: () => void; onDone: (p: QrPoint)
   const [name, setName] = useState("");
   const [place, setPlace] = useState<Hit | null>(null);
   const [q, setQ] = useState("");
-  const [hits, setHits] = useState<Hit[]>([]);
+  const [hits, setHits] = useState<PlaceHint[]>([]);
   const [mapOpen, setMapOpen] = useState(false);
   const [finding, setFinding] = useState(false);
   const [spot, setSpot] = useState<{ at: { lat: number; lng: number }; known: FoundPlace | null } | null>(null);
@@ -111,6 +111,15 @@ function AddPoint({ onBack, onDone }: { onBack: () => void; onDone: (p: QrPoint)
       <Icon name={icon} size={22} /><Text style={{ fontFamily: font.semibold, fontSize: 15.5, color: color.primaryDeep }}>{label}</Text>
     </Pressable>
   );
+  async function open(h: PlaceHint) {
+    setError(null);
+    try {
+      const p = await sharpen(api, h);
+      if (!name.trim() && p.level === "exact" && !/^K?\d/.test(p.name)) setName(p.name.slice(0, 80));
+      openMap({ at: p, known: p });
+    } catch (e) { setError((e as Error).message); }
+  }
+
   return (
     <Screen footer={<><Button title={tr("Tạo mã QR")} loading={busy} onPress={create} /><Button variant="secondary" title={tr("Quay lại")} onPress={onBack} /></>}>
       <H1>{tr("Mã mới")}</H1>
@@ -134,7 +143,7 @@ function AddPoint({ onBack, onDone }: { onBack: () => void; onDone: (p: QrPoint)
         <View style={{ gap: 6 }}>
           <Field label={tr("Địa chỉ")} value={q} onChangeText={setQ} placeholder={tr("Tên quán, số nhà, tên đường")} />
           {hits.slice(0, 4).map((h) => (
-            <Pressable key={`${h.lat},${h.lng}`} accessibilityRole="button" onPress={async () => { const p = await sharpen(h); if (!name.trim() && p.level === "exact" && !/^K?\d/.test(p.name)) setName(p.name.slice(0, 80)); openMap({ at: p, known: p }); }} style={{ paddingVertical: 8 }}>
+            <Pressable key={h.place_id ?? `${h.lat},${h.lng}`} accessibilityRole="button" onPress={() => open(h)} style={{ paddingVertical: 8 }}>
               <Text style={type.bodyStrong}>{h.name}</Text><Text style={type.caption}>{h.address}</Text>
             </Pressable>
           ))}

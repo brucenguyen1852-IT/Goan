@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.types import Scope
 
 from app.config import settings
+from app.integrations import google_maps
 
 STATIC_DIR = Path(__file__).resolve().parents[2] / "static"
 
@@ -23,6 +24,8 @@ class SiteFiles(StaticFiles):
 
 MAP_SCRIPT = "gia.js"
 MAP_HOST = " https://tiles.openfreemap.org"
+GOOGLE_SCRIPTS = " https://maps.googleapis.com https://maps.gstatic.com"
+GOOGLE_IMAGES = " https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com"
 
 
 @lru_cache
@@ -215,23 +218,27 @@ def page(
 <div><h2>Đi cùng GoAn</h2><a href="/bang-gia">Bảng giá</a><a href="/an-toan">An toàn</a><a href="/tai-xe">Tài xế</a><a href="/doi-tac">Quán và gara</a></div>
 <div><h2>Trợ giúp</h2><a href="/ho-tro">Câu hỏi thường gặp</a><a href="/xoa-tai-khoan">Xoá tài khoản</a></div>
 <div><h2>Pháp lý</h2><a href="/dieu-khoan">Điều khoản sử dụng</a><a href="/bao-mat">Chính sách bảo mật</a></div>
-<p class="legal">{_company()} Bản đồ: OpenStreetMap, OpenMapTiles, OpenFreeMap, Esri, HERE. Địa điểm: Overture Maps.</p></div></footer>
+<p class="legal">{_company()} {"Bản đồ: Google. " if google_maps.web_enabled() else ""}Nguồn địa chỉ và bản đồ: OpenStreetMap, OpenMapTiles, OpenFreeMap, Esri, HERE. Địa điểm: Overture Maps.</p></div></footer>
 <script src="{asset("khung.js")}"></script>{f'<script nonce="{nonce}">{script}</script>' if script else ""}{f'<script src="{asset(src)}"></script>' if src else ""}</body></html>"""
     once = f" 'nonce-{nonce}'" if script else ""
-    scripts = f"script-src 'self'{once}; "
     maps = src == MAP_SCRIPT
+    google = maps and google_maps.web_enabled()
+    host = GOOGLE_IMAGES if google else MAP_HOST
+    scripts = f"script-src 'self'{once}{GOOGLE_SCRIPTS if google else ''}; "
     if script or src:
-        scripts += f"connect-src 'self'{MAP_HOST if maps else ''}; "
+        scripts += f"connect-src 'self'{host if maps else ''}; "
     if maps:
         scripts += "worker-src 'self' blob:; "
-    images = "'self' data: blob:" if maps else "'self' data:"
+    images = f"'self' data: blob:{GOOGLE_IMAGES if google else ''}" if maps else "'self' data:"
+    styles = " https://fonts.googleapis.com" if google else ""
+    fonts = " https://fonts.gstatic.com" if google else ""
     allowed = "'self'" if form else "'none'"
     return HTMLResponse(
         html,
         status_code=status,
         headers={
             "Cache-Control": "no-store" if private or script else "public, max-age=600",
-            "Content-Security-Policy": f"default-src 'none'; style-src 'unsafe-inline'; img-src {images}; font-src 'self'; {scripts}"
+            "Content-Security-Policy": f"default-src 'none'; style-src 'unsafe-inline'{styles}; img-src {images}; font-src 'self'{fonts}; {scripts}"
             f"form-action {allowed}; base-uri 'none'; frame-ancestors 'none'",
             **({"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer"} if private else {}),
         },

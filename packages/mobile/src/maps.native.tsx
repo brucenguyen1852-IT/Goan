@@ -1,5 +1,5 @@
 import { Children, isValidElement, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { View, type StyleProp, type ViewStyle } from "react-native";
+import { Platform, View, type StyleProp, type ViewStyle } from "react-native";
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import { goanMapStyle } from "./mapBase";
 import { color, scheme } from "./theme";
@@ -7,11 +7,21 @@ import { color, scheme } from "./theme";
 type LatLng = { latitude: number; longitude: number };
 interface Region extends LatLng { latitudeDelta: number; longitudeDelta: number }
 
-const IN_EXPO_GO = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+function builtAs(): number {
+  try {
+    return Number(require("expo-application").nativeBuildVersion);
+  } catch {
+    return 0;
+  }
+}
+
+const FIRST_GOOGLE_BUILD = 10;
+const GOOGLE_BUILT_IN = Platform.OS === "android" && Constants.expoConfig?.extra?.googleMaps === true && builtAs() >= FIRST_GOOGLE_BUILD;
+const GOOGLE_OR_APPLE = Constants.executionEnvironment === ExecutionEnvironment.StoreClient || GOOGLE_BUILT_IN;
 
 type Any = any;
-const ORIGINAL: Any = IN_EXPO_GO ? require("react-native-maps") : null;
-const ML: Any = IN_EXPO_GO ? null : require("@maplibre/maplibre-react-native");
+const ORIGINAL: Any = GOOGLE_OR_APPLE ? require("react-native-maps") : null;
+const ML: Any = GOOGLE_OR_APPLE ? null : require("@maplibre/maplibre-react-native");
 
 const lngLat = (c: LatLng): [number, number] => [c.longitude, c.latitude];
 const zoomFor = (delta: number) => Math.max(3, Math.min(18.5, Math.log2(360 / Math.max(delta, 0.0005))));
@@ -63,8 +73,8 @@ function boundsOf(pts: LatLng[]): [number, number, number, number] | null {
 }
 
 export default function MapView(props: MapProps) {
-  if (IN_EXPO_GO) {
-    return <ExpoGoMap {...props} />;
+  if (GOOGLE_OR_APPLE) {
+    return <NativeMap {...props} />;
   }
   const r = props.region ?? props.initialRegion ?? { latitude: 16.0544, longitude: 108.2022, latitudeDelta: 0.04, longitudeDelta: 0.04 };
   const auto = props.fitKey === undefined ? lineBounds(props.children) : null;
@@ -103,7 +113,7 @@ export default function MapView(props: MapProps) {
   );
 }
 
-function ExpoGoMap({ fitTo, fitKey, fitPad, onUserPan, onCenterChange, ...props }: MapProps) {
+function NativeMap({ fitTo, fitKey, fitPad, onUserPan, onCenterChange, ...props }: MapProps) {
   const Original = ORIGINAL.default;
   const ref = useRef<Any>(null);
   const fit = (animated: boolean) => {
@@ -126,10 +136,10 @@ interface MarkerProps {
 }
 
 export function Marker(props: MarkerProps) {
-  return IN_EXPO_GO ? <ExpoGoMarker {...props} /> : <LibreMarker {...props} />;
+  return GOOGLE_OR_APPLE ? <NativeMarker {...props} /> : <LibreMarker {...props} />;
 }
 
-function ExpoGoMarker({ anchor = "center", size, live, children, ...rest }: MarkerProps) {
+function NativeMarker({ anchor = "center", size, live, children, ...rest }: MarkerProps) {
   const Original = ORIGINAL.Marker;
   const [fresh, setFresh] = useState(true);
   useEffect(() => { const t = setTimeout(() => setFresh(false), 1200); return () => clearTimeout(t); }, []);
@@ -158,7 +168,7 @@ interface LineProps { coordinates: LatLng[]; strokeColor?: string; strokeWidth?:
 
 export function Polyline(props: LineProps) {
   if (props.coordinates.length < 2) return null;
-  return IN_EXPO_GO ? <ORIGINAL.Polyline lineCap={props.dash ? "butt" : "round"} lineJoin="round" lineDashPattern={props.dash} {...props} /> : <LibreLine {...props} />;
+  return GOOGLE_OR_APPLE ? <ORIGINAL.Polyline lineCap={props.dash ? "butt" : "round"} lineJoin="round" lineDashPattern={props.dash} {...props} /> : <LibreLine {...props} />;
 }
 
 function LibreLine(props: LineProps) {
@@ -188,7 +198,7 @@ function circlePolygon(center: LatLng, radiusM: number, steps = 64) {
 }
 
 export function Circle(props: { center: LatLng; radius: number; fillColor?: string; strokeColor?: string }) {
-  return IN_EXPO_GO ? <ORIGINAL.Circle strokeWidth={1} {...props} /> : <LibreCircle {...props} />;
+  return GOOGLE_OR_APPLE ? <ORIGINAL.Circle strokeWidth={1} {...props} /> : <LibreCircle {...props} />;
 }
 
 function LibreCircle(props: { center: LatLng; radius: number; fillColor?: string; strokeColor?: string }) {
@@ -202,4 +212,4 @@ function LibreCircle(props: { center: LatLng; radius: number; fillColor?: string
   );
 }
 
-export const PROVIDER_GOOGLE = IN_EXPO_GO ? ORIGINAL.PROVIDER_GOOGLE : "google";
+export const PROVIDER_GOOGLE = GOOGLE_OR_APPLE ? ORIGINAL.PROVIDER_GOOGLE : "google";

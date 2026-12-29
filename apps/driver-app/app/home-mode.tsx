@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
-import { sharpen, preciseFix, type FoundPlace, CITY_CENTER, PointPicker, Field, Note, Screen, Section, color, font, searchPlaces, tap, type, tr, Icon } from "@goan/mobile";
+import { sharpen, preciseFix, type FoundPlace, type PlaceHint, CITY_CENTER, PointPicker, Field, Note, Screen, Section, color, font, searchPlaces, tap, type, tr, Icon } from "@goan/mobile";
 import { api } from "@/api";
 
 interface HomeMode { home_lat: number | null; home_lng: number | null; home_address: string | null; radius_km: number | null; uses_today: number; uses_left: number; radii_km: number[] }
@@ -15,7 +15,7 @@ export default function HomeModeScreen() {
   const openMap = (s: typeof spot) => { setSpot(s); setMapOpen(true); };
   const [editing, setEditing] = useState(false);
   const [q, setQ] = useState("");
-  const [hits, setHits] = useState<Hit[]>([]);
+  const [hits, setHits] = useState<PlaceHint[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +51,14 @@ export default function HomeModeScreen() {
   }
 
   const on = !!m?.radius_km;
+  async function open(h: PlaceHint) {
+    setError(null);
+    try {
+      const p = await sharpen(api, h);
+      openMap({ at: p, known: p });
+    } catch (e) { setError((e as Error).message); }
+  }
+
   return (
     <Screen back canvas>
       <Text accessibilityRole="header" style={type.display}>{tr("Về nhà")}</Text>
@@ -66,7 +74,7 @@ export default function HomeModeScreen() {
           <View style={{ paddingVertical: 12, gap: 10 }}>
             <Field label={tr("Tìm địa chỉ nhà")} value={q} onChangeText={setQ} placeholder={tr("Số nhà, tên đường")} />
             {hits.slice(0, 4).map((h) => (
-              <Pressable key={`${h.lat},${h.lng}`} accessibilityRole="button" onPress={async () => { const p = await sharpen(h); openMap({ at: p, known: p }); }} style={{ paddingVertical: 8 }}>
+              <Pressable key={h.place_id ?? `${h.lat},${h.lng}`} accessibilityRole="button" onPress={() => open(h)} style={{ paddingVertical: 8 }}>
                 <Text style={type.bodyStrong}>{h.name}</Text><Text style={type.caption}>{h.address}</Text>
               </Pressable>
             ))}

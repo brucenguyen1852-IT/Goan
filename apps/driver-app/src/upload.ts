@@ -49,17 +49,22 @@ async function uploadToApi(uri: string, kind: DocKind): Promise<string> {
 
 export const uploadOfficePortrait = <T,>(uri: string) => postPhoto<T>("/drivers/me/office-portrait", uri, "chan-dung.jpg");
 
-export const uploadSelfie = (uri: string) => postPhoto<SelfieCheckResult>("/drivers/me/selfie-check", uri, "selfie.jpg");
+export const uploadSelfie = (uri: string, turned: string) => postPhoto<SelfieCheckResult>("/drivers/me/selfie-check", uri, "selfie.jpg", turned);
 
-async function postPhoto<T>(path: string, uri: string, name: string): Promise<T> {
-  const token = useSession.getState().accessToken;
-  const form = new FormData();
+async function addPhoto(form: FormData, field: string, uri: string, name: string): Promise<void> {
   if (Platform.OS === "web") {
     const blob = await (await fetch(uri)).blob();
-    form.append("file", new File([blob], name, { type: blob.type || "image/jpeg" }));
+    form.append(field, new File([blob], name, { type: blob.type || "image/jpeg" }));
   } else {
-    form.append("file", { uri, name, type: "image/jpeg" } as unknown as Blob);
+    form.append(field, { uri, name, type: "image/jpeg" } as unknown as Blob);
   }
+}
+
+async function postPhoto<T>(path: string, uri: string, name: string, turned?: string): Promise<T> {
+  const token = useSession.getState().accessToken;
+  const form = new FormData();
+  await addPhoto(form, "file", uri, name);
+  if (turned) await addPhoto(form, "turned", turned, "quay-dau.jpg");
   const r = await postForm(`${API_BASE}/api/v1/driver${path}`, form, token);
   if (!r.ok) throw new Error(errMsg(r.body));
   return r.body as T;

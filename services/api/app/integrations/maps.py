@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from app.core import alerts
 from app.core.geo import haversine_km
+from app.integrations import google_maps
 
 logger = logging.getLogger("goan.maps")
 
@@ -87,11 +88,27 @@ class OsrmMapsProvider(MapsProvider):
 
 
 class GoogleMapsProvider(MapsProvider):
-    async def get_route(self, *args, **kwargs) -> RouteResult:
-        raise NotImplementedError("Chưa tích hợp Google Maps")
+    def __init__(self, fallback: MapsProvider) -> None:
+        self.fallback = fallback
 
-    async def distance_km(self, *args, **kwargs) -> Decimal:
-        raise NotImplementedError("Chưa tích hợp Google Maps")
+    async def get_route(
+        self, origin_lat: float, origin_lng: float, dest_lat: float, dest_lng: float
+    ) -> RouteResult:
+        start, end = (origin_lat, origin_lng), (dest_lat, dest_lng)
+        if way := await google_maps.route(start, end, "quote"):
+            return RouteResult(way.distance_km, way.duration_minutes, way.polyline)
+        spare = await self.fallback.get_route(*start, *end)
+        await google_maps.keep_fallback(
+            start,
+            end,
+            google_maps.Way(spare.distance_km, spare.duration_minutes, spare.polyline),
+        )
+        return spare
+
+    async def distance_km(
+        self, origin_lat: float, origin_lng: float, dest_lat: float, dest_lng: float
+    ) -> Decimal:
+        return (await self.get_route(origin_lat, origin_lng, dest_lat, dest_lng)).distance_km
 
 
 _provider: MapsProvider | None = None
@@ -104,6 +121,13 @@ def get_maps_provider() -> MapsProvider:
 
         if settings.MAPS_PROVIDER == "osrm":
             _provider = OsrmMapsProvider(settings.OSRM_URL)
+        elif google_maps.enabled():
+            _provider = GoogleMapsProvider(OsrmMapsProvider(settings.OSRM_URL))
         else:
             _provider = HaversineMapsProvider()
     return _provider
+
+
+def get_drawing_provider() -> MapsProvider:
+    provider = get_maps_provider()
+    return provider.fallback if isinstance(provider, GoogleMapsProvider) else provider

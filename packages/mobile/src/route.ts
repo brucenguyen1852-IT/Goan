@@ -1,8 +1,7 @@
+import type { Api } from "./api";
 import { haversineKm } from "./format";
 
 export type LL = { lat: number; lng: number };
-
-const OSRM = process.env.EXPO_PUBLIC_OSRM_URL ?? "https://router.project-osrm.org";
 
 export function parsePolyline(s?: string | null): LL[] {
   if (!s) return [];
@@ -23,19 +22,14 @@ export async function fetchRoute(a: LL, b: LL): Promise<LL[]> {
   return (await fetchRouteInfo(a, b)).points;
 }
 
+let server: Api | null = null;
+export function routeWith(api: Api) { server = api; }
+
 export async function fetchRouteInfo(a: LL, b: LL): Promise<RouteInfo> {
-  try {
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 4000);
-    const r = await fetch(`${OSRM}/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`, { signal: ctl.signal });
-    clearTimeout(t);
-    const j = await r.json();
-    const coords: [number, number][] = j.routes?.[0]?.geometry?.coordinates ?? [];
-    if (coords.length >= 2) {
-      return { points: coords.map(([lng, lat]) => ({ lat, lng })), km: j.routes[0].distance / 1000, min: Math.max(1, (j.routes[0].duration * 1.25) / 60), road: true };
-    }
-  } catch {
-  }
+  const params = new URLSearchParams({ from_lat: a.lat.toFixed(5), from_lng: a.lng.toFixed(5), to_lat: b.lat.toFixed(5), to_lng: b.lng.toFixed(5) });
+  const r = await server?.get<{ distance_km: number; duration_minutes: number; polyline: string }>(`/geo/route?${params}`).catch(() => null);
+  const points = parsePolyline(r?.polyline);
+  if (r && points.length > 2) return { points, km: r.distance_km, min: r.duration_minutes, road: true };
   const km = haversineKm(a, b) * 1.3;
   return { points: [a, b], km, min: Math.max(1, (km / 22) * 60), road: false };
 }

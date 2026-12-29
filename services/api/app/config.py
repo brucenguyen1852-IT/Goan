@@ -111,6 +111,15 @@ class Settings(BaseSettings):
 
     MAPS_PROVIDER: str = "haversine"
     OSRM_URL: str = "https://router.project-osrm.org"
+    GOOGLE_MAPS_KEY: str = ""
+    GOOGLE_MAPS_WEB_KEY: str = ""
+    GOOGLE_DAILY_CAPS: dict[str, int] = {
+        "suggest": 600,
+        "place": 125,
+        "reverse": 300,
+        "quote": 200,
+        "route": 120,
+    }
     WEATHER_PROVIDER: str = "met_no"
     WEATHER_URL: str = "https://api.met.no"
     WEATHER_CONTACT: str = "admin@goan.vn"
@@ -119,7 +128,10 @@ class Settings(BaseSettings):
     ROUTE_DEVIATION_PENALTY_MULTIPLIER: Decimal = Decimal("2")
     FRAUD_STRIKE_LOCK_THRESHOLD: int = 3
     FACE_PROVIDER: str = "local"
-    FACE_MATCH_THRESHOLD: float = 0.363
+    FACE_MATCH_THRESHOLD: float = 0.40
+    FACE_SAME_PERSON_THRESHOLD: float = 0.363
+    FACE_LIVE_THRESHOLD: float = 0.3
+    SELFIE_CHALLENGE_SECONDS: int = 120
     SELFIE_MAX_ATTEMPTS: int = 3
     SELFIE_RESPONSE_MINUTES: int = 10
     SELFIE_AFTER_CLEAR_HOURS: int = 24

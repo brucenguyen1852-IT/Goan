@@ -46,6 +46,10 @@ def _resolve_rule(path: str, method: str = "GET") -> tuple[str, int, int]:
     return "default", settings.RATE_LIMIT_PER_MINUTE, 60
 
 
+def signed_in(request: Request) -> bool:
+    return _identity(request).startswith("u:")
+
+
 def _identity(request: Request) -> str:
     client_ip = request.client.host if request.client else "unknown"
     auth = request.headers.get("authorization", "")
