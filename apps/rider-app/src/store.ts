@@ -1,13 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create, tr } from "@goan/mobile";
-import type { Coordinate, ErrandType } from "@goan/mobile";
+import type { Coordinate, ErrandType, PayWith } from "@goan/mobile";
 
 export interface Place extends Coordinate { name: string; address: string; id?: string }
 export interface ServerPlace { id: string; kind: "home" | "work" | "other"; label: string; address: string; lat: number; lng: number }
 export interface Vehicle { model: string; plate: string; gearbox: "auto" | "manual" }
 export interface EmergencyContact { name: string; phone: string }
 
-interface LocalProfile { vehicle: Vehicle | null; emergency: EmergencyContact | null; home: Place | null; work: Place | null; recent: Place[]; favorites: Place[] }
+interface LocalProfile { vehicle: Vehicle | null; emergency: EmergencyContact | null; home: Place | null; work: Place | null; recent: Place[]; favorites: Place[]; payWith: PayWith }
 
 interface Draft { pickup: Place | null; dropoff: Place | null; partnerToken: string | null; garageToken: string | null; promoCode: string | null; scheduledAt: string | null; forOther: boolean; errandStop: Place | null; errandType: ErrandType; again: { tripId: string; name: string } | null }
 
@@ -36,6 +36,7 @@ export const useRider = create<State>((set, get) => ({
   work: null,
   recent: [],
   favorites: [],
+  payWith: "cash",
   pickup: null,
   dropoff: null,
   partnerToken: null,
@@ -56,8 +57,8 @@ export const useRider = create<State>((set, get) => ({
   },
   async save(patch) {
     set(patch);
-    const { vehicle, emergency, home, work, recent, favorites } = get();
-    await AsyncStorage.setItem(KEY, JSON.stringify({ vehicle, emergency, home, work, recent, favorites }));
+    const { vehicle, emergency, home, work, recent, favorites, payWith } = get();
+    await AsyncStorage.setItem(KEY, JSON.stringify({ vehicle, emergency, home, work, recent, favorites, payWith }));
   },
   setDraft(patch) {
     set(patch);

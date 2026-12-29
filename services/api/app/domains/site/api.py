@@ -9,7 +9,7 @@ from redis.asyncio import Redis
 from app.core import alerts
 from app.core.exceptions import AppError, RateLimitedError
 from app.core.phone import InvalidPhoneError, normalize_phone
-from app.domains.geo.index import Spot, get_index
+from app.domains.geo.index import Level, Spot, get_index
 from app.domains.geo.router import CENTER
 from app.redis_client import get_redis
 
@@ -31,6 +31,7 @@ class SitePlace(BaseModel):
     address: str
     lat: float
     lng: float
+    level: Level
 
 
 class PartnerLead(BaseModel):

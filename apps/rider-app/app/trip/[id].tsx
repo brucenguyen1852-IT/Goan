@@ -33,6 +33,7 @@ export default function TripScreen() {
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [showPay, setShowPay] = useState(false);
+  const [showQr, setShowQr] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [handovers, setHandovers] = useState<Handover[]>([]);
   const [passenger, setPassenger] = useState<{ passenger_name: string | null; pin: string | null } | null>(null);
@@ -154,6 +155,7 @@ export default function TripScreen() {
   const done = st === "completed" || st === "rated";
   const settling = st === "in_progress" && trip.amount_due != null;
   const due = Number(trip.amount_due ?? 0);
+  const byTransfer = trip.pay_with === "transfer";
   const forOther = !!trip.passenger_phone;
   const pickupH = handovers.find((h) => h.phase === "pickup");
   const waitedMin = arrived && trip.driver_arrived_at ? Math.max(0, Math.floor((now - parseTs(trip.driver_arrived_at).getTime()) / 60000)) : 0;
@@ -212,8 +214,9 @@ export default function TripScreen() {
         {riding && errand && !trip.errand_left_at ? <Note>{tr("Phí của gara hoặc trạm: bạn chuyển thẳng cho họ. Tài xế không ứng tiền thay bạn.")}</Note> : null}
         {st === "no_driver_found" && !errand ? <RideBack title={tr("Đang vội?")} note={tr("Gọi taxi về trước, gửi xe lại quán. Đã uống thì đừng tự lái.")} /> : null}
 
-        {settling && due > 0 ? <PayLine label={tr("Trả tài xế bằng tiền mặt hoặc chuyển khoản")} amount={due} /> : null}
-        {settling && due > 0 ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="rider" /> : null}
+        {settling && due > 0 ? <PayLine label={byTransfer ? tr("Chuyển khoản cho tài xế") : tr("Trả tài xế tiền mặt")} amount={due} /> : null}
+        {settling && due > 0 && (byTransfer || showQr) ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="rider" /> : null}
+        {settling && due > 0 && !byTransfer && !showQr ? <Button variant="secondary" title={tr("Muốn chuyển khoản? Xem mã QR")} onPress={() => setShowQr(true)} /> : null}
 
         {forOther && passenger?.pin && (searching || coming || arrived) ? (
           <SheetCard style={{ gap: 4 }}>

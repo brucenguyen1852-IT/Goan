@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, AppState, Linking, Text, View } from "react-native";
 import { Button, H1, Icon, Note, P, Row, Screen, Section, Tag, tr, type, type PaymentMethods } from "@goan/mobile";
 import { api } from "@/api";
+import { PayChoices } from "@/pay";
 
 export default function Payment() {
   const [m, setM] = useState<PaymentMethods["zalopay"] | null>(null);
@@ -40,9 +41,9 @@ export default function Payment() {
     <Screen back>
       <H1>{tr("Thanh toán")}</H1>
       {error ? <Note tone="danger">{error}</Note> : null}
+      <P muted>{tr("Chọn cách bạn hay dùng. Lúc đặt chuyến vẫn đổi được.")}</P>
       <Section title={tr("Trả trực tiếp cho tài xế")}>
-        <Row icon={<Icon name="wallet" size={26} />} title={tr("Tiền mặt")} subtitle={tr("Trả khi tới nơi")} right={<Tag>{tr("Đang dùng")}</Tag>} />
-        <Row icon={<Icon name="credit-card" size={26} />} title={tr("Chuyển khoản")} subtitle={tr("Tới nơi, app hiện mã QR đúng số tiền")} right={<Tag>{tr("Đang dùng")}</Tag>} last />
+        <PayChoices />
       </Section>
       <Section title={tr("Ví điện tử")}>
         <Row title="ZaloPay" icon={<Icon name="device" size={26} />} last

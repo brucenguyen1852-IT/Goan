@@ -42,6 +42,7 @@ NEW_COLUMNS = {
     "trips": {
         "promo_code": "VARCHAR(32)",
         "discount_amount": "NUMERIC(12, 0) NOT NULL DEFAULT 0",
+        "pay_with": "VARCHAR(16) NOT NULL DEFAULT 'cash'",
         "service": "VARCHAR(16) NOT NULL DEFAULT 'ride'",
         "errand_type": "VARCHAR(16)",
         "errand_note": "VARCHAR(300)",

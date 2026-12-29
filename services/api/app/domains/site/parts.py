@@ -71,11 +71,12 @@ def booker(kind: str = "ride") -> str:
         )
 
     ride = kind == "ride"
-    return f"""<section class="book" id="xem-gia" aria-label="Xem giá trước" data-kind="{kind}" data-open="{settings.ERRAND_START_HOUR}" data-close="{settings.ERRAND_END_HOUR}" data-ride-note="{ride_note()}" data-errand-note="{errand_note()}">
+    return f"""<section class="book" id="xem-gia" aria-label="Xem giá trước" data-kind="{kind}" data-open="{settings.ERRAND_START_HOUR}" data-close="{settings.ERRAND_END_HOUR}" data-ride-note="{ride_note()}" data-errand-note="{errand_note()}" data-map="{asset("ban-do.js")}" data-lib="{asset("maplibre/maplibre-gl.js")}" data-worker="{asset("maplibre/maplibre-gl-worker.js")}" data-style="{asset("ban-do.json")}">
 <div class="kind"><button type="button" value="ride" aria-pressed="{str(ride).lower()}">Lái hộ về nhà</button><button type="button" value="errand" aria-pressed="{str(not ride).lower()}">Đưa xe đi việc</button></div>
 <form method="post">{place("from", "Đón ở đâu", "Tên quán hoặc địa chỉ")}{place("to", "Về đâu", "Địa chỉ nhà bạn")}
 <div class="f"><label for="b-when">Lúc nào</label><select id="b-when" data-i="when"><option value="">Đi ngay</option></select></div><button>Xem giá</button></form>
 <p class="say" data-i="say" role="status" aria-live="polite"></p>
+<div class="map" data-i="map" hidden><div data-i="canvas"></div><p data-i="hint" aria-live="polite"></p></div>
 <div class="price" data-i="price" hidden><div class="sum" aria-live="polite"><b data-i="sum"></b><span data-i="trip"></span></div>
 <div><dl data-i="lines"></dl><p data-i="band"></p></div><div class="go"><a class="button warm" href="#tai-app">Tải app để đặt</a></div></div>
 <noscript><p class="say">Trình duyệt đang tắt JavaScript nên chưa xem giá ở đây được. Mở app GoAn để xem.</p></noscript></section>"""

@@ -199,7 +199,23 @@ export default function Home() {
         <View style={{ paddingHorizontal: 16, paddingTop: 8, zIndex: 1 }}><WeatherCare sky={sky} /></View>
         <RoadScene width={width} sky={sky} />
       </View>
-      <View style={{ paddingHorizontal: 16, gap: 18, marginTop: -16 }}>
+      <View style={{ paddingHorizontal: 16, gap: 12, marginTop: upcoming && !active ? -16 : 12 }}>
+        {active ? (
+          <Appear>
+            <BrandBanner road={false} onPress={() => router.push(`/trip/${active.id}`)} style={{ minHeight: 0, paddingVertical: 14 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#FB8A45" }} />
+                <Text style={{ flex: 1, fontFamily: font.semibold, fontSize: 15, color: "#FFFFFF" }}>{tr("Chuyến đang diễn ra, chạm để mở")}</Text>
+                <Icon name="chevron-right" size={18} color="#FFFFFF" />
+              </View>
+            </BrandBanner>
+          </Appear>
+        ) : upcoming ? null : (
+          <BrandBanner slim onPress={() => startSearch({ later: true })} accessibilityLabel={tr("Tiệc tối nay? Hẹn tài xế từ bây giờ")} style={elevation()}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: font.bold, fontSize: 15, lineHeight: 21, color: "#FFFFFF" }}>{tr("Tiệc tối nay? Hẹn tài xế từ bây giờ")}</Text>
+            <Text numberOfLines={1} style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: "rgba(255,255,255,0.88)" }}>{tr("Tài xế tới đúng giờ bạn chọn")}</Text>
+          </BrandBanner>
+        )}
         <View style={{ backgroundColor: color.paper, borderRadius: 20, padding: 8, ...elevation() }}>
           <TakeMeHome home={home} atHome={atHome} fare={homeFare} onPress={() => (atHome ? startSearch() : home ? go(home) : router.push({ pathname: "/search", params: { k: "home", go: "1" } }))} />
           <Pressy accessibilityRole="search" accessibilityLabel={tr("Đi nơi khác")} onPress={() => startSearch()}
@@ -223,17 +239,7 @@ export default function Home() {
           ) : null}
         </View>
 
-        {active ? (
-          <Appear>
-            <BrandBanner road={false} onPress={() => router.push(`/trip/${active.id}`)} style={{ minHeight: 0, paddingVertical: 14 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#FB8A45" }} />
-                <Text style={{ flex: 1, fontFamily: font.semibold, fontSize: 15, color: "#FFFFFF" }}>{tr("Chuyến đang diễn ra, chạm để mở")}</Text>
-                <Icon name="chevron-right" size={18} color="#FFFFFF" />
-              </View>
-            </BrandBanner>
-          </Appear>
-        ) : unrated ? (
+        {unrated && !active ? (
           <Appear>
             <Pressable accessibilityRole="button" onPress={() => router.push(`/trip/${unrated.id}`)} style={{ backgroundColor: color.paper, borderRadius: 20, padding: 16, ...elevation(), flexDirection: "row", alignItems: "center", gap: 12 }}>
               <Icon name="star-solid" size={20} color="#E9A23B" />
@@ -289,16 +295,7 @@ export default function Home() {
             <View style={{ flex: 1 }}><Text numberOfLines={1} style={type.bodyStrong}>{isErrand(upcoming) ? serviceName(upcoming) : short(upcoming.pickup_address)} → {short(tripPlace(upcoming))}</Text><Text style={type.caption}>{tr("GoAn tìm tài xế 20 phút trước giờ hẹn")}</Text></View>
             <Icon name="chevron-right" size={18} color={color.muted} />
           </Pressable>
-        ) : (
-          <BrandBanner onPress={() => startSearch({ later: true })} accessibilityLabel={tr("Tiệc tối nay? Hẹn tài xế từ bây giờ")}>
-            <Text style={{ fontFamily: font.bold, fontSize: 18, lineHeight: 23, letterSpacing: -0.3, color: "#FFFFFF" }}>{tr("Tiệc tối nay? Hẹn tài xế từ bây giờ")}</Text>
-            <Text style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: "rgba(255,255,255,0.88)" }}>{tr("Tài xế tới đúng giờ bạn chọn. Huỷ miễn phí trước 30 phút.")}</Text>
-            <View style={{ alignSelf: "flex-start", marginTop: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: "#FFFFFF", flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Icon name="calendar" size={15} color="#0B3A63" />
-              <Text style={{ fontFamily: font.semibold, fontSize: 13.5, color: "#0B3A63" }}>{tr("Hẹn ngay")}</Text>
-            </View>
-          </BrandBanner>
-        )}
+        ) : null}
 
         {promos.length ? (
           <Section title={tr("Mã ưu đãi của bạn")} action={<Pressable hitSlop={8} accessibilityRole="button" onPress={() => router.push("/promotions")}><Text style={{ fontFamily: font.semibold, fontSize: 13.5, color: color.primaryDeep }}>{tr("Xem tất cả")}</Text></Pressable>} style={{ backgroundColor: "transparent", paddingHorizontal: 0, flexDirection: "row", gap: 10 }}>

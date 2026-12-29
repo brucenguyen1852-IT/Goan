@@ -37,6 +37,7 @@ export default function DriverTrip() {
   const [farReason, setFarReason] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [paid, setPaid] = useState(false);
+  const [showQr, setShowQr] = useState(false);
   const [unpaidOpen, setUnpaidOpen] = useState(false);
   const [unpaid, setUnpaid] = useState<string | null>(null);
   const reported = useRef(false);
@@ -184,6 +185,7 @@ export default function DriverTrip() {
 
   const settling = trip.status === "in_progress" && trip.amount_due != null;
   const due = Number(trip.amount_due ?? 0);
+  const byTransfer = trip.pay_with === "transfer";
 
   async function settle(why: string | null) {
     await run(async () => {
@@ -340,8 +342,9 @@ export default function DriverTrip() {
             <Text style={[type.caption, { textAlign: "center" }]}>{tr("Khách quét xong mới lái. Chưa quét thì không tính cước.")}</Text>
           </SheetCard>
         ) : null}
-        {settling ? <PayLine label={paid ? tr("Đã thu của khách") : tr("Thu của khách")} amount={due} /> : null}
-        {settling && !paid && due > 0 ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="driver" onAddAccount={() => router.push("/bank")} /> : null}
+        {settling ? <PayLine label={paid ? tr("Đã thu của khách") : byTransfer ? tr("Khách chuyển khoản cho bạn") : tr("Thu tiền mặt của khách")} amount={due} /> : null}
+        {settling && !paid && due > 0 && !byTransfer && !showQr ? <Button variant="secondary" title={tr("Khách muốn chuyển khoản")} onPress={() => setShowQr(true)} /> : null}
+        {settling && !paid && due > 0 && (byTransfer || showQr) ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="driver" onAddAccount={() => router.push("/bank")} /> : null}
         {settling && due <= 0 ? <P muted>{tr("Ưu đãi đã trả hết chuyến này, bạn không cần thu tiền.")}</P> : null}
         {!over && trip.errand_note ? <Note>{tr("Khách dặn: {0}", trip.errand_note)}</Note> : null}
         {riding && (outbound || working) ? <P muted>{tr("Khách tự trả phí cho nơi làm, bạn không ứng tiền. Chỉ dùng xe cho đúng việc này.")}</P> : null}
@@ -372,7 +375,7 @@ export default function DriverTrip() {
         ) : null}
         {SIM && (going || (riding && !working && !settling)) ? <Button variant="secondary" title={sim ?? (going ? tr("Giả lập chạy tới điểm đón") : tr("Giả lập chở khách tới nơi"))} disabled={!!sim} onPress={simulateDrive} /> : null}
 
-        {!over ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /></SheetCard> : null}
+        {!over ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /><Text style={type.caption}>{byTransfer ? tr("Khách chuyển khoản khi tới nơi") : tr("Khách trả tiền mặt khi tới nơi")}</Text></SheetCard> : null}
         {riding && !settling && !near && (!errand || !!trip.errand_left_at) ? <P muted>{tr("Kết thúc khi còn cách điểm đến dưới 300 m. Khách xuống chỗ khác thì vẫn bấm Đã tới nơi rồi chọn lý do.")}</P> : null}
         {st === "completed" || st === "rated" ? (
           <>

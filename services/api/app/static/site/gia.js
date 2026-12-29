@@ -8,6 +8,8 @@
   const picked = { from: null, to: null };
   let errand = box.dataset.kind === "errand";
   let turn = 0;
+  let wanted = false;
+  const go = form.querySelector("button");
 
   const say = (text, bad) => {
     $("say").textContent = text;
@@ -15,8 +17,53 @@
   };
   const reset = () => {
     turn += 1;
+    wanted = false;
+    go.disabled = false;
     $("price").hidden = true;
     say("");
+    view?.route([]);
+  };
+
+  let view = null;
+  let opening = null;
+  let broken = false;
+  let tries = 0;
+  const HINTS = {
+    exact: "Kéo ghim nếu chưa đúng cửa.",
+    near: "Vị trí gần đúng. Kéo ghim tới đúng cửa.",
+    street: "Mới tìm được tên đường. Kéo ghim tới đúng chỗ.",
+  };
+  const hint = () => {
+    const spots = Object.values(picked).filter((p) => p && !p.moved);
+    const worst = ["street", "near", "exact"].find((l) => spots.some((p) => p.level === l));
+    $("hint").textContent = worst ? HINTS[worst] : "Đã đặt ghim theo chỗ bạn chọn.";
+  };
+  const move = (key, at) => {
+    const again = wanted;
+    picked[key] = { ...picked[key], ...at, moved: true };
+    reset();
+    hint();
+    if (again) form.requestSubmit();
+  };
+  const fail = () => {
+    broken = true;
+    $("map").hidden = true;
+  };
+  const locate = async (key) => {
+    if (broken) return;
+    hint();
+    $("map").hidden = false;
+    opening ??= import(`${box.dataset.map}${tries ? `&lan=${tries}` : ""}`).then((m) =>
+      m.openMap($("canvas"), { lib: box.dataset.lib, worker: box.dataset.worker, style: box.dataset.style, onMove: move, onFail: fail }),
+    );
+    try {
+      view = await opening;
+      view.put(key, picked[key]);
+    } catch {
+      opening = null;
+      tries += 1;
+      $("map").hidden = true;
+    }
   };
 
   const DAY = 86400000;
@@ -79,6 +126,7 @@
       input.value = [place.name, place.address].filter(Boolean).join(", ");
       show(false);
       reset();
+      locate(key);
     };
     const search = async () => {
       const mine = (ask += 1);
@@ -112,8 +160,8 @@
         }),
       );
       note.textContent = found.length
-        ? "Dữ liệu địa chỉ © OpenStreetMap"
-        : "Không tìm thấy. Thử tên đường hoặc tên quán gần đó.";
+        ? "Địa chỉ © OpenStreetMap, Overture Maps"
+        : "Không tìm thấy. Chọn tên đường gần đó rồi kéo ghim trên bản đồ.";
       mark(-1);
       show(true);
       const narrow = innerWidth <= 860;
@@ -122,6 +170,8 @@
     input.addEventListener("input", () => {
       picked[key] = null;
       reset();
+      view?.put(key, null);
+      if (!picked.from && !picked.to) $("map").hidden = true;
       drop();
       mark(-1);
       timer = setTimeout(search, 220);
@@ -193,9 +243,9 @@
       return $(missing).focus();
     }
     if (picked.from.lat === picked.to.lat && picked.from.lng === picked.to.lng) return say("Hai địa chỉ đang trùng nhau. Chọn lại một trong hai.", true);
-    const wanted = $("when").value;
+    const slot = $("when").value;
     slots();
-    if ($("when").value !== wanted) {
+    if ($("when").value !== slot) {
       reset();
       say("Giờ vừa chọn đã qua. Xem lại giờ rồi bấm Xem giá.", true);
       return $("when").focus();
@@ -203,7 +253,7 @@
     reset();
     const mine = turn;
     const point = ({ lat, lng }) => ({ lat, lng });
-    const go = form.querySelector("button");
+    wanted = true;
     go.disabled = true;
     say("Đang tính giá…");
     try {
@@ -231,12 +281,13 @@
         }),
       );
       $("band").textContent = errand ? box.dataset.errandNote : `${BANDS[quote.time_band] || ""} ${box.dataset.rideNote}`.trim();
+      view?.route((quote.route_polyline || "").split(";").map((p) => p.split(",").map(Number).reverse()).filter((p) => p.length === 2 && p.every(Number.isFinite)));
       $("price").hidden = false;
       $("price").scrollIntoView({ block: "nearest" });
     } catch (x) {
       if (mine === turn) say(x instanceof TypeError ? "Mất kết nối. Kiểm tra mạng rồi bấm lại." : x.message, true);
     } finally {
-      go.disabled = false;
+      if (mine === turn) go.disabled = false;
     }
   });
 })();

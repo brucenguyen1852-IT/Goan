@@ -295,6 +295,7 @@ async def create_trip(
         preferred_driver_id=preferred_driver_id,
         idempotency_key=payload.idempotency_key,
         scheduled_at=scheduled_at,
+        pay_with=payload.pay_with,
     )
     if payload.errand is not None:
         trip.service = errands.ERRAND

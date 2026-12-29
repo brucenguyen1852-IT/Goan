@@ -1,6 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { createRef, useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, Animated, Easing, Image, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
+import { LOGO } from "./logoAssets";
+
+export const INTRO_DARK = "#0B3A63";
+export const introTarget = createRef<Image>();
+const FULL = { x: 74.7, y: 52.4, w: 355, h: 374 };
 
 const BLUE = "#1770B6";
 const ORANGE = "#F87121";
@@ -22,18 +27,39 @@ function around(ox: number, oy: number, k: number, box: number, t: object[]) {
 export function LogoIntro({ onDone }: { onDone?: () => void }) {
   const { width, height } = useWindowDimensions();
   const [gone, setGone] = useState(false);
+  const [spot, setSpot] = useState<{ x: number; y: number; w: number } | null>(null);
+  const root = useRef<View>(null);
   const v = useRef({
     core: new Animated.Value(0), wheel: new Animated.Value(0), road: new Animated.Value(0), lane: new Animated.Value(0),
-    pin: new Animated.Value(0), title: new Animated.Value(0), tag: new Animated.Value(0), out: new Animated.Value(1),
+    pin: new Animated.Value(0), title: new Animated.Value(0), tag: new Animated.Value(0), out: new Animated.Value(1), fly: new Animated.Value(0),
   }).current;
+
+  const done = useRef(onDone);
+  done.current = onDone;
+  const finish = useRef(() => { setGone(true); done.current?.(); }).current;
 
   useEffect(() => {
     let alive = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const fade = () => Animated.timing(v.out, { toValue: 0, duration: 320, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(finish);
+    const leave = () => {
       if (!alive) return;
-      const finish = () => { setGone(true); onDone?.(); };
+      const target = introTarget.current;
+      if (!target || !root.current) return fade();
+      let settled = false;
+      const settle = (next: { x: number; y: number; w: number } | null) => {
+        if (settled || !alive) return;
+        settled = true;
+        clearTimeout(wait);
+        if (next) setSpot(next); else fade();
+      };
+      wait = setTimeout(() => settle(null), 400);
+      root.current.measureInWindow((ox, oy) => target.measureInWindow((x, y, w, h) => settle(w > 0 ? { x: x - ox + w / 2, y: y - oy + h / 2, w } : null)));
+    };
+    AccessibilityInfo.isReduceMotionEnabled().catch(() => true).then((reduce) => {
+      if (!alive) return;
       if (reduce) {
-        Object.entries(v).forEach(([key, a]) => { if (key !== "out") a.setValue(1); });
+        Object.entries(v).forEach(([key, a]) => { if (key !== "out" && key !== "fly") a.setValue(1); });
         Animated.timing(v.out, { toValue: 0, duration: 260, delay: 700, useNativeDriver: true }).start(finish);
         return;
       }
@@ -50,11 +76,20 @@ export function LogoIntro({ onDone }: { onDone?: () => void }) {
           run(v.tag, 820, 480),
         ]),
         Animated.delay(450),
-        Animated.timing(v.out, { toValue: 0, duration: 320, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      ]).start(finish);
+      ]).start(leave);
     });
-    return () => { alive = false; };
-  }, [v, onDone]);
+    return () => { alive = false; clearTimeout(wait); };
+  }, [v, finish]);
+
+  useEffect(() => {
+    if (!spot) return;
+    const move = Animated.sequence([
+      Animated.timing(v.fly, { toValue: 1, duration: 720, easing: Easing.bezier(0.65, 0, 0.2, 1), useNativeDriver: true }),
+      Animated.timing(v.out, { toValue: 0, duration: 300, useNativeDriver: true }),
+    ]);
+    move.start(({ finished }) => { if (finished) finish(); });
+    return () => move.stop();
+  }, [v, spot, finish]);
 
   if (gone) return null;
 
@@ -66,10 +101,22 @@ export function LogoIntro({ onDone }: { onDone?: () => void }) {
   const hidden = v.road.interpolate({ inputRange: [0, 1], outputRange: [roadH, 0] });
   const shown = v.road.interpolate({ inputRange: [0, 1], outputRange: [-roadH, 0] });
 
+  const cx = FULL.x + FULL.w / 2;
+  const cy = FULL.y + FULL.h / 2;
+  const to = (value: number) => v.fly.interpolate({ inputRange: [0, 1], outputRange: [0, value] });
+  const flight = spot ? around(cx, cy, k, box, [
+    { translateX: to(spot.x - width / 2 - (cx - 252) * k) },
+    { translateY: to(spot.y - height / 2 - (cy - 262) * k) },
+    { scale: v.fly.interpolate({ inputRange: [0, 1], outputRange: [1, spot.w / (FULL.w * k)] }) },
+  ]) : undefined;
+
   return (
-    <Animated.View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants"
-      style={[StyleSheet.absoluteFill, s.wrap, { opacity: v.out, transform: [{ scale: v.out.interpolate({ inputRange: [0, 1], outputRange: [1.03, 1] }) }] }]}>
-      <View style={{ position: "absolute", width: box, height: box, left: width / 2 - 252 * k, top: height / 2 - 262 * k }}>
+    <Animated.View ref={root} pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants"
+      style={[StyleSheet.absoluteFill, s.wrap, { opacity: v.out, transform: spot ? undefined : [{ scale: v.out.interpolate({ inputRange: [0, 1], outputRange: [1.03, 1] }) }] }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: INTRO_DARK, opacity: v.fly.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 1, 1] }) }]} />
+      <Animated.View style={{ position: "absolute", width: box, height: box, left: width / 2 - 252 * k, top: height / 2 - 262 * k, transform: flight }}>
+        <Animated.Image source={LOGO.fullDark} fadeDuration={0} resizeMode="contain" style={{ position: "absolute", left: FULL.x * k, top: FULL.y * k, width: FULL.w * k, height: FULL.h * k, opacity: v.fly.interpolate({ inputRange: [0, 0.12, 0.5, 1], outputRange: [0, 0, 1, 1] }) }} />
+        <Animated.View style={[layer, { opacity: v.fly.interpolate({ inputRange: [0, 0.12, 0.5, 1], outputRange: [1, 1, 0, 0] }) }]}>
         <Animated.View style={{ position: "absolute", left: 0, top: roadTop, width: box, height: roadH, overflow: "hidden", opacity: v.road.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 1] }), transform: [{ translateY: shown }] }}>
           <Animated.View style={{ position: "absolute", left: 0, top: -roadTop, width: box, height: box, transform: [{ translateY: hidden }] }}>
             <Svg width={box} height={box} viewBox="0 0 500 500">
@@ -130,7 +177,8 @@ export function LogoIntro({ onDone }: { onDone?: () => void }) {
             <Text style={{ color: ORANGE }}>—  </Text>LÁI HỘ AN TOÀN - VỀ NHÀ AN TÂM<Text style={{ color: ORANGE }}>  —</Text>
           </Text>
         </Animated.View>
-      </View>
+        </Animated.View>
+      </Animated.View>
     </Animated.View>
   );
 }

@@ -321,7 +321,7 @@ export default function Shift() {
                 <Tag tone="navy">{isErrand(offer) ? tr("Đưa xe đi: {0}", serviceName(offer)) : tr("GoAn Lái hộ")}</Tag>
                 {towardsHome ? <Tag tone="green">{tr("Về hướng nhà bạn")}</Tag> : null}
                 <View style={{ flex: 1 }} />
-                <Text style={type.caption}>{tr("Tiền mặt")}</Text>
+                <Text style={type.caption}>{offer.pay_with === "transfer" ? tr("Khách chuyển khoản") : tr("Khách trả tiền mặt")}</Text>
               </View>
               <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
                 <View><Text style={type.caption}>{tr("Cước khoảng")}</Text><Text style={type.big}>{formatVnd(offer.estimated_fare)}</Text>{offer.driver_payout ? <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.positive }}>{tr("Bạn nhận {0}", formatVnd(offer.driver_payout))}</Text> : null}</View>

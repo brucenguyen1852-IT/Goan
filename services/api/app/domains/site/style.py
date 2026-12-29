@@ -39,6 +39,22 @@ SITE_CSS = """
 .list li[aria-selected=true],.list li:hover{background:var(--wash)}
 .list p{margin:0;padding:8px 18px;border-top:1px solid var(--line);color:var(--soft);font-size:14px}
 .say{margin:14px 0 0;font-weight:700}.say.bad{color:#B3261E}.say:empty{display:none}
+.map{position:relative;margin-top:20px;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+.map>div{height:360px;background:#F1F3F6}
+.map>p{position:absolute;left:12px;top:12px;margin:0;max-width:calc(100% - 76px);background:#fff;color:var(--ink);font-size:15px;font-weight:600;line-height:1.35;padding:9px 14px;border-radius:12px;box-shadow:0 4px 14px rgba(7,26,48,.18);pointer-events:none}
+.pin{cursor:grab;line-height:0;filter:drop-shadow(0 3px 5px rgba(7,26,48,.35))}.pin:active{cursor:grabbing}.pin.from{color:var(--blue)}.pin.to{color:#F87121}
+.maplibregl-map{position:relative;overflow:hidden;font:12px/20px inherit;-webkit-tap-highlight-color:transparent}
+.maplibregl-canvas-container,.maplibregl-canvas,.maplibregl-marker{position:absolute;left:0;top:0}.maplibregl-canvas-container{width:100%;height:100%}
+.maplibregl-canvas-container.maplibregl-interactive{cursor:grab;user-select:none}.maplibregl-cooperative-gestures .maplibregl-canvas-container,.maplibregl-cooperative-gestures .maplibregl-canvas{touch-action:pan-x pan-y}
+.maplibregl-marker{will-change:transform;touch-action:none;z-index:1}
+.maplibregl-ctrl-top-right,.maplibregl-ctrl-bottom-right{position:absolute;right:12px;z-index:2}.maplibregl-ctrl-top-right{top:12px}.maplibregl-ctrl-bottom-right{bottom:8px}.maplibregl-ctrl-top-left,.maplibregl-ctrl-bottom-left{display:none}
+.maplibregl-ctrl-group{background:#fff;border-radius:12px;box-shadow:0 4px 14px rgba(7,26,48,.18);overflow:hidden}
+.maplibregl-ctrl-group button{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:0;background:#fff;color:var(--ink);font-size:24px;line-height:1}.maplibregl-ctrl-group button+button{border-top:1px solid var(--line)}
+.maplibregl-ctrl-group button:hover{background:var(--wash)}.maplibregl-ctrl-group button:disabled{opacity:.4}.maplibregl-ctrl-zoom-in:before{content:"+"}.maplibregl-ctrl-zoom-out:before{content:"−"}
+.maplibregl-ctrl-attrib{background:rgba(255,255,255,.88);border-radius:8px;padding:1px 8px;font-size:12px}.maplibregl-ctrl-attrib summary{display:none}.maplibregl-ctrl-attrib a{color:var(--soft)}
+.maplibregl-cooperative-gesture-screen{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;background:rgba(7,26,48,.55);color:#fff;font-size:18px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .4s;z-index:3}.maplibregl-cooperative-gesture-screen.maplibregl-show{opacity:1}
+.maplibregl-cooperative-gesture-screen .maplibregl-mobile-message{display:none}
+@media (hover:none){.maplibregl-cooperative-gesture-screen .maplibregl-desktop-message{display:none}.maplibregl-cooperative-gesture-screen .maplibregl-mobile-message{display:block}}
 .price{display:grid;grid-template-columns:minmax(220px,.8fr) 1.3fr auto;gap:18px 48px;align-items:center;border-top:1px solid var(--line);margin-top:22px;padding-top:22px}
 .price .sum b{display:block;font-size:44px;line-height:1.05;letter-spacing:-.03em;font-weight:800}
 .price .sum span{color:var(--soft)}
@@ -141,7 +157,7 @@ a:hover>.more-link,a:hover .more-link{color:var(--deep)}
 .hero+.wrap .book{margin-top:-58px}
 .book{padding:6px 18px 20px}
 .book .kind{gap:22px}.book .kind button{font-size:16px}
-.book form,.price{grid-template-columns:minmax(0,1fr)}.price .go .button{width:100%;text-align:center}
+.book form,.price{grid-template-columns:minmax(0,1fr)}.map>div{height:340px}.price .go .button{width:100%;text-align:center}
 .svc .main{padding:28px 24px 0;grid-template-columns:1fr;min-height:0}.svc .main .phone{height:270px;justify-self:center}
 .row,.join,.apps .two,.lead .wrap,.facts,.calc,.ask,.qa{grid-template-columns:minmax(0,1fr)}.row.flip>:first-child{order:0}
 .stage{height:430px}.lead .wrap{padding-top:36px;gap:20px;min-height:0}.lead .phone{margin-top:0;width:250px;aspect-ratio:390/440}

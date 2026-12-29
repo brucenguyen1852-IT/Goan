@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Appear, Button, DEMO, DEMO_START, FareBreakdownView, Field, H1, MapButton, RoutePreview, Note, P, TIME_BAND_LABEL, color, font, formatKm, formatTime, formatVnd, parsePolyline, tap, type, uuid, addressAt, type FareEstimate, type PromotionCheck, type TripCreateResponse, tr, Icon, Illo, StopDot } from "@goan/mobile";
 import { api } from "@/api";
 import { AgainLine } from "@/again";
+import { PayRow } from "@/pay";
 import { useRider } from "@/store";
 
 function fullAddress(p: { name?: string; address?: string }): string {
@@ -30,7 +31,7 @@ function slotsFor(day: 0 | 1): Date[] {
 export default function Quote() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { pickup: draftPickup, dropoff, partnerToken, promoCode, vehicle, scheduledAt, forOther, again, resetDraft, setDraft } = useRider();
+  const { pickup: draftPickup, dropoff, partnerToken, promoCode, vehicle, scheduledAt, forOther, again, payWith, resetDraft, setDraft } = useRider();
   const pickup = draftPickup ?? (DEMO ? DEMO_START : null);
   const [est, setEst] = useState<FareEstimate | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +97,7 @@ export default function Quote() {
         promo_code: promo ? promo.promotion.code : null,
         vehicle: vehicle ? { model: vehicle.model, plate: vehicle.plate, gearbox: vehicle.gearbox } : null,
         passenger_name: other?.name || null, passenger_phone: other?.phone || null,
-        scheduled_at: when ? when.toISOString() : null,
+        scheduled_at: when ? when.toISOString() : null, pay_with: payWith,
       });
       tap("success");
       resetDraft();
@@ -171,6 +172,7 @@ export default function Quote() {
           </View>
 
           <View style={{ backgroundColor: color.paper, borderRadius: 20, paddingHorizontal: 14 }}>
+            <PayRow />
             <Pressable accessibilityRole="button" onPress={() => { setDraftName(other?.name ?? ""); setDraftPhone(other?.phone ?? ""); setOtherOpen(true); }} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: color.line }}>
               <Icon name="user" size={22} color={other ? color.primaryDeep : undefined} />
               <View style={{ flex: 1 }}><Text style={type.bodyStrong}>{other ? tr("Đặt hộ {0}", other.name || other.phone) : tr("Người đi: tôi")}</Text><Text style={type.caption}>{other ? tr("{0} nhận mã nhận xe qua tin nhắn", other.phone) : tr("Đặt cho bạn bè, người nhà")}</Text></View>
@@ -192,7 +194,6 @@ export default function Quote() {
           {error ? <Note tone="danger">{error}</Note> : null}
         </ScrollView>
         <View style={{ backgroundColor: color.paper, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 28, gap: 6, borderTopWidth: 1, borderTopColor: color.line }}>
-          <Text style={type.caption}>{tr("Trả tài xế tiền mặt hoặc chuyển khoản khi tới nơi.")}</Text>
           <Button title={!vehicle ? tr("Thêm xe của bạn") : when ? tr("Hẹn đón lúc {0}", formatTime(when.toISOString())) : tr("Đặt GoAn Lái hộ")} onPress={book} loading={booking} disabled={!est || (later && !when)} />
         </View>
       </View>

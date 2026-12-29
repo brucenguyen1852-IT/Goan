@@ -109,6 +109,9 @@ class Trip(Base, TimestampMixin):
 
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    pay_with: Mapped[str] = mapped_column(
+        String(16), default="cash", server_default="cash", nullable=False
+    )
     service: Mapped[str] = mapped_column(
         String(16), default="ride", server_default="ride", nullable=False
     )

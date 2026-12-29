@@ -200,6 +200,7 @@ def offer_details(trip: Trip) -> dict:
         "driver_payout": str(vnd((trip.estimated_fare or Decimal("0")) * share)),
         "service": trip.service,
         "errand_type": trip.errand_type,
+        "pay_with": trip.pay_with,
         "errand_note": trip.errand_note,
         "stop": {"lat": trip.stop_lat, "lng": trip.stop_lng, "address": trip.stop_address}
         if trip.stop_lat is not None

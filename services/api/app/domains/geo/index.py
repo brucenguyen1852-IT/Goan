@@ -1,6 +1,7 @@
 import difflib
 import gzip
 import re
+import sys
 import unicodedata
 from bisect import bisect_left
 from collections import defaultdict
@@ -8,6 +9,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from math import cos, hypot, radians
 from pathlib import Path
+from statistics import median
 from typing import Literal, NamedTuple
 
 DATA = Path(__file__).resolve().parents[2] / "data" / "places.tsv.gz"
@@ -21,6 +23,7 @@ REVERSE_M = 30
 REVERSE_EXACT_M = 4
 CLOSE_NUMBERS = 10
 LOOSE_HITS = 2
+CROWD = 1500
 CLOSE_M = 200
 
 ALIASES = {
@@ -39,6 +42,44 @@ BIG_KINDS = {
     "hospital", "mall", "marketplace", "aerodrome", "terminal", "station", "bridge", "attraction",
     "university", "supermarket", "stadium", "bus_station", "beach", "theme_park", "museum",
 }  # fmt: skip
+KIND_WORDS = {
+    "hotel": "khach san",
+    "resort": "khach san khu nghi duong",
+    "lodging": "khach san nha nghi homestay",
+    "private_lodging": "homestay can ho",
+    "guest_house": "nha nghi homestay",
+    "hostel": "nha nghi homestay",
+    "restaurant": "nha hang quan an",
+    "casual_eatery": "quan an nha hang",
+    "bar": "quan bar bia nhau",
+    "pub": "quan bar bia nhau",
+    "coffee_shop": "quan ca phe",
+    "cafe": "quan ca phe",
+    "apartments": "chung cu can ho",
+    "mall": "trung tam thuong mai",
+    "shopping_mall": "trung tam thuong mai",
+    "supermarket": "sieu thi",
+    "hospital": "benh vien",
+    "theme_park": "cong vien khu vui choi",
+    "amusement_park": "cong vien khu vui choi",
+    "park": "cong vien",
+    "beach": "bai bien bai tam",
+    "car_repair": "gara o to sua xe",
+    "car_wash": "rua xe",
+    "automotive_service": "gara o to sua xe",
+    "vehicle_service": "gara o to sua xe",
+    "music_venue": "karaoke",
+}
+ALSO_KNOWN = {
+    "sieu thi go": "big c",
+    "vincom plaza": "trung tam thuong mai",
+}
+GENERIC = {w for words in KIND_WORDS.values() for w in words.split()} | {
+    "trung",
+    "da",
+    "nang",
+    "duong",
+}
 ALLEY = r"(?:kiet|hem|ngo|ngach|k|h)"
 NUMBER = r"\d+(?:[a-z]\d?)?"
 GROUP = re.compile(
@@ -47,6 +88,7 @@ GROUP = re.compile(
 LEAD = re.compile(r"^(?:so nha|nha so|so|nha)\s+(?=[kh]?\d\S*\s+[a-z])")
 ROAD_WORD = re.compile(r"^(?:duong|pho|d)\s+")
 DATE_ROAD = re.compile(r"^(\d{1,2})/(\d{1,2})(?=\s|$)")
+DATE_ANY = re.compile(r"\b(\d{1,2})/(\d{1,2})\b")
 DATE_WORDS = re.compile(r"^\d{1,2} thang \d{1,2}(?=\s|$)")
 ROAD_ACCENT = re.compile(r"(?:^|(?<=\s))đường\s+(?=\S)")
 TAIL = re.compile(r"\s+(?:viet nam|vn)$")
@@ -80,6 +122,7 @@ class Poi(NamedTuple):
     words: tuple[str, ...]
     at: Spot
     kind: str
+    level: Level
 
 
 def fold(text: str) -> str:
@@ -117,15 +160,16 @@ class Index:
         self.houses: dict[str, list[House]] = defaultdict(list)
         self.roads: dict[str, list[tuple[Spot, str]]] = defaultdict(list)
         self.label: dict[str, str] = {}
+        self.hints: dict[str, list[House]] = defaultdict(list)
         self.pois: list[Poi] = []
         for line in gzip.decompress(DATA.read_bytes()).decode().splitlines():
-            kind, name, house, street, ward, lat, lng = line.split("\t")
+            kind, name, house, street, ward, lat, lng = map(sys.intern, line.split("\t"))
             self._add(kind, name, house, street, ward, Spot(float(lat), float(lng)))
         self.street_names = sorted(self.label)
         self.wards = {
             re.sub(r"^(?:phuong|xa) ", "", fold(w)) for r in self.roads.values() for _, w in r
         }
-        self.landmarks = {p.key for p in self.pois if p.kind in BIG_KINDS}
+        self.landmarks = {p.key for p in self.pois if p.kind in BIG_KINDS and p.level == "exact"}
         vocab: dict[str, set[int]] = defaultdict(set)
         for i, p in enumerate(self.pois):
             for w in p.words:
@@ -134,6 +178,8 @@ class Index:
         self.words = sorted(vocab)
 
     def _add(self, kind: str, name: str, house: str, street: str, ward: str, at: Spot) -> None:
+        hint = kind.startswith("~")
+        kind = kind.removeprefix("~")
         if kind in ("house", "street"):
             full = f"{house} {street}" if kind == "house" else name
             trail, alley_only, key = split_address(fold(full))
@@ -144,7 +190,9 @@ class Index:
             )
             plain = re.sub(r"^(?:Đường|đường)\s+", "", plain)
             self.label.setdefault(key, plain)
-            if trail:
+            if hint and trail:
+                self.hints[key].append(House(trail, at, ward, False))
+            elif trail:
                 self.houses[key].append(House(trail, at, ward, alley_only or kind == "street"))
             else:
                 self.roads[key].append((at, ward))
@@ -152,8 +200,10 @@ class Index:
         line = " ".join(x for x in (house, street) if x)
         address = ", ".join(x for x in (line, ward) if x)
         key = expand(fold(name))
-        words = tuple(dict.fromkeys((key + " " + fold(address)).split()))
-        self.pois.append(Poi(name, address, key, words, at, kind))
+        extra = f"{KIND_WORDS.get(kind, '')} {ALSO_KNOWN.get(key, '')}"
+        words = tuple(map(sys.intern, dict.fromkeys(f"{key} {fold(address)} {extra}".split())))
+        level: Level = "near" if hint else "exact"
+        self.pois.append(Poi(name, address, key, words, at, kind, level))
 
     @lru_cache(maxsize=512)  # noqa: B019
     def _areas(self, key: str) -> list[tuple[list[House], list[tuple[Spot, str]]]]:
@@ -170,7 +220,7 @@ class Index:
             areas.append((houses, [x for x in group if not isinstance(x, House)]))
         return areas
 
-    def _street(self, asked: str) -> list[tuple[str, str]]:
+    def _street(self, asked: str, fuzzy: bool) -> list[tuple[str, str]]:
         forms = list(dict.fromkeys((asked, ROAD_WORD.sub("", asked))))
         for rest in forms:
             words = rest.split()
@@ -186,6 +236,8 @@ class Index:
                 i += 1
             if starts and len(rest) >= 3:
                 return starts[:12]
+        if not fuzzy:
+            return []
         head = " ".join(forms[-1].split()[:4])
         close = difflib.get_close_matches(head, self.street_names, 2, 0.84) if len(head) > 5 else []
         return [(k, "") for k in close]
@@ -202,19 +254,21 @@ class Index:
                 return [(key, area)]
         return []
 
-    def addresses(self, query: str, near: Spot) -> list[Found]:
+    def addresses(self, query: str, near: Spot, fuzzy: bool = True) -> list[Found]:
         text = TAIL.sub("", query)
         trail, alley_only, rest = split_address(text)
         rest = re.sub(r"\s+da nang$", "", rest)
         whole = self._named_road(text)
         ranked: list[tuple[float, Found]] = []
-        for key, area in whole or self._street(rest):
+        for key, area in whole or self._street(rest, fuzzy):
             for houses, roads in self._areas(key):
                 hit = (
                     self._place((), False, key, houses, roads)
                     if whole
                     else self._place(trail, alley_only, key, houses, roads)
                 )
+                if trail and not whole and not alley_only and hit[0].level == "street":
+                    hit = self._hinted(trail, key, houses, roads) or hit
                 for found in hit:
                     cost = metres(near, Spot(found.lat, found.lng)) / 1000
                     asked = [w for w in area.split() if w not in ("phuong", "quan", "p", "q", "xa")]
@@ -223,6 +277,29 @@ class Index:
                     cost += {"exact": 0, "near": 2, "street": 4}[found.level] if trail else 0
                     ranked.append((cost, found))
         return [f for _, f in sorted(ranked, key=lambda x: x[0])]
+
+    def _hinted(
+        self, trail: Trail, key: str, houses: list[House], roads: list[tuple[Spot, str]]
+    ) -> list[Found]:
+        area = [h.at for h in houses] + [r[0] for r in roads]
+        row = [
+            h for h in self.hints.get(key, []) if any(metres(h.at, s) < SAME_STREET_M for s in area)
+        ]
+        name = title(trail, False, self.label[key])
+        same = [h for h in row if h.trail == trail]
+        if same:
+            mid = Spot(median(h.at.lat for h in same), median(h.at.lng for h in same))
+            best = min(same, key=lambda h: metres(mid, h.at))
+            return [Found(name, best.ward, best.at.lat, best.at.lng, "near")]
+        number = digits(trail[0])
+        close = sorted(
+            (h for h in row if len(h.trail) == 1 and abs(digits(h.trail[0]) - number) <= NEAR_GAP),
+            key=lambda h: abs(digits(h.trail[0]) - number),
+        )[:5]
+        if len(close) < 2:
+            return []
+        at = Spot(median(h.at.lat for h in close), median(h.at.lng for h in close))
+        return [Found(name, close[0].ward, at.lat, at.lng, "street")]
 
     def _place(
         self,
@@ -266,23 +343,43 @@ class Index:
         return [Found(name, ward, at.lat, at.lng, "street")]
 
     def named(self, query: str, near: Spot, limit: int) -> list[Found]:
-        tries = [query, re.sub(r"\s+da nang$", "", query)]
+        words_only = DATE_ANY.sub(r"\1 thang \2", query)
+        tries = [query, words_only, re.sub(r"\s+da nang$", "", query), self._respaced(query)]
+        tries.append(" ".join(w for w in query.split() if w not in GENERIC))
         for text in dict.fromkeys(tries):
-            words = text.split()
+            words = list(dict.fromkeys(text.split()))
             sets = [self._starting(w) for w in words]
             hits = set.intersection(*sets) if sets else set()
             loose = not hits
             if not hits and len(words) >= 3:
                 for i in (i for i, w in enumerate(words) if not w[0].isdigit()):
+                    if len({*words[:i], *words[i + 1 :]} - GENERIC) < 2:
+                        continue
                     hits |= set.intersection(*sets[:i], *sets[i + 1 :])
+            if len(hits) > CROWD:
+                hits = {i for i in hits if self.pois[i].key.startswith(text)} or hits
             if hits:
-                top = sorted((self._cost(self.pois[i], text, near), i) for i in hits)
+                top = sorted((self._cost(self.pois[i], text, words, near), i) for i in hits)
                 top = top[:LOOSE_HITS] if loose else top[:limit]
                 return [
-                    Found(p.name, p.address, p.at.lat, p.at.lng, "near" if loose else "exact")
+                    Found(p.name, p.address, p.at.lat, p.at.lng, "near" if loose else p.level)
                     for p in (self.pois[i] for _, i in top)
                 ]
         return []
+
+    def _respaced(self, query: str) -> str:
+        out = []
+        for w in query.split():
+            cut = next(
+                (
+                    i
+                    for i in range(3, len(w) - 2)
+                    if not self._starting(w) and w[:i] in self.vocab and w[i:] in self.vocab
+                ),
+                0,
+            )
+            out += [w[:cut], w[cut:]] if cut else [w]
+        return " ".join(out)
 
     def _starting(self, word: str) -> set[int]:
         if word[0].isdigit():
@@ -295,7 +392,7 @@ class Index:
         return out
 
     @staticmethod
-    def _cost(p: Poi, text: str, near: Spot) -> float:
+    def _cost(p: Poi, text: str, words: list[str], near: Spot) -> float:
         cost = min(metres(near, p.at) / 1000, 15) * 0.25
         padded = f" {p.key} "
         if p.key == text:
@@ -306,29 +403,34 @@ class Index:
             cost -= 3
         if p.kind in BIG_KINDS:
             cost -= 2.5
-        if all(w in p.words for w in text.split()):
+        if p.level == "exact":
             cost -= 1.5
-        return cost + 0.25 * abs(len(p.key.split()) - len(text.split()))
+        if all(w in p.words for w in words):
+            cost -= 1.5
+        return cost + 0.25 * abs(len(p.key.split()) - len(words))
 
     def search(self, query: str, near: Spot, limit: int = 8) -> list[Found]:
         text = expand(fold(query))
         if not re.search(r"[a-z0-9]", text):
             return []
         places = self.named(text, near, limit)
-        streets = self.addresses(text, near)
+        streets = self.addresses(text, near, fuzzy=not places)
         numbered = bool(split_address(text)[0]) and bool(streets)
         strong = [p for p in places if expand(fold(p.name)).startswith(text)]
         if self._named_road(text) and text not in self.landmarks:
             order = [*streets[:1], *strong[:3], *streets[1:3], *places]
         elif numbered:
-            order = [*strong[:1], *streets[:4], *places]
+            sure = [p for p in strong[:1] if p.level == "exact" or streets[0].level != "exact"]
+            order = [*sure, *streets[:4], *places]
         else:
             order = [*strong[:3], *streets[:3], *places, *streets[3:]]
         out: list[Found] = []
         for f in order:
             at = Spot(f.lat, f.lng)
             if not any(
-                fold(f.name) == fold(o.name) and metres(at, Spot(o.lat, o.lng)) < 150 for o in out
+                fold(f.name) == fold(o.name)
+                and (metres(at, Spot(o.lat, o.lng)) < 300 or (f.address and f.address == o.address))
+                for o in out
             ):
                 out.append(f)
         return out[:limit]

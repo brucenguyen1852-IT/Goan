@@ -21,6 +21,10 @@ class SiteFiles(StaticFiles):
         return response
 
 
+MAP_SCRIPT = "gia.js"
+MAP_HOST = " https://tiles.openfreemap.org"
+
+
 @lru_cache
 def asset(name: str) -> str:
     digest = hashlib.sha256((STATIC_DIR / "site" / name).read_bytes()).hexdigest()[:10]
@@ -211,19 +215,23 @@ def page(
 <div><h2>Đi cùng GoAn</h2><a href="/bang-gia">Bảng giá</a><a href="/an-toan">An toàn</a><a href="/tai-xe">Tài xế</a><a href="/doi-tac">Quán và gara</a></div>
 <div><h2>Trợ giúp</h2><a href="/ho-tro">Câu hỏi thường gặp</a><a href="/xoa-tai-khoan">Xoá tài khoản</a></div>
 <div><h2>Pháp lý</h2><a href="/dieu-khoan">Điều khoản sử dụng</a><a href="/bao-mat">Chính sách bảo mật</a></div>
-<p class="legal">{_company()} Bản đồ trong hình: Esri, HERE, OpenStreetMap.</p></div></footer>
+<p class="legal">{_company()} Bản đồ: OpenStreetMap, OpenMapTiles, OpenFreeMap, Esri, HERE. Địa điểm: Overture Maps.</p></div></footer>
 <script src="{asset("khung.js")}"></script>{f'<script nonce="{nonce}">{script}</script>' if script else ""}{f'<script src="{asset(src)}"></script>' if src else ""}</body></html>"""
     once = f" 'nonce-{nonce}'" if script else ""
     scripts = f"script-src 'self'{once}; "
+    maps = src == MAP_SCRIPT
     if script or src:
-        scripts += "connect-src 'self'; "
+        scripts += f"connect-src 'self'{MAP_HOST if maps else ''}; "
+    if maps:
+        scripts += "worker-src 'self' blob:; "
+    images = "'self' data: blob:" if maps else "'self' data:"
     allowed = "'self'" if form else "'none'"
     return HTMLResponse(
         html,
         status_code=status,
         headers={
             "Cache-Control": "no-store" if private or script else "public, max-age=600",
-            "Content-Security-Policy": f"default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; {scripts}"
+            "Content-Security-Policy": f"default-src 'none'; style-src 'unsafe-inline'; img-src {images}; font-src 'self'; {scripts}"
             f"form-action {allowed}; base-uri 'none'; frame-ancestors 'none'",
             **({"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer"} if private else {}),
         },

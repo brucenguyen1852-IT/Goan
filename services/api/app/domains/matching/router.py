@@ -35,6 +35,7 @@ class PendingOffer(BaseModel):
     driver_payout: str | None = None
     service: str = "ride"
     errand_type: str | None = None
+    pay_with: str = "cash"
     errand_note: str | None = None
     stop: OfferPoint | None = None
 

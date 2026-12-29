@@ -7020,6 +7020,11 @@
             "title": "Expires In Sec",
             "type": "integer"
           },
+          "pay_with": {
+            "default": "cash",
+            "title": "Pay With",
+            "type": "string"
+          },
           "pickup": {
             "$ref": "#/components/schemas/OfferPoint"
           },
@@ -10808,6 +10813,15 @@
             ],
             "title": "Passenger Phone"
           },
+          "pay_with": {
+            "default": "cash",
+            "enum": [
+              "cash",
+              "transfer"
+            ],
+            "title": "Pay With",
+            "type": "string"
+          },
           "pickup": {
             "$ref": "#/components/schemas/Coordinate"
           },
@@ -11280,6 +11294,11 @@
               }
             ],
             "title": "Passenger Phone"
+          },
+          "pay_with": {
+            "default": "cash",
+            "title": "Pay With",
+            "type": "string"
           },
           "pickup_address": {
             "anyOf": [

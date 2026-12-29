@@ -37,6 +37,7 @@ class TripCreate(BaseModel):
     scheduled_at: datetime | None = None
     vehicle: VehicleIn | None = None
     errand: ErrandIn | None = None
+    pay_with: Literal["cash", "transfer"] = "cash"
 
     rebook_trip_id: uuid.UUID | None = None
 
@@ -104,6 +105,7 @@ class TripOut(BaseModel):
     vehicle_model: str | None = None
     vehicle_plate: str | None = None
     vehicle_gearbox: str | None = None
+    pay_with: str = "cash"
     service: str = "ride"
     errand_type: str | None = None
     errand_note: str | None = None

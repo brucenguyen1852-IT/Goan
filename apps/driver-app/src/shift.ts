@@ -1,4 +1,4 @@
-import type { ErrandType } from "@goan/mobile";
+import type { ErrandType, PayWith } from "@goan/mobile";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "@goan/mobile";
 
@@ -12,6 +12,7 @@ export interface Offer {
   vehicle_model?: string | null;
   vehicle_gearbox?: string | null;
   driver_payout?: string | null;
+  pay_with?: PayWith;
   service?: "ride" | "errand";
   errand_type?: ErrandType | null;
   errand_note?: string | null;

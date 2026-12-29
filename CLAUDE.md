@@ -87,7 +87,7 @@ làm tròn tới `FARE_ROUND_TO` (nghìn đồng) trong `calculate_fare`; phần
 **Tiền đang chạy theo `PAYMENT_MODE=cash_to_driver`**: khách trả thẳng tài xế, ví tài xế ghi
 `cash_collected` (trừ) và `trip_payout` (cộng), số âm là hoa hồng còn nợ GoAn; nợ quá
 `DRIVER_CASH_DEBT_LIMIT` thì không bật nhận chuyến được. Nộp nợ qua VietQR, webhook ngân hàng tự
-khớp (`payments/bank.py`). Nhánh `in_app` chờ cổng thanh toán thật. Đụng tới chốt cước, huỷ chuyến
+khớp (`payments/bank.py`). Nhánh `in_app` chờ cổng thanh toán thật. Khách chọn tiền mặt hay chuyển khoản lúc đặt (`trips.pay_with`): chỉ quyết định app hiện gì trước, không đổi cách ghi ví. Đụng tới chốt cước, huỷ chuyến
 hay ví thì phải xét cả hai nhánh.
 
 **Mức chia chốt theo từng chuyến.** Tài xế hưởng `DRIVER_FARE_SHARE`, nền tảng giữ phần còn lại (không có tỉ lệ thứ hai). Mức lúc đặt
@@ -135,7 +135,8 @@ Trang công khai mới ngoài `/t/` phải thêm đường dẫn vào `deploy/Ca
 `console.goan.dpdns.org` là Console. Caddy chia theo `GOAN_WEB_HOST`, `/api/v1/ops/*` đóng ở tên miền website. Bật hoặc đổi bằng
 `deploy/set-domain.sh <website> <console>`; chưa chạy lệnh này thì mọi địa chỉ vẫn mở Console như trước. Cảnh Cầu Rồng khổ rộng vẽ từ `docs/brand/nguon/canh-cau-rong.js`.
 Trang ghép từ `parts.py`, bốn dịch vụ khai ở `services.py`, JS là file tĩnh (`app/static/site/*.js`, CSP chỉ cho `'self'`). Ô xem giá dùng `/public/site/places` (không cần đăng nhập, có giới hạn riêng)
-và `/rider/pricing/*`; mọi con số trên trang lấy từ cấu hình hoặc bảng giá đang chạy, đừng gõ tay. Phiếu quán, gara gửi thẳng về email báo lỗi, không có bảng riêng.
+và `/rider/pricing/*`; mọi con số trên trang lấy từ cấu hình hoặc bảng giá đang chạy, đừng gõ tay. Phiếu quán, gara gửi thẳng về email báo lỗi, không có bảng riêng. Bản đồ ở ô xem giá (`ban-do.js`) dùng MapLibre để sẵn ở `static/site/maplibre`; kiểu bản đồ `ban-do.json`
+xuất từ `packages/mobile/src/mapBase.ts` bản sáng, đổi bên đó thì xuất lại. Trang nào cần bản đồ mới được nới CSP (`MAP_SCRIPT` ở `layout.py`).
 
 **Tiền về không tự khớp nằm ở Console, mục Công nợ tài xế** (`/ops/finance/loose-transfers`): gắn lại đúng mã hoặc ghi đã trả khách.
 
@@ -177,8 +178,8 @@ Tìm tài xế theo đợt không nằm ở Celery mà ở vòng quét vài giâ
 (`matching/sweeper.py`, khoá Redis để nhiều bản không quét trùng); Celery chỉ là lưới đỡ.
 Beat chỉ được chạy **một** bản, tách khỏi worker: hai bản là tiền hoàn ký quỹ bị chi hai lần.
 
-**Tìm địa chỉ là kho riêng trên máy chủ** (`geo/index.py`, `/geo/search`, `/geo/reverse`), dựng từ OpenStreetMap bằng `python -m scripts.build_places` ra
-`app/data/places.tsv.gz`; nên dựng lại vài tháng một lần. `level`: `exact` có đúng số nhà, `near` suy từ nhà bên cạnh, `street` chỉ chắc tên đường. Không phải
+**Tìm địa chỉ là kho riêng trên máy chủ** (`geo/index.py`, `/geo/search`, `/geo/reverse`), dựng từ OpenStreetMap và Overture Maps bằng `python -m scripts.build_places` (cần `pip install duckdb`) ra
+`app/data/places.tsv.gz`; nên dựng lại vài tháng một lần. Dòng có loại mở đầu bằng `~` là từ Overture, vị trí chỉ gần đúng: chỉ dùng để gợi ý (`near`), không bao giờ thành `exact`. `level`: `exact` có đúng số nhà, `near` suy từ nhà bên cạnh, `street` chỉ chắc tên đường. Không phải
 `exact`, hoặc là điểm đón, địa chỉ lưu, thì app phải mở `PointPicker` cho người dùng đặt ghim. Khung dưới của `PointPicker` giữ chiều cao cố định, đổi là bản đồ trượt khỏi mũi ghim.
 
 **Chat và hỗ trợ có bốn ràng buộc không được đụng vào.** (1) Khử trùng theo
@@ -258,6 +259,7 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
 - Biểu tượng chỉ lấy từ `Icon.tsx`. Cỡ nhỏ là bộ Phosphor (MIT, `assets/icons/svg` là bản gốc) kết xuất thành PNG một màu rồi tô bằng
   `tintColor`: không truyền `color` thì lấy màu theo `TONE_OF`, có `mono` thì theo màu chữ. Từ 26 điểm trở lên tự đổi sang hình 3D của GoAn
   (`assets/icons/3d`), trừ khi truyền `color` hoặc `mono`; trên nền nút phải truyền `color`. Hình trên bản đồ ở `MapKit.tsx`, mảnh ghép ở `Scenery.tsx`.
+- Màn mở app (`LogoIntro.tsx`): chưa đăng nhập thì logo thu nhỏ bay về đúng chỗ logo ở màn chào (`introTarget`), nền hai màn cùng `INTRO_DARK`; đã đăng nhập thì mờ dần.
 - Cảnh Cầu Rồng (`RoadScene.tsx`) ghép từ các lớp ảnh ở `assets/scene` (ngày, chiều, đêm) chạy bằng `Animated`; mã vẽ gốc của cảnh và icon 3D ở
   `docs/brand/nguon`. Dải cây chạy lặp đúng 390 điểm, đổi hình phải giữ bước lặp.
 - Màu thương hiệu lấy từ logo: xanh dương `#1770B6` (`primary`; mảng nền lớn dùng `brand` đậm hơn một chút để chữ dễ đọc) và cam
