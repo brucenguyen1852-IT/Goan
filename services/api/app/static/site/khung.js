@@ -18,4 +18,25 @@
     drop.addEventListener("focusin", (e) => drop.contains(e.relatedTarget) || open());
     drop.querySelector("button").addEventListener("click", open);
   });
+
+  const bar = (title, body, href) => {
+    const box = document.createElement(href ? "a" : "div");
+    box.className = "tin";
+    if (href) box.href = href;
+    const main = document.createElement("b");
+    main.textContent = title;
+    box.append(main);
+    if (body) {
+      const more = document.createElement("span");
+      more.textContent = body;
+      box.append(more);
+    }
+    document.querySelector(".top").before(box);
+  };
+  const code = new URLSearchParams(location.search).get("ma");
+  if (code && /^[^\s<>]{3,32}$/.test(code)) bar(`Mã voucher: ${code.toUpperCase()}`, "Nhập mã này khi đặt chuyến trong app GoAn.");
+  fetch("/api/v1/public/site/notice")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((n) => n && bar(n.title, n.body, n.page))
+    .catch(() => undefined);
 })();

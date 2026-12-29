@@ -171,6 +171,17 @@ def dispatch_scheduled_trips() -> int:
     return _run(job)
 
 
+@celery_app.task(name="app.workers.tasks.remind_company_papers")
+def remind_company_papers() -> int:
+    from app.core import alerts
+    from app.domains.company import service as company_service
+
+    lines = _run(company_service.due_reminders)
+    if lines:
+        alerts.notice("[GoAn] Giấy tờ công ty sắp hết hạn", lines)
+    return len(lines)
+
+
 @celery_app.task(name="app.workers.tasks.check_server_health")
 def check_server_health() -> int:
     from app.core import alerts, watch

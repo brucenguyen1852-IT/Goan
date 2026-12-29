@@ -239,6 +239,7 @@ class Settings(BaseSettings):
     HANDOVER_MIN_PHOTOS: int = 4
     HANDOVER_MAX_PHOTOS: int = 10
     HANDOVER_PHOTO_MAX_BYTES: int = 8 * 1024 * 1024
+    COMPANY_FILE_MAX_BYTES: int = 10 * 1024 * 1024
     HANDOVER_DISPUTE_WINDOW_HOURS: int = 24
 
     WAIT_FREE_MINUTES: int = 10

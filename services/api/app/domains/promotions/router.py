@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 from decimal import Decimal
+from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +18,8 @@ from app.domains.pricing import tables as pricing_tables
 from app.domains.promotions import service
 from app.domains.promotions.models import Promotion
 from app.domains.users.models import User
+
+VoucherCode = Annotated[str, Path(max_length=32)]
 
 router = APIRouter(prefix="/promotions", tags=["promotions"])
 ops_router = APIRouter(prefix="/ops/promotions", tags=["ops-promotions"])
@@ -275,7 +278,7 @@ async def ops_create_promotion(
 
 @ops_router.put("/{code}", response_model=OpsPromotionOut)
 async def ops_update_promotion(
-    code: str,
+    code: VoucherCode,
     payload: PromotionCreate,
     staff: StaffUser = Depends(require_permission("pricing:promo:write")),
     db: AsyncSession = Depends(get_db),
@@ -302,7 +305,7 @@ async def ops_update_promotion(
 
 @ops_router.delete("/{code}", status_code=204)
 async def ops_delete_promotion(
-    code: str,
+    code: VoucherCode,
     _: StaffUser = Depends(require_permission("pricing:promo:write")),
     db: AsyncSession = Depends(get_db),
 ) -> None:
@@ -334,7 +337,7 @@ async def _review(db: AsyncSession, staff: StaffUser, code: str) -> Promotion:
 
 @ops_router.post("/{code}/approve", response_model=OpsPromotionOut)
 async def ops_approve_promotion(
-    code: str,
+    code: VoucherCode,
     payload: ReviewIn,
     staff: StaffUser = Depends(get_current_staff),
     db: AsyncSession = Depends(get_db),
@@ -352,7 +355,7 @@ async def ops_approve_promotion(
 
 @ops_router.post("/{code}/reject", response_model=OpsPromotionOut)
 async def ops_reject_promotion(
-    code: str,
+    code: VoucherCode,
     payload: ReviewIn,
     staff: StaffUser = Depends(get_current_staff),
     db: AsyncSession = Depends(get_db),
@@ -370,7 +373,7 @@ async def ops_reject_promotion(
 
 @ops_router.post("/{code}/deactivate", response_model=OpsPromotionOut)
 async def ops_deactivate_promotion(
-    code: str,
+    code: VoucherCode,
     _: StaffUser = Depends(require_permission("pricing:promo:write")),
     db: AsyncSession = Depends(get_db),
 ) -> OpsPromotionOut:
@@ -388,7 +391,7 @@ class FeaturedIn(BaseModel):
 
 @ops_router.post("/{code}/featured", response_model=OpsPromotionOut)
 async def ops_set_featured(
-    code: str,
+    code: VoucherCode,
     payload: FeaturedIn,
     _: StaffUser = Depends(require_permission("pricing:promo:write")),
     db: AsyncSession = Depends(get_db),
@@ -410,7 +413,7 @@ class CopyIn(BaseModel):
 
 @ops_router.post("/{code}/copy", response_model=OpsPromotionOut, status_code=201)
 async def ops_copy_promotion(
-    code: str,
+    code: VoucherCode,
     payload: CopyIn,
     staff: StaffUser = Depends(require_permission("pricing:promo:write")),
     db: AsyncSession = Depends(get_db),
@@ -482,7 +485,7 @@ def _lookup_out(r: service.Lookup) -> VoucherLookupOut:
 
 
 @vouchers_router.get("/lookup/{code}", response_model=VoucherLookupOut)
-async def lookup_voucher(code: str, db: AsyncSession = Depends(get_db)) -> VoucherLookupOut:
+async def lookup_voucher(code: VoucherCode, db: AsyncSession = Depends(get_db)) -> VoucherLookupOut:
     """Người chưa đăng nhập tra mã: còn hiệu lực không, là mã chung hay voucher cá nhân."""
     return _lookup_out(await service.lookup(db, code, None))
 
@@ -497,7 +500,7 @@ async def my_vouchers(
 
 @vouchers_router.get("/{code}", response_model=VoucherLookupOut)
 async def check_voucher(
-    code: str, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+    code: VoucherCode, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
 ) -> VoucherLookupOut:
     """Tra mã khi đã đăng nhập: mình có sở hữu không, dùng được không, chuyển được không."""
     return _lookup_out(await service.lookup(db, code, user))
@@ -505,7 +508,7 @@ async def check_voucher(
 
 @vouchers_router.post("/{code}/transfer", response_model=PromotionOut)
 async def transfer_voucher(
-    code: str,
+    code: VoucherCode,
     payload: TransferIn,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),

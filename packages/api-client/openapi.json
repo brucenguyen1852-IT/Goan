@@ -1650,6 +1650,38 @@
         "title": "Body_upload_driver_document_api_v1_drivers_me_documents_post",
         "type": "object"
       },
+      "Body_upload_file_api_v1_ops_company_files_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "owner_kind": {
+            "enum": [
+              "document",
+              "entry",
+              "employee",
+              "driver",
+              "lead"
+            ],
+            "title": "Owner Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "owner_kind",
+          "owner_id"
+        ],
+        "title": "Body_upload_file_api_v1_ops_company_files_post",
+        "type": "object"
+      },
       "Body_upload_handover_photo_api_v1_driver_trips__trip_id__handover_photos_post": {
         "properties": {
           "file": {
@@ -2183,6 +2215,119 @@
         "title": "CompanyOut",
         "type": "object"
       },
+      "CompanyProfile": {
+        "description": "Tiêu đề in trên phiếu và báo cáo, lấy từ các dòng COMPANY_ trên máy chủ.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "hotline": {
+            "title": "Hotline",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tax_code": {
+            "title": "Tax Code",
+            "type": "string"
+          },
+          "website": {
+            "title": "Website",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "tax_code",
+          "address",
+          "email",
+          "hotline",
+          "website"
+        ],
+        "title": "CompanyProfile",
+        "type": "object"
+      },
+      "CompanyReport": {
+        "properties": {
+          "expense": {
+            "items": {
+              "$ref": "#/components/schemas/ReportLine"
+            },
+            "title": "Expense",
+            "type": "array"
+          },
+          "fares": {
+            "title": "Fares",
+            "type": "string"
+          },
+          "held": {
+            "$ref": "#/components/schemas/HeldMoney",
+            "description": "Số dư ngay lúc này, không theo tháng"
+          },
+          "income": {
+            "items": {
+              "$ref": "#/components/schemas/ReportLine"
+            },
+            "title": "Income",
+            "type": "array"
+          },
+          "insurance_reserve": {
+            "title": "Insurance Reserve",
+            "type": "string"
+          },
+          "outside": {
+            "description": "Tiền vào ra nhưng không phải lãi lỗ",
+            "items": {
+              "$ref": "#/components/schemas/ReportLine"
+            },
+            "title": "Outside",
+            "type": "array"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "profit": {
+            "description": "Trước thuế, chưa trừ dự phòng bảo hiểm",
+            "title": "Profit",
+            "type": "string"
+          },
+          "total_expense": {
+            "title": "Total Expense",
+            "type": "string"
+          },
+          "total_income": {
+            "title": "Total Income",
+            "type": "string"
+          },
+          "trips": {
+            "title": "Trips",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period",
+          "trips",
+          "fares",
+          "income",
+          "expense",
+          "total_income",
+          "total_expense",
+          "profit",
+          "insurance_reserve",
+          "outside",
+          "held"
+        ],
+        "title": "CompanyReport",
+        "type": "object"
+      },
       "CompleteTripRequest": {
         "properties": {
           "far_reason": {
@@ -2567,6 +2712,311 @@
         "title": "CreateTicketRequest",
         "type": "object"
       },
+      "CustomerDetail": {
+        "properties": {
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invited": {
+            "description": "Số bạn đã giới thiệu thành công",
+            "title": "Invited",
+            "type": "integer"
+          },
+          "last_trip_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Trip At"
+          },
+          "phone_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Masked"
+          },
+          "recent_trips": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerTrip"
+            },
+            "title": "Recent Trips",
+            "type": "array"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tickets": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerTicket"
+            },
+            "title": "Tickets",
+            "type": "array"
+          },
+          "trips": {
+            "title": "Trips",
+            "type": "integer"
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle"
+          }
+        },
+        "required": [
+          "id",
+          "full_name",
+          "phone_masked",
+          "status",
+          "created_at",
+          "trips",
+          "spent",
+          "last_trip_at",
+          "vehicle",
+          "cancelled",
+          "invited",
+          "recent_trips",
+          "tickets"
+        ],
+        "title": "CustomerDetail",
+        "type": "object"
+      },
+      "CustomerOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_trip_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Trip At"
+          },
+          "phone_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Masked"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trips": {
+            "title": "Trips",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "full_name",
+          "phone_masked",
+          "status",
+          "created_at",
+          "trips",
+          "spent",
+          "last_trip_at"
+        ],
+        "title": "CustomerOut",
+        "type": "object"
+      },
+      "CustomerPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "CustomerPage",
+        "type": "object"
+      },
+      "CustomerTicket": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "subject",
+          "status",
+          "created_at"
+        ],
+        "title": "CustomerTicket",
+        "type": "object"
+      },
+      "CustomerTrip": {
+        "properties": {
+          "dropoff_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dropoff Address"
+          },
+          "fare": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fare"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pickup_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Address"
+          },
+          "promo_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promo Code"
+          },
+          "requested_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "requested_at",
+          "pickup_address",
+          "dropoff_address",
+          "fare",
+          "promo_code"
+        ],
+        "title": "CustomerTrip",
+        "type": "object"
+      },
       "DayPoint": {
         "properties": {
           "day": {
@@ -2690,6 +3140,222 @@
         ],
         "title": "DevicePlatform",
         "type": "string"
+      },
+      "DocumentIn": {
+        "properties": {
+          "archived": {
+            "default": false,
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "kept_at": {
+            "description": "Bản gốc cất ở đâu",
+            "maxLength": 300,
+            "minLength": 2,
+            "title": "Kept At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "license",
+              "contract",
+              "insurance",
+              "tax",
+              "policy",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "party": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party"
+          },
+          "signed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed On"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "kept_at"
+        ],
+        "title": "DocumentIn",
+        "type": "object"
+      },
+      "DocumentOut": {
+        "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "files": {
+            "default": 0,
+            "title": "Files",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kept_at": {
+            "title": "Kept At",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "party": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party"
+          },
+          "signed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed On"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "kind",
+          "title",
+          "number",
+          "party",
+          "signed_on",
+          "expires_on",
+          "kept_at",
+          "note",
+          "archived_at"
+        ],
+        "title": "DocumentOut",
+        "type": "object"
       },
       "DriverApprovalStatus": {
         "description": "Duyệt hồ sơ tài xế (P1-10). Khác với UserStatus: hồ sơ được duyệt rồi vẫn có thể bị\nkhoá tài khoản vì gian lận, và ngược lại tài khoản đang hoạt động vẫn có thể chờ duyệt.",
@@ -3086,6 +3752,239 @@
         "title": "EmailVerify",
         "type": "object"
       },
+      "EmployeeIn": {
+        "properties": {
+          "base_salary": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bỏ trống là giữ mức đang có",
+            "title": "Base Salary"
+          },
+          "contract_ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Ends On"
+          },
+          "contract_type": {
+            "enum": [
+              "probation",
+              "fixed",
+              "indefinite",
+              "part_time",
+              "service"
+            ],
+            "title": "Contract Type",
+            "type": "string"
+          },
+          "department": {
+            "enum": [
+              "management",
+              "accounting",
+              "people",
+              "legal",
+              "sales",
+              "marketing",
+              "call_center",
+              "tech"
+            ],
+            "title": "Department",
+            "type": "string"
+          },
+          "full_name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Full Name",
+            "type": "string"
+          },
+          "left_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left On"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "pattern": "^\\+?[\\d .-]{8,18}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "position": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Position",
+            "type": "string"
+          },
+          "start_on": {
+            "format": "date",
+            "title": "Start On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name",
+          "department",
+          "position",
+          "contract_type",
+          "start_on"
+        ],
+        "title": "EmployeeIn",
+        "type": "object"
+      },
+      "EmployeeOut": {
+        "properties": {
+          "base_salary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Salary"
+          },
+          "contract_ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Ends On"
+          },
+          "contract_type": {
+            "title": "Contract Type",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "department": {
+            "title": "Department",
+            "type": "string"
+          },
+          "files": {
+            "default": 0,
+            "title": "Files",
+            "type": "integer"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "left_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left On"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "position": {
+            "title": "Position",
+            "type": "string"
+          },
+          "start_on": {
+            "format": "date",
+            "title": "Start On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "full_name",
+          "department",
+          "position",
+          "phone",
+          "contract_type",
+          "start_on",
+          "contract_ends_on",
+          "left_on",
+          "base_salary",
+          "note"
+        ],
+        "title": "EmployeeOut",
+        "type": "object"
+      },
       "EndCallIn": {
         "properties": {
           "failed": {
@@ -3096,6 +3995,197 @@
           }
         },
         "title": "EndCallIn",
+        "type": "object"
+      },
+      "EntryIn": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "category": {
+            "maxLength": 24,
+            "title": "Category",
+            "type": "string"
+          },
+          "counterparty": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counterparty"
+          },
+          "description": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Description",
+            "type": "string"
+          },
+          "invoice_no": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice No"
+          },
+          "occurred_on": {
+            "format": "date",
+            "title": "Occurred On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "occurred_on",
+          "category",
+          "amount",
+          "description"
+        ],
+        "title": "EntryIn",
+        "type": "object"
+      },
+      "EntryOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "counterparty": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counterparty"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "files": {
+            "default": 0,
+            "description": "Số tệp chứng từ đã đính kèm",
+            "title": "Files",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice No"
+          },
+          "occurred_on": {
+            "format": "date",
+            "title": "Occurred On",
+            "type": "string"
+          },
+          "void_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Void Reason"
+          },
+          "voided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voided At"
+          },
+          "voucher_no": {
+            "title": "Voucher No",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "voucher_no",
+          "occurred_on",
+          "category",
+          "amount",
+          "description",
+          "counterparty",
+          "invoice_no",
+          "created_by",
+          "voided_at",
+          "void_reason"
+        ],
+        "title": "EntryOut",
         "type": "object"
       },
       "EraseCheckOut": {
@@ -3862,6 +4952,68 @@
         "title": "FeaturedIn",
         "type": "object"
       },
+      "FileOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          },
+          "ext": {
+            "title": "Ext",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "owner_kind": {
+            "title": "Owner Kind",
+            "type": "string"
+          },
+          "owner_label": {
+            "default": "",
+            "title": "Owner Label",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "owner_kind",
+          "owner_id",
+          "name",
+          "ext",
+          "size",
+          "created_at"
+        ],
+        "title": "FileOut",
+        "type": "object"
+      },
       "FleetDriverOut": {
         "description": "Một chấm trên bản đồ Live Ops. Không kèm PII: bản đồ không cần số điện thoại.",
         "properties": {
@@ -4480,6 +5632,38 @@
         "title": "HeatmapZone",
         "type": "object"
       },
+      "HeldMoney": {
+        "properties": {
+          "driver_debts": {
+            "description": "Tài xế còn nợ GoAn",
+            "title": "Driver Debts",
+            "type": "string"
+          },
+          "driver_wallets": {
+            "description": "GoAn còn phải trả tài xế",
+            "title": "Driver Wallets",
+            "type": "string"
+          },
+          "escrow": {
+            "description": "Ký quỹ của tài xế, GoAn giữ hộ",
+            "title": "Escrow",
+            "type": "string"
+          },
+          "partner_commissions": {
+            "description": "Hoa hồng còn nợ quán",
+            "title": "Partner Commissions",
+            "type": "string"
+          }
+        },
+        "required": [
+          "escrow",
+          "driver_wallets",
+          "driver_debts",
+          "partner_commissions"
+        ],
+        "title": "HeldMoney",
+        "type": "object"
+      },
       "HomeIn": {
         "properties": {
           "address": {
@@ -4663,6 +5847,218 @@
         "title": "IncentivesOut",
         "type": "object"
       },
+      "LeadIn": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "kind": {
+            "enum": [
+              "restaurant",
+              "garage",
+              "hotel",
+              "company",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "next_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next On"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "pattern": "^\\+?[\\d .-]{8,18}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "stage": {
+            "default": "new",
+            "enum": [
+              "new",
+              "contacted",
+              "meeting",
+              "won",
+              "lost"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "title": "LeadIn",
+        "type": "object"
+      },
+      "LeadOut": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "files": {
+            "default": 0,
+            "title": "Files",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next On"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "source": {
+            "description": "`site` là họ tự điền trên website",
+            "title": "Source",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "kind",
+          "name",
+          "contact",
+          "phone",
+          "address",
+          "stage",
+          "next_on",
+          "note",
+          "source",
+          "updated_at"
+        ],
+        "title": "LeadOut",
+        "type": "object"
+      },
       "LegalOut": {
         "properties": {
           "sections": {
@@ -4707,17 +6103,61 @@
         "title": "LegalSection",
         "type": "object"
       },
-      "LinkOut": {
+      "LinkIn": {
         "properties": {
-          "deep_link": {
-            "title": "Deep Link",
+          "channel": {
+            "enum": [
+              "facebook",
+              "zalo",
+              "tiktok",
+              "google",
+              "print",
+              "partner",
+              "other"
+            ],
+            "title": "Channel",
             "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 3,
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "default": "/gioi-thieu",
+            "enum": [
+              "/gioi-thieu",
+              "/bang-gia",
+              "/dich-vu/lai-ho",
+              "/dich-vu/hen-gio",
+              "/dich-vu/dat-ho",
+              "/dich-vu/dua-xe-di-viec",
+              "/an-toan",
+              "/tai-xe",
+              "/doi-tac"
+            ],
+            "title": "Page",
+            "type": "string"
+          },
+          "promo_code": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promo Code"
           }
         },
         "required": [
-          "deep_link"
+          "name",
+          "channel"
         ],
-        "title": "LinkOut",
+        "title": "LinkIn",
         "type": "object"
       },
       "LocationUpdate": {
@@ -4740,6 +6180,21 @@
           "lng"
         ],
         "title": "LocationUpdate",
+        "type": "object"
+      },
+      "LockRequest": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "LockRequest",
         "type": "object"
       },
       "LoginEmailLink": {
@@ -4824,6 +6279,86 @@
           "message_id"
         ],
         "title": "MarkReadRequest",
+        "type": "object"
+      },
+      "MarketingReport": {
+        "properties": {
+          "cost_per_customer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "(Quảng cáo + voucher) chia cho số khách đi chuyến đầu",
+            "title": "Cost Per Customer"
+          },
+          "discount": {
+            "title": "Discount",
+            "type": "string"
+          },
+          "first_trips": {
+            "description": "Khách đi chuyến đầu tiên trong tháng",
+            "title": "First Trips",
+            "type": "integer"
+          },
+          "new_accounts": {
+            "title": "New Accounts",
+            "type": "integer"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceResult"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "referred": {
+            "title": "Referred",
+            "type": "integer"
+          },
+          "returning": {
+            "description": "Khách đã đi từ trước và đi lại trong tháng",
+            "title": "Returning",
+            "type": "integer"
+          },
+          "site_leads": {
+            "title": "Site Leads",
+            "type": "integer"
+          },
+          "spend": {
+            "description": "Khoản chi loại Quảng cáo trong sổ thu chi",
+            "title": "Spend",
+            "type": "string"
+          },
+          "vouchers": {
+            "items": {
+              "$ref": "#/components/schemas/VoucherResult"
+            },
+            "title": "Vouchers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "period",
+          "new_accounts",
+          "first_trips",
+          "returning",
+          "referred",
+          "site_leads",
+          "spend",
+          "discount",
+          "cost_per_customer",
+          "vouchers",
+          "places"
+        ],
+        "title": "MarketingReport",
         "type": "object"
       },
       "MatchTransferRequest": {
@@ -4947,6 +6482,34 @@
         "title": "MessageOut",
         "type": "object"
       },
+      "MonthTotal": {
+        "properties": {
+          "expense": {
+            "title": "Expense",
+            "type": "string"
+          },
+          "income": {
+            "title": "Income",
+            "type": "string"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "profit": {
+            "title": "Profit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period",
+          "income",
+          "expense",
+          "profit"
+        ],
+        "title": "MonthTotal",
+        "type": "object"
+      },
       "NoteIn": {
         "properties": {
           "note": {
@@ -4978,6 +6541,155 @@
           "note"
         ],
         "title": "NoteRequest",
+        "type": "object"
+      },
+      "NoticeIn": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "ends_on": {
+            "format": "date",
+            "title": "Ends On",
+            "type": "string"
+          },
+          "on_app": {
+            "default": true,
+            "title": "On App",
+            "type": "boolean"
+          },
+          "on_web": {
+            "default": true,
+            "title": "On Web",
+            "type": "boolean"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "enum": [
+                  "/gioi-thieu",
+                  "/bang-gia",
+                  "/dich-vu/lai-ho",
+                  "/dich-vu/hen-gio",
+                  "/dich-vu/dat-ho",
+                  "/dich-vu/dua-xe-di-viec",
+                  "/an-toan",
+                  "/tai-xe",
+                  "/doi-tac"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "starts_on": {
+            "format": "date",
+            "title": "Starts On",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 3,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "starts_on",
+          "ends_on"
+        ],
+        "title": "NoticeIn",
+        "type": "object"
+      },
+      "NoticeOut": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "ends_on": {
+            "format": "date",
+            "title": "Ends On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "on_app": {
+            "title": "On App",
+            "type": "boolean"
+          },
+          "on_web": {
+            "title": "On Web",
+            "type": "boolean"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "starts_on": {
+            "format": "date",
+            "title": "Starts On",
+            "type": "string"
+          },
+          "stopped_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped At"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "body",
+          "page",
+          "on_web",
+          "on_app",
+          "starts_on",
+          "ends_on",
+          "stopped_at"
+        ],
+        "title": "NoticeOut",
         "type": "object"
       },
       "OfferPoint": {
@@ -7067,6 +8779,33 @@
         "title": "PastTicketOut",
         "type": "object"
       },
+      "PayRequest": {
+        "properties": {
+          "net": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Số vừa chuyển; phải đúng bằng số trên phiếu",
+            "title": "Net"
+          },
+          "paid_on": {
+            "format": "date",
+            "title": "Paid On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paid_on",
+          "net"
+        ],
+        "title": "PayRequest",
+        "type": "object"
+      },
       "PaymentDueRequest": {
         "properties": {
           "far_reason": {
@@ -7121,6 +8860,263 @@
           "zalopay"
         ],
         "title": "PaymentMethodsOut",
+        "type": "object"
+      },
+      "PayslipIn": {
+        "properties": {
+          "allowance": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Allowance"
+          },
+          "deduction": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Deduction"
+          },
+          "employee_id": {
+            "format": "uuid",
+            "title": "Employee Id",
+            "type": "string"
+          },
+          "employer_insurance": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "description": "Phần công ty đóng, kế toán tính",
+            "title": "Employer Insurance"
+          },
+          "income_tax": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "description": "Thuế thu nhập cá nhân, kế toán tính",
+            "title": "Income Tax"
+          },
+          "insurance": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "description": "Phần người lao động đóng, kế toán tính",
+            "title": "Insurance"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "period": {
+            "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+            "title": "Period",
+            "type": "string"
+          },
+          "standard_days": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 31.0,
+                "minimum": 0.0,
+                "multipleOf": 0.5,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Standard Days"
+          },
+          "work_days": {
+            "anyOf": [
+              {
+                "maximum": 31.0,
+                "minimum": 0.0,
+                "multipleOf": 0.5,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Work Days"
+          }
+        },
+        "required": [
+          "employee_id",
+          "period",
+          "standard_days",
+          "work_days"
+        ],
+        "title": "PayslipIn",
+        "type": "object"
+      },
+      "PayslipOut": {
+        "properties": {
+          "allowance": {
+            "title": "Allowance",
+            "type": "string"
+          },
+          "base_salary": {
+            "title": "Base Salary",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "deduction": {
+            "title": "Deduction",
+            "type": "string"
+          },
+          "employee_id": {
+            "format": "uuid",
+            "title": "Employee Id",
+            "type": "string"
+          },
+          "employee_name": {
+            "default": "",
+            "title": "Employee Name",
+            "type": "string"
+          },
+          "employer_insurance": {
+            "title": "Employer Insurance",
+            "type": "string"
+          },
+          "gross": {
+            "title": "Gross",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "income_tax": {
+            "title": "Income Tax",
+            "type": "string"
+          },
+          "insurance": {
+            "title": "Insurance",
+            "type": "string"
+          },
+          "net": {
+            "title": "Net",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "standard_days": {
+            "title": "Standard Days",
+            "type": "string"
+          },
+          "voucher_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voucher No"
+          },
+          "work_days": {
+            "title": "Work Days",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "employee_id",
+          "period",
+          "base_salary",
+          "standard_days",
+          "work_days",
+          "allowance",
+          "insurance",
+          "income_tax",
+          "deduction",
+          "employer_insurance",
+          "gross",
+          "net",
+          "note"
+        ],
+        "title": "PayslipOut",
         "type": "object"
       },
       "PendingOffer": {
@@ -7582,6 +9578,30 @@
           "id"
         ],
         "title": "PlaceOut",
+        "type": "object"
+      },
+      "PlaceResult": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "scans": {
+            "description": "Tổng lượt quét từ trước tới nay",
+            "title": "Scans",
+            "type": "integer"
+          },
+          "trips": {
+            "title": "Trips",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "trips",
+          "scans"
+        ],
+        "title": "PlaceResult",
         "type": "object"
       },
       "PlaceSpot": {
@@ -8956,6 +10976,29 @@
         "title": "ReplyRequest",
         "type": "object"
       },
+      "ReportLine": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "amount"
+        ],
+        "title": "ReportLine",
+        "type": "object"
+      },
       "ResolveRequest": {
         "properties": {
           "note": {
@@ -9992,6 +12035,200 @@
         "title": "SystemStatus",
         "type": "object"
       },
+      "TaskBoard": {
+        "properties": {
+          "departments": {
+            "description": "Phòng ban người đang xem được phép xem và sửa",
+            "items": {
+              "type": "string"
+            },
+            "title": "Departments",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TaskOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "starter_left": {
+            "description": "Số việc mẫu mở công ty chưa thêm vào danh sách",
+            "title": "Starter Left",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "departments",
+          "items",
+          "starter_left"
+        ],
+        "title": "TaskBoard",
+        "type": "object"
+      },
+      "TaskIn": {
+        "properties": {
+          "assignee": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee"
+          },
+          "department": {
+            "enum": [
+              "management",
+              "accounting",
+              "people",
+              "legal",
+              "sales",
+              "marketing",
+              "call_center",
+              "tech"
+            ],
+            "title": "Department",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "done": {
+            "default": false,
+            "title": "Done",
+            "type": "boolean"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "department",
+          "title"
+        ],
+        "title": "TaskIn",
+        "type": "object"
+      },
+      "TaskOut": {
+        "properties": {
+          "assignee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "department": {
+            "title": "Department",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "code",
+          "department",
+          "title",
+          "detail",
+          "assignee",
+          "due_on",
+          "done_at"
+        ],
+        "title": "TaskOut",
+        "type": "object"
+      },
       "TicketCategory": {
         "enum": [
           "payment",
@@ -10878,6 +13115,35 @@
         ],
         "title": "TimeBand",
         "type": "string"
+      },
+      "TodayItem": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "to": {
+            "description": "Trang Console để xử lý",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "count",
+          "to"
+        ],
+        "title": "TodayItem",
+        "type": "object"
       },
       "TokenPair": {
         "properties": {
@@ -12738,6 +15004,21 @@
         "title": "VneidIn",
         "type": "object"
       },
+      "VoidRequest": {
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "VoidRequest",
+        "type": "object"
+      },
       "VoucherLookupOut": {
         "properties": {
           "owned": {
@@ -12792,6 +15073,39 @@
           "transferable"
         ],
         "title": "VoucherLookupOut",
+        "type": "object"
+      },
+      "VoucherResult": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "commission": {
+            "title": "Commission",
+            "type": "string"
+          },
+          "discount": {
+            "title": "Discount",
+            "type": "string"
+          },
+          "fares": {
+            "title": "Fares",
+            "type": "string"
+          },
+          "trips": {
+            "title": "Trips",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "trips",
+          "fares",
+          "discount",
+          "commission"
+        ],
+        "title": "VoucherResult",
         "type": "object"
       },
       "WalletOut": {
@@ -13037,6 +15351,100 @@
           "status"
         ],
         "title": "ZaloPayOut",
+        "type": "object"
+      },
+      "app__domains__company__marketing__LinkOut": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "promo_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promo Code"
+          },
+          "qr": {
+            "default": "",
+            "description": "Ảnh QR dạng data URI để in",
+            "title": "Qr",
+            "type": "string"
+          },
+          "url": {
+            "default": "",
+            "title": "Url",
+            "type": "string"
+          },
+          "visits": {
+            "title": "Visits",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "channel",
+          "page",
+          "promo_code",
+          "visits",
+          "created_at",
+          "closed_at"
+        ],
+        "title": "LinkOut",
+        "type": "object"
+      },
+      "app__domains__wallets__router__LinkOut": {
+        "properties": {
+          "deep_link": {
+            "title": "Deep Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deep_link"
+        ],
+        "title": "LinkOut",
         "type": "object"
       }
     },
@@ -18513,6 +20921,7 @@
             "name": "code",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "title": "Code",
               "type": "string"
             }
@@ -18560,6 +20969,7 @@
             "name": "code",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "title": "Code",
               "type": "string"
             }
@@ -21782,6 +24192,1988 @@
         ]
       }
     },
+    "/api/v1/ops/company/documents": {
+      "get": {
+        "description": "Giấy sắp hết hạn đứng trước, giấy không có hạn đứng cuối.",
+        "operationId": "list_documents_api_v1_ops_company_documents_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Archived",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentOut"
+                  },
+                  "title": "Response List Documents Api V1 Ops Company Documents Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Documents",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "post": {
+        "operationId": "add_document_api_v1_ops_company_documents_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Document",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/documents/{document_id}": {
+      "put": {
+        "operationId": "edit_document_api_v1_ops_company_documents__document_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Document",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/employees": {
+      "get": {
+        "description": "Mức lương để trống nếu người xem không có quyền xem lương.",
+        "operationId": "list_employees_api_v1_ops_company_employees_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_left",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Left",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EmployeeOut"
+                  },
+                  "title": "Response List Employees Api V1 Ops Company Employees Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Employees",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "post": {
+        "operationId": "add_employee_api_v1_ops_company_employees_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Employee",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/employees/{employee_id}": {
+      "put": {
+        "operationId": "edit_employee_api_v1_ops_company_employees__employee_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "employee_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Employee Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Employee",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/entries": {
+      "get": {
+        "operationId": "list_entries_api_v1_ops_company_entries_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EntryOut"
+                  },
+                  "title": "Response List Entries Api V1 Ops Company Entries Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Entries",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "post": {
+        "description": "Ghi một khoản thu hoặc chi. Ghi rồi không sửa được, sai thì huỷ và ghi lại.",
+        "operationId": "add_entry_api_v1_ops_company_entries_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Entry",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/entries/{entry_id}/void": {
+      "post": {
+        "description": "Huỷ khoản ghi sai, vẫn giữ dòng. Khoản lương thì phiếu lương quay về chưa trả.",
+        "operationId": "void_entry_api_v1_ops_company_entries__entry_id__void_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Void Entry",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/files": {
+      "get": {
+        "description": "Kho tệp. Chỉ trả tệp thuộc phần việc người đang xem được quyền đọc.",
+        "operationId": "list_files_api_v1_ops_company_files_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "owner_kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "document",
+                    "entry",
+                    "employee",
+                    "driver",
+                    "lead"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 80,
+              "pattern": "^[^\\x00]*$",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FileOut"
+                  },
+                  "title": "Response List Files Api V1 Ops Company Files Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Files",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "post": {
+        "description": "Đính kèm bản PDF hoặc ảnh chụp vào một khoản thu chi, giấy tờ, nhân viên, tài xế hay nơi chào mời.",
+        "operationId": "upload_file_api_v1_ops_company_files_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_file_api_v1_ops_company_files_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload File",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/files/{file_id}": {
+      "delete": {
+        "description": "Xoá tệp gửi nhầm. Tên tệp, người xoá và giờ xoá vẫn được giữ lại.",
+        "operationId": "remove_file_api_v1_ops_company_files__file_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove File",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/files/{file_id}/content": {
+      "get": {
+        "operationId": "file_content_api_v1_ops_company_files__file_id__content_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "File Content",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/leads": {
+      "get": {
+        "description": "Nơi tới hẹn gọi lại đứng trước.",
+        "operationId": "list_leads_api_v1_ops_company_leads_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LeadOut"
+                  },
+                  "title": "Response List Leads Api V1 Ops Company Leads Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Leads",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "post": {
+        "operationId": "add_lead_api_v1_ops_company_leads_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Lead",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/leads/{lead_id}": {
+      "delete": {
+        "description": "Xoá hẳn, dùng khi người liên hệ yêu cầu xoá số điện thoại.",
+        "operationId": "delete_lead_api_v1_ops_company_leads__lead_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Lead",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "put": {
+        "operationId": "edit_lead_api_v1_ops_company_leads__lead_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Lead",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/marketing/links": {
+      "get": {
+        "operationId": "list_links_api_v1_ops_company_marketing_links_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/app__domains__company__marketing__LinkOut"
+                  },
+                  "title": "Response List Links Api V1 Ops Company Marketing Links Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Links",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "post": {
+        "description": "Link riêng cho từng bài đăng, tờ rơi để biết chỗ nào có người xem.",
+        "operationId": "add_link_api_v1_ops_company_marketing_links_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__domains__company__marketing__LinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Link",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/marketing/links/{link_id}/close": {
+      "post": {
+        "description": "Ngừng đếm. Người bấm vào vẫn về được trang chủ, tờ rơi đã in không thành link hỏng.",
+        "operationId": "close_link_api_v1_ops_company_marketing_links__link_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Link Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__domains__company__marketing__LinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Close Link",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/marketing/notices": {
+      "get": {
+        "operationId": "list_notices_api_v1_ops_company_marketing_notices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NoticeOut"
+                  },
+                  "title": "Response List Notices Api V1 Ops Company Marketing Notices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Notices",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "post": {
+        "description": "Đăng một dòng tin lên đầu website và trang chủ app khách. Tin mới nhất thay tin cũ.",
+        "operationId": "add_notice_api_v1_ops_company_marketing_notices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoticeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Notice",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/marketing/notices/{notice_id}/stop": {
+      "post": {
+        "operationId": "stop_notice_api_v1_ops_company_marketing_notices__notice_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Notice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stop Notice",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/marketing/report": {
+      "get": {
+        "description": "Hiệu quả marketing một tháng, ghép từ app, website và sổ thu chi.",
+        "operationId": "marketing_report_api_v1_ops_company_marketing_report_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Marketing Report",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/payslips": {
+      "get": {
+        "operationId": "list_payslips_api_v1_ops_company_payslips_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PayslipOut"
+                  },
+                  "title": "Response List Payslips Api V1 Ops Company Payslips Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Payslips",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "put": {
+        "description": "Lập hoặc sửa phiếu lương chưa trả. Bảo hiểm và thuế do kế toán tính rồi nhập.",
+        "operationId": "save_payslip_api_v1_ops_company_payslips_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayslipIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayslipOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Payslip",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/payslips/{payslip_id}": {
+      "delete": {
+        "operationId": "delete_payslip_api_v1_ops_company_payslips__payslip_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payslip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Payslip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Payslip",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/payslips/{payslip_id}/pay": {
+      "post": {
+        "description": "Ghi nhận đã chuyển lương. Hệ thống không tự chuyển tiền, chỉ ghi một khoản chi vào sổ.",
+        "operationId": "pay_payslip_api_v1_ops_company_payslips__payslip_id__pay_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payslip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Payslip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayslipOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Pay Payslip",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/profile": {
+      "get": {
+        "operationId": "company_profile_api_v1_ops_company_profile_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Company Profile",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/report": {
+      "get": {
+        "description": "Lãi lỗ một tháng: tiền từ chuyến do hệ thống tự cộng, phần còn lại lấy từ sổ thu chi.",
+        "operationId": "company_report_api_v1_ops_company_report_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Company Report",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/tasks": {
+      "get": {
+        "description": "Mỗi người chỉ thấy việc của phòng ban mình, Boss thấy hết.",
+        "operationId": "list_tasks_api_v1_ops_company_tasks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Tasks",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "post": {
+        "operationId": "add_task_api_v1_ops_company_tasks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Task",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/tasks/starter": {
+      "post": {
+        "description": "Thêm danh sách việc mở công ty. Bấm lại chỉ thêm việc còn thiếu.",
+        "operationId": "add_starter_tasks_api_v1_ops_company_tasks_starter_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Starter Tasks",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/tasks/{task_id}": {
+      "delete": {
+        "operationId": "delete_task_api_v1_ops_company_tasks__task_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Task",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "put": {
+        "operationId": "edit_task_api_v1_ops_company_tasks__task_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Task",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/today": {
+      "get": {
+        "description": "Việc đang chờ của người đang đăng nhập, gom từ mọi phòng ban người đó giữ.",
+        "operationId": "company_today_api_v1_ops_company_today_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TodayItem"
+                  },
+                  "title": "Response Company Today Api V1 Ops Company Today Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Company Today",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/trend": {
+      "get": {
+        "description": "Thu, chi, lãi lỗ từng tháng gần đây, tính như báo cáo tháng.",
+        "operationId": "company_trend_api_v1_ops_company_trend_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "months",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "maximum": 12,
+              "minimum": 2,
+              "title": "Months",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MonthTotal"
+                  },
+                  "title": "Response Company Trend Api V1 Ops Company Trend Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Company Trend",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/customers": {
+      "get": {
+        "description": "Danh sách khách kèm số chuyến, tiền đã đi và lần đi gần nhất.",
+        "operationId": "list_customers_api_v1_ops_customers_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "segment",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "active",
+                "sleeping",
+                "never",
+                "locked"
+              ],
+              "title": "Segment",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Tên hoặc số điện thoại",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Tên hoặc số điện thoại",
+              "maxLength": 60,
+              "pattern": "^[^\\x00]*$",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "recent",
+              "enum": [
+                "recent",
+                "spent",
+                "trips"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Customers",
+        "tags": [
+          "ops-users"
+        ]
+      }
+    },
+    "/api/v1/ops/customers/{user_id}": {
+      "get": {
+        "operationId": "read_customer_api_v1_ops_customers__user_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Customer",
+        "tags": [
+          "ops-users"
+        ]
+      }
+    },
+    "/api/v1/ops/customers/{user_id}/lock": {
+      "post": {
+        "description": "Khoá khách. Đang có chuyến hoặc lịch hẹn thì phải xử lý xong chuyến đó trước.",
+        "operationId": "lock_customer_api_v1_ops_customers__user_id__lock_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Lock Customer",
+        "tags": [
+          "ops-users"
+        ]
+      }
+    },
+    "/api/v1/ops/customers/{user_id}/unlock": {
+      "post": {
+        "operationId": "unlock_customer_api_v1_ops_customers__user_id__unlock_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unlock Customer",
+        "tags": [
+          "ops-users"
+        ]
+      }
+    },
     "/api/v1/ops/driver-applications": {
       "get": {
         "description": "Hồ sơ theo từng bước, người chờ lâu nhất lên đầu. Có `q` thì tìm trong mọi bước.",
@@ -23923,6 +28315,7 @@
             "name": "code",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "title": "Code",
               "type": "string"
             }
@@ -23962,6 +28355,7 @@
             "name": "code",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "title": "Code",
               "type": "string"
             }
@@ -24020,6 +28414,7 @@
             "name": "code",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "title": "Code",
               "type": "string"
             }
@@ -24078,6 +28473,7 @@
             "name": "code",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "title": "Code",
               "type": "string"
             }
@@ -24135,6 +28531,7 @@
             "name": "code",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "title": "Code",
               "type": "string"
             }
@@ -24183,6 +28580,7 @@
             "name": "code",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "title": "Code",
               "type": "string"
             }
@@ -24240,6 +28638,7 @@
             "name": "code",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "title": "Code",
               "type": "string"
             }
@@ -27639,7 +32038,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LinkOut"
+                  "$ref": "#/components/schemas/app__domains__wallets__router__LinkOut"
                 }
               }
             },
@@ -28546,6 +32945,7 @@
             "name": "code",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "title": "Code",
               "type": "string"
             }
@@ -30145,7 +34545,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LinkOut"
+                  "$ref": "#/components/schemas/app__domains__wallets__router__LinkOut"
                 }
               }
             },
@@ -31863,6 +36263,7 @@
             "name": "code",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "title": "Code",
               "type": "string"
             }
@@ -31910,6 +36311,7 @@
             "name": "code",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "title": "Code",
               "type": "string"
             }
@@ -34080,6 +38482,7 @@
             "name": "code",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "title": "Code",
               "type": "string"
             }
@@ -34124,6 +38527,7 @@
             "name": "code",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "title": "Code",
               "type": "string"
             }
@@ -34172,6 +38576,7 @@
             "name": "code",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "title": "Code",
               "type": "string"
             }

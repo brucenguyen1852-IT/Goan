@@ -47,7 +47,7 @@
 		}
 		# Link về trang chủ dùng /gioi-thieu để chạy được cả khi chưa tách tên miền.
 		handle /gioi-thieu {
-			redir * / 302
+			redir * /?{query} 302
 		}
 		handle /robots.txt {
 			header Content-Type "text/plain; charset=utf-8"

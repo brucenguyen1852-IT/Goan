@@ -24,6 +24,11 @@ from app.domains.auth.router import router as auth_router
 from app.domains.calls.router import router as calls_router
 from app.domains.chat.public_router import router as chat_file_router
 from app.domains.chat.router import router as chat_router
+from app.domains.company.files import router as company_files_router
+from app.domains.company.marketing import page_router as marketing_page_router
+from app.domains.company.marketing import public_router as marketing_public_router
+from app.domains.company.marketing import router as marketing_router
+from app.domains.company.router import router as company_router
 from app.domains.contracts.router import router as contracts_router
 from app.domains.escrow.router import router as escrow_router
 from app.domains.fraud.driver_router import router as violations_router
@@ -76,6 +81,7 @@ from app.domains.support.ops_router import router as ops_support_router
 from app.domains.support.router import router as support_router
 from app.domains.trips.router import ops_router as trips_ops_router
 from app.domains.trips.router import router as trips_router
+from app.domains.users.customers import router as customers_router
 from app.domains.users.home_mode import router as home_mode_router
 from app.domains.users.ops_router import router as ops_users_router
 from app.domains.users.pickup_range import router as pickup_range_router
@@ -157,6 +163,11 @@ for r in (
     ops_risk_router,
     ops_system_router,
     ops_finance_router,
+    company_router,
+    company_files_router,
+    marketing_router,
+    marketing_public_router,
+    customers_router,
     contracts_router,
     incentives_router,
     violations_router,
@@ -241,6 +252,7 @@ app.include_router(api_v2)
 app.include_router(ws_router)
 app.include_router(track_page_router)
 app.include_router(qr_point_page_router)
+app.include_router(marketing_page_router)
 app.include_router(partner_portal_router)
 app.include_router(site_router)
 app.mount("/static", SiteFiles(directory=STATIC_DIR), name="static")

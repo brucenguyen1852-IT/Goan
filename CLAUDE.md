@@ -17,7 +17,7 @@ pnpm + turbo: **một** backend duy nhất phục vụ mọi frontend. Website (
 | `packages/realtime-client` | Client WebSocket dùng chung (nối lại lùi dần, xếp hàng khi đứt, chờ ack) |
 | `packages/ui` | Thành phần web dùng chung + Storybook |
 | `deploy/` | Docker Compose production, Caddy, sao lưu/khôi phục (đọc `deploy/README.md`) |
-| `docs/` | PRD: kiến trúc, luồng thanh toán, phân định hệ thống + `docs/QA/`. Hiện trạng và quyết định đã chốt mới nhất: `docs/GoAn_Hien_Trang_2026-12-14.md`; kế hoạch chạy ít vốn: `docs/GoAn_Ke_Hoach_Khoi_Nghiep_It_Von_2026-12-26.md` |
+| `docs/` | PRD: kiến trúc, luồng thanh toán, phân định hệ thống + `docs/QA/`. Hiện trạng và quyết định đã chốt mới nhất: `docs/GoAn_Hien_Trang_2026-12-14.md`; kế hoạch chạy ít vốn: `docs/GoAn_Ke_Hoach_Khoi_Nghiep_It_Von_2026-12-26.md`; phòng ban và nhịp làm việc: `docs/GoAn_So_Do_Cong_Ty_2026-12-29.md` |
 
 ## Lệnh
 
@@ -43,7 +43,7 @@ tài khoản Console: `python -m scripts.seed_iam email@goan.vn "Tên"` (in mậ
 một lần). `init_db` không thêm cột vào bảng đã có, và `scripts/upgrade_dev_db.py` chỉ biết vài cột
 liệt kê tay trong `NEW_COLUMNS`: SQLite dev cũ báo thiếu cột thì thêm vào đó hoặc dựng lại DB.
 `smoke`/`audit` cần server đang chạy ở cửa sổ khác; `audit` cần thêm
-`python -m scripts.create_admin 0900000000 "Quản trị viên"` lần đầu.
+`python -m scripts.create_admin 0900000000 "Quản trị viên"` lần đầu. Tài xế mẫu chưa ký hợp đồng nên server chạy thử phải đặt `DRIVER_CONTRACT_REQUIRED=false`.
 `pnpm lint` hiện không phải cổng chất lượng: CI không chạy, repo chưa có cấu hình ESLint.
 
 ## Kiến trúc
@@ -54,7 +54,7 @@ không biết HTTP. Domain hiện có: `auth`, `users`, `pricing`, `trips`, `mat
 `escrow`, `payments`, `partners`, `notifications`, `audit`, `iam`, `approvals`, `ops`,
 `chat`, `support`, `safety` (biên bản xe, SOS, link theo dõi), `onboarding`, `contracts`,
 `promotions`, `incentives`, `places` (địa chỉ đã lưu), `geo` (tìm địa chỉ), `calls` (gọi trong app), `weather`, `loyalty` (hạng, thẻ quà,
-hội viên của khách), `wallets` (liên kết ZaloPay).
+hội viên của khách), `wallets` (liên kết ZaloPay), `company` (việc phòng ban, thu chi, lương, giấy tờ, tệp PDF, chào mời, marketing).
 
 **Bề mặt API chia theo đối tượng**: `/api/v1/{rider,driver,ops,partner,public}/...`, dựng tự động
 từ bảng `AUDIENCES` (tên hàm handler → nhóm) trong `app/api/__init__.py`; đường dẫn không tiền tố
@@ -136,7 +136,7 @@ Trang công khai mới ngoài `/t/` phải thêm đường dẫn vào `deploy/Ca
 `console.goan.dpdns.org` là Console. Caddy chia theo `GOAN_WEB_HOST`, `/api/v1/ops/*` đóng ở tên miền website. Bật hoặc đổi bằng
 `deploy/set-domain.sh <website> <console>`; chưa chạy lệnh này thì mọi địa chỉ vẫn mở Console như trước. Cảnh Cầu Rồng khổ rộng vẽ từ `docs/brand/nguon/canh-cau-rong.js`.
 Trang ghép từ `parts.py`, bốn dịch vụ khai ở `services.py`, JS là file tĩnh (`app/static/site/*.js`, CSP chỉ cho `'self'`). Ô xem giá dùng `/public/site/places` (không cần đăng nhập, có giới hạn riêng)
-và `/rider/pricing/*`; mọi con số trên trang lấy từ cấu hình hoặc bảng giá đang chạy, đừng gõ tay. Phiếu quán, gara gửi thẳng về email báo lỗi, không có bảng riêng. Bản đồ ở ô xem giá (`ban-do.js`) dùng MapLibre để sẵn ở `static/site/maplibre`; kiểu bản đồ `ban-do.json`
+và `/rider/pricing/*`; mọi con số trên trang lấy từ cấu hình hoặc bảng giá đang chạy, đừng gõ tay. Phiếu quán, gara lưu vào Đang chào mời ở Console và báo qua email. Bản đồ ở ô xem giá (`ban-do.js`) dùng MapLibre để sẵn ở `static/site/maplibre`; kiểu bản đồ `ban-do.json`
 xuất từ `packages/mobile/src/mapBase.ts` bản sáng, đổi bên đó thì xuất lại. Trang nào cần bản đồ mới được nới CSP (`MAP_SCRIPT` ở `layout.py`).
 
 **Tiền về không tự khớp nằm ở Console, mục Công nợ tài xế** (`/ops/finance/loose-transfers`): gắn lại đúng mã hoặc ghi đã trả khách.
@@ -221,9 +221,22 @@ nhắn tin cho nhau không".
 nhân sự nội bộ ở `staff_users` (email + mật khẩu + TOTP). Token nội bộ mang `role="staff"` và
 `sub` trỏ vào `staff_users`, nên không token nào dùng lẫn được. Endpoint Console dùng
 `Depends(require_permission("domain:action:scope"))` — **đừng** kiểm tra tên vai trò trong code
-nghiệp vụ. Chỉ có ba vai trò: Boss (`super_admin`, `*`), Tổng đài (`call_center`), Nhân sự (`hr`), khai ở
+nghiệp vụ. Có năm vai trò: Boss (`super_admin`, `*`), Tổng đài (`call_center`), Nhân sự (`hr`), Kế toán (`accountant`), Kinh doanh (`sales`), khai ở
 `iam/constants.py`; mỗi lần triển khai `scripts.seed_iam` làm DB khớp với file đó, nên sửa quyền là sửa file. Audit của nhân sự ghi
 vào `actor_staff_id` (khác khoá ngoại với `actor_id`); trường mật khẩu hay mã mới phải thêm vào `SENSITIVE_FIELDS`.
+
+**Quản lý công ty** (`domains/company`, `/ops/company/*`): sổ thu chi chỉ ghi khoản hệ thống không tự biết; hoa hồng chuyến, voucher, hoa hồng quán,
+thưởng tài xế do `report()` tự cộng, ghi tay nữa là tính hai lần. Dòng sổ không sửa được, chỉ huỷ rồi ghi lại. Trả phiếu lương (chỉ Boss) tự sinh dòng `salary`,
+huỷ dòng đó thì phiếu về chưa trả. Bảo hiểm xã hội và thuế trên phiếu là số kế toán gõ, máy không tự tính. Phòng ban gắn với quyền ở `company/constants.py`, không gắn với
+tên vai trò. Nhân sự giữ hồ sơ nhân viên nhưng không thấy lương. Giấy tờ sắp hết hạn nhắc qua email mỗi sáng (`remind_company_papers`).
+Số phiếu (`PT26-0001`, `PC26-0001`) cấp trong `next_voucher_no()` dưới khoá advisory, theo năm của ngày ghi sổ. Phiếu in và báo cáo có logo do trình duyệt in ra PDF (`components/Print.tsx`).
+
+**Kho tệp công ty** (`company/files.py`): PDF, ảnh gắn vào khoản thu chi, giấy tờ, nhân viên, tài xế hoặc nơi chào mời; quyền theo loại ở `ACCESS`, hồ sơ nhân viên đòi quyền xem lương
+vì hợp đồng ghi lương. Tệp nằm ở `var/private/company`, không có trong bản dump DB, chỉ `deploy/pull-backup.sh` mới chép. Loại hồ sơ mới của người dùng thì thêm vào `erase()`.
+
+**Marketing** (`company/marketing.py`): link `/t/l/{code}` đếm lượt mở rồi chuyển tới một trang trong danh sách `Page` (không bao giờ ra ngoài), tin `CompanyNotice` hiện ở đầu website (`khung.js`) và
+trang chủ app khách. Phiếu quán, gara trên website thành `CompanyLead` nguồn `site`. Chưa có cơ chế khách đồng ý hay từ chối nhận quảng cáo, nên chưa được gửi tin hàng loạt.
+Danh sách khách và khoá khách ở `users/customers.py`.
 
 **Hỗ trợ chia theo bộ phận** (`support/service.py`): `cs` là Tổng đài, `driver_ops` là Nhân sự, `finance` và `risk` là Boss. Nhân sự chỉ thấy phiếu
 `driver_ops` và phiếu giao cho mình, `_visible()` áp cho cả tin nhắn và ảnh. Ghi chú nội bộ là `TicketEvent` loại `note`, không phải tin nhắn. Đóng phiếu thì

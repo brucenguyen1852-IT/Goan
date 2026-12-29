@@ -50,11 +50,7 @@ async function parseError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, message, details);
 }
 
-export async function request<T>(
-  path: string,
-  init: RequestInit = {},
-  retry = true,
-): Promise<T> {
+async function send(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
   const session = getSession();
   const headers = new Headers(init.headers);
   if (!(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
@@ -65,10 +61,15 @@ export async function request<T>(
   if (response.status === 401 && retry && session && !/^\/ops\/auth\/(login|refresh|logout)/.test(path)) {
     refreshing = refreshing ?? refreshAccessToken(session.accessToken).finally(() => (refreshing = null));
     const token = await refreshing;
-    if (token) return request<T>(path, init, false);
+    if (token) return send(path, init, false);
     throw new ApiError(401, "Phiên làm việc đã hết hạn, đăng nhập lại");
   }
   if (!response.ok) throw await parseError(response);
+  return response;
+}
+
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await send(path, init);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
@@ -79,5 +80,7 @@ export const api = {
     request<T>(path, { method: "POST", body: JSON.stringify(body ?? {}), headers: onceKey ? { "Idempotency-Key": onceKey } : undefined }),
   put: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "PUT", body: JSON.stringify(body ?? {}) }),
+  upload: <T>(path: string, body: FormData) => request<T>(path, { method: "POST", body }),
+  blob: async (path: string) => (await send(path)).blob(),
   delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
 };

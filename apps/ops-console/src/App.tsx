@@ -1,16 +1,22 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactElement } from "react";
-import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Icon } from "@/components/Icon";
 import { Modal } from "@/components/Ask";
 import { ROLE_LABEL, message } from "@/lib";
 import { AuditPage } from "@/pages/AuditPage";
+import { CustomersPage } from "@/pages/CustomersPage";
+import { DocumentsPage } from "@/pages/DocumentsPage";
 import { DriversPage } from "@/pages/DriversPage";
+import { FilesPage } from "@/pages/FilesPage";
 import { FinancePage } from "@/pages/FinancePage";
 import { FleetPage } from "@/pages/FleetPage";
+import { LeadsPage } from "@/pages/LeadsPage";
+import { LedgerPage } from "@/pages/LedgerPage";
 import { LoginPage } from "@/pages/LoginPage";
-import { OverviewPage } from "@/pages/OverviewPage";
+import { MarketingPage } from "@/pages/MarketingPage";
+import { PayrollPage } from "@/pages/PayrollPage";
 import { PilotOtpPage } from "@/pages/PilotOtpPage";
 import { PricingPage } from "@/pages/PricingPage";
 import { PromotionsPage } from "@/pages/PromotionsPage";
@@ -21,6 +27,8 @@ import { SafetyPage } from "@/pages/SafetyPage";
 import { StaffPage } from "@/pages/StaffPage";
 import { SupportPage } from "@/pages/SupportPage";
 import { SystemPage } from "@/pages/SystemPage";
+import { TasksPage } from "@/pages/TasksPage";
+import { TodayPage } from "@/pages/TodayPage";
 import { TripsPage } from "@/pages/TripsPage";
 import { VenueBannersPage } from "@/pages/VenueBannersPage";
 
@@ -28,20 +36,26 @@ interface Item {
   to: string;
   label: string;
   icon: string;
-  permission: string | string[];
-  element: ReactElement;
+  permission?: string | string[];
+  element?: ReactElement;
 }
 
 const GROUPS: { name: string; items: Item[] }[] = [
   {
     name: "Trực ca",
     items: [
-      { to: "/overview", label: "Hôm nay", icon: "overview", permission: "analytics:report:read", element: <OverviewPage /> },
+      { to: "/overview", label: "Hôm nay", icon: "overview" },
       { to: "/support", label: "Hỗ trợ", icon: "support", permission: "support:ticket:write", element: <SupportPage /> },
       { to: "/safety", label: "Cảnh báo SOS", icon: "sos", permission: "safety:alert:handle", element: <SafetyPage /> },
       { to: "/trips", label: "Chuyến đi", icon: "trips", permission: "trip:trip:read_all", element: <TripsPage /> },
       { to: "/fleet", label: "Bản đồ tài xế", icon: "fleet", permission: "ops:fleet:read", element: <FleetPage /> },
       { to: "/pilot-otp", label: "Mã đăng nhập", icon: "key", permission: "auth:otp:read", element: <PilotOtpPage /> },
+    ],
+  },
+  {
+    name: "Khách hàng",
+    items: [
+      { to: "/customers", label: "Danh sách khách", icon: "customers", permission: "user:account:lock", element: <CustomersPage /> },
     ],
   },
   {
@@ -54,12 +68,24 @@ const GROUPS: { name: string; items: Item[] }[] = [
     ],
   },
   {
-    name: "Kinh doanh",
+    name: "Kinh doanh và marketing",
     items: [
+      { to: "/marketing", label: "Marketing", icon: "marketing", permission: "company:marketing:write", element: <MarketingPage /> },
       { to: "/pricing", label: "Bảng giá", icon: "tag", permission: "pricing:rule:write", element: <PricingPage /> },
       { to: "/promotions", label: "Voucher", icon: "promo", permission: ["pricing:promo:write", "pricing:rule:write"], element: <PromotionsPage /> },
       { to: "/venue-banners", label: "Banner quán", icon: "photo", permission: "pricing:promo:write", element: <VenueBannersPage /> },
       { to: "/qr-points", label: "Mã QR quán, gara", icon: "qr", permission: "partner:partner:read", element: <QrPointsPage /> },
+      { to: "/leads", label: "Đang chào mời", icon: "leads", permission: "company:lead:write", element: <LeadsPage /> },
+    ],
+  },
+  {
+    name: "Công ty",
+    items: [
+      { to: "/tasks", label: "Việc theo phòng ban", icon: "tasks", permission: ["iam:staff:write", "company:ledger:write", "driver:profile:approve", "company:document:write", "company:lead:write", "support:conversation:read_all"], element: <TasksPage /> },
+      { to: "/ledger", label: "Thu chi, lãi lỗ", icon: "ledger", permission: "company:ledger:read", element: <LedgerPage /> },
+      { to: "/payroll", label: "Nhân viên và lương", icon: "people", permission: "company:staff:read", element: <PayrollPage /> },
+      { to: "/documents", label: "Giấy tờ công ty", icon: "documents", permission: "company:document:read", element: <DocumentsPage /> },
+      { to: "/files", label: "Kho tệp PDF", icon: "files", permission: ["company:document:read", "company:ledger:read", "company:payroll:read", "driver:profile:approve", "company:lead:write"], element: <FilesPage /> },
     ],
   },
   {
@@ -147,6 +173,19 @@ export function App() {
   };
   const manualOtp = useCount(on("auth:otp:read", "/ops/pilot/otps"), (r: { enabled: boolean }) => (r.enabled ? 1 : 0), 600_000) > 0;
   const [password, setPassword] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [jump, setJump] = useState(false);
+  const [shut, setShut] = useState<string[]>(() => (localStorage.getItem("goan.ops.shut") ?? "").split("|").filter(Boolean));
+  const fold = (name: string, open: boolean) => setShut((old) => {
+    const next = open ? old.filter((x) => x !== name) : [...new Set([...old, name])];
+    localStorage.setItem("goan.ops.shut", next.join("|"));
+    return next;
+  });
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setJump(true); } };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
   const waiting = (counts["/support"] ?? 0) + sosCount;
   useEffect(() => {
     document.title = `${waiting ? `(${waiting}) ` : ""}GoAn Console`;
@@ -156,7 +195,7 @@ export function App() {
   if (loading) return <div className="loading">Đang tải…</div>;
   if (!me) return <LoginPage />;
 
-  const allowed = (i: Item) => (Array.isArray(i.permission) ? i.permission.some(can) : can(i.permission)) && (i.to !== "/pilot-otp" || manualOtp);
+  const allowed = (i: Item) => (!i.permission ? me.permissions.length > 0 : Array.isArray(i.permission) ? i.permission.some(can) : can(i.permission)) && (i.to !== "/pilot-otp" || manualOtp);
   const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter(allowed) })).filter((g) => g.items.length);
   const visible = groups.flatMap((g) => g.items);
   const home = visible[0]?.to;
@@ -166,13 +205,14 @@ export function App() {
     <div className="shell">
       <aside>
         <div className="brand">
+          <span className="plate"><img src="/mark.svg" alt="" /></span>
           <img src="/wordmark-white.png" alt="GoAn" />
-          <span>Console</span>
+          <button type="button" className="menu-btn" aria-expanded={menu} aria-controls="menu" onClick={() => setMenu(!menu)}><Icon name="menu" />Menu{waiting ? <span className="count">{waiting}</span> : null}</button>
         </div>
-        <nav aria-label="Điều hướng chính">
+        <nav id="menu" aria-label="Điều hướng chính" className={menu ? "open" : ""} onClick={(e) => { if ((e.target as Element).closest("a")) setMenu(false); }}>
           {groups.map((g) => (
-            <div key={g.name}>
-              <div className="nav-group">{g.name}</div>
+            <details key={g.name} open={!shut.includes(g.name) || g.items.some((i) => i === current)} onToggle={(e) => fold(g.name, e.currentTarget.open)}>
+              <summary className="nav-group">{g.name}</summary>
               {g.items.map((item) => (
                 <NavLink key={item.to} to={item.to} className={({ isActive }) => (isActive ? "on" : "")}>
                   <Icon name={item.icon} />
@@ -180,7 +220,7 @@ export function App() {
                   {counts[item.to] ? <span className={item.to === "/safety" ? "count count-sos" : "count"}>{counts[item.to]}</span> : null}
                 </NavLink>
               ))}
-            </div>
+            </details>
           ))}
         </nav>
         <div className="who">
@@ -197,6 +237,7 @@ export function App() {
         <header className="topbar">
           <h1>{current?.label ?? "Console"}</h1>
           <div className="spacer" />
+          <button type="button" className="btn jump-btn" onClick={() => setJump(true)}><Icon name="search" /><span>Tìm mục</span><kbd>{/Mac/.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd></button>
           <span className="clock">{clock}</span>
           {IS_PROD ? null : <span className="env env-dev">Máy thử nghiệm</span>}
         </header>
@@ -208,14 +249,35 @@ export function App() {
         <main>
           <Routes>
             {visible.map((item) => (
-              <Route key={item.to} path={item.to} element={item.element} />
+              <Route key={item.to} path={item.to} element={item.element ?? <TodayPage counts={counts} />} />
             ))}
             <Route path="*" element={home ? <Navigate to={home} replace /> : <p className="empty">Tài khoản của bạn chưa được giao vai trò. Nhờ Boss mở mục Nhân viên và quyền để giao.</p>} />
           </Routes>
         </main>
       </div>
+      {jump ? <JumpBox items={visible} onClose={() => setJump(false)} /> : null}
       {password ? <PasswordBox onClose={() => setPassword(false)} onDone={() => void logout()} /> : null}
     </div>
+  );
+}
+
+const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+
+function JumpBox({ items, onClose }: { items: Item[]; onClose: () => void }) {
+  const go = useNavigate();
+  const [q, setQ] = useState("");
+  const found = items.filter((i) => plain(i.label).includes(plain(q.trim())));
+  const open = (to?: string) => { if (to) { go(to); onClose(); } };
+  return (
+    <Modal title="Tìm mục" onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); open(found[0]?.to); }}>
+        <input type="search" autoFocus aria-label="Tên mục" placeholder="Ví dụ: thu chi, voucher, tài xế" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="jump-list">
+          {found.map((i) => <button key={i.to} type="button" onClick={() => open(i.to)}><Icon name={i.icon} />{i.label}</button>)}
+          {found.length ? null : <p className="muted">Không có mục nào khớp.</p>}
+        </div>
+      </form>
+    </Modal>
   );
 }
 

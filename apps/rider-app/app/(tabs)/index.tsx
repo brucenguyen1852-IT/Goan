@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, FlatList, Image, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { HELLO, mine, IlloCard, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, type DriversAround, type HotVenue, type VenuePhoto, formatKm, type FareEstimate, haversineKm, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, addressAt } from "@goan/mobile";
+import { HELLO, mine, IlloCard, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, type DriversAround, type HotVenue, type VenuePhoto, formatKm, type FareEstimate, haversineKm, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, addressAt, API_BASE } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider, type Place } from "@/store";
 
@@ -139,6 +139,7 @@ export default function Home() {
   const [around, setAround] = useState<DriversAround | null>(null);
   const [venues, setVenues] = useState<HotVenue[]>([]);
   const [today, setToday] = useState<Promotion[]>([]);
+  const [notice, setNotice] = useState<{ title: string; body: string | null } | null>(null);
 
   useEffect(() => {
     syncPlaces().catch(() => undefined);
@@ -172,6 +173,7 @@ export default function Home() {
   useFocusEffect(useCallback(() => {
     api.get<Trip[]>("/trips").then(setTrips).catch(() => undefined);
     api.get<HotVenue[]>("/places/hot").then(setVenues).catch(() => undefined);
+    fetch(`${API_BASE}/api/v1/public/site/notice?place=app`).then((r) => (r.ok ? r.json() : null)).then(setNotice).catch(() => undefined);
     api.get<Promotion[]>("/promotions/today").then(setToday).catch(() => undefined);
     api.get<Promotion[]>("/promotions").then((p) => setPromos(p.filter((x) => x.usable && !x.featured).slice(0, 2))).catch(() => undefined);
   }, []));
@@ -286,6 +288,16 @@ export default function Home() {
               <Icon name="chevron-right" size={18} color={color.muted} />
             </Pressable>
           </Appear>
+        ) : null}
+
+        {notice ? (
+          <View accessible style={{ backgroundColor: color.paper, borderRadius: 20, padding: 16, ...elevation(), flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <Icon name="ticket" size={24} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={type.bodyStrong}>{notice.title}</Text>
+              {notice.body ? <Text style={type.caption}>{notice.body}</Text> : null}
+            </View>
+          </View>
         ) : null}
 
         <View style={{ flexDirection: "row", gap: 8 }}>

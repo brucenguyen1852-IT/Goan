@@ -134,7 +134,12 @@ async def erase(db: AsyncSession, user: User) -> None:
         .where(Trip.rider_id == user.id)
         .values(passenger_name=None, passenger_phone=None, passenger_pin=None)
     )
+    from app.domains.company import files as company_files
+
+    left_files = await company_files.drop_all(db, "driver", user.id)
     await db.commit()
+    for path in left_files:
+        path.unlink(missing_ok=True)
 
     from app.domains.onboarding.service import DOC_ROOT
 

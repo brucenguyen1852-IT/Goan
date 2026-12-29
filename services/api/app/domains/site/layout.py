@@ -56,6 +56,7 @@ html{color-scheme:light;-webkit-text-size-adjust:100%;overflow-x:clip}
 body{margin:0;background:#fff;color:var(--ink);font:500 17px/1.6 Nunito,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 img{max-width:100%}
 .wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+.tin{display:block;background:var(--deep);color:#fff;padding:10px 24px;text-align:center;font-size:16px;line-height:1.45;text-decoration:none}.tin b{font-weight:800}.tin span{color:#D3E5F5;margin-left:10px}a.tin:hover{background:var(--blue)}
 .top{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
 .top .wrap{display:flex;align-items:center;gap:28px;min-height:68px}
 .top .home{display:flex;margin-right:8px}.top .home img{display:block;height:26px;width:auto}
@@ -225,8 +226,7 @@ def page(
     google = maps and google_maps.web_enabled()
     host = GOOGLE_IMAGES if google else MAP_HOST
     scripts = f"script-src 'self'{once}{GOOGLE_SCRIPTS if google else ''}; "
-    if script or src:
-        scripts += f"connect-src 'self'{host if maps else ''}; "
+    scripts += f"connect-src 'self'{host if maps else ''}; "
     if maps:
         scripts += "worker-src 'self' blob:; "
     images = f"'self' data: blob:{GOOGLE_IMAGES if google else ''}" if maps else "'self' data:"

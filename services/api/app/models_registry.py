@@ -7,6 +7,14 @@ from app.domains.chat.models import (
     Message,
     MessageAttachment,
 )
+from app.domains.company.models import (
+    CompanyDocument,
+    CompanyEntry,
+    CompanyLead,
+    CompanyTask,
+    Employee,
+    Payslip,
+)
 from app.domains.contracts.models import DriverContractSignature
 from app.domains.escrow.models import EscrowTransaction
 from app.domains.fraud.models import DriverOnlineSession, FraudIncident, FraudReviewQueue
@@ -112,4 +120,10 @@ __all__ = [
     "ZaloCredential",
     "BankTransfer",
     "TripHandover",
+    "CompanyDocument",
+    "CompanyEntry",
+    "CompanyLead",
+    "CompanyTask",
+    "Employee",
+    "Payslip",
 ]

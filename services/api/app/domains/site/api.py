@@ -6,10 +6,14 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import alerts
-from app.core.exceptions import AppError, NotFoundError, RateLimitedError
+from app.core.exceptions import NotFoundError, RateLimitedError
 from app.core.phone import InvalidPhoneError, normalize_phone
+from app.database import get_db
+from app.domains.company.models import CompanyLead
+from app.domains.company.service import today
 from app.domains.geo.index import Spot
 from app.domains.geo.router import (
     CENTER,
@@ -34,6 +38,8 @@ KINDS = {
     "khac": "Khác",
 }
 
+LEAD_KINDS = {"quan": "restaurant", "tiec": "hotel", "gara": "garage", "khac": "other"}
+
 
 class PartnerLead(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -43,6 +49,11 @@ class PartnerLead(BaseModel):
     contact: str = Field(min_length=2, max_length=80)
     phone: str = Field(max_length=20)
     note: str = Field(default="", max_length=400)
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _no_nul(cls, value: object) -> object:
+        return value.replace("\x00", "") if isinstance(value, str) else value
 
     @field_validator("phone")
     @classmethod
@@ -92,15 +103,29 @@ async def _admit(redis: Redis, quotas: tuple[tuple[str, int, int], ...]) -> None
 
 @router.post("/partner-lead", status_code=202)
 async def site_partner_lead(
-    payload: PartnerLead, request: Request, redis: Redis = Depends(get_redis)
+    payload: PartnerLead,
+    request: Request,
+    redis: Redis = Depends(get_redis),
+    db: AsyncSession = Depends(get_db),
 ) -> dict[str, bool]:
-    """Quán, gara để lại thông tin trên website; GoAn nhận qua email."""
-    failed = AppError("Chưa gửi được lúc này. Bạn thử lại sau ít phút nhé")
-    if not alerts.enabled():
-        raise failed
+    """Quán, gara để lại thông tin trên website; lưu vào Đang chào mời ở Console và báo qua email."""
     quotas = _quotas(request.client.host if request.client else "unknown")
     await _admit(redis, quotas)
-    sent = await asyncio.to_thread(
+    db.add(
+        CompanyLead(
+            kind=LEAD_KINDS[payload.kind],
+            name=payload.venue,
+            contact=payload.contact,
+            phone=payload.phone,
+            address=payload.address,
+            note=payload.note or None,
+            source="site",
+            stage="new",
+            next_on=today(),
+        )
+    )
+    await db.commit()
+    await asyncio.to_thread(
         alerts.notice,
         "[GoAn] Quán, gara muốn hợp tác",
         [
@@ -111,11 +136,7 @@ async def site_partner_lead(
             f"Điện thoại: {payload.phone}",
             f"Ghi chú: {payload.note or 'không có'}",
             "",
-            "Họ tự điền ở trang goan/doi-tac. Gọi lại, rồi tạo mã QR trong Console.",
+            "Họ tự điền ở trang goan/doi-tac. Đã lưu ở Console, mục Đang chào mời.",
         ],
     )
-    if not sent:
-        for key, _, _ in quotas:
-            await redis.decr(key)
-        raise failed
     return {"ok": True}

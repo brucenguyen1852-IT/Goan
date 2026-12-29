@@ -39,11 +39,25 @@ PERMISSIONS: dict[str, str] = {
     "support:ticket:write": "Tạo và xử lý ticket",
     "support:refund:approve": "Duyệt hoàn tiền trong hạn mức",
     "analytics:report:read": "Xem báo cáo KPI và unit economics",
+    "company:ledger:read": "Xem sổ thu chi và lãi lỗ của công ty",
+    "company:ledger:write": "Ghi và huỷ khoản thu chi của công ty",
+    "company:staff:read": "Xem hồ sơ nhân viên công ty (không kèm lương)",
+    "company:staff:write": "Thêm, sửa hồ sơ nhân viên công ty",
+    "company:payroll:read": "Xem lương nhân viên",
+    "company:payroll:write": "Lập phiếu lương và đặt mức lương (maker)",
+    "company:payroll:pay": "Xác nhận đã trả lương (checker)",
+    "company:document:read": "Xem giấy tờ, hợp đồng của công ty",
+    "company:document:write": "Thêm, sửa giấy tờ, hợp đồng của công ty",
+    "user:account:lock": "Khoá hoặc mở khoá tài khoản khách",
+    "company:marketing:write": "Tạo link quảng bá, đăng tin lên website và app, xem hiệu quả marketing",
+    "company:lead:write": "Quản lý danh sách quán, gara, công ty đang chào mời",
 }
 
 BOSS = "super_admin"
 CALL_CENTER = "call_center"
 HR = "hr"
+ACCOUNTANT = "accountant"
+SALES = "sales"
 
 ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     BOSS: ("Boss", (WILDCARD,)),
@@ -60,6 +74,7 @@ ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "user:profile:read",
             "pii:phone:read",
             "auth:otp:read",
+            "user:account:lock",
         ),
     ),
     HR: (
@@ -72,6 +87,34 @@ ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "user:profile:read",
             "pii:phone:read",
             "pii:full:read",
+            "company:staff:read",
+            "company:staff:write",
+            "company:document:read",
+            "company:document:write",
+        ),
+    ),
+    ACCOUNTANT: (
+        "Kế toán",
+        (
+            "finance:wallet:read",
+            "finance:payout:create",
+            "partner:partner:read",
+            "company:ledger:read",
+            "company:ledger:write",
+            "company:staff:read",
+            "company:staff:write",
+            "company:payroll:read",
+            "company:payroll:write",
+            "company:document:read",
+        ),
+    ),
+    SALES: (
+        "Kinh doanh",
+        (
+            "partner:partner:read",
+            "pricing:promo:write",
+            "company:lead:write",
+            "company:marketing:write",
         ),
     ),
 }

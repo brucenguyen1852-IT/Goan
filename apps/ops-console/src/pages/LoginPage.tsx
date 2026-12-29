@@ -27,10 +27,10 @@ export function LoginPage() {
   return (
     <div className="login">
       <div className="login-side">
-        <img src="/wordmark-white.png" alt="GoAn" />
+        <span className="login-logo"><img src="/logo.svg" alt="GoAn, lái hộ an toàn, về nhà an tâm" /></span>
         <div>
-          <h2>Bảng điều khiển vận hành dịch vụ lái hộ</h2>
-          <p>Theo dõi đội xe, xử lý phiếu hỗ trợ, duyệt hồ sơ tài xế và kiểm soát gian lận ở một nơi.</p>
+          <h2>Điều hành cả công ty ở một nơi</h2>
+          <p>Chuyến đi, khách hàng, tài xế, nhân viên, thu chi, giấy tờ và marketing.</p>
         </div>
         <small>Chỉ dành cho nhân sự nội bộ GoAn. Mọi thao tác đều được ghi nhật ký kèm tên người thực hiện.</small>
       </div>

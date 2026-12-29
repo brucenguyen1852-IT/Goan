@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import re
 import uuid
 from typing import Any
@@ -52,18 +53,25 @@ _SINGULAR = {
 }
 
 
+def storable(text: str) -> str:
+    return text.replace("\x00", "").encode("utf-8", "replace").decode("utf-8")
+
+
 def redact(value: Any, _depth: int = 0) -> Any:
     if _depth > 6:
         return REDACTED
     if isinstance(value, dict):
         return {
-            k: (REDACTED if k.lower() in SENSITIVE_FIELDS else redact(v, _depth + 1))
-            for k, v in value.items()
+            key: (REDACTED if key.lower() in SENSITIVE_FIELDS else redact(v, _depth + 1))
+            for key, v in ((storable(k), v) for k, v in value.items())
         }
     if isinstance(value, list):
         return [redact(v, _depth + 1) for v in value[:50]]
-    if isinstance(value, str) and len(value) > 500:
-        return value[:500] + "…"
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, str):
+        value = storable(value)
+        return value[:500] + "…" if len(value) > 500 else value
     return value
 
 
@@ -101,13 +109,13 @@ async def record(
         actor_id=actor_id,
         actor_staff_id=actor_staff_id,
         actor_role=actor_role,
-        action=action,
+        action=storable(action)[:128],
         method=method,
-        path=path[:512],
+        path=storable(path)[:512],
         status_code=status_code,
         resource_type=resource_type,
         resource_id=resource_id,
-        ip_address=ip_address,
+        ip_address=(ip_address or "")[:64] or None,
         user_agent=(user_agent or "")[:512] or None,
         request_id=request_id,
         payload=safe_payload,

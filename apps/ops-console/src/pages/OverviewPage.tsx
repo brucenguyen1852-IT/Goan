@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { api } from "@/api/client";
-import { useAuth } from "@/auth/useAuth";
 import { Card, ErrorText } from "@goan/ui";
 
 interface Overview {
@@ -27,7 +25,6 @@ const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "�
 const weekday = (iso: string) => ["CN", "T2", "T3", "T4", "T5", "T6", "T7"][new Date(`${iso}T12:00:00+07:00`).getDay()];
 
 export function OverviewPage() {
-  const { can } = useAuth();
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,11 +49,6 @@ export function OverviewPage() {
   const maxDay = Math.max(1, ...data.last_7_days.map((d) => d.trips));
   const maxHour = Math.max(1, ...data.hourly_today);
   const nowHour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Ho_Chi_Minh" })) % 24;
-  const todo = [
-    { n: data.risk_pending, t: "Tín hiệu gian lận chờ xem", sub: data.risk_payout_holds ? `${data.risk_payout_holds} tài xế đang bị giữ tiền rút` : null, to: "/risk", perm: "risk:queue:read" },
-    { n: data.drivers_pending_approval, t: "Hồ sơ tài xế chờ duyệt", sub: null, to: "/registrations", perm: "driver:profile:read" },
-    { n: data.tickets_open, t: "Phiếu hỗ trợ chưa đóng", sub: null, to: "/support", perm: "support:ticket:write" },
-  ].filter((x) => can(x.perm));
 
   return (
     <>
@@ -108,34 +100,15 @@ export function OverviewPage() {
             ))}
           </div>
         </Card>
-        <Card title="Việc cần xử lý">
-          {todo.length ? (
-            <ul className="todo">
-              {todo.map((x) => (
-                <li key={x.to}>
-                  <span className={`n${x.n ? " hot" : ""}`}>{x.n}</span>
-                  <span className="t">
-                    {x.t}
-                    {x.sub ? <div className="small muted">{x.sub}</div> : null}
-                  </span>
-                  <Link to={x.to}>Mở</Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">Vai trò của bạn không có hàng chờ nào.</p>
-          )}
+        <Card title="Lượt đặt chuyến theo giờ, hôm nay">
+          <div className="spark" role="img" aria-label="Số chuyến được đặt theo từng giờ hôm nay">
+            {data.hourly_today.map((n, h) => (
+              <i key={h} className={h === nowHour ? "now" : ""} style={{ height: `${(n / maxHour) * 100}%` }} title={`${h} giờ: ${n} chuyến`} />
+            ))}
+          </div>
+          <div className="spark-axis"><span>0 giờ</span><span>6</span><span>12</span><span>18</span><span>23 giờ</span></div>
         </Card>
       </div>
-
-      <Card title="Lượt đặt chuyến theo giờ, hôm nay">
-        <div className="spark" role="img" aria-label="Số chuyến được đặt theo từng giờ hôm nay">
-          {data.hourly_today.map((n, h) => (
-            <i key={h} className={h === nowHour ? "now" : ""} style={{ height: `${(n / maxHour) * 100}%` }} title={`${h} giờ: ${n} chuyến`} />
-          ))}
-        </div>
-        <div className="spark-axis"><span>0 giờ</span><span>6</span><span>12</span><span>18</span><span>23 giờ</span></div>
-      </Card>
       <p className="small muted">Cập nhật lúc {new Date(data.generated_at).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}, tự làm mới mỗi 30 giây.</p>
     </>
   );

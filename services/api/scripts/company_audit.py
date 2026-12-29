@@ -1,0 +1,414 @@
+import asyncio
+import os
+import secrets
+import sys
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta, timezone
+
+import httpx
+from sqlalchemy import func, select
+
+from app import models_registry  # noqa: F401
+from app.config import settings
+from app.core.constants import DriverApprovalStatus, TripStatus, UserRole
+from app.core.security import create_access_token
+from app.database import SessionFactory, engine
+from app.domains.audit.models import AuditLog
+from app.domains.company.files import ROOT
+from app.domains.company.service import month_instants, today
+from app.domains.iam import service as iam
+from app.domains.iam.constants import ROLES
+from app.domains.trips.models import Trip
+from app.domains.users.models import DriverProfile, User
+
+BASE = os.environ.get("GOAN_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+READ = {
+    "report": {"super_admin", "accountant"},
+    "entries": {"super_admin", "accountant"},
+    "payslips": {"super_admin", "accountant"},
+    "employees": {"super_admin", "accountant", "hr"},
+    "documents": {"super_admin", "accountant", "hr"},
+    "leads": {"super_admin", "sales"},
+    "tasks": set(ROLES),
+    "trend": {"super_admin", "accountant"},
+    "files": set(ROLES),
+    "today": set(ROLES),
+    "profile": set(ROLES),
+    "marketing/report": {"super_admin", "sales"},
+    "marketing/links": {"super_admin", "sales"},
+    "marketing/notices": {"super_admin", "sales"},
+    "../customers": {"super_admin", "call_center", "hr"},
+}
+results: list[bool] = []
+
+
+def check(name: str, passed: bool, note: object = "") -> None:
+    results.append(passed)
+    print(f"[{'OK  ' if passed else 'SAI '}] {name}  {note}")
+
+
+async def clients() -> dict[str, httpx.Client]:
+    out = {}
+    async with SessionFactory() as db:
+        for role in ROLES:
+            staff, _ = await iam.create_staff(
+                db,
+                email=f"audit-{role}-{secrets.token_hex(4)}@goan.test",
+                full_name=f"Rà soát {role}",
+                password=secrets.token_urlsafe(16),
+                role_codes=[role],
+            )
+            await db.commit()
+            await db.refresh(staff)
+            token = create_access_token(
+                str(staff.id), "staff", family=secrets.token_hex(8), stamp=iam.session_stamp(staff)
+            )
+            out[role] = httpx.Client(
+                base_url=f"{BASE}/api/v1/ops/company",
+                headers={"Authorization": f"Bearer {token}"},
+                timeout=20,
+            )
+    return out
+
+
+async def people() -> tuple[uuid.UUID, uuid.UUID, uuid.UUID]:
+    async with SessionFactory() as db:
+        made = [
+            User(
+                phone=f"+849{secrets.randbelow(10**8):08d}",
+                full_name="Khách rà soát",
+                role=role,
+            )
+            for role in (UserRole.RIDER, UserRole.RIDER, UserRole.DRIVER)
+        ]
+        db.add_all(made)
+        await db.flush()
+        db.add(
+            DriverProfile(
+                user_id=made[2].id,
+                license_number=secrets.token_hex(6),
+                approval_status=DriverApprovalStatus.PENDING,
+            )
+        )
+        db.add(
+            Trip(
+                rider_id=made[1].id,
+                pickup_address="A",
+                pickup_lat=16.06,
+                pickup_lng=108.22,
+                dropoff_address="B",
+                dropoff_lat=16.07,
+                dropoff_lng=108.23,
+                status=TripStatus.MATCHING,
+            )
+        )
+        await db.commit()
+        return made[0].id, made[1].id, made[2].id
+
+
+async def audit_rows(path: str) -> int:
+    async with SessionFactory() as db:
+        found = await db.scalar(
+            select(func.count()).select_from(AuditLog).where(AuditLog.path.endswith(path))
+        )
+    await engine.dispose()
+    return found or 0
+
+
+async def prepare():
+    made = await clients(), await people()
+    await engine.dispose()
+    return made
+
+
+def main() -> int:
+    if settings.ENV != "dev":
+        print("Bài này tạo dữ liệu giả, chỉ chạy với ENV=dev")
+        return 2
+    who, (rider, busy, driver) = asyncio.run(prepare())
+    boss, accountant, hr, sales = (who[r] for r in ("super_admin", "accountant", "hr", "sales"))
+    day: date = today()
+    period = f"{day:%Y-%m}"
+
+    for path, allowed in READ.items():
+        got = {r for r, c in who.items() if c.get(f"/{path}?period={period}").status_code == 200}
+        check(f"GET /{path} chỉ mở cho đúng vai trò", got == allowed, sorted(got ^ allowed))
+
+    def same_key(call):
+        with ThreadPoolExecutor(6) as pool:
+            return [r.status_code for r in pool.map(lambda _: call(), range(6))]
+
+    label = f"Rà soát {secrets.token_hex(4)}"
+    entry = {
+        "occurred_on": str(day),
+        "category": "tech",
+        "amount": "9000000",
+        "description": label,
+    }
+    key = {"Idempotency-Key": secrets.token_hex(8)}
+    codes = same_key(lambda: accountant.post("/entries", json=entry, headers=key))
+    rows = [
+        e for e in accountant.get(f"/entries?period={period}").json() if e["description"] == label
+    ]
+    check("Bấm ghi sổ 6 lần cùng lúc chỉ ra một dòng", len(rows) == 1, codes)
+    check("Tiền tròn trả về đúng dạng số", rows[0]["amount"] == "9000000", rows[0]["amount"])
+    check("Nhân sự không ghi sổ được", hr.post("/entries", json=entry).status_code == 403)
+
+    before = float(boss.get(f"/report?period={period}").json()["profit"])
+    capital = {**entry, "category": "capital"}
+    accountant.post("/entries", json=capital)
+    after = float(boss.get(f"/report?period={period}").json()["profit"])
+    check("Vốn góp không tính thành lãi", before == after, after - before)
+
+    person = {
+        "full_name": label,
+        "department": "call_center",
+        "position": "Trực tổng đài",
+        "contract_type": "fixed",
+        "start_on": f"{period}-01",
+    }
+    employee = hr.post("/employees", json=person).json()["id"]
+    salary = {**person, "base_salary": "9000000"}
+    url = f"/employees/{employee}"
+    check("Nhân sự không đặt được lương", hr.put(url, json=salary).status_code == 403)
+    accountant.put(url, json=salary)
+    hidden = hr.put(url, json=person).json()["base_salary"]
+    kept = next(p for p in boss.get("/employees").json() if p["id"] == employee)["base_salary"]
+    check(
+        "Nhân sự sửa hồ sơ: không thấy và không làm mất lương", (hidden, kept) == (None, "9000000")
+    )
+
+    slip = accountant.put(
+        "/payslips",
+        json={
+            "employee_id": employee,
+            "period": period,
+            "standard_days": "26",
+            "work_days": "13",
+            "allowance": "500000",
+            "insurance": "945000",
+            "income_tax": "0",
+            "deduction": "100000",
+            "employer_insurance": "1935000",
+        },
+    ).json()
+    check("Tính lương", (slip["gross"], slip["net"]) == ("5000000", "3955000"), slip["net"])
+    pay = f"/payslips/{slip['id']}/pay"
+    paid = {"paid_on": str(day), "net": slip["net"]}
+    check("Kế toán không tự xác nhận trả", accountant.post(pay, json=paid).status_code == 403)
+    codes = sorted(same_key(lambda: boss.post(pay, json=paid)))
+    check("Trả lương 6 lần cùng lúc chỉ ghi một lần", codes == [200] + [409] * 5, codes)
+
+    boss.post("/tasks/starter")
+    legal = next(t for t in boss.get("/tasks").json()["items"] if t["department"] == "legal")
+    grab = {"department": "sales", "title": label}
+    code = sales.put(f"/tasks/{legal['id']}", json=grab).status_code
+    check("Kinh doanh không sửa được việc của Pháp chế", code == 403, code)
+
+    books = [accountant.post("/entries", json=entry) for _ in range(2)]
+    check("Hai khoản khác nhau có hai số phiếu", len({b.json()["voucher_no"] for b in books}) == 2)
+    with ThreadPoolExecutor(8) as pool:
+        made = list(pool.map(lambda _: accountant.post("/entries", json=entry), range(8)))
+    numbers = {m.json().get("voucher_no") for m in made}
+    check("Ghi 8 khoản cùng lúc, số phiếu không trùng", len(numbers) == 8 and None not in numbers)
+
+    pdf = b"%PDF-1.4 " + label.encode()
+
+    def attach(client, kind, owner, data=pdf, name="hoa-don.pdf"):
+        return client.post(
+            "/files",
+            data={"owner_kind": kind, "owner_id": owner},
+            files={"file": (name, data, "application/pdf")},
+        )
+
+    voucher = books[0].json()["id"]
+    saved = attach(accountant, "entry", voucher)
+    check("Kế toán lưu được PDF chứng từ", saved.status_code == 201, saved.status_code)
+    content = f"/files/{saved.json()['id']}/content"
+    got = accountant.get(content)
+    check(
+        "Mở lại đúng từng byte",
+        got.content == pdf and got.headers["content-type"] == "application/pdf",
+    )
+    denied = [c.get(content).status_code for c in (hr, sales, who["call_center"])]
+    check("Vai trò khác không mở được chứng từ", denied == [403] * 3, denied)
+    code = httpx.get(f"{BASE}/api/v1/ops/company{content}").status_code
+    check("Chưa đăng nhập không mở được tệp", code == 401, code)
+    code = attach(accountant, "entry", voucher).status_code
+    check("Gửi trùng một tệp bị báo", code == 409, code)
+    code = attach(accountant, "entry", voucher, b"<html><script>", "gia.pdf").status_code
+    check("Tệp giả đuôi PDF bị từ chối", code == 400, code)
+    big = b"%PDF-" + b"0" * settings.COMPANY_FILE_MAX_BYTES
+    code = attach(accountant, "entry", voucher, big).status_code
+    check("Tệp quá lớn bị từ chối", code == 400, code)
+    check("Nhân sự không lưu vào hồ sơ lương", attach(hr, "employee", employee).status_code == 403)
+    attach(accountant, "employee", employee)
+    kinds = {f["owner_kind"] for f in hr.get("/files").json()}
+    check("Kho tệp của Nhân sự không lộ chứng từ, hồ sơ lương", not kinds & {"entry", "employee"})
+    accountant.delete(f"/files/{saved.json()['id']}")
+    check("Tệp đã xoá không mở được nữa", accountant.get(content).status_code == 404)
+
+    link = sales.post(
+        "/marketing/links", json={"name": label, "channel": "print", "page": "/bang-gia"}
+    ).json()
+    browser = {"User-Agent": "Mozilla/5.0 (iPhone)"}
+    hop = httpx.get(f"{BASE}/t/l/{link['code']}", headers=browser)
+    httpx.get(f"{BASE}/t/l/{link['code']}", headers={"User-Agent": "facebookexternalhit/1.1"})
+    now = next(x for x in sales.get("/marketing/links").json() if x["id"] == link["id"])
+    check(
+        "Link quảng bá đưa về đúng trang, chỉ đếm người thật",
+        (hop.headers.get("location"), now["visits"]) == ("/bang-gia", 1),
+        now["visits"],
+    )
+    bad = {"name": label, "channel": "print", "page": "https://example.com"}
+    code = sales.post("/marketing/links", json=bad).status_code
+    check("Link quảng bá không trỏ ra ngoài được", code == 422, code)
+
+    show = {"title": label, "on_web": True, "on_app": False}
+    live = {**show, "starts_on": str(day), "ends_on": str(day)}
+    notice = sales.post("/marketing/notices", json=live).json()
+    url = f"{BASE}/api/v1/public/site/notice"
+    web, app = httpx.get(url).json(), httpx.get(f"{url}?place=app").json()
+    check("Tin chỉ hiện ở nơi đã chọn", web["title"] == label and (app or {}).get("title") != label)
+    sales.post(f"/marketing/notices/{notice['id']}/stop")
+    check("Gỡ tin là hết hiện", (httpx.get(url).json() or {}).get("title") != label)
+
+    ends = [
+        sales.post(
+            "/marketing/notices",
+            json={**live, "starts_on": str(a), "ends_on": str(b), "title": label},
+        ).status_code
+        for a, b in [(day + timedelta(days=1), day + timedelta(days=2))]
+    ]
+    check(
+        "Tin chưa tới ngày thì chưa hiện",
+        ends == [201] and (httpx.get(url).json() or {}).get("title") != label,
+        ends,
+    )
+
+    start = month_instants("2026-12")[0]
+    check(
+        "Tháng tính theo giờ Việt Nam",
+        start == datetime(2026, 11, 30, 17, tzinfo=timezone.utc),
+        start,
+    )
+    for bad_day in ("1926-05-01", str(day + timedelta(days=1))):
+        code = accountant.post("/entries", json={**entry, "occurred_on": bad_day}).status_code
+        check(f"Ngày ghi sổ {bad_day} bị từ chối", code == 400, code)
+
+    def spent() -> float:
+        return float(boss.get(f"/report?period={period}").json()["profit"])
+
+    before = spent()
+    voided = accountant.post(f"/entries/{voucher}/void", json={"reason": "Ghi nhầm khi rà soát"})
+    check("Huỷ khoản chi thì lãi tăng lại", spent() - before == 9000000, voided.status_code)
+    wage = next(
+        e
+        for e in boss.get(f"/entries?period={period}").json()
+        if e["category"] == "salary" and e["counterparty"] == label
+    )
+    reason = {"reason": "Trả nhầm khi rà soát"}
+    code = accountant.post(f"/entries/{wage['id']}/void", json=reason).status_code
+    check("Kế toán không huỷ được khoản lương đã trả", code == 403, code)
+    boss.post(f"/entries/{wage['id']}/void", json=reason)
+    back = next(p for p in boss.get(f"/payslips?period={period}").json() if p["id"] == slip["id"])
+    check("Boss huỷ khoản lương thì phiếu về chưa trả", back["paid_on"] is None)
+    early = {"paid_on": str(date.fromisoformat(f"{period}-01") - timedelta(days=1))}
+    code = boss.post(pay, json={**paid, **early}).status_code
+    check("Không trả lương trước tháng tính lương", code == 409, code)
+
+    calls = who["call_center"]
+    api = {"Authorization": f"Bearer {create_access_token(str(rider), 'rider')}"}
+
+    def rider_get() -> int:
+        return httpx.get(f"{BASE}/api/v1/rider/trips", headers=api).status_code
+
+    for category in ("payment", "driver_conduct"):
+        httpx.post(
+            f"{BASE}/api/v1/rider/support/tickets",
+            headers=api,
+            json={"subject": label, "category": category},
+        )
+    seen = {
+        r: len(who[r].get(f"../customers/{rider}").json()["tickets"]) for r in ("super_admin", "hr")
+    }
+    check("Nhân sự không thấy phiếu tiền của khách", seen == {"super_admin": 2, "hr": 1}, seen)
+    why = {"reason": "Khoá thử khi rà soát"}
+    empty = calls.post(f"../customers/{rider}/lock", json={"reason": " " * 12}).status_code
+    check("Lý do khoá toàn dấu cách bị từ chối", empty == 422, empty)
+    codes = [rider_get(), calls.post(f"../customers/{rider}/lock", json=why).status_code]
+    codes.append(rider_get())
+    calls.post(f"../customers/{rider}/unlock", json=why)
+    codes.append(rider_get())
+    check("Khoá khách là chặn ngay, mở lại là dùng được", codes == [200, 204, 403, 200], codes)
+    code = calls.post(f"../customers/{busy}/lock", json=why).status_code
+    check("Không khoá khách đang có chuyến", code == 409, code)
+
+    kept = attach(boss, "driver", str(driver)).json()["id"]
+    on_disk = list((ROOT / "driver").rglob(f"{uuid.UUID(kept).hex}.*"))
+    code = boss.post(f"../users/{driver}/erase", json=why).status_code
+    gone = boss.get(f"/files/{kept}/content").status_code
+    again = attach(boss, "driver", str(driver)).status_code
+    check(
+        "Xoá tài xế là xoá cả tệp, không gắn lại được",
+        (code, gone, again, len(on_disk), list((ROOT / "driver").rglob(f"{uuid.UUID(kept).hex}.*")))
+        == (204, 404, 404, 1, []),
+        (code, gone, again, len(on_disk)),
+    )
+
+    form = {
+        "venue": f"{label}\x00",
+        "kind": "gara",
+        "address": "12 Bạch Đằng",
+        "contact": "Anh Nam",
+        "phone": "0905123456",
+    }
+    code = httpx.post(f"{BASE}/api/v1/public/site/partner-lead", json=form).status_code
+    if code == 429:
+        print("  Phiếu website đã đủ 5 lần trong giờ này, chạy lại trên Redis trống")
+    stored = [x for x in sales.get("/leads").json() if label in x["name"]]
+    check(
+        "Phiếu quán trên website vào Đang chào mời",
+        len(stored) == 1 and stored[0]["source"] == "site",
+        code,
+    )
+    odd = [
+        httpx.get(f"{BASE}/t/l/%00").status_code,
+        boss.get("/files?q=%00").status_code,
+        boss.get("../customers?q=%00").status_code,
+    ]
+    logged = {}
+    deep = '{"a":' * 3000 + "1" + "}" * 3000
+    for name, extra in (
+        ("NaN", "NaN"),
+        ("rỗng", '"\\u0000"'),
+        ("vỡ", '"\\ud800"'),
+        ("vô cực", "1e999"),
+        ("lồng sâu", deep),
+    ):
+        spare = accountant.post("/entries", json=entry).json()["id"]
+        path = f"/entries/{spare}/void"
+        raw = f'{{"reason": "Rà soát\\u0000 nhật ký", "x": {extra}}}'
+        sent = accountant.post(path, content=raw, headers={"Content-Type": "application/json"})
+        logged[name] = (sent.status_code, asyncio.run(audit_rows(path)))
+    check(
+        "Thao tác nào cũng để lại nhật ký",
+        all(rows == 1 for _, rows in logged.values()),
+        logged,
+    )
+    spare = accountant.post("/entries", json=entry).json()["id"]
+    path = f"/entries/{spare}/void"
+    far = accountant.post(path, json=reason, headers={"X-Forwarded-For": "1" * 500}).status_code
+    rows = asyncio.run(audit_rows(path))
+    check("Địa chỉ IP dài bất thường vẫn có nhật ký", (far, rows) == (200, 1), (far, rows))
+    code = sales.post(f"../promotions/{'%20' * 120}ABC/deactivate").status_code
+    check("Mã voucher chèn dấu cách bị từ chối", code == 422, code)
+    check("Ký tự rỗng không làm máy chủ lỗi", max(odd) < 500, odd)
+
+    print(f"  TỔNG: {sum(results)}/{len(results)}")
+    return 0 if all(results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

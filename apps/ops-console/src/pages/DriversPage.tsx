@@ -3,6 +3,7 @@ import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { useAsk } from "@/components/Ask";
+import { FilesBox } from "@/components/Files";
 import { PhoneButton } from "@/components/PhoneButton";
 import { message } from "@/lib";
 
@@ -30,6 +31,7 @@ export function DriversPage() {
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<Driver[] | null>(null);
   const [error, setError] = useState("");
+  const [files, setFiles] = useState<Driver | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -89,12 +91,13 @@ export function DriversPage() {
                 <td>{d.total_trips}</td>
                 <td>{d.total_trips ? Number(d.rating_avg).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) : "—"}</td>
                 <td><Badge kind={ACCOUNT[d.account_status].kind}>{ACCOUNT[d.account_status].text}</Badge></td>
-                <td>{can("driver:account:lock") ? <Button kind={d.account_status === "active" ? "danger" : "default"} onClick={() => void toggle(d)}>{d.account_status === "active" ? "Tạm khoá" : "Mở khoá"}</Button> : null}</td>
+                <td><div className="actions one-line">{can("driver:profile:approve") ? <Button onClick={() => setFiles(d)}>Tệp hồ sơ</Button> : null}{can("driver:account:lock") ? <Button kind={d.account_status === "active" ? "danger" : "default"} onClick={() => void toggle(d)}>{d.account_status === "active" ? "Tạm khoá" : "Mở khoá"}</Button> : null}</div></td>
               </tr>
             ))}
           </Table>
         )}
       </Card>
+      {files ? <FilesBox kind="driver" id={files.driver_id} title={`Hồ sơ của ${files.full_name}`} hint="Hợp đồng giấy, lý lịch, giấy khám sức khoẻ. Xoá tài khoản tài xế thì các tệp này cũng bị xoá." onClose={() => setFiles(null)} /> : null}
     </>
   );
 }

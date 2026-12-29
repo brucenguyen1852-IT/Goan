@@ -36,6 +36,7 @@ smoke:
 # Quét ngang toàn bộ bề mặt API: mọi endpoint, mọi vai trò, cả trường hợp phải bị từ chối.
 audit:
 	python -m scripts.api_audit
+	python -m scripts.company_audit
 
 # --- Quản lý secret: SOPS + age (P0-11) -----------------------------------------------
 # File .enc nằm trong repo và được review như mã. Khoá riêng KHÔNG bao giờ vào repo.

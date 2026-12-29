@@ -25,7 +25,9 @@ MAX_BODY_BYTES = 32_000
 
 def _reason_from_body(body: dict | None) -> str | None:
     reason = (body or {}).get("reason")
-    return reason[:2000] if isinstance(reason, str) and reason.strip() else None
+    if not isinstance(reason, str):
+        return None
+    return audit_service.storable(reason).strip()[:2000] or None
 
 
 class AuditMiddleware(BaseHTTPMiddleware):
@@ -52,7 +54,11 @@ class AuditMiddleware(BaseHTTPMiddleware):
         try:
             await self._write(request, response, raw_body, duration_ms)
         except Exception:
-            logger.warning("Không ghi được audit log", exc_info=True)
+            logger.warning("Không ghi được audit log kèm nội dung, ghi lại bản rút gọn")
+            try:
+                await self._write(request, response, b"", duration_ms)
+            except Exception:
+                logger.warning("Không ghi được audit log", exc_info=True)
         return response
 
     async def _write(
