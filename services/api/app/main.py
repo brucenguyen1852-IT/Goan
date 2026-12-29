@@ -27,6 +27,7 @@ from app.domains.contracts.router import router as contracts_router
 from app.domains.escrow.router import router as escrow_router
 from app.domains.fraud.driver_router import router as violations_router
 from app.domains.fraud.router import router as fraud_router
+from app.domains.geo.router import router as geo_router
 from app.domains.iam.router import router as iam_router
 from app.domains.incentives.router import router as incentives_router
 from app.domains.loyalty.router import router as membership_router
@@ -165,6 +166,7 @@ for r in (
     qr_points_router,
     calls_router,
     weather_router,
+    geo_router,
     membership_router,
     payment_methods_router,
     zalopay_public_router,
@@ -211,6 +213,7 @@ for audience_router in build_audience_routers(
         qr_points_router,
         calls_router,
         weather_router,
+        geo_router,
         membership_router,
         payment_methods_router,
         info_router,

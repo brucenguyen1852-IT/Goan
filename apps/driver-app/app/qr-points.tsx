@@ -1,8 +1,7 @@
-import * as Location from "expo-location";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Linking, Modal, Pressable, Share, Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
-import { BottomSheet, Button, CITY_CENTER, Card, Empty, Field, H1, Icon, Note, P, PointPicker, Screen, color, font, reversePlace, searchPlaces, tap, tr, type, uuid, type IconName, type QrPoint } from "@goan/mobile";
+import { sharpen, preciseFix, type FoundPlace, BottomSheet, Button, CITY_CENTER, Card, Empty, Field, H1, Icon, Note, P, PointPicker, Screen, color, font, searchPlaces, tap, tr, type, uuid, type IconName, type QrPoint } from "@goan/mobile";
 import { api } from "@/api";
 
 type Hit = { lat: number; lng: number; name: string; address: string };
@@ -69,28 +68,27 @@ function AddPoint({ onBack, onDone }: { onBack: () => void; onDone: (p: QrPoint)
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
   const [mapOpen, setMapOpen] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const [spot, setSpot] = useState<{ at: { lat: number; lng: number }; known: FoundPlace | null } | null>(null);
+  const openMap = (s: typeof spot) => { setSpot(s); setMapOpen(true); };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [idem] = useState(uuid);
   useEffect(() => {
-    if (q.trim().length < 3) return setHits([]);
-    const t = setTimeout(() => searchPlaces(q.trim(), CITY_CENTER).then(setHits).catch(() => setHits([])), 450);
-    return () => clearTimeout(t);
+    if (q.trim().length < 2) return setHits([]);
+    let stale = false;
+    const t = setTimeout(() => searchPlaces(api, q.trim(), CITY_CENTER).then((r) => { if (!stale) setHits(r); }).catch(() => { if (!stale) setHits([]); }), 250);
+    return () => { stale = true; clearTimeout(t); };
   }, [q]);
 
   const choose = (h: Hit) => { tap(); setPlace(h); setQ(""); setHits([]); setError(null); if (!name.trim() && h.name !== h.address) setName(h.name.slice(0, 80)); };
   async function here() {
     setError(null);
-    const perm = await Location.requestForegroundPermissionsAsync();
-    if (!perm.granted) return setError(tr("Cần quyền vị trí."));
-    try {
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      const at = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      const found = await reversePlace(at.lat, at.lng).catch(() => null);
-      setPlace({ ...at, name: "", address: found ? [found.name, found.address].filter((x, i, l) => x && l.indexOf(x) === i).join(", ") : tr("Vị trí hiện tại") });
-    } catch {
-      setError(tr("Chưa lấy được vị trí. Thử lại hoặc chọn trên bản đồ."));
-    }
+    setFinding(true);
+    const fix = await preciseFix().catch(() => null);
+    setFinding(false);
+    if (!fix) return setError(tr("Chưa lấy được vị trí. Thử lại hoặc chọn trên bản đồ."));
+    openMap({ at: fix, known: null });
   }
   async function create() {
     if (name.trim().length < 2) return setError(tr("Nhập tên quán hoặc gara."));
@@ -136,17 +134,17 @@ function AddPoint({ onBack, onDone }: { onBack: () => void; onDone: (p: QrPoint)
         <View style={{ gap: 6 }}>
           <Field label={tr("Địa chỉ")} value={q} onChangeText={setQ} placeholder={tr("Tên quán, số nhà, tên đường")} />
           {hits.slice(0, 4).map((h) => (
-            <Pressable key={`${h.lat},${h.lng}`} accessibilityRole="button" onPress={() => choose(h)} style={{ paddingVertical: 8 }}>
+            <Pressable key={`${h.lat},${h.lng}`} accessibilityRole="button" onPress={async () => { const p = await sharpen(h); if (!name.trim() && p.level === "exact" && !/^K?\d/.test(p.name)) setName(p.name.slice(0, 80)); openMap({ at: p, known: p }); }} style={{ paddingVertical: 8 }}>
               <Text style={type.bodyStrong}>{h.name}</Text><Text style={type.caption}>{h.address}</Text>
             </Pressable>
           ))}
-          {way("crosshair", tr("Tôi đang đứng tại đây"), here)}
-          {way("map-pin", tr("Chọn trên bản đồ"), () => setMapOpen(true))}
+          {way("crosshair", finding ? tr("Đang định vị…") : tr("Tôi đang đứng tại đây"), here)}
+          {way("map-pin", tr("Chọn trên bản đồ"), () => openMap(null))}
         </View>
       )}
       {error ? <Note tone="danger">{error}</Note> : null}
       <Modal visible={mapOpen} animationType="slide" onRequestClose={() => setMapOpen(false)}>
-        <PointPicker kind="pickup" title={kind === "garage" ? tr("Gara ở đâu?") : tr("Quán ở đâu?")} confirm={tr("Chọn chỗ này")} start={CITY_CENTER} onBack={() => setMapOpen(false)}
+        <PointPicker api={api} known={spot?.known} kind="pickup" title={kind === "garage" ? tr("Gara ở đâu?") : tr("Quán ở đâu?")} confirm={tr("Chọn chỗ này")} start={spot ? { lat: spot.at.lat, lng: spot.at.lng } : CITY_CENTER} onBack={() => setMapOpen(false)}
           onPick={async (p) => { choose({ lat: p.lat, lng: p.lng, name: "", address: [p.name, p.address].filter((x, i, l) => x && l.indexOf(x) === i).join(", ") }); setMapOpen(false); }} />
       </Modal>
     </Screen>

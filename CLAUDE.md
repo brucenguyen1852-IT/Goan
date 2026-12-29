@@ -53,7 +53,7 @@ liệt kê tay trong `NEW_COLUMNS`: SQLite dev cũ báo thiếu cột thì thêm
 không biết HTTP. Domain hiện có: `auth`, `users`, `pricing`, `trips`, `matching`, `fraud`,
 `escrow`, `payments`, `partners`, `notifications`, `audit`, `iam`, `approvals`, `ops`,
 `chat`, `support`, `safety` (biên bản xe, SOS, link theo dõi), `onboarding`, `contracts`,
-`promotions`, `incentives`, `places`, `calls` (gọi trong app), `weather`, `loyalty` (hạng, thẻ quà,
+`promotions`, `incentives`, `places` (địa chỉ đã lưu), `geo` (tìm địa chỉ), `calls` (gọi trong app), `weather`, `loyalty` (hạng, thẻ quà,
 hội viên của khách), `wallets` (liên kết ZaloPay).
 
 **Bề mặt API chia theo đối tượng**: `/api/v1/{rider,driver,ops,partner,public}/...`, dựng tự động
@@ -170,6 +170,10 @@ DB là SQLite (dev). Job nền ở `app/workers/tasks.py` (Celery beat: nhả v�
 Tìm tài xế theo đợt không nằm ở Celery mà ở vòng quét vài giây trong tiến trình API
 (`matching/sweeper.py`, khoá Redis để nhiều bản không quét trùng); Celery chỉ là lưới đỡ.
 Beat chỉ được chạy **một** bản, tách khỏi worker: hai bản là tiền hoàn ký quỹ bị chi hai lần.
+
+**Tìm địa chỉ là kho riêng trên máy chủ** (`geo/index.py`, `/geo/search`, `/geo/reverse`), dựng từ OpenStreetMap bằng `python -m scripts.build_places` ra
+`app/data/places.tsv.gz`; nên dựng lại vài tháng một lần. `level`: `exact` có đúng số nhà, `near` suy từ nhà bên cạnh, `street` chỉ chắc tên đường. Không phải
+`exact`, hoặc là điểm đón, địa chỉ lưu, thì app phải mở `PointPicker` cho người dùng đặt ghim. Khung dưới của `PointPicker` giữ chiều cao cố định, đổi là bản đồ trượt khỏi mũi ghim.
 
 **Chat và hỗ trợ có bốn ràng buộc không được đụng vào.** (1) Khử trùng theo
 `(conversation_id, client_msg_id)` — ràng buộc UNIQUE ở DB, kèm nhánh bắt `IntegrityError`;

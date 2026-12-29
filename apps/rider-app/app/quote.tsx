@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Appear, Button, DEMO, DEMO_START, FareBreakdownView, Field, H1, MapButton, RoutePreview, Note, P, TIME_BAND_LABEL, color, font, formatKm, formatTime, formatVnd, parsePolyline, tap, type, uuid, reversePlace, type FareEstimate, type PromotionCheck, type TripCreateResponse, tr, Icon, Illo, StopDot } from "@goan/mobile";
+import { Appear, Button, DEMO, DEMO_START, FareBreakdownView, Field, H1, MapButton, RoutePreview, Note, P, TIME_BAND_LABEL, color, font, formatKm, formatTime, formatVnd, parsePolyline, tap, type, uuid, addressAt, type FareEstimate, type PromotionCheck, type TripCreateResponse, tr, Icon, Illo, StopDot } from "@goan/mobile";
 import { api } from "@/api";
 import { AgainLine } from "@/again";
 import { useRider } from "@/store";
@@ -82,7 +82,7 @@ export default function Quote() {
     try {
       let from = fullAddress(pickup!);
       if (!from || from === tr("Vị trí của bạn") || from === tr("Vị trí hiện tại")) {
-        const found = await reversePlace(pickup!.lat, pickup!.lng).catch(() => null);
+        const found = await addressAt(api, pickup!.lat, pickup!.lng).catch(() => null);
         if (found) from = [found.name, found.address].filter(Boolean).join(", ");
       }
       const res = await api.post<TripCreateResponse>("/trips", {

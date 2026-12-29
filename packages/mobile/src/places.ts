@@ -1,11 +1,12 @@
 import * as Location from "expo-location";
 import { Platform } from "react-native";
 import { tr } from "./i18n";
+import type { Api } from "./api";
 import { CITY_CENTER } from "./demo";
+import { haversineKm } from "./format";
 
-export interface FoundPlace { lat: number; lng: number; name: string; address: string }
-
-export const SERVICE_BBOX = [107.85, 15.75, 108.45, 16.25] as const;
+type LatLng = { lat: number; lng: number };
+export interface FoundPlace extends LatLng { name: string; address: string; level?: "exact" | "near" | "street" }
 
 const BASE = "https://nominatim.openstreetmap.org";
 
@@ -19,13 +20,10 @@ interface PhotonFeature {
   properties: { name?: string; housenumber?: string; street?: string; district?: string; locality?: string; city?: string; state?: string; countrycode?: string };
 }
 
-async function searchPhoton(query: string, near?: { lat: number; lng: number }, local = false): Promise<FoundPlace[]> {
+async function searchPhoton(query: string, near: LatLng): Promise<FoundPlace[]> {
   const params = new URLSearchParams({ q: query, limit: "10" });
-  if (local) params.set("bbox", SERVICE_BBOX.join(","));
-  if (near) {
-    params.set("lat", String(near.lat));
-    params.set("lon", String(near.lng));
-  }
+  params.set("lat", String(near.lat));
+  params.set("lon", String(near.lng));
   const res = await fetch(`https://photon.komoot.io/api/?${params}`);
   if (!res.ok) throw new Error(String(res.status));
   const data = (await res.json()) as { features: PhotonFeature[] };
@@ -37,40 +35,35 @@ async function searchPhoton(query: string, near?: { lat: number; lng: number }, 
       const street = [p.housenumber, p.street].filter(Boolean).join(" ");
       const name = p.name ?? (street || query);
       const address = [p.name ? street : "", p.district ?? p.locality, p.city ?? p.state].filter(Boolean).join(", ");
-      return { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], name, address };
+      return { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], name, address, level: "near" as const };
     });
 }
 
-export async function searchPlaces(query: string, nearIn?: { lat: number; lng: number }): Promise<FoundPlace[]> {
-  const near = nearIn ?? CITY_CENTER;
-  try {
-    const local = await searchPhoton(query, near, true);
-    if (local.length >= 3) return local;
-    const wide = await searchPhoton(query, near).catch(() => [] as FoundPlace[]);
-    const seen = new Set(local.map((p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`));
-    const hits = [...local, ...wide.filter((p) => !seen.has(`${p.lat.toFixed(4)},${p.lng.toFixed(4)}`))].slice(0, 8);
-    if (hits.length) return hits;
-  } catch {
-  }
-  return searchNominatim(query, near);
+export async function searchPlaces(api: Api, query: string, near: LatLng = CITY_CENTER): Promise<FoundPlace[]> {
+  const params = new URLSearchParams({ q: query.slice(0, 160), lat: near.lat.toFixed(5), lng: near.lng.toFixed(5) });
+  const own = await api.get<FoundPlace[]>(`/geo/search?${params}`).catch(() => null);
+  if (own && own.length >= 3) return own;
+  const wide = await searchPhoton(query, near).catch(() => null);
+  if (!own && !wide) throw new Error(tr("Không tìm được địa chỉ lúc này. Thử lại sau ít giây."));
+  const hits = own ?? [];
+  return [...hits, ...(wide ?? []).filter((p) => !hits.some((h) => haversineKm(h, p) < 0.15))].slice(0, 8);
 }
 
-async function searchNominatim(query: string, near: { lat: number; lng: number } = CITY_CENTER): Promise<FoundPlace[]> {
-  const params = new URLSearchParams({ q: query, format: "jsonv2", countrycodes: "vn", limit: "8", "accept-language": "vi", addressdetails: "0" });
-  if (near) {
-    const d = 0.35;
-    params.set("viewbox", `${near.lng - d},${near.lat + d},${near.lng + d},${near.lat - d}`);
-  }
-  const res = await fetch(`${BASE}/search?${params}`).catch(() => null);
-  if (!res || !res.ok) throw new Error(tr("Không tìm được địa chỉ lúc này. Thử lại sau ít giây."));
-  const rows = (await res.json()) as { lat: string; lon: string; display_name: string; name?: string }[];
-  return rows.map((r) => {
-    const s = shorten(r.display_name);
-    return { lat: Number(r.lat), lng: Number(r.lon), name: r.name || s.name, address: s.address };
-  });
+const within = <T,>(work: Promise<T>, ms: number, other: T): Promise<T> => Promise.race([work.catch(() => other), new Promise<T>((r) => setTimeout(() => r(other), ms))]);
+
+export async function sharpen(p: FoundPlace): Promise<FoundPlace> {
+  const house = /^(\d+\w?) \D/.exec(p.name)?.[1];
+  if (p.level !== "street" || !house || Platform.OS === "web") return p;
+  const look = async () => {
+    const [hit] = await Location.geocodeAsync(`${p.name}, ${p.address}, Đà Nẵng, Việt Nam`);
+    if (!hit || haversineKm(p, { lat: hit.latitude, lng: hit.longitude }) > 2.5) return p;
+    const [back] = await Location.reverseGeocodeAsync(hit);
+    return back?.streetNumber?.toLowerCase() === house.toLowerCase() ? { ...p, lat: hit.latitude, lng: hit.longitude, level: "near" as const } : p;
+  };
+  return within(look(), 2500, p);
 }
 
-export async function reversePlace(lat: number, lng: number): Promise<FoundPlace | null> {
+async function reversePlace(lat: number, lng: number): Promise<FoundPlace | null> {
   const params = new URLSearchParams({ lat: String(lat), lon: String(lng), format: "jsonv2", "accept-language": "vi", zoom: "18" });
   const res = await fetch(`${BASE}/reverse?${params}`).catch(() => null);
   if (!res || !res.ok) return null;
@@ -80,11 +73,15 @@ export async function reversePlace(lat: number, lng: number): Promise<FoundPlace
   return { lat, lng, name: r.name || s.name, address: s.address };
 }
 
-export async function addressAt(lat: number, lng: number): Promise<FoundPlace | null> {
-  if (Platform.OS !== "web") {
-    const [a] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng }).catch(() => []);
-    const street = a ? [a.streetNumber, a.street].filter(Boolean).join(" ") : "";
-    if (a && street) return { lat, lng, name: street, address: [a.district, a.city ?? a.region].filter((x, i, l) => x && l.indexOf(x) === i).join(", ") };
-  }
+export async function addressAt(api: Api, lat: number, lng: number): Promise<FoundPlace | null> {
+  const ask = api.get<FoundPlace | null>(`/geo/reverse?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}`).catch(() => null);
+  const device = Platform.OS === "web" ? Promise.resolve([]) : within(Location.reverseGeocodeAsync({ latitude: lat, longitude: lng }), 3000, []);
+  const own = await ask;
+  if (own?.level === "exact") return { ...own, lat, lng };
+  const [a] = await device;
+  const street = a ? [a.streetNumber, a.street].filter(Boolean).join(" ") : "";
+  if (a?.streetNumber && street) return { lat, lng, name: street, address: [a.district, a.city ?? a.region].filter((x, i, l) => x && l.indexOf(x) === i).join(", ") };
+  if (own) return { ...own, lat, lng, name: tr("Gần {0}", own.name) };
+  if (a && street) return { lat, lng, name: street, address: [a.district, a.city ?? a.region].filter((x, i, l) => x && l.indexOf(x) === i).join(", ") };
   return reversePlace(lat, lng);
 }

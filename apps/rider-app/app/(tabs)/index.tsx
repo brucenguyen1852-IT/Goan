@@ -1,9 +1,8 @@
-import * as Location from "expo-location";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { HELLO, mine, IlloCard, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, type DriversAround, type FareEstimate, haversineKm, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, reversePlace } from "@goan/mobile";
+import { HELLO, mine, IlloCard, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, type DriversAround, type FareEstimate, haversineKm, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, addressAt } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider, type Place } from "@/store";
 
@@ -107,25 +106,30 @@ export default function Home() {
     syncPlaces().catch(() => undefined);
     useRider.getState().syncProfile().catch(() => undefined);
     api.get<User>("/users/me").then((u) => setName(u.full_name)).catch(() => undefined);
-    (async () => {
-      if (DEMO) return setDraft({ pickup: pickup ?? DEMO_START });
-      const fix = await preciseFix({
-        onUpdate: (f) => { if (!useRider.getState().pickup || useRider.getState().pickup?.name === tr("Vị trí hiện tại")) setDraft({ pickup: { ...(useRider.getState().pickup ?? fallback()), lat: f.lat, lng: f.lng, name: tr("Vị trí hiện tại") } }); },
-      }).catch(() => null);
-      if (!fix) return setDraft({ pickup: pickup ?? fallback() });
-      const [addr] = await Location.reverseGeocodeAsync({ latitude: fix.lat, longitude: fix.lng }).catch(() => []);
-      const line = addr ? [addr.streetNumber, addr.street, addr.district].filter(Boolean).join(" ") || addr.name : null;
-      const osm = line ? null : await reversePlace(fix.lat, fix.lng).catch(() => null);
-      const cur = useRider.getState().pickup;
-      if (cur && cur.name !== tr("Vị trí hiện tại")) return;
-      setDraft({
-        pickup: {
-          lat: fix.lat, lng: fix.lng, name: tr("Vị trí hiện tại"),
-          address: line || (osm ? [osm.name, osm.address].filter(Boolean).join(", ") : "") || tr("Vị trí của bạn"),
-        },
-      });
-    })();
   }, []);
+
+  const [offBy, setOffBy] = useState(0);
+  const locatedAt = useRef(0);
+  const locate = useCallback(async () => {
+    const auto = () => { const p = useRider.getState().pickup; return !p || p.name === tr("Vị trí hiện tại") || p.address === tr("Vị trí của bạn"); };
+    if (!auto() || Date.now() - locatedAt.current < 60_000) return;
+    locatedAt.current = Date.now();
+    if (DEMO) return setDraft({ pickup: useRider.getState().pickup ?? DEMO_START });
+    const put = (f: { lat: number; lng: number }, address?: string) => {
+      const old = useRider.getState().pickup;
+      if (auto()) setDraft({ pickup: { lat: f.lat, lng: f.lng, name: tr("Vị trí hiện tại"), address: address ?? (old && haversineKm(old, f) < 0.03 ? old.address : tr("Vị trí của bạn")) } });
+    };
+    const fix = await preciseFix({ onUpdate: put }).catch(() => null);
+    if (!fix) { setOffBy(-1); if (!useRider.getState().pickup) setDraft({ pickup: fallback() }); return; }
+    setOffBy(Math.round(fix.accuracy ?? 0));
+    const found = await addressAt(api, fix.lat, fix.lng).catch(() => null);
+    put(fix, found ? [found.name, found.address].filter(Boolean).join(", ") : tr("Vị trí của bạn"));
+  }, []);
+  useFocusEffect(useCallback(() => {
+    locate();
+    const sub = AppState.addEventListener("change", (s) => { if (s === "active") locate(); });
+    return () => sub.remove();
+  }, [locate]));
 
   useFocusEffect(useCallback(() => {
     api.get<Trip[]>("/trips").then(setTrips).catch(() => undefined);
@@ -212,6 +216,11 @@ export default function Home() {
             <Text numberOfLines={1} style={[type.caption, { flex: 1, fontSize: 14 }]}>{tr("Đón tại")} <Text style={{ fontFamily: font.semibold, color: color.text }}>{here.name === tr("Vị trí hiện tại") ? here.address : here.name}</Text></Text>
             <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.primaryDeep }}>{tr("Đổi")}</Text>
           </Pressable>
+          {(offBy > 60 && here.name === tr("Vị trí hiện tại")) || (offBy < 0 && here.address === fallback().address) ? (
+            <Text style={[type.caption, { color: color.danger, paddingHorizontal: 14, paddingBottom: 8 }]}>
+              {offBy < 0 ? tr("Chưa lấy được vị trí của bạn. Chạm Đổi để chọn chỗ đón.") : offBy > 800 ? tr("Điện thoại chỉ cho GoAn vị trí ước chừng. Bật Vị trí chính xác cho app trong Cài đặt.") : tr("Vị trí có thể lệch khoảng {0} m. Chạm Đổi để ghim đúng chỗ đón.", offBy)}
+            </Text>
+          ) : null}
         </View>
 
         {active ? (

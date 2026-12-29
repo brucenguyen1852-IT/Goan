@@ -4,6 +4,13 @@
 #   mọi đường dẫn khác             -> Console quản trị (trang tĩnh, build sẵn)
 # GOAN_SITE là tên miền (Caddy tự xin chứng chỉ HTTPS Let's Encrypt) hoặc ":80" khi chưa có
 # tên miền (chạy HTTP theo IP — chỉ để thử, không dùng cho khách thật).
+{
+	# nginx của máy chủ đứng trước khi có tên miền. Tin địa chỉ nó báo, không thì mọi khách bị tính chung một IP khi giới hạn số lần gọi.
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
 {$GOAN_SITE::80} {
 	encode gzip
 

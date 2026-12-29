@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Animated, BackHandler, Easing, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import MapView, { Circle, Marker as BaseMarker, Polyline } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Ellipse, Path } from "react-native-svg";
@@ -8,6 +8,7 @@ import { haversineKm } from "./format";
 import { tr } from "./i18n";
 import { preciseFix } from "./location";
 import { MAP_PROVIDER, MAP_STYLE } from "./mapStyle";
+import type { Api } from "./api";
 import { addressAt, type FoundPlace } from "./places";
 import { ART, House, Person, PinBody } from "./Scenery";
 import { fetchRouteInfo, splitRoute, toCoords, type LL, type RouteInfo } from "./route";
@@ -32,6 +33,7 @@ export const pt = (p: LL): Pt => ({ latitude: p.lat, longitude: p.lng });
 export const around = (p: LL, half = 0.004): Pt[] => [{ latitude: p.lat - half, longitude: p.lng - half }, { latitude: p.lat + half, longitude: p.lng + half }];
 
 const PIN = { width: 48, height: 58 };
+const PIN_TIP = 54;
 
 export type PinKind = "pickup" | "dropoff" | "work";
 
@@ -58,8 +60,8 @@ export function PinShape({ kind }: { kind: PinKind }) {
 
 export function PinMarker({ at, kind, title }: { at: Pt; kind: PinKind; title?: string }) {
   return (
-    <GoMarker coordinate={at} title={title} anchor="bottom" size={PIN} zIndex={2}>
-      <View style={PIN}><PinShape kind={kind} /></View>
+    <GoMarker coordinate={at} title={title} anchor="bottom" size={{ width: PIN.width, height: PIN_TIP }} zIndex={2}>
+      <View style={{ width: PIN.width, height: PIN_TIP }}><PinShape kind={kind} /></View>
     </GoMarker>
   );
 }
@@ -240,25 +242,35 @@ export function MapButton({ icon, label, text, onPress, style }: { icon: IconNam
   );
 }
 
-export function PointPicker({ start, kind, title, confirm, onPick, onBack }: { start: LL; kind: PinKind; title: string; confirm: string; onPick: (p: FoundPlace) => void | Promise<void>; onBack: () => void }) {
+const KEEP_NAME_KM = 0.06;
+
+export function PointPicker({ api, known, start, kind, title, confirm, onPick, onBack }: { api: Api; known?: FoundPlace | null; start: LL; kind: PinKind; title: string; confirm: string; onPick: (p: FoundPlace) => void | Promise<void>; onBack: () => void }) {
   const insets = useSafeAreaInsets();
   const [focus, setFocus] = useState({ p: start, n: 0 });
   const [at, setAt] = useState(start);
-  const [place, setPlace] = useState<FoundPlace | null>(null);
-  const [looking, setLooking] = useState(true);
+  const [place, setPlace] = useState<FoundPlace | null>(known ?? null);
+  const [looking, setLooking] = useState(!known);
   const [finding, setFinding] = useState(false);
   const [saving, setSaving] = useState(false);
   const lift = useRef(new Animated.Value(0)).current;
   const move = (up: boolean) => Animated.timing(lift, { toValue: up ? 1 : 0, duration: up ? 120 : 180, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
 
   useEffect(() => {
+    if (known && haversineKm(known, at) < KEEP_NAME_KM) { setPlace(known); setLooking(false); return; }
     setLooking(true);
     let alive = true;
     const t = setTimeout(() => {
-      addressAt(at.lat, at.lng).catch(() => null).then((p) => { if (alive) { setPlace(p); setLooking(false); } });
+      addressAt(api, at.lat, at.lng).catch(() => null).then((p) => { if (alive) { setPlace(p); setLooking(false); } });
     }, 450);
     return () => { alive = false; clearTimeout(t); };
   }, [at.lat, at.lng]);
+
+  const back = useRef(onBack);
+  back.current = onBack;
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { back.current(); return true; });
+    return () => sub.remove();
+  }, []);
 
   async function mine() {
     setFinding(true);
@@ -274,7 +286,7 @@ export function PointPicker({ start, kind, title, confirm, onPick, onBack }: { s
           fitTo={around(focus.p, 0.0016)} fitKey={String(focus.n)} fitPad={{ top: 0, right: 0, bottom: 0, left: 0 }}
           initialRegion={{ ...pt(start), latitudeDelta: 0.004, longitudeDelta: 0.004 }}
           onUserPan={() => move(true)}
-          onCenterChange={(c) => { move(false); if (haversineKm({ lat: c.latitude, lng: c.longitude }, at) > 0.003) setAt({ lat: c.latitude, lng: c.longitude }); }} />
+          onCenterChange={(c) => { move(false); if (haversineKm({ lat: c.latitude, lng: c.longitude }, at) > 0.001) setAt({ lat: c.latitude, lng: c.longitude }); }} />
         <View pointerEvents="none" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "rgba(10,16,24,0.28)" }} />
           <Animated.View style={{ position: "absolute", marginTop: 0, transform: [{ translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [-PIN.height / 2 + 3, -PIN.height / 2 - 9] }) }] }}>
@@ -286,14 +298,17 @@ export function PointPicker({ start, kind, title, confirm, onPick, onBack }: { s
       </View>
       <View style={{ marginTop: -22, borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: color.paper, padding: 20, paddingBottom: Math.max(insets.bottom, 20), gap: 14 }}>
         <Text accessibilityRole="header" style={type.title}>{title}</Text>
-        <View accessibilityLiveRegion="polite" style={{ minHeight: 46, justifyContent: "center" }}>
+        <View accessibilityLiveRegion="polite" style={{ height: 64, justifyContent: "center" }}>
           {looking ? <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}><ActivityIndicator color={color.primary} /><Text style={type.caption}>{tr("Đang lấy địa chỉ…")}</Text></View> : (
             <>
               <Text numberOfLines={1} style={type.bodyStrong}>{place?.name ?? tr("Điểm bạn chọn trên bản đồ")}</Text>
-              <Text numberOfLines={2} style={type.caption}>{place?.address || tr("Kéo bản đồ để đặt mũi ghim đúng chỗ")}</Text>
+              <Text numberOfLines={2} style={type.caption}>{place?.address}</Text>
             </>
           )}
         </View>
+        <Text numberOfLines={2} style={[type.caption, { height: 40, color: color.text }]}>
+          {!place || place !== known || !place.level || place.level === "exact" ? tr("Kéo bản đồ để đặt mũi ghim đúng chỗ") : place.level === "street" ? tr("Bản đồ mới biết tên đường, chưa biết số nhà này. Kéo bản đồ để mũi ghim vào đúng cửa.") : tr("Vị trí số nhà là ước tính. Kéo bản đồ để mũi ghim vào đúng cửa.")}
+        </Text>
         <Button title={confirm} loading={saving} disabled={looking} onPress={async () => {
           setSaving(true);
           const spot = `${at.lat.toFixed(5)}, ${at.lng.toFixed(5)}`;

@@ -1,7 +1,6 @@
-import * as Location from "expo-location";
 import { useCallback, useEffect, useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
-import { CITY_CENTER, PointPicker, Field, Note, Screen, Section, color, font, searchPlaces, tap, type, tr, Icon } from "@goan/mobile";
+import { sharpen, preciseFix, type FoundPlace, CITY_CENTER, PointPicker, Field, Note, Screen, Section, color, font, searchPlaces, tap, type, tr, Icon } from "@goan/mobile";
 import { api } from "@/api";
 
 interface HomeMode { home_lat: number | null; home_lng: number | null; home_address: string | null; radius_km: number | null; uses_today: number; uses_left: number; radii_km: number[] }
@@ -11,6 +10,9 @@ export default function HomeModeScreen() {
   const [m, setM] = useState<HomeMode | null>(null);
   const [pick, setPick] = useState(3);
   const [mapOpen, setMapOpen] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const [spot, setSpot] = useState<{ at: { lat: number; lng: number }; known: FoundPlace | null } | null>(null);
+  const openMap = (s: typeof spot) => { setSpot(s); setMapOpen(true); };
   const [editing, setEditing] = useState(false);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
@@ -21,9 +23,10 @@ export default function HomeModeScreen() {
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
-    if (q.trim().length < 3) return setHits([]);
-    const t = setTimeout(() => searchPlaces(q.trim(), CITY_CENTER).then(setHits).catch(() => setHits([])), 450);
-    return () => clearTimeout(t);
+    if (q.trim().length < 2) return setHits([]);
+    let stale = false;
+    const t = setTimeout(() => searchPlaces(api, q.trim(), CITY_CENTER).then((r) => { if (!stale) setHits(r); }).catch(() => { if (!stale) setHits([]); }), 250);
+    return () => { stale = true; clearTimeout(t); };
   }, [q]);
 
   async function saveHome(h: Hit) {
@@ -34,11 +37,11 @@ export default function HomeModeScreen() {
     } catch (e) { setError((e as Error).message); }
   }
   async function useHere() {
-    const perm = await Location.requestForegroundPermissionsAsync();
-    if (!perm.granted) return setError(tr("Cần quyền vị trí."));
-    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-    const [a] = await Location.reverseGeocodeAsync(pos.coords).catch(() => []);
-    await saveHome({ lat: pos.coords.latitude, lng: pos.coords.longitude, name: tr("Nhà"), address: a ? [a.streetNumber, a.street, a.district].filter(Boolean).join(" ") : tr("Nhà của tôi") });
+    setFinding(true);
+    const fix = await preciseFix().catch(() => null);
+    setFinding(false);
+    if (!fix) return setError(tr("Cần quyền vị trí."));
+    openMap({ at: fix, known: null });
   }
   async function toggle(on: boolean, radius = pick) {
     setBusy(true); setError(null);
@@ -63,14 +66,14 @@ export default function HomeModeScreen() {
           <View style={{ paddingVertical: 12, gap: 10 }}>
             <Field label={tr("Tìm địa chỉ nhà")} value={q} onChangeText={setQ} placeholder={tr("Số nhà, tên đường")} />
             {hits.slice(0, 4).map((h) => (
-              <Pressable key={`${h.lat},${h.lng}`} accessibilityRole="button" onPress={() => saveHome(h)} style={{ paddingVertical: 8 }}>
+              <Pressable key={`${h.lat},${h.lng}`} accessibilityRole="button" onPress={async () => { const p = await sharpen(h); openMap({ at: p, known: p }); }} style={{ paddingVertical: 8 }}>
                 <Text style={type.bodyStrong}>{h.name}</Text><Text style={type.caption}>{h.address}</Text>
               </Pressable>
             ))}
             <Pressable accessibilityRole="button" onPress={useHere} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 }}>
-              <Icon name="crosshair" size={16} color={color.primaryDeep} /><Text style={{ fontFamily: font.semibold, color: color.primaryDeep }}>{tr("Dùng vị trí hiện tại làm nhà")}</Text>
+              <Icon name="crosshair" size={16} color={color.primaryDeep} /><Text style={{ fontFamily: font.semibold, color: color.primaryDeep }}>{finding ? tr("Đang định vị…") : tr("Dùng vị trí hiện tại làm nhà")}</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => setMapOpen(true)} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 }}>
+            <Pressable accessibilityRole="button" onPress={() => openMap(null)} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 }}>
               <Icon name="map-pin" size={16} color={color.primaryDeep} /><Text style={{ fontFamily: font.semibold, color: color.primaryDeep }}>{tr("Chọn trên bản đồ")}</Text>
             </Pressable>
           </View>
@@ -97,7 +100,7 @@ export default function HomeModeScreen() {
         </View>
       </Pressable>
       <Modal visible={mapOpen} animationType="slide" onRequestClose={() => setMapOpen(false)}>
-        <PointPicker kind="dropoff" title={tr("Nhà bạn ở đâu?")} confirm={tr("Lưu địa chỉ nhà")} start={m?.home_lat != null && m.home_lng != null ? { lat: m.home_lat, lng: m.home_lng } : CITY_CENTER} onBack={() => setMapOpen(false)}
+        <PointPicker api={api} known={spot?.known} kind="dropoff" title={tr("Nhà bạn ở đâu?")} confirm={tr("Lưu địa chỉ nhà")} start={spot ? { lat: spot.at.lat, lng: spot.at.lng } : m?.home_lat != null && m.home_lng != null ? { lat: m.home_lat, lng: m.home_lng } : CITY_CENTER} onBack={() => setMapOpen(false)}
           onPick={async (p) => { await saveHome({ ...p, address: [p.name, p.address].filter((x, i, l) => x && l.indexOf(x) === i).join(", ") }); setMapOpen(false); }} />
       </Modal>
     </Screen>

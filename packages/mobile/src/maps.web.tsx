@@ -39,7 +39,7 @@ export default function MapView(props: { style?: StyleProp<ViewStyle>; region?: 
     loadLeaflet().then((Lf) => {
       if (dead || !el.current) return;
       map = Lf.map(el.current, { zoomControl: false, attributionControl: true });
-      Lf.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { attribution: "© Esri, HERE, OpenStreetMap", maxZoom: 16 }).addTo(map);
+      Lf.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { attribution: "© Esri, HERE, OpenStreetMap", maxNativeZoom: 16, maxZoom: 19 }).addTo(map);
       map.fitBounds([[r.latitude - r.latitudeDelta / 2, r.longitude - r.longitudeDelta / 2], [r.latitude + r.latitudeDelta / 2, r.longitude + r.longitudeDelta / 2]]);
       map.on("dragstart", () => cb.current.onUserPan?.());
       map.on("moveend", () => { const c = map.getCenter(); cb.current.onCenterChange?.({ latitude: c.lat, longitude: c.lng }); });
@@ -54,7 +54,7 @@ export default function MapView(props: { style?: StyleProp<ViewStyle>; region?: 
     if (ctx && props.region) ctx.map.setView([props.region.latitude, props.region.longitude], ctx.map.getZoom());
   }, [ctx, props.region?.latitude, props.region?.longitude]);
   useEffect(() => {
-    if (ctx && props.fitTo && props.fitTo.length > 1) ctx.map.fitBounds(props.fitTo.map(ll), { paddingTopLeft: [props.fitPad?.left ?? 52, props.fitPad?.top ?? 110], paddingBottomRight: [props.fitPad?.right ?? 52, props.fitPad?.bottom ?? 64], maxZoom: 17 });
+    if (ctx && props.fitTo && props.fitTo.length > 1) ctx.map.fitBounds(props.fitTo.map(ll), { paddingTopLeft: [props.fitPad?.left ?? 52, props.fitPad?.top ?? 110], paddingBottomRight: [props.fitPad?.right ?? 52, props.fitPad?.bottom ?? 64], maxZoom: 18 });
   }, [ctx, props.fitKey]);
   return (
     <View style={[{ backgroundColor: "#F2F2F0", overflow: "hidden" }, props.style]}>

@@ -14,7 +14,7 @@ const ORIGINAL: Any = IN_EXPO_GO ? require("react-native-maps") : null;
 const ML: Any = IN_EXPO_GO ? null : require("@maplibre/maplibre-react-native");
 
 const lngLat = (c: LatLng): [number, number] => [c.longitude, c.latitude];
-const zoomFor = (delta: number) => Math.max(3, Math.min(17, Math.log2(360 / Math.max(delta, 0.0005))));
+const zoomFor = (delta: number) => Math.max(3, Math.min(18.5, Math.log2(360 / Math.max(delta, 0.0005))));
 
 function lineBounds(children: ReactNode): [number, number, number, number] | null {
   let w = 180, s = 90, e = -180, n = -90, found = false;

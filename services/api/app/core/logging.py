@@ -19,15 +19,18 @@ SENSITIVE_KEYS = {
 }
 
 
-_TOKEN_IN_URL = re.compile(r"([?&](?:token|access_token)=)[^&\s\"]+")
+_PRIVATE_IN_URL = re.compile(r"([?&](?:token|access_token|q|lat|lng)=)[^&\s\"]+")
 
 
-class RedactTokenFilter(logging.Filter):
+def _hide(value: Any) -> Any:
+    return _PRIVATE_IN_URL.sub(r"\1***", value) if isinstance(value, str) else value
+
+
+class RedactUrlFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
-        text = record.getMessage()
-        if "token=" in text:
-            record.msg = _TOKEN_IN_URL.sub(r"\1***", text)
-            record.args = ()
+        if isinstance(record.args, tuple):
+            record.args = tuple(_hide(a) for a in record.args)
+        record.msg = _hide(record.msg)
         return True
 
 
@@ -59,9 +62,9 @@ def setup_logging() -> None:
     from app.core.observability import RequestIdLogFilter
 
     handler.addFilter(RequestIdLogFilter())
-    handler.addFilter(RedactTokenFilter())
+    handler.addFilter(RedactUrlFilter())
     for name in ("uvicorn.access", "uvicorn.error", "uvicorn"):
-        logging.getLogger(name).addFilter(RedactTokenFilter())
+        logging.getLogger(name).addFilter(RedactUrlFilter())
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(logging.DEBUG if settings.DEBUG else logging.INFO)

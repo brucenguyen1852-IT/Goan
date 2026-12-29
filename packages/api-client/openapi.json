@@ -6850,6 +6850,44 @@
         "title": "PilotOtpList",
         "type": "object"
       },
+      "PlaceFound": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "level": {
+            "enum": [
+              "exact",
+              "near",
+              "street"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "lat",
+          "lng",
+          "level"
+        ],
+        "title": "PlaceFound",
+        "type": "object"
+      },
       "PlaceIn": {
         "properties": {
           "address": {
@@ -14854,6 +14892,153 @@
         ]
       }
     },
+    "/api/v1/driver/geo/reverse": {
+      "get": {
+        "description": "Số nhà gần điểm này nhất trong 30 mét, không có thì trả `null`.",
+        "operationId": "address_at_api_v1_driver_geo_reverse_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "title": "Lat",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": true,
+            "schema": {
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "title": "Lng",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PlaceFound"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Address At Api V1 Driver Geo Reverse Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Address At",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/api/v1/driver/geo/search": {
+      "get": {
+        "description": "Tìm địa chỉ, quán, toà nhà quanh Đà Nẵng. `level`: `exact` đúng số nhà, `near` suy từ nhà bên cạnh, `street` chỉ đúng tên đường.",
+        "operationId": "search_address_api_v1_driver_geo_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lat",
+            "required": false,
+            "schema": {
+              "default": 16.0544,
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "title": "Lat",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": false,
+            "schema": {
+              "default": 108.2022,
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "title": "Lng",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlaceFound"
+                  },
+                  "title": "Response Search Address Api V1 Driver Geo Search Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Search Address",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
     "/api/v1/driver/incentives/me": {
       "get": {
         "description": "Tiến độ các chương trình thưởng kỳ hiện tại và lịch sử thưởng đã nhận.",
@@ -18009,6 +18194,155 @@
         "summary": "Withdraw",
         "tags": [
           "payments"
+        ]
+      }
+    },
+    "/api/v1/geo/reverse": {
+      "get": {
+        "deprecated": true,
+        "description": "Số nhà gần điểm này nhất trong 30 mét, không có thì trả `null`.",
+        "operationId": "address_at_api_v1_geo_reverse_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "title": "Lat",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": true,
+            "schema": {
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "title": "Lng",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PlaceFound"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Address At Api V1 Geo Reverse Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Address At",
+        "tags": [
+          "geo"
+        ]
+      }
+    },
+    "/api/v1/geo/search": {
+      "get": {
+        "deprecated": true,
+        "description": "Tìm địa chỉ, quán, toà nhà quanh Đà Nẵng. `level`: `exact` đúng số nhà, `near` suy từ nhà bên cạnh, `street` chỉ đúng tên đường.",
+        "operationId": "search_address_api_v1_geo_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lat",
+            "required": false,
+            "schema": {
+              "default": 16.0544,
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "title": "Lat",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": false,
+            "schema": {
+              "default": 108.2022,
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "title": "Lng",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlaceFound"
+                  },
+                  "title": "Response Search Address Api V1 Geo Search Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Search Address",
+        "tags": [
+          "geo"
         ]
       }
     },
@@ -26630,6 +26964,153 @@
           }
         ],
         "summary": "Mark Read",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/geo/reverse": {
+      "get": {
+        "description": "Số nhà gần điểm này nhất trong 30 mét, không có thì trả `null`.",
+        "operationId": "address_at_api_v1_rider_geo_reverse_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "title": "Lat",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": true,
+            "schema": {
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "title": "Lng",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PlaceFound"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Address At Api V1 Rider Geo Reverse Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Address At",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/geo/search": {
+      "get": {
+        "description": "Tìm địa chỉ, quán, toà nhà quanh Đà Nẵng. `level`: `exact` đúng số nhà, `near` suy từ nhà bên cạnh, `street` chỉ đúng tên đường.",
+        "operationId": "search_address_api_v1_rider_geo_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lat",
+            "required": false,
+            "schema": {
+              "default": 16.0544,
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "title": "Lat",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": false,
+            "schema": {
+              "default": 108.2022,
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "title": "Lng",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlaceFound"
+                  },
+                  "title": "Response Search Address Api V1 Rider Geo Search Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Search Address",
         "tags": [
           "rider"
         ]

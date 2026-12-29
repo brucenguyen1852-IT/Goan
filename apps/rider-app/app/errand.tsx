@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { Appear, Button, DEMO, DEMO_START, ERRAND_NAME, Field, H1, Icon, KV, Note, P, Screen, Section, StopDot, color, font, formatKm, formatTime, formatVnd, reversePlace, RoundingLine, tap, tr, type, uuid, type ErrandEstimate, type ErrandType, type TripCreateResponse } from "@goan/mobile";
+import { Appear, Button, DEMO, DEMO_START, ERRAND_NAME, Field, H1, Icon, KV, Note, P, Screen, Section, StopDot, color, font, formatKm, formatTime, formatVnd, addressAt, RoundingLine, tap, tr, type, uuid, type ErrandEstimate, type ErrandType, type TripCreateResponse } from "@goan/mobile";
 import { api } from "@/api";
 import { AgainLine } from "@/again";
 import { useRider, type Place } from "@/store";
@@ -58,7 +58,7 @@ export default function Errand() {
     try {
       let from = line(pickup);
       if (!from || from === tr("Vị trí của bạn") || from === tr("Vị trí hiện tại")) {
-        const found = await reversePlace(pickup.lat, pickup.lng).catch(() => null);
+        const found = await addressAt(api, pickup.lat, pickup.lng).catch(() => null);
         if (found) from = [found.name, found.address].filter(Boolean).join(", ");
       }
       const at = { lat: pickup.lat, lng: pickup.lng };

@@ -4,7 +4,7 @@ import { Platform } from "react-native";
 export type Fix = { lat: number; lng: number; accuracy: number | null };
 
 export async function preciseFix(opts: { goodM?: number; timeoutMs?: number; onUpdate?: (f: Fix) => void } = {}): Promise<Fix | null> {
-  const goodM = opts.goodM ?? 20;
+  const goodM = opts.goodM ?? 12;
   const timeoutMs = opts.timeoutMs ?? 8000;
   const perm = await Location.requestForegroundPermissionsAsync();
   if (perm.status !== "granted") return null;
@@ -13,6 +13,7 @@ export async function preciseFix(opts: { goodM?: number; timeoutMs?: number; onU
     return { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy };
   }
   let best: Fix | null = null;
+  let fresh = false;
   const last = await Location.getLastKnownPositionAsync({ maxAge: 60_000, requiredAccuracy: 50 }).catch(() => null);
   if (last) {
     best = { lat: last.coords.latitude, lng: last.coords.longitude, accuracy: last.coords.accuracy };
@@ -30,8 +31,9 @@ export async function preciseFix(opts: { goodM?: number; timeoutMs?: number; onU
     const timer = setTimeout(finish, timeoutMs);
     Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 500, distanceInterval: 0 }, (p) => {
       const f = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy };
-      if (!best || (f.accuracy ?? 999) <= (best.accuracy ?? 999)) {
+      if (!best || !fresh || (f.accuracy ?? 999) <= (best.accuracy ?? 999)) {
         best = f;
+        fresh = true;
         opts.onUpdate?.(f);
       }
       if ((f.accuracy ?? 999) <= goodM) {

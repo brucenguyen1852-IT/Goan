@@ -68,6 +68,8 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "get_pickup_range": ("driver",),
     "set_pickup_range": ("driver",),
     "current_weather": ("rider", "driver"),
+    "search_address": ("rider", "driver"),
+    "address_at": ("rider", "driver"),
     "start_call": ("rider", "driver"),
     "incoming_call": ("rider", "driver"),
     "get_call": ("rider", "driver"),
