@@ -22,6 +22,7 @@ import { StaffPage } from "@/pages/StaffPage";
 import { SupportPage } from "@/pages/SupportPage";
 import { SystemPage } from "@/pages/SystemPage";
 import { TripsPage } from "@/pages/TripsPage";
+import { VenueBannersPage } from "@/pages/VenueBannersPage";
 
 interface Item {
   to: string;
@@ -57,6 +58,7 @@ const GROUPS: { name: string; items: Item[] }[] = [
     items: [
       { to: "/pricing", label: "Bảng giá", icon: "tag", permission: "pricing:rule:write", element: <PricingPage /> },
       { to: "/promotions", label: "Voucher", icon: "promo", permission: ["pricing:promo:write", "pricing:rule:write"], element: <PromotionsPage /> },
+      { to: "/venue-banners", label: "Banner quán", icon: "photo", permission: "pricing:promo:write", element: <VenueBannersPage /> },
       { to: "/qr-points", label: "Mã QR quán, gara", icon: "qr", permission: "partner:partner:read", element: <QrPointsPage /> },
     ],
   },

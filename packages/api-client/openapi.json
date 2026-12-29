@@ -1706,6 +1706,20 @@
         "title": "Body_upload_office_portrait_api_v1_drivers_me_office_portrait_post",
         "type": "object"
       },
+      "Body_upload_venue_photo_api_v1_ops_venue_banners__venue_id__photo_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_venue_photo_api_v1_ops_venue_banners__venue_id__photo_post",
+        "type": "object"
+      },
       "CallOut": {
         "properties": {
           "answer": {
@@ -6480,6 +6494,117 @@
           "status"
         ],
         "title": "OpsUserOut",
+        "type": "object"
+      },
+      "OpsVenueList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpsVenueOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit",
+          "items"
+        ],
+        "title": "OpsVenueList",
+        "type": "object"
+      },
+      "OpsVenueOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "dishes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dishes"
+          },
+          "google": {
+            "default": false,
+            "description": "Có thể hỏi ảnh Google ở /photo",
+            "title": "Google",
+            "type": "boolean"
+          },
+          "google_photo": {
+            "title": "Google Photo",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ảnh GoAn tự tải lên",
+            "title": "Photo Url"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "sponsored": {
+            "title": "Sponsored",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "lat",
+          "lng",
+          "dishes",
+          "sponsored",
+          "google_photo",
+          "active",
+          "position",
+          "updated_at"
+        ],
+        "title": "OpsVenueOut",
         "type": "object"
       },
       "OrderIn": {
@@ -12195,6 +12320,173 @@
           "plate"
         ],
         "title": "VehicleIn",
+        "type": "object"
+      },
+      "VenueIn": {
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "address": {
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Address",
+            "type": "string"
+          },
+          "dishes": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dishes"
+          },
+          "google_photo": {
+            "default": 1,
+            "description": "Dùng ảnh thứ mấy của Google",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Google Photo",
+            "type": "integer"
+          },
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "default": 1,
+            "maximum": 99.0,
+            "minimum": 1.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "sponsored": {
+            "default": false,
+            "description": "Quán trả tiền: app ghi chữ Quảng cáo",
+            "title": "Sponsored",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "lat",
+          "lng"
+        ],
+        "title": "VenueIn",
+        "type": "object"
+      },
+      "VenueOut": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "dishes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dishes"
+          },
+          "google": {
+            "default": false,
+            "description": "Có thể hỏi ảnh Google ở /photo",
+            "title": "Google",
+            "type": "boolean"
+          },
+          "google_photo": {
+            "title": "Google Photo",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ảnh GoAn tự tải lên",
+            "title": "Photo Url"
+          },
+          "sponsored": {
+            "title": "Sponsored",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "lat",
+          "lng",
+          "dishes",
+          "sponsored",
+          "google_photo"
+        ],
+        "title": "VenueOut",
+        "type": "object"
+      },
+      "VenuePhotoOut": {
+        "properties": {
+          "credit": {
+            "description": "Tên người chụp, bắt buộc hiện cạnh ảnh",
+            "title": "Credit",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "credit"
+        ],
+        "title": "VenuePhotoOut",
         "type": "object"
       },
       "VerifyPinRequest": {
@@ -26862,6 +27154,382 @@
         ]
       }
     },
+    "/api/v1/ops/venue-banners": {
+      "get": {
+        "description": "Mọi banner quán, cả banner đang ẩn.",
+        "operationId": "list_venue_banners_api_v1_ops_venue_banners_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsVenueList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Venue Banners",
+        "tags": [
+          "ops-venue-banners"
+        ]
+      },
+      "post": {
+        "description": "Thêm banner quán. Đủ số tối đa thì phải xoá bớt trước.",
+        "operationId": "add_venue_banner_api_v1_ops_venue_banners_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VenueIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsVenueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Venue Banner",
+        "tags": [
+          "ops-venue-banners"
+        ]
+      }
+    },
+    "/api/v1/ops/venue-banners/locate": {
+      "get": {
+        "description": "Tìm quán theo tên hoặc địa chỉ để điền sẵn toạ độ.",
+        "operationId": "locate_venue_api_v1_ops_venue_banners_locate_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 120,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlaceFound"
+                  },
+                  "title": "Response Locate Venue Api V1 Ops Venue Banners Locate Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Locate Venue",
+        "tags": [
+          "ops-venue-banners"
+        ]
+      }
+    },
+    "/api/v1/ops/venue-banners/{venue_id}": {
+      "delete": {
+        "operationId": "delete_venue_banner_api_v1_ops_venue_banners__venue_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venue_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Venue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Venue Banner",
+        "tags": [
+          "ops-venue-banners"
+        ]
+      },
+      "put": {
+        "operationId": "edit_venue_banner_api_v1_ops_venue_banners__venue_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venue_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Venue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VenueIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsVenueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Venue Banner",
+        "tags": [
+          "ops-venue-banners"
+        ]
+      }
+    },
+    "/api/v1/ops/venue-banners/{venue_id}/photo": {
+      "delete": {
+        "description": "Bỏ ảnh đã tải lên, quay về ảnh Google nếu có.",
+        "operationId": "remove_venue_photo_api_v1_ops_venue_banners__venue_id__photo_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venue_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Venue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsVenueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Venue Photo",
+        "tags": [
+          "ops-venue-banners"
+        ]
+      },
+      "get": {
+        "description": "Xem thử ảnh Google đang dùng cho quán.",
+        "operationId": "ops_venue_photo_api_v1_ops_venue_banners__venue_id__photo_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venue_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Venue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenuePhotoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Venue Photo",
+        "tags": [
+          "ops-venue-banners"
+        ]
+      },
+      "post": {
+        "description": "Đổi ảnh quán. Ảnh GoAn tải lên luôn được dùng trước ảnh Google.",
+        "operationId": "upload_venue_photo_api_v1_ops_venue_banners__venue_id__photo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venue_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Venue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_venue_photo_api_v1_ops_venue_banners__venue_id__photo_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsVenueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload Venue Photo",
+        "tags": [
+          "ops-venue-banners"
+        ]
+      }
+    },
     "/api/v1/partners/qr/{token}": {
       "get": {
         "deprecated": true,
@@ -27061,6 +27729,88 @@
           }
         ],
         "summary": "Save Place",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/api/v1/places/hot": {
+      "get": {
+        "deprecated": true,
+        "description": "Quán nhậu hot ở trang chủ app khách, bấm vào là đặt tài xế đón tại quán.",
+        "operationId": "hot_venues_api_v1_places_hot_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VenueOut"
+                  },
+                  "title": "Response Hot Venues Api V1 Places Hot Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Hot Venues",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/api/v1/places/hot/{venue_id}/photo": {
+      "get": {
+        "deprecated": true,
+        "description": "Ảnh quán từ Google khi GoAn chưa có ảnh riêng, kèm tên người chụp.",
+        "operationId": "hot_venue_photo_api_v1_places_hot__venue_id__photo_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venue_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Venue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenuePhotoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Hot Venue Photo",
         "tags": [
           "places"
         ]
@@ -29483,6 +30233,86 @@
           }
         ],
         "summary": "Save Place",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/places/hot": {
+      "get": {
+        "description": "Quán nhậu hot ở trang chủ app khách, bấm vào là đặt tài xế đón tại quán.",
+        "operationId": "hot_venues_api_v1_rider_places_hot_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VenueOut"
+                  },
+                  "title": "Response Hot Venues Api V1 Rider Places Hot Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Hot Venues",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/places/hot/{venue_id}/photo": {
+      "get": {
+        "description": "Ảnh quán từ Google khi GoAn chưa có ảnh riêng, kèm tên người chụp.",
+        "operationId": "hot_venue_photo_api_v1_rider_places_hot__venue_id__photo_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venue_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Venue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenuePhotoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Hot Venue Photo",
         "tags": [
           "rider"
         ]

@@ -55,6 +55,9 @@ from app.domains.payments.bank import router as bank_router
 from app.domains.payments.driver_bank import router as driver_bank_router
 from app.domains.payments.router import router as payments_router
 from app.domains.places.router import router as places_router
+from app.domains.places.venues import ops_router as ops_venues_router
+from app.domains.places.venues import public_router as venue_photo_router
+from app.domains.places.venues import router as venues_router
 from app.domains.pricing.ops_router import router as ops_pricing_router
 from app.domains.pricing.router import router as pricing_router
 from app.domains.promotions.router import ops_router as ops_promotions_router
@@ -164,6 +167,9 @@ for r in (
     safety_router,
     ops_safety_router,
     public_safety_router,
+    venues_router,
+    ops_venues_router,
+    venue_photo_router,
     places_router,
     home_mode_router,
     pickup_range_router,
@@ -212,6 +218,7 @@ for audience_router in build_audience_routers(
         promotions_router,
         vouchers_router,
         safety_router,
+        venues_router,
         places_router,
         home_mode_router,
         pickup_range_router,

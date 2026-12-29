@@ -35,7 +35,7 @@ from app.domains.payments.models import (
     ReconciliationReport,
     WalletTransaction,
 )
-from app.domains.places.models import SavedPlace
+from app.domains.places.models import SavedPlace, VenueBanner
 from app.domains.pricing.models import FareTable, PeakPeriod, PricingEditor, PricingRule
 from app.domains.promotions.models import (
     Promotion,
@@ -104,6 +104,7 @@ __all__ = [
     "ReferralReward",
     "SafetyAlert",
     "SavedPlace",
+    "VenueBanner",
     "DriverApplication",
     "DriverActivationCode",
     "RiderOrder",

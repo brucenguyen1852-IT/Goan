@@ -5,6 +5,7 @@ from collections.abc import Awaitable
 from contextvars import ContextVar
 from datetime import datetime
 from decimal import Decimal
+from html import unescape
 from typing import Any, Literal, NamedTuple, TypeVar, cast
 from zoneinfo import ZoneInfo
 
@@ -18,13 +19,15 @@ from app.redis_client import get_redis
 logger = logging.getLogger("goan.maps")
 
 T = TypeVar("T")
-Kind = Literal["suggest", "place", "reverse", "quote", "route"]
+Kind = Literal["suggest", "place", "reverse", "quote", "route", "photo"]
 Level = Literal["exact", "near", "street"]
 
 BASE = "https://maps.googleapis.com/maps/api"
 RADIUS_M = 40_000
 ROUTE_KEEP_SECONDS = 600
 ROUTE_MAX_POINTS = 300
+PHOTO_RETRY_SECONDS = 300
+PHOTO_WIDTH = 640
 REVERSE_EXACT_M = 8
 REVERSE_M = 40
 ALLEY = re.compile(r"^\s*(?:k(?=\d)|(?:kiệt|kiet|hẻm|hem|ngõ|ngo|ngách)\s+(?=\d))", re.IGNORECASE)
@@ -57,6 +60,11 @@ class Address(NamedTuple):
     lat: float
     lng: float
     level: Level
+
+
+class Photo(NamedTuple):
+    url: str
+    credit: str
 
 
 class Way(NamedTuple):
@@ -226,6 +234,46 @@ async def reverse(lat: float, lng: float) -> Address | None:
         return best[1] if best else None
 
     return await _safe(work(), "đọc địa chỉ")
+
+
+async def _fetch_photo(place_id: str, number: int) -> Photo | None:
+    body = await _ask("place/details", place_id=place_id, fields="photos")
+    photos = body.get("result", {}).get("photos", [])
+    if not photos:
+        return None
+    chosen = photos[min(number, len(photos)) - 1]
+    async with httpx.AsyncClient(timeout=4.0) as client:
+        r = await client.get(
+            f"{BASE}/place/photo",
+            params={
+                "maxwidth": str(PHOTO_WIDTH),
+                "photo_reference": chosen["photo_reference"],
+                "key": settings.GOOGLE_MAPS_KEY,
+            },
+            follow_redirects=False,
+        )
+    url = r.headers.get("location", "")
+    if r.status_code != 302 or not url.startswith("https://"):
+        raise GoogleError(f"photo_http_{r.status_code}")
+    credit = unescape(re.sub(r"<[^>]+>", "", " ".join(chosen.get("html_attributions", []))))
+    return Photo(url, credit.strip() or "Google")
+
+
+async def photo(place_id: str, number: int) -> Photo | None:
+    async def work() -> Photo | None:
+        redis = get_redis()
+        failed = f"google:photo:none:{place_id}"
+        if await redis.exists(failed) or not await _spend("photo", False):
+            return None
+        found = None
+        try:
+            found = await _fetch_photo(place_id, number)
+        finally:
+            if found is None:
+                await redis.set(failed, "1", ex=PHOTO_RETRY_SECONDS)
+        return found
+
+    return await _safe(work(), "lấy ảnh quán")
 
 
 def decode(line: str) -> list[tuple[float, float]]:

@@ -1,0 +1,13 @@
+[
+  {"name": "Bia Tô Lão Đại", "address": "76 đường 3 Tháng 2, phường Hải Châu", "lat": 16.085445, "lng": 108.219833, "dishes": "Cá bớp um dưa, mực hấp, tôm sú chiên bơ", "position": 1, "google_place_id": "ChIJ9QtcbT4YQjERZaAwkvzKldg", "google_photo": 1},
+  {"name": "174 Nhậu Xuyên Đêm", "address": "174 đường 30 Tháng 4, phường Hòa Cường", "lat": 16.039995, "lng": 108.216423, "dishes": "Mực ống chiên mắm, tôm hấp, phèo non nướng", "position": 2, "google_place_id": "ChIJvamOnFwZQjERQYPO_g9wyAI", "google_photo": 2},
+  {"name": "Toxic City", "address": "62 Trần Văn Trứ, phường Hòa Cường", "lat": 16.057201, "lng": 108.222961, "dishes": "Đồ nướng, hải sản, lẩu", "position": 3, "google_place_id": "ChIJ1bGBeBgZQjERS6a41QRIKuk", "google_photo": 2},
+  {"name": "Dân Dã Quán", "address": "265 Nguyễn Văn Linh, phường Thanh Khê", "lat": 16.059959, "lng": 108.212234, "dishes": "Hải sản, đồ nướng, lẩu", "position": 4, "google_place_id": "ChIJV7rfRRAZQjERY8U5y7hhWlM", "google_photo": 2},
+  {"name": "Zozo Overnight", "address": "Đối diện 118 Phạm Văn Đồng, phường An Hải", "lat": 16.071077, "lng": 108.235326, "dishes": null, "position": 5, "google_place_id": "ChIJc1vNdPAZQjER3gMAobRXrcE", "google_photo": 2},
+  {"name": "Tà Xùa Quán", "address": "76 Hoàng Kế Viêm, phường Ngũ Hành Sơn", "lat": 16.048962, "lng": 108.243896, "dishes": "Ếch xào sả ớt, gà rang muối, lẩu gà lá é", "position": 6, "google_place_id": "ChIJwUPwnNQXQjERDboFsaUSoP8", "google_photo": 2},
+  {"name": "Quán nhậu Minh Phượng", "address": "279 Yên Khê 2, phường Thanh Khê", "lat": 16.068645, "lng": 108.180992, "dishes": "Gà chiên mắm, ếch xào sả ớt, hến xúc bánh", "position": 7, "google_place_id": "ChIJ288Bcv0YQjERPp-mb4Q2tL4", "google_photo": 2},
+  {"name": "Quán nhậu Minh Mập", "address": "851 Nguyễn Tất Thành, phường Thanh Khê", "lat": 16.072151, "lng": 108.194756, "dishes": "Lẩu quậy, hàu nướng phô mai, gỏi lươn", "position": 8, "google_place_id": "ChIJb9Nxup0ZQjER07tMg7UsDnE", "google_photo": 1},
+  {"name": "Quán nhậu Bé Hoà", "address": "46 Nguyễn Trực, phường Sơn Trà", "lat": 16.103247, "lng": 108.258408, "dishes": "Ghẹ hấp, tôm nướng, cá đuối nướng", "position": 9, "google_place_id": "ChIJ9RvdquEXQjERndUzkQz_VNk", "google_photo": 3},
+  {"name": "Nhóp Nhép Lẩu Nướng", "address": "45 Hải Phòng, phường Hải Châu", "lat": 16.072254, "lng": 108.217867, "dishes": "Lẩu cá bớp, đồ nướng", "position": 10, "google_place_id": "ChIJ3bvTWMsZQjERs-0IvsvA_yU", "google_photo": 1},
+  {"name": "Quán nhậu Phi Ba Tào", "address": "12 Huỳnh Thúc Kháng, phường Hải Châu", "lat": 16.061556, "lng": 108.218346, "dishes": "Cá đuối nướng, càng cua rang muối, gỏi cá trích", "position": 11, "google_place_id": "ChIJe6lbEdoZQjERiieH1Z5DDK8", "google_photo": 2}
+]

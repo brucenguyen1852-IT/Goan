@@ -119,7 +119,9 @@ class Settings(BaseSettings):
         "reverse": 300,
         "quote": 200,
         "route": 120,
+        "photo": 100,
     }
+    VENUE_BANNERS_MAX: int = 20
     WEATHER_PROVIDER: str = "met_no"
     WEATHER_URL: str = "https://api.met.no"
     WEATHER_CONTACT: str = "admin@goan.vn"

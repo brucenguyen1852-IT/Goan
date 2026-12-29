@@ -1,6 +1,8 @@
 import asyncio
+import json
 from datetime import datetime, timezone
 from decimal import Decimal
+from pathlib import Path
 
 from sqlalchemy import select
 
@@ -15,6 +17,7 @@ from app.core.constants import (
 from app.core.security import generate_qr_token
 from app.database import SessionFactory
 from app.domains.partners.models import Partner, SatelliteZone
+from app.domains.places.models import VenueBanner
 from app.domains.pricing.constants import DEFAULT_FARE_RULES
 from app.domains.pricing.models import PricingRule
 from app.domains.users.models import DriverProfile, User
@@ -29,6 +32,7 @@ DRIVERS = [
     ("0902000002", "Phạm Văn Xế", Decimal("1500000"), (10.7800, 106.6950)),
     ("0902000003", "Đỗ Văn Lái", Decimal("3000000"), (10.7700, 106.7100)),
 ]
+VENUES = json.loads(Path("app/data/hot_venues.json").read_text(encoding="utf-8"))
 
 
 async def seed() -> None:
@@ -113,6 +117,10 @@ async def seed() -> None:
                         effective_from=now,
                     )
                 )
+
+        if not (await db.execute(select(VenueBanner).limit(1))).first():
+            for row in VENUES:
+                db.add(VenueBanner(**row))
 
         await db.commit()
         await _push_drivers_to_redis_geo(db)

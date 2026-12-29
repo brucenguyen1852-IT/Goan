@@ -24,6 +24,10 @@ export default function PickPoint() {
     }
     if (k === "pickup") {
       setDraft({ pickup: p, partnerToken: null });
+      if (go) {
+        setDraft({ dropoff: null, scheduledAt: null, forOther: false, again: null });
+        return router.replace("/search");
+      }
       return router.canGoBack() ? router.back() : router.replace("/(tabs)");
     }
     if (k === "errand") {

@@ -1,8 +1,8 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { AppState, FlatList, Image, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { HELLO, mine, IlloCard, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, type DriversAround, type FareEstimate, haversineKm, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, addressAt } from "@goan/mobile";
+import { HELLO, mine, IlloCard, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, type DriversAround, type HotVenue, type VenuePhoto, formatKm, type FareEstimate, haversineKm, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, addressAt } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider, type Place } from "@/store";
 
@@ -72,6 +72,43 @@ function TodayVoucher({ p, onUse }: { p: Promotion; onUse: () => void }) {
   );
 }
 
+const PHOTOS = new Map<string, VenuePhoto>();
+
+function VenueCard({ v, km, onPress }: { v: HotVenue; km: string | null; onPress: () => void }) {
+  const [photo, setPhoto] = useState<VenuePhoto | null>(null);
+  useEffect(() => {
+    if (v.photo_url || !v.google) return setPhoto(v.photo_url ? { url: v.photo_url, credit: "" } : null);
+    const source = `${v.id}:${v.google_photo}`;
+    const seen = PHOTOS.get(source);
+    if (seen) return setPhoto(seen);
+    setPhoto(null);
+    let gone = false;
+    api.get<VenuePhoto>(`/places/hot/${v.id}/photo`).then((p) => { PHOTOS.set(source, p); if (!gone) setPhoto(p); }).catch(() => undefined);
+    return () => { gone = true; };
+  }, [v]);
+  return (
+    <Pressy accessibilityLabel={[v.sponsored ? tr("Quảng cáo") : null, v.name, v.dishes, v.address, km, tr("Đón tại quán")].filter(Boolean).join(". ")} onPress={onPress}
+      style={{ width: 252, height: 268, borderRadius: 20, backgroundColor: color.paper, overflow: "hidden" }}>
+      <View style={{ height: 132, backgroundColor: color.field, alignItems: "center", justifyContent: "center" }}>
+        {photo ? <Image source={{ uri: photo.url }} onError={() => { PHOTOS.delete(`${v.id}:${v.google_photo}`); setPhoto(null); }} resizeMode="cover" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} /> : <Icon name="map-pin" size={40} />}
+        {photo?.credit ? <Text numberOfLines={1} style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: "rgba(7,26,48,0.62)", fontFamily: font.regular, fontSize: 11, color: "#FFFFFF" }}>{tr("Ảnh: {0}, Google Maps", photo.credit)}</Text> : null}
+        {v.sponsored ? <Text style={{ position: "absolute", top: 8, left: 8, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: "hidden", backgroundColor: "rgba(7,26,48,0.78)", fontFamily: font.semibold, fontSize: 12, color: "#FFFFFF" }}>{tr("Quảng cáo")}</Text> : null}
+      </View>
+      <View style={{ flex: 1, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 12, justifyContent: "space-between" }}>
+        <View style={{ gap: 2 }}>
+          <Text numberOfLines={1} style={type.bodyStrong}>{v.name}</Text>
+          {v.dishes ? <Text numberOfLines={1} style={type.caption}>{v.dishes}</Text> : null}
+          <Text numberOfLines={2} style={type.caption}>{v.address}</Text>
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.primaryDeep }}>{tr("Đón tại quán")}</Text>
+          {km ? <Text style={type.caption}>{km}</Text> : null}
+        </View>
+      </View>
+    </Pressy>
+  );
+}
+
 const AT_HOME_KM = 0.3;
 
 function TakeMeHome({ home, atHome, fare, onPress }: { home: Place | null; atHome: boolean; fare: string | null; onPress: () => void }) {
@@ -100,6 +137,7 @@ export default function Home() {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [promos, setPromos] = useState<Promotion[]>([]);
   const [around, setAround] = useState<DriversAround | null>(null);
+  const [venues, setVenues] = useState<HotVenue[]>([]);
   const [today, setToday] = useState<Promotion[]>([]);
 
   useEffect(() => {
@@ -133,6 +171,7 @@ export default function Home() {
 
   useFocusEffect(useCallback(() => {
     api.get<Trip[]>("/trips").then(setTrips).catch(() => undefined);
+    api.get<HotVenue[]>("/places/hot").then(setVenues).catch(() => undefined);
     api.get<Promotion[]>("/promotions/today").then(setToday).catch(() => undefined);
     api.get<Promotion[]>("/promotions").then((p) => setPromos(p.filter((x) => x.usable && !x.featured).slice(0, 2))).catch(() => undefined);
   }, []));
@@ -258,6 +297,21 @@ export default function Home() {
         <IlloCard title={tr("Tài xế quanh đây")} subtitle={around?.count ? tr("{0} tài xế đang online trong {1} km", around.count, around.radius_km) : tr("Xem trên bản đồ ai đang nhận chuyến gần bạn")} illo="steering" onPress={() => { tap(); router.push("/nearby"); }} />
 
         <IlloCard title={tr("Đưa xe đi việc")} subtitle={tr("Đăng kiểm, bảo dưỡng, rửa, sạc. Tài xế lấy xe và trả tận nơi.")} illo="car" onPress={() => { tap(); router.push("/errand"); }} />
+
+        {venues.length ? (
+          <View style={{ gap: 2 }}>
+            <Text accessibilityRole="header" style={[type.title, { paddingHorizontal: 2 }]}>{tr("Quán nhậu hot tháng này")}</Text>
+            <Text style={[type.caption, { paddingHorizontal: 2 }]}>{tr("Uống rồi thì để GoAn lái")}</Text>
+            <FlatList horizontal data={venues} keyExtractor={(v) => v.id} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingVertical: 10 }} style={{ marginHorizontal: -16 }}
+              renderItem={({ item: v }) => (
+                <View style={[{ borderRadius: 20 }, elevation()]}>
+                  <VenueCard v={v} km={pickup ? formatKm(haversineKm(pickup, v)) : null}
+                    onPress={() => { tap(); router.push({ pathname: "/pick-point", params: { k: "pickup", go: "1", lat: String(v.lat), lng: String(v.lng), name: v.name, address: v.address, level: "near" } }); }} />
+                </View>
+              )} />
+          </View>
+        ) : null}
 
         {today.length ? (
           <View style={{ gap: 8 }}>

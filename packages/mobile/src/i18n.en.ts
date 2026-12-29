@@ -1433,4 +1433,9 @@ export const EN: Record<string, string> = {
   "Khách chuyển khoản khi tới nơi": "Rider pays by transfer on arrival",
   "Khách trả tiền mặt khi tới nơi": "Rider pays cash on arrival",
   "Tài xế tới đúng giờ bạn chọn": "Your driver arrives at the time you pick",
+  "Đón tại quán": "Pick me up here",
+  "Quán nhậu hot tháng này": "Popular spots this month",
+  "Uống rồi thì để GoAn lái": "If you drink, let GoAn drive",
+  "Quảng cáo": "Sponsored",
+  "Ảnh: {0}, Google Maps": "Photo: {0}, Google Maps",
 };

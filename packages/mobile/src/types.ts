@@ -58,6 +58,8 @@ export interface CallState {
   offer: string | null; answer: string | null; end_reason: string | null; ring_seconds: number;
   ice_servers: { urls: string[]; username: string | null; credential: string | null }[];
 }
+export interface HotVenue { id: string; name: string; address: string; lat: number; lng: number; dishes: string | null; sponsored: boolean; photo_url: string | null; google: boolean; google_photo: number }
+export interface VenuePhoto { url: string; credit: string }
 export interface DriversAround { radius_km: number; count: number; spots: { lat: number; lng: number }[] }
 
 export interface WeatherNow {
