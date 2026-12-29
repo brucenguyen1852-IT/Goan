@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query, status
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.constants import TERMINAL_TRIP_STATUSES
 from app.core.exceptions import NotFoundError
 from app.database import get_db
 from app.deps import (
@@ -48,12 +49,16 @@ from app.domains.users.models import User
 
 router = APIRouter(prefix="/trips", tags=["trips"])
 
+DRIVER_ONLY = {"driver_payout", "escrow_deducted"}
+
 
 def _out(trip: Trip, viewer: User) -> TripOut:
     out = TripOut.model_validate(trip)
     if viewer.id == trip.rider_id:
         out.driver_payout = None
         out.platform_commission = None
+    elif viewer.id != trip.driver_id or trip.status in TERMINAL_TRIP_STATUSES:
+        out.passenger_phone = None
     return out
 
 
@@ -256,7 +261,7 @@ async def complete_trip(
         idempotency_key=payload.idempotency_key,
     )
     return CompleteTripResponse(
-        trip=TripOut.model_validate(result.trip),
+        trip=_out(result.trip, driver),
         fare=result.fare,
         driver_actual_payout=result.driver_actual_payout,
         escrow_deducted=result.escrow_deducted,
@@ -385,7 +390,11 @@ async def trip_timeline(
     """Dòng thời gian đầy đủ của chuyến — thứ CSKH mở ra khi khách khiếu nại."""
     trip = await trips_service.get_trip_for_user(db, trip_id, user)
     rows = await trip_events.list_for_trip(db, trip.id)
-    return [TripEventOut.model_validate(r) for r in rows]
+    events = [TripEventOut.model_validate(r) for r in rows]
+    if user.id == trip.rider_id:
+        for e in events:
+            e.payload = {k: v for k, v in e.payload.items() if k not in DRIVER_ONLY}
+    return events
 
 
 ops_router = APIRouter(prefix="/ops/trips", tags=["ops"])

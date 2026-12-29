@@ -19,16 +19,24 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # Kho mã công khai: CI của một pull request từ kho người khác cũng kích hoạt workflow này. Chỉ nhận bản push lên chính kho này.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     environment: production
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref || github.event.workflow_run.head_sha || github.sha }}
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -73,7 +81,7 @@ jobs:
           # Gửi qua đường ssh (không dùng scp: máy chủ không bật SFTP nên scp đời mới bị cắt kết nối).
           ssh -i ~/.ssh/id_deploy -o BatchMode=yes -o ConnectTimeout=20 "root@$VPS_HOST" 'cat > /tmp/goan.tgz' < /tmp/goan.tgz
           ssh -i ~/.ssh/id_deploy "root@$VPS_HOST" \
-            'mkdir -p /opt/goan && rm -rf /opt/goan/deploy/console && tar -xzf /tmp/goan.tgz -C /opt/goan && rm /tmp/goan.tgz && SITE="$(grep -s "^GOAN_SITE=" /opt/goan/deploy/.env | cut -d= -f2)" && GOAN_SITE="${SITE:-:80}" bash /opt/goan/deploy/server-setup.sh'
+            'mkdir -p /opt/goan && gzip -t /tmp/goan.tgz && rm -rf /opt/goan/deploy/console /opt/goan/services/api/app /opt/goan/services/api/alembic /opt/goan/services/api/scripts && tar -xzf /tmp/goan.tgz -C /opt/goan && rm /tmp/goan.tgz && SITE="$(grep -s "^GOAN_SITE=" /opt/goan/deploy/.env | cut -d= -f2)" && GOAN_SITE="${SITE:-:80}" bash /opt/goan/deploy/server-setup.sh'
       - name: Tài khoản thử (có khi chưa bật SMS thật, bật rồi thì tự gỡ)
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -85,5 +93,5 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
           PORT="$(ssh -i ~/.ssh/id_deploy "root@$VPS_HOST" "grep -s '^GOAN_HTTP_BIND=' /opt/goan/deploy/.env | cut -d= -f2 | sed 's/.*://'")"
-          for i in $(seq 1 20); do curl -fsS --max-time 10 "http://$VPS_HOST:${PORT:-80}/health" && exit 0; sleep 3; done
-          echo "::error::Máy chủ chưa trả lời /health"; exit 1
+          for i in $(seq 1 20); do curl -fsS --max-time 10 "http://$VPS_HOST:${PORT:-80}/ready" && exit 0; sleep 3; done
+          echo "::error::Máy chủ chưa trả lời /ready (API, cơ sở dữ liệu hoặc Redis)"; exit 1

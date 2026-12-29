@@ -39,16 +39,22 @@ base_backup() {
 	# Mỗi tuần một bản nền mới.
 	if [ -n "$(find "$BASE_DIR" -mindepth 1 -maxdepth 1 -type d -mtime -7)" ]; then return 0; fi
 	name="$BASE_DIR/$(date -u +%Y%m%dT%H%M%SZ)"
-	pg_basebackup -h "$SOCKET_DIR" -U "$PGUSER" -D "$name.tmp" -Ft -z -X fetch -c fast
-	gzip -t "$name.tmp/base.tar.gz"
-	mv "$name.tmp" "$name"
+	# `set -e` không có tác dụng trong hàm được gọi kèm `||`, nên từng bước phải tự dừng khi hỏng.
+	pg_basebackup -h "$SOCKET_DIR" -U "$PGUSER" -D "$name.tmp" -Ft -z -X fetch -c fast || return 1
+	gzip -t "$name.tmp/base.tar.gz" || return 1
+	mv "$name.tmp" "$name" || return 1
 	# Giữ 2 bản nền gần nhất, rồi xoá WAL cũ hơn bản nền cũ nhất còn giữ.
 	ls -1d "$BASE_DIR"/*Z | sort -r | tail -n +3 | while read -r old; do rm -rf "$old"; done
 	oldest="$(ls -1d "$BASE_DIR"/*Z | sort | head -n 1)"
 	first_wal="$(tar -xzOf "$oldest/base.tar.gz" backup_label | sed -n 's/^START WAL LOCATION.*file \([0-9A-F]*\)).*/\1/p')"
-	if [ -n "$first_wal" ] && [ -d "$WAL_DIR" ]; then pg_archivecleanup "$WAL_DIR" "$first_wal"; fi
+	if [ -n "$first_wal" ] && [ -d "$WAL_DIR" ]; then pg_archivecleanup -x .gz "$WAL_DIR" "$first_wal"; fi
 	echo "Đã chụp bản nền: $name (WAL giữ từ $first_wal)"
 }
+
+# File WAL chưa nén là 16 MB, nén còn vài chục KB. Nén nốt những file lưu từ trước khi archive_command biết nén.
+if [ -d "$WAL_DIR" ]; then
+	find "$WAL_DIR" -maxdepth 1 -type f -name '[0-9A-F]*' ! -name '*.*' -mmin +5 -exec gzip -f {} + || echo "LỖI: chưa nén được WAL cũ" >&2
+fi
 
 if [ -S "$SOCKET_DIR/.s.PGSQL.5432" ]; then
 	# Bản nền hỏng không được chặn bản dump hằng ngày bên dưới.
@@ -62,20 +68,24 @@ if [ -z "${GOAN_BACKUP_FORCE:-}" ] && [ -n "$(find "$BACKUP_DIR" -maxdepth 1 -na
 fi
 
 # Định dạng custom (-Fc): nén sẵn, và pg_restore chọn được từng bảng khi cần khôi phục một phần.
-pg_dump -Fc -f "$FILE"
+# Ghi ra tên tạm: ổ đầy giữa chừng thì bản dở không được tính là bản sao lưu của hôm nay.
+rm -f "$BACKUP_DIR"/goan-*.dump.tmp
+pg_dump -Fc -f "$FILE.tmp"
 
 # Kiểm chứng ngay tại chỗ: một bản sao lưu chưa từng được đọc thử thì chưa phải bản sao lưu.
-if ! pg_restore --list "$FILE" > /dev/null 2>&1; then
+if ! pg_restore --list "$FILE.tmp" > /dev/null 2>&1; then
 	echo "LỖI: bản dump vừa tạo không đọc được — $FILE" >&2
-	rm -f "$FILE"
+	rm -f "$FILE.tmp"
 	exit 1
 fi
 
-SIZE=$(wc -c < "$FILE")
+SIZE=$(wc -c < "$FILE.tmp")
 if [ "$SIZE" -lt 10000 ]; then
 	echo "LỖI: bản dump chỉ $SIZE byte, gần như chắc chắn là hỏng" >&2
+	rm -f "$FILE.tmp"
 	exit 1
 fi
+mv "$FILE.tmp" "$FILE"
 
 # Dọn bản cũ. Giữ 30 ngày: đủ để phát hiện một lỗi âm thầm làm hỏng dữ liệu từ mấy tuần trước.
 find "$BACKUP_DIR" -name 'goan-*.dump' -mtime "+$KEEP_DAYS" -delete

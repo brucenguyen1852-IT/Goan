@@ -78,6 +78,10 @@ celery_app.conf.beat_schedule = {
         "task": "app.workers.tasks.purge_selfie_evidence",
         "schedule": crontab(hour=4, minute=45),
     },
+    "check-server-health": {
+        "task": "app.workers.tasks.check_server_health",
+        "schedule": crontab(hour=1, minute=0),
+    },
     "process-escrow-refunds": {
         "task": "app.workers.tasks.process_escrow_refunds",
         "schedule": crontab(hour=3, minute=0),

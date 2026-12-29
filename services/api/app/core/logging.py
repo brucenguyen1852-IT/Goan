@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.config import settings
+from app.core.pii import mask_phone
 
 SENSITIVE_KEYS = {
     "national_id_number",
@@ -19,11 +20,16 @@ SENSITIVE_KEYS = {
 }
 
 
-_PRIVATE_IN_URL = re.compile(r"([?&](?:token|access_token|q|lat|lng)=)[^&\s\"]+")
+_PRIVATE_IN_URL = re.compile(r"([?&](?:token|access_token|q|lat|lng|s)=)[^&\s\"]+")
+_PRIVATE_PATH = re.compile(r"(/t/(?:doi-tac/|q/)?)[^/?\s\"]+")
+
+
+def hide_path(value: str) -> str:
+    return _PRIVATE_PATH.sub(r"\1***", value)
 
 
 def _hide(value: Any) -> Any:
-    return _PRIVATE_IN_URL.sub(r"\1***", value) if isinstance(value, str) else value
+    return hide_path(_PRIVATE_IN_URL.sub(r"\1***", value)) if isinstance(value, str) else value
 
 
 class RedactUrlFilter(logging.Filter):
@@ -46,6 +52,8 @@ class JsonFormatter(logging.Formatter):
         if request_id and request_id != "-":
             payload["request_id"] = request_id
         for key, value in getattr(record, "extra_fields", {}).items():
+            if key == "phone":
+                value = mask_phone(str(value))
             payload[key] = "***" if key in SENSITIVE_KEYS else value
         if record.exc_info:
             payload["exc"] = self.formatException(record.exc_info)

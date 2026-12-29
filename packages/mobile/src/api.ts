@@ -2,6 +2,19 @@ import { tr } from "./i18n";
 import { useSession } from "./session";
 import type { Audience } from "./types";
 
+const READ_TIMEOUT = 20_000;
+const WRITE_TIMEOUT = 60_000;
+
+async function fetchWithin(url: string, init: RequestInit, ms: number): Promise<Response> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), ms);
+  try {
+    return await fetch(url, { ...init, signal: stop.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const WEB_ORIGIN = typeof window !== "undefined" && window.location?.origin?.startsWith("http") ? window.location.origin : null;
 export const API_BASE = (WEB_ORIGIN ?? process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
@@ -17,11 +30,11 @@ async function refresh(audience: Audience): Promise<string | null> {
   const { refreshToken, setTokens, clear } = useSession.getState();
   if (!refreshToken) return null;
   try {
-    const res = await fetch(`${API_BASE}/api/v1/public/auth/refresh`, {
+    const res = await fetchWithin(`${API_BASE}/api/v1/public/auth/refresh`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refresh_token: refreshToken }),
-    });
+    }, READ_TIMEOUT);
     if (res.status >= 500 || res.status === 429) return null;
     if (!res.ok) {
       await clear();
@@ -62,7 +75,7 @@ export function uuid(): string {
 }
 
 export function createApi(audience: Audience) {
-  async function request<T>(path: string, init: RequestInit & { idempotent?: boolean | string } = {}, retry = true): Promise<T> {
+  async function request<T>(path: string, init: RequestInit & { idempotent?: boolean | string; timeoutMs?: number } = {}, retry = true): Promise<T> {
     const { accessToken } = useSession.getState();
     const headers = new Headers(init.headers);
     headers.set("Content-Type", "application/json");
@@ -71,7 +84,7 @@ export function createApi(audience: Audience) {
     let res: Response;
     try {
       const scope = (path.startsWith("/auth/") && path !== "/auth/logout-others") || path.startsWith("/partners/") ? "public" : audience;
-      res = await fetch(`${API_BASE}/api/v1/${scope}${path}`, { ...init, headers });
+      res = await fetchWithin(`${API_BASE}/api/v1/${scope}${path}`, { ...init, headers }, init.timeoutMs ?? (init.method && init.method !== "GET" ? WRITE_TIMEOUT : READ_TIMEOUT));
     } catch {
       throw new ApiError(0, tr("Không có kết nối mạng. Kiểm tra sóng rồi thử lại."));
     }
@@ -87,8 +100,8 @@ export function createApi(audience: Audience) {
   }
   return {
     get: <T>(path: string) => request<T>(path),
-    post: <T>(path: string, body?: unknown, opts: { idempotent?: boolean | string } = {}) =>
-      request<T>(path, { method: "POST", body: JSON.stringify(body ?? {}), idempotent: opts.idempotent }),
+    post: <T>(path: string, body?: unknown, opts: { idempotent?: boolean | string; timeoutMs?: number } = {}) =>
+      request<T>(path, { method: "POST", body: JSON.stringify(body ?? {}), idempotent: opts.idempotent, timeoutMs: opts.timeoutMs }),
     del: <T>(path: string, body?: unknown) => request<T>(path, { method: "DELETE", body: JSON.stringify(body ?? {}) }),
     put: <T>(path: string, body?: unknown) => request<T>(path, { method: "PUT", body: JSON.stringify(body ?? {}) }),
   };

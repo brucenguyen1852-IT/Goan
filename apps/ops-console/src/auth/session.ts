@@ -9,21 +9,33 @@ type Listener = () => void;
 const listeners = new Set<Listener>();
 let cached: Session | null | undefined;
 
-export function getSession(): Session | null {
-  if (cached === undefined) {
-    try {
-      const raw = localStorage.getItem(KEY);
-      cached = raw ? (JSON.parse(raw) as Session) : null;
-    } catch {
-      cached = null;
-    }
+function readStored(): Session | null {
+  try {
+    const raw = localStorage.getItem(KEY);
+    return raw ? (JSON.parse(raw) as Session) : null;
+  } catch {
+    return null;
   }
+}
+
+export function getSession(): Session | null {
+  if (cached === undefined) cached = readStored();
   return cached;
 }
 
 function emit(next: Session | null): void {
   cached = next;
   listeners.forEach((l) => l());
+}
+
+window.addEventListener("storage", (e) => {
+  if (e.key !== KEY && e.key !== null) return;
+  emit(readStored());
+});
+
+export function syncSession(): Session | null {
+  cached = readStored();
+  return cached;
 }
 
 export function setTokens(accessToken: string, refreshToken: string): void {

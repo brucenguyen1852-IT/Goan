@@ -68,6 +68,8 @@ export function SafetyPage() {
     return () => clearInterval(t);
   }, [load]);
 
+  useEffect(() => setNote(""), [selected]);
+
   const item = useMemo(() => items?.find((i) => i.id === selected) ?? null, [items, selected]);
 
   async function act(path: "acknowledge" | "resolve") {

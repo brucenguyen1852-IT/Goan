@@ -50,15 +50,20 @@ body{margin:0;background:#fff;color:var(--ink);font:500 17px/1.6 Nunito,-apple-s
 img{max-width:100%}
 .wrap{max-width:1200px;margin:0 auto;padding:0 24px}
 .top{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
-.top .wrap{display:flex;align-items:center;gap:32px;min-height:68px}
+.top .wrap{display:flex;align-items:center;gap:28px;min-height:68px}
 .top .home{display:flex;margin-right:8px}.top .home img{display:block;height:26px;width:auto}
-.top nav{display:flex;align-items:center;gap:4px;flex:1}
-.top nav a{color:var(--ink);text-decoration:none;font-weight:700;font-size:16px;padding:10px 12px;border-radius:8px}
-.top nav a:hover{background:var(--wash)}
-.top nav a[aria-current]{color:var(--blue)}
-.top nav a.get{margin-left:auto;background:var(--blue);color:#fff;padding:9px 18px;border-radius:12px}
-.top nav a.get:hover{background:var(--deep)}
-.top details{display:none;margin-left:auto}
+.top .wide{display:flex;align-items:center;gap:4px;flex:1}
+.top nav a,.drop>button{color:var(--ink);background:none;text-decoration:none;font-weight:700;font-size:16px;line-height:1.5;padding:10px 12px;border-radius:8px}
+.top nav a:hover,.drop:hover>button{background:var(--wash);color:var(--ink)}
+.top nav [aria-current]{color:var(--blue)}
+.top .drop{position:relative}
+.drop>button:after{content:"";display:inline-block;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg);margin-left:9px}
+.drop>div{position:absolute;left:0;top:100%;visibility:hidden;opacity:0;transition:opacity .14s;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 40px rgba(7,26,48,.16);padding:8px;width:330px}
+.drop:not(.shut):hover>div,.drop:not(.shut):focus-within>div{visibility:visible;opacity:1}
+.top nav .drop>div a{display:block;padding:11px 14px;line-height:1.35}.drop>div span{display:block;font-weight:500;font-size:15px;color:var(--soft)}
+.top .get{margin-left:auto;background:var(--blue);color:#fff;font-weight:700;font-size:16px;text-decoration:none;padding:10px 20px;border-radius:12px;white-space:nowrap}
+.top .get:hover{background:var(--deep)}
+.top details{display:none}
 main{display:block}
 main.doc{max-width:768px;margin:0 auto;padding:44px 24px 72px}
 h1{font-weight:800;font-size:clamp(32px,5vw,42px);line-height:1.15;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
@@ -79,29 +84,46 @@ td.bar{width:55%}td.bar i{display:block;height:12px;min-width:2px;border-radius:
 form{margin:0 0 28px}
 textarea{display:block;width:100%;min-height:104px;margin:6px 0 14px;padding:12px 14px;border:1.5px solid var(--soft);border-radius:12px;font:inherit;color:inherit}
 .foot{background:var(--night);color:#B9CFE4;font-size:16px}
-.foot .wrap{padding-top:52px;padding-bottom:40px;display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:36px 32px}
+.foot .wrap{padding-top:52px;padding-bottom:40px;display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr 1fr;gap:36px 32px}
 .foot img{height:26px;width:auto;display:block;margin-bottom:14px}
 .foot h2{font-size:16px;margin:0 0 10px;color:#fff;letter-spacing:0}
 .foot a{color:#B9CFE4;text-decoration:none;display:block;padding:5px 0}.foot a:hover{color:#fff;text-decoration:underline}
 .foot .legal{grid-column:1/-1;border-top:1px solid #1D3A58;padding-top:20px;margin:0;font-size:15px}
 @media (max-width:860px){
-.top .wrap{min-height:60px}
-.top nav.wide{display:none}
+.wrap{padding:0 18px}
+.top .wrap{min-height:60px;gap:12px}
+.top .wide{display:none}
 .top details{display:block}
-.top summary{list-style:none;cursor:pointer;font-weight:700;padding:10px 14px;border-radius:10px;background:var(--wash)}
+.top summary{list-style:none;cursor:pointer;font-weight:700;padding:9px 14px;border-radius:10px;background:var(--wash)}
 .top summary::-webkit-details-marker{display:none}
-.top details nav{position:absolute;left:0;right:0;top:100%;background:#fff;border-bottom:1px solid var(--line);display:grid;gap:0;padding:8px 12px 18px;box-shadow:0 14px 24px rgba(11,58,99,.12)}
-.top details nav a{padding:13px 12px;font-size:18px}
-.top details nav a.get{margin:8px 12px 0;text-align:center}
+.top details nav{position:absolute;left:0;right:0;top:100%;background:#fff;border-bottom:1px solid var(--line);padding:6px 18px 22px;box-shadow:0 14px 24px rgba(11,58,99,.12);max-height:calc(100svh - 60px);overflow:auto}
+.top details h2{font-size:15px;color:var(--soft);margin:16px 0 2px;letter-spacing:0}
+.top details nav a{display:block;padding:10px 0;font-size:18px}
+.top .get{padding:9px 14px}
 .foot .wrap{grid-template-columns:1fr 1fr;padding-top:40px}.foot .about{grid-column:1/-1}
 }
+@media (prefers-reduced-motion:reduce){.drop>div{transition:none}}
 """
 
-NAV = (
-    ("/", "Khách đi xe"),
-    ("/tai-xe", "Tài xế"),
-    ("/doi-tac", "Quán và gara"),
-    ("/ho-tro", "Hỗ trợ"),
+MENU: tuple[tuple[str, tuple[tuple[str, str, str], ...]], ...] = (
+    (
+        "Dịch vụ",
+        (
+            ("/dich-vu/lai-ho", "Lái hộ về nhà", "Bạn và xe cùng về"),
+            ("/dich-vu/hen-gio", "Hẹn giờ", "Đặt trước cho tối nay, ngày mai"),
+            ("/dich-vu/dat-ho", "Đặt hộ", "Gọi tài xế cho người thân"),
+            ("/dich-vu/dua-xe-di-viec", "Đưa xe đi việc", "Đăng kiểm, bảo dưỡng, rửa xe"),
+        ),
+    ),
+    ("", (("/bang-gia", "Bảng giá", ""), ("/an-toan", "An toàn", ""))),
+    (
+        "Trở thành đối tác",
+        (
+            ("/tai-xe", "Tài xế", "Lái cùng GoAn, tự chọn giờ chạy"),
+            ("/doi-tac", "Quán và gara", "Nhận mã QR để khách gọi tài xế"),
+        ),
+    ),
+    ("", (("/ho-tro", "Hỗ trợ", ""),)),
 )
 
 
@@ -125,13 +147,30 @@ def contacts() -> str:
     return out
 
 
-def _nav(here: str) -> str:
-    links = "".join(
-        f'<a href="{home_url() if path == "/" else path}"{" aria-current=page" if path == here else ""}>{name}</a>'
-        for path, name in NAV
+def _link(path: str, name: str, line: str, here: str) -> str:
+    current = " aria-current=page" if path == here else ""
+    return f'<a href="{path}"{current}>{name}{f"<span>{line}</span>" if line else ""}</a>'
+
+
+def _wide(here: str) -> str:
+    out = ""
+    for group, links in MENU:
+        items = "".join(_link(*item, here) for item in links)
+        inside = " aria-current=true" if any(path == here for path, _, _ in links) else ""
+        out += (
+            f'<div class="drop"><button type="button"{inside}>{group}</button><div>{items}</div></div>'
+            if group
+            else items
+        )
+    return out
+
+
+def _narrow(here: str) -> str:
+    return "".join(
+        (f"<h2>{group}</h2>" if group else "")
+        + "".join(_link(path, name, "", here) for path, name, _ in links)
+        for group, links in MENU
     )
-    get = "" if here == "/" else home_url()
-    return f'{links}<a class="get" href="{get}#tai-app">Tải app</a>'
 
 
 def page(
@@ -142,6 +181,8 @@ def page(
     css: str = "",
     script: str = "",
     nonce: str = "",
+    src: str = "",
+    apps_here: bool = False,
     wide: bool = False,
     status: int = 200,
     private: bool = False,
@@ -163,15 +204,19 @@ def page(
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {head}<meta name="theme-color" content="#ffffff"><link rel="icon" href="{asset("bieu-tuong.png")}"><title>{escape(title)}</title><style>{_fonts()}{CSS}{css}</style></head><body>
 <header class="top"><div class="wrap"><a class="home" href="{home_url()}"><img src="{asset("chu-goan.png")}" alt="GoAn" width="92" height="26"></a>
-<nav class="wide" aria-label="Menu chính">{_nav(here)}</nav><details><summary>Menu</summary><nav aria-label="Menu">{_nav(here)}</nav></details></div></header>
+<nav class="wide" aria-label="Menu chính">{_wide(here)}</nav><a class="get" href="{"" if apps_here else home_url()}#tai-app">Tải app</a><details><summary>Menu</summary><nav aria-label="Menu">{_narrow(here)}</nav></details></div></header>
 {main}
 <footer class="foot"><div class="wrap"><div class="about"><img src="{asset("chu-goan-trang.png")}" alt="GoAn" width="92" height="26"><p>Lái hộ ở Đà Nẵng. Bạn và xe cùng về nhà.</p>{contacts()}</div>
-<div><h2>Dịch vụ</h2><a href="{home_url()}">Lái hộ về nhà</a><a href="/tai-xe">Lái cùng GoAn</a><a href="/doi-tac">Quán và gara</a></div>
+<div><h2>Dịch vụ</h2>{"".join(_link(p, n, "", "") for p, n, _ in MENU[0][1])}</div>
+<div><h2>Đi cùng GoAn</h2><a href="/bang-gia">Bảng giá</a><a href="/an-toan">An toàn</a><a href="/tai-xe">Tài xế</a><a href="/doi-tac">Quán và gara</a></div>
 <div><h2>Trợ giúp</h2><a href="/ho-tro">Câu hỏi thường gặp</a><a href="/xoa-tai-khoan">Xoá tài khoản</a></div>
 <div><h2>Pháp lý</h2><a href="/dieu-khoan">Điều khoản sử dụng</a><a href="/bao-mat">Chính sách bảo mật</a></div>
 <p class="legal">{_company()} Bản đồ trong hình: Esri, HERE, OpenStreetMap.</p></div></footer>
-{f'<script nonce="{nonce}">{script}</script>' if script else ""}</body></html>"""
-    scripts = f"script-src 'nonce-{nonce}'; connect-src 'self'; " if script else ""
+<script src="{asset("khung.js")}"></script>{f'<script nonce="{nonce}">{script}</script>' if script else ""}{f'<script src="{asset(src)}"></script>' if src else ""}</body></html>"""
+    once = f" 'nonce-{nonce}'" if script else ""
+    scripts = f"script-src 'self'{once}; "
+    if script or src:
+        scripts += "connect-src 'self'; "
     allowed = "'self'" if form else "'none'"
     return HTMLResponse(
         html,

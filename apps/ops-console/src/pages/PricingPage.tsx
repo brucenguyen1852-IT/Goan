@@ -76,6 +76,8 @@ export function PricingPage() {
   const [me, setMe] = useState<Me | null>(null);
   const [editors, setEditors] = useState<Editor[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(BLANK);
   const [editing, setEditing] = useState<string | null>(null);
   const [editorEmail, setEditorEmail] = useState("");
@@ -104,6 +106,9 @@ export function PricingPage() {
 
   async function save(e: FormEvent) {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    setFormError(null);
     const body = {
       kind: form.kind,
       name: form.name,
@@ -123,7 +128,9 @@ export function PricingPage() {
       setEditing(null);
       await load();
     } catch (err) {
-      setError((err as Error).message);
+      setFormError((err as Error).message);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -242,7 +249,8 @@ export function PricingPage() {
               </Table>
             </div>
             <div className="form-row">
-              <Button type="submit" kind="primary">{editing ? "Lưu bản nháp" : "Lưu nháp"}</Button>
+              <ErrorText>{formError}</ErrorText>
+              <Button type="submit" kind="primary" disabled={saving}>{editing ? "Lưu bản nháp" : "Lưu nháp"}</Button>
               {editing && <Button onClick={() => { setEditing(null); setForm(BLANK); }}>Huỷ sửa</Button>}
               <span className="small muted">Lưu nháp chưa ảnh hưởng gì. Bấm "Xuất bản" ở bảng phía trên để áp dụng.</span>
             </div>

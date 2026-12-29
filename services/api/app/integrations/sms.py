@@ -49,17 +49,26 @@ async def send_otp(phone: str, code: str) -> str:
     return "sms"
 
 
-async def send_text(phone: str, text: str) -> None:
+def sends_texts() -> bool:
+    provider = (settings.SMS_PROVIDER or "log").lower()
+    return provider == "esms" or (provider == "zalo" and esms_ready())
+
+
+async def send_text(phone: str, text: str) -> bool:
     provider = (settings.SMS_PROVIDER or "log").lower()
     if provider == "log":
         logger.warning("SMS_PILOT phone=%s text=%s", phone, text)
-        return
+        return False
+    if not sends_texts():
+        logger.warning("sms_text_skipped reason=no_sms_provider")
+        return False
     await _send(phone, text)
+    return True
 
 
 async def _send(phone: str, content: str, *, sandbox: bool = False) -> None:
     provider = (settings.SMS_PROVIDER or "log").lower()
-    if provider == "esms" or (provider == "zalo" and esms_ready()):
+    if sends_texts():
         payload = {
             "ApiKey": settings.SMS_API_KEY,
             "SecretKey": settings.SMS_SECRET_KEY,

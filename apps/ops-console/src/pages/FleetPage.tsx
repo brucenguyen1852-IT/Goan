@@ -36,7 +36,10 @@ export function FleetPage() {
     async function poll() {
       try {
         const snapshot = await api.get<Snapshot>("/ops/fleet");
-        if (alive) setData(snapshot);
+        if (alive) {
+          setData(snapshot);
+          setError("");
+        }
       } catch (err) {
         if (alive) setError(err instanceof Error ? err.message : "Không tải được dữ liệu");
       }

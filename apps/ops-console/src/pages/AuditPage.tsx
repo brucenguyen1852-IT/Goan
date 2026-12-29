@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import { when } from "@/lib";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
@@ -39,13 +39,17 @@ export function AuditPage() {
   useEffect(() => { api.get<{ id: string; full_name: string }[]>("/ops/staff?include_inactive=true").then(setStaff).catch(() => setStaff([])); }, []);
   const [error, setError] = useState("");
 
+  const turn = useRef(0);
+  const more = useRef(false);
   const load = useCallback(async () => {
+    const mine = ++turn.current;
     try {
       const query = new URLSearchParams({ limit: "50", staff_only: "true" });
       if (staffId) query.set("actor_staff_id", staffId);
       const page = await api.get<{ items: AuditRow[]; next_cursor: string | null }>(
         `/ops/audit-logs?${query}`,
       );
+      if (mine !== turn.current) return;
       setRows(asList<AuditRow>(page.items));
       setCursor(page.next_cursor);
       setError("");
@@ -59,14 +63,21 @@ export function AuditPage() {
   }, [load]);
 
   async function loadMore() {
-    if (!cursor) return;
+    if (!cursor || more.current) return;
+    more.current = true;
+    const mine = turn.current;
     const query = new URLSearchParams({ limit: "50", staff_only: "true", cursor });
     if (staffId) query.set("actor_staff_id", staffId);
-    const page = await api.get<{ items: AuditRow[]; next_cursor: string | null }>(
-      `/ops/audit-logs?${query}`,
-    );
-    setRows((prev) => [...prev, ...asList<AuditRow>(page.items)]);
-    setCursor(page.next_cursor);
+    try {
+      const page = await api.get<{ items: AuditRow[]; next_cursor: string | null }>(`/ops/audit-logs?${query}`);
+      if (mine !== turn.current) return;
+      setRows((prev) => [...prev, ...asList<AuditRow>(page.items)]);
+      setCursor(page.next_cursor);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không tải thêm được");
+    } finally {
+      more.current = false;
+    }
   }
 
   return (

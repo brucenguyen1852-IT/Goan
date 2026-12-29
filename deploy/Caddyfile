@@ -67,6 +67,9 @@ Sitemap: https://{$GOAN_WEB_HOST:website.invalid}/sitemap.xml
 		header Content-Type "text/plain; charset=utf-8"
 		respond "User-agent: *
 Allow: /gioi-thieu
+Allow: /dich-vu/
+Allow: /bang-gia
+Allow: /an-toan
 Allow: /dieu-khoan
 Allow: /bao-mat
 Allow: /xoa-tai-khoan
@@ -74,7 +77,7 @@ Disallow: /
 "
 	}
 
-	@backend path /api/* /ws /ws/* /health /ready /t/* /static/* /gioi-thieu /tai-xe /doi-tac /ho-tro /xoa-tai-khoan /dieu-khoan /bao-mat
+	@backend path /api/* /ws /ws/* /health /ready /t/* /static/* /gioi-thieu /dich-vu/* /bang-gia /an-toan /tai-xe /doi-tac /ho-tro /xoa-tai-khoan /dieu-khoan /bao-mat
 	handle @backend {
 		import backend
 	}

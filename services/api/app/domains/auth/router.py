@@ -76,10 +76,12 @@ async def auth_methods() -> AuthMethods:
 
 @router.post("/email/request", response_model=EmailCodeResponse)
 async def request_email_code(
-    payload: EmailCodeRequest, redis: Redis = Depends(get_redis)
+    payload: EmailCodeRequest, request: Request, redis: Redis = Depends(get_redis)
 ) -> EmailCodeResponse:
     """Gửi mã 6 số vào Gmail. Trả lời giống nhau dù Gmail đã có tài khoản hay chưa."""
-    code = await email_login.request_code(redis, payload.email)
+    code = await email_login.request_code(
+        redis, payload.email, request.client.host if request.client else "unknown"
+    )
     return EmailCodeResponse(
         expires_in_sec=settings.OTP_TTL_SECONDS, debug_otp=code if settings.DEBUG else None
     )

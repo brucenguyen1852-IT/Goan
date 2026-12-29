@@ -150,6 +150,14 @@ async def _detail(db: AsyncSession, ticket: SupportTicket, staff: StaffUser) -> 
         ).draft_reply
     return TicketDetailOut(
         **row.model_dump(),
+        by_system=next(
+            (
+                (e.payload or {}).get("by_system")
+                for e in events
+                if e.event_type is TicketEventType.CREATED
+            ),
+            None,
+        ),
         trip=await _trip_of(db, ticket.trip_id),
         events=[
             TicketEventOut(

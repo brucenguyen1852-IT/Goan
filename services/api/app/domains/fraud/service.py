@@ -24,6 +24,7 @@ from app.core.timeutil import ensure_utc
 from app.domains.escrow import service as escrow_service
 from app.domains.fraud.models import DriverOnlineSession, FraudIncident, FraudReviewQueue
 from app.domains.trips.models import Trip
+from app.domains.users import service as users_service
 from app.domains.users.models import DriverProfile, User
 
 logger = logging.getLogger("goan.fraud")
@@ -55,6 +56,7 @@ async def report_ghost_trip(
     )
     db.add(incident)
     user.status = UserStatus.BANNED
+    await users_service.close_sessions(db, profile.user_id)
     profile.online_status = OnlineStatus.OFFLINE
     profile.active_qr_token = None
     profile.fraud_strikes += 1
@@ -288,6 +290,7 @@ async def confirm_off_app_payment(
     db.add(incident)
     if locked:
         user.status = UserStatus.BANNED
+        await users_service.close_sessions(db, profile.user_id)
         profile.online_status = OnlineStatus.OFFLINE
         profile.active_qr_token = None
     if swapped:
@@ -309,6 +312,7 @@ async def _lock_if_strikes_exceeded(db: AsyncSession, profile: DriverProfile) ->
     user = await db.get(User, profile.user_id)
     if user is not None:
         user.status = UserStatus.SUSPENDED
+        await users_service.close_sessions(db, profile.user_id)
         profile.online_status = OnlineStatus.OFFLINE
         profile.active_qr_token = None
     await db.flush()

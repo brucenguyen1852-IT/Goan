@@ -14,6 +14,8 @@ from app.core.exceptions import ConflictError, SelfieRequiredError
 from app.core.logging import log_event
 from app.core.security import encrypt_national_id, generate_qr_token, mask_national_id
 from app.domains.fraud.models import DriverOnlineSession
+from app.domains.trips import repository as trips_repo
+from app.domains.users import repository as users_repo
 from app.domains.users.models import DriverProfile, User
 from app.integrations.ekyc import get_ekyc_provider
 from app.redis_client import DRIVER_GEO_KEY, DRIVER_SEEN_KEY
@@ -52,7 +54,10 @@ async def submit_ekyc(
 async def go_online(
     db: AsyncSession, redis: Redis, profile: DriverProfile, lat: float, lng: float
 ) -> str:
-    if profile.online_status is OnlineStatus.ON_TRIP:
+    await users_repo.lock_driver_profile(db, profile.user_id)
+    if profile.online_status is OnlineStatus.ON_TRIP or await trips_repo.get_driving_trip(
+        db, profile.user_id
+    ):
         raise ConflictError("Tài xế đang trong chuyến")
     if settings.DRIVER_ACTIVATION_REQUIRED:
         from app.core.constants import DriverApprovalStatus
@@ -94,12 +99,16 @@ async def go_online(
         raise SelfieRequiredError("Cần chụp selfie xác minh trước khi nhận chuyến")
 
     now = datetime.now(timezone.utc)
+    running = await _open_sessions(db, profile.user_id)
+    if profile.online_status is not OnlineStatus.ONLINE or not running:
+        for left_open in running:
+            left_open.ended_at = left_open.started_at
+        db.add(DriverOnlineSession(driver_id=profile.user_id, started_at=now))
     profile.active_qr_token = generate_qr_token()
     profile.online_status = OnlineStatus.ONLINE
     profile.current_lat, profile.current_lng = lat, lng
     if profile.next_selfie_check_at is None:
         profile.next_selfie_check_at = next_selfie_check_at(now)
-    db.add(DriverOnlineSession(driver_id=profile.user_id, started_at=now))
     await db.commit()
 
     await redis.geoadd(DRIVER_GEO_KEY, (lng, lat, str(profile.user_id)))
@@ -108,23 +117,28 @@ async def go_online(
     return profile.active_qr_token
 
 
+async def _open_sessions(db: AsyncSession, driver_id: uuid.UUID) -> list[DriverOnlineSession]:
+    rows = await db.scalars(
+        select(DriverOnlineSession).where(
+            DriverOnlineSession.driver_id == driver_id, DriverOnlineSession.ended_at.is_(None)
+        )
+    )
+    return list(rows)
+
+
+async def close_sessions(db: AsyncSession, driver_id: uuid.UUID) -> None:
+    now = datetime.now(timezone.utc)
+    for session in await _open_sessions(db, driver_id):
+        session.ended_at = now
+
+
 async def go_offline(db: AsyncSession, redis: Redis, profile: DriverProfile) -> None:
+    await users_repo.lock_driver_profile(db, profile.user_id)
     if profile.online_status is OnlineStatus.ON_TRIP:
         raise ConflictError("Không thể offline khi đang có chuyến")
     profile.online_status = OnlineStatus.OFFLINE
     profile.active_qr_token = None
-    stmt = (
-        select(DriverOnlineSession)
-        .where(
-            DriverOnlineSession.driver_id == profile.user_id,
-            DriverOnlineSession.ended_at.is_(None),
-        )
-        .order_by(DriverOnlineSession.started_at.desc())
-        .limit(1)
-    )
-    session = (await db.execute(stmt)).scalar_one_or_none()
-    if session is not None:
-        session.ended_at = datetime.now(timezone.utc)
+    await close_sessions(db, profile.user_id)
     await db.commit()
     await redis.zrem(DRIVER_GEO_KEY, str(profile.user_id))
     log_event(logger, "driver_offline", driver_id=str(profile.user_id))
@@ -142,24 +156,22 @@ async def offline_idle_drivers(db: AsyncSession, redis: Redis) -> int:
 
     from app.domains.notifications import service as notifications
 
-    rows = (
-        (
-            await db.execute(
-                select(DriverProfile).where(DriverProfile.online_status == OnlineStatus.ONLINE)
-            )
-        )
-        .scalars()
-        .all()
+    online = await db.scalars(
+        select(DriverProfile.user_id).where(DriverProfile.online_status == OnlineStatus.ONLINE)
     )
     now = time.time()
     limit = settings.DRIVER_IDLE_OFFLINE_MINUTES * 60
     count = 0
-    for profile in rows:
-        raw = await redis.hget(DRIVER_SEEN_KEY, str(profile.user_id))  # type: ignore[misc]
+    for driver_id in list(online):
+        raw = await redis.hget(DRIVER_SEEN_KEY, str(driver_id))  # type: ignore[misc]
         if raw is None:
-            await mark_seen(redis, profile.user_id)
+            await mark_seen(redis, driver_id)
             continue
         if now - int(raw) < limit:
+            continue
+        profile = await users_repo.lock_driver_profile(db, driver_id)
+        if profile is None or profile.online_status is not OnlineStatus.ONLINE:
+            await db.commit()
             continue
         await go_offline(db, redis, profile)
         count += 1

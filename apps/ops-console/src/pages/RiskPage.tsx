@@ -91,6 +91,8 @@ export function RiskPage() {
   }, [status]);
   useEffect(() => void load(), [load]);
 
+  useEffect(() => setNote(""), [selected]);
+
   const item = useMemo(() => items?.find((i) => i.id === selected) ?? null, [items, selected]);
 
   async function decide(confirmed: boolean) {

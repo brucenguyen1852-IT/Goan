@@ -64,6 +64,7 @@ from app.domains.safety.ops_router import router as ops_safety_router
 from app.domains.safety.public_router import page_router as track_page_router
 from app.domains.safety.public_router import router as public_safety_router
 from app.domains.safety.router import router as safety_router
+from app.domains.site.api import router as site_api_router
 from app.domains.site.layout import STATIC_DIR, SiteFiles
 from app.domains.site.router import not_found_page
 from app.domains.site.router import page_router as site_router
@@ -182,6 +183,7 @@ for r in (
     ops_onboarding_router,
     onboarding_public_router,
     legal_router,
+    site_api_router,
 ):
     api.include_router(r)
 

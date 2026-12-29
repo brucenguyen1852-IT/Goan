@@ -13,6 +13,9 @@ on:
         description: "Số dòng cuối"
         default: "300"
 
+permissions:
+  contents: read
+
 jobs:
   logs:
     runs-on: ubuntu-latest

@@ -63,8 +63,8 @@ lưu chưa từng được đọc thử thì chưa phải bản sao lưu.
 ### Diễn tập khôi phục — mỗi quý một lần
 
 ```bash
-docker compose -f docker-compose.prod.yml exec postgres \
-  sh /backup/../restore.sh /backup/goan-<ngày>.dump goan_restore_test
+docker compose -f docker-compose.prod.yml exec backup \
+  sh /usr/local/bin/restore.sh /backup/goan-<ngày>.dump goan_restore_test
 ```
 
 Script in ra số dòng của 5 bảng quan trọng nhất. So số dư ký quỹ trong bản khôi phục với báo
@@ -74,18 +74,8 @@ cần dùng thật.
 Bài này **đã chạy thật** trong quá trình phát triển: sao lưu rồi khôi phục sang cơ sở dữ liệu
 khác, đủ 7 người dùng, 7 chuyến, 5 bút toán ký quỹ, 5 giao dịch ví và 114 dòng audit.
 
-### Khôi phục về một thời điểm (PITR)
-
-```bash
-# Dừng api/worker/beat, giữ postgres
-docker compose -f docker-compose.prod.yml stop api worker beat
-
-# Khôi phục bản dump gần nhất TRƯỚC thời điểm sự cố, rồi phát lại WAL tới đúng giây cần
-# recovery_target_time = '2026-09-03 14:23:00+07'
-```
-
-Chi tiết lệnh phụ thuộc phiên bản Postgres đang chạy; giữ mục này ngắn có chủ đích, vì viết dài
-mà không diễn tập thì lúc sự cố vẫn không ai dám gõ. Diễn tập quý là thứ làm nó thật.
+Mỗi sáng 8 giờ worker kiểm bản dump mới nhất, bản nền mới nhất và chỗ trống ổ đĩa (`core/watch.py`); có gì sai thì gửi email
+về `ALERT_EMAIL`. Khôi phục về một thời điểm bất kỳ: xem mục PITR bên dưới.
 
 ## Cập nhật phiên bản
 
@@ -119,7 +109,7 @@ Dùng khi cần đưa dữ liệu về đúng trước lúc xảy ra sự cố (
 1. Dừng dịch vụ ghi: `docker compose -f docker-compose.prod.yml stop api worker beat postgres`.
 2. Giải nén bản nền **cũ hơn** thời điểm cần về vào một thư mục dữ liệu MỚI (đừng đè `pgdata`).
 3. Tạo file rỗng `recovery.signal` trong đó và thêm vào `postgresql.auto.conf`:
-   `restore_command = 'cp /wal_archive/%f %p'`,
+   `restore_command = 'gunzip -c /wal_archive/%f.gz > %p'`,
    `recovery_target_time = '2026-12-25 21:30:00+07'`, `recovery_target_action = 'promote'`.
 4. Khởi động một Postgres tạm trên thư mục đó, kiểm tra số liệu, rồi mới đổi sang dùng.
 

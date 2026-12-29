@@ -80,6 +80,16 @@ async def consume_sms_budget(redis: Redis, client_ip: str) -> None:
             )
 
 
+async def consume_recipient_quota(redis: Redis, phone: str) -> None:
+    key = f"sms:to:{phone}:{datetime.now(timezone.utc):%Y%m%d}"
+    count = await redis.incr(key)
+    if count == 1:
+        await redis.expire(key, 2 * 86400)
+    if count > settings.SMS_MAX_TEXTS_PER_RECIPIENT_DAY:
+        log_event(logger, "sms_budget_exceeded", window="recipient")
+        raise RateLimitedError("Số này đã nhận đủ tin nhắn trong hôm nay")
+
+
 PILOT_OTP_LIST = "otp:pilot:recent"
 
 
@@ -146,7 +156,7 @@ async def check_otp(redis: Redis, phone: str, otp: str) -> None:
         raise UnauthorizedError("Mã đã hết hạn, bấm Gửi lại mã")
     if isinstance(stored, bytes):
         stored = stored.decode()
-    if not hmac.compare_digest(str(stored), str(otp)):
+    if not hmac.compare_digest(str(stored).encode(), str(otp).encode()):
         await count_failed_attempt(redis, phone)
         raise UnauthorizedError("Mã chưa đúng, bạn kiểm tra lại")
 
@@ -179,10 +189,10 @@ async def verify_otp_and_login(
 
     if user is None:
         _validate_role(phone, role)
-    elif user.status is UserStatus.BANNED:
-        raise PermissionDeniedError("Tài khoản đã bị khoá")
 
     await check_otp(redis, phone, otp)
+    if user is not None and user.status is UserStatus.BANNED:
+        raise PermissionDeniedError("Tài khoản đã bị khoá")
     if user is None and not (full_name and full_name.strip()):
         await keep_otp(redis, phone)
         twin = await users_repo.get_twin(db, role, phone=phone)

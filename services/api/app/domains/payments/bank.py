@@ -4,6 +4,7 @@ import hmac
 import logging
 import re
 import secrets
+import uuid
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Header, Request
@@ -79,25 +80,47 @@ async def debt_payment(
     )
 
 
+async def _seen(db: AsyncSession, ref: str) -> bool:
+    return (
+        await db.scalar(select(BankTransfer.id).where(BankTransfer.provider_ref == ref)) is not None
+    )
+
+
+def split_surplus(db: AsyncSession, row: BankTransfer, price: Decimal) -> None:
+    if row.amount <= price:
+        return
+    db.add(
+        BankTransfer(
+            provider_ref=f"du-{uuid.uuid4().hex}",
+            amount=row.amount - price,
+            content=f"Phần chuyển thừa, cần trả lại khách. Nội dung gốc: {row.content}"[:500],
+        )
+    )
+    row.amount = price
+
+
 async def _pay_rider_order(
     db: AsyncSession, code: str, ref: str, amount: Decimal, content: str
 ) -> dict:
     from app.domains.loyalty import service as loyalty
 
     order = await loyalty.pay_order(db, code, amount)
-    db.add(
-        BankTransfer(
-            provider_ref=ref,
-            amount=amount,
-            content=content,
-            order_id=order.id if order else None,
-            matched=order is not None,
-        )
+    row = BankTransfer(
+        provider_ref=ref,
+        amount=amount,
+        content=content,
+        order_id=order.id if order else None,
+        matched=order is not None,
     )
+    db.add(row)
+    if order is not None:
+        split_surplus(db, row, order.amount)
     try:
         await db.commit()
     except IntegrityError:
         await db.rollback()
+        if not await _seen(db, ref):
+            raise
         return {"success": True, "matched": False, "duplicate": True}
     log_event(logger, "bank_transfer", ref=ref, amount=str(amount), matched=order is not None)
     if order is not None:
@@ -121,7 +144,7 @@ async def bank_webhook(
     """Webhook báo tiền về (định dạng SePay). Trả 200 cả khi không khớp để dịch vụ không gửi lại mãi."""
     key = settings.BANK_WEBHOOK_KEY
     given = (authorization or "").removeprefix("Apikey ").strip()
-    if not key or not hmac.compare_digest(given, key):
+    if not key or not hmac.compare_digest(given.encode(), key.encode()):
         raise PermissionDeniedError("Sai khoá webhook")
     body = await request.json()
     if str(body.get("transferType", "in")).lower() != "in":
@@ -130,11 +153,12 @@ async def bank_webhook(
     content = str(body.get("content") or body.get("description") or "")[:500]
     try:
         amount = vnd(Decimal(str(body.get("transferAmount") or 0)))
-    except Exception:
+    except ArithmeticError:
+        logger.error("bank_webhook_bad_amount ref=%s", ref)
         amount = Decimal("0")
     if not ref or amount <= 0:
         return {"success": True, "matched": False}
-    if await db.scalar(select(BankTransfer).where(BankTransfer.provider_ref == ref)) is not None:
+    if await _seen(db, ref):
         return {"success": True, "matched": False, "duplicate": True}
 
     text = content.replace(" ", "").upper().replace("GOAN", "GOAN ")
@@ -160,6 +184,8 @@ async def bank_webhook(
         await db.commit()
     except IntegrityError:
         await db.rollback()
+        if not await _seen(db, ref):
+            raise
         return {"success": True, "matched": False, "duplicate": True}
     log_event(logger, "bank_transfer", ref=ref, amount=str(amount), matched=profile is not None)
     if profile is not None:

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { useSearchParams } from "react-router-dom";
@@ -101,6 +101,9 @@ export function TripsPage() {
   const [error, setError] = useState("");
   const [open, setOpen] = useState<OpsTrip | null>(null);
 
+  const turn = useRef(0);
+  const more = useRef(false);
+
   const params = useCallback((next?: string) => {
     const q = new URLSearchParams({ limit: "25" });
     if (status) q.set("status", status);
@@ -110,14 +113,16 @@ export function TripsPage() {
   }, [status, query]);
 
   const load = useCallback(async () => {
+    const mine = ++turn.current;
     try {
       const page = await api.get<{ items: OpsTrip[]; next_cursor: string | null }>(`/ops/trips?${params()}`);
+      if (mine !== turn.current) return;
       setRows(asList<OpsTrip>(page.items));
       setCursor(page.next_cursor);
       if (linked.length > 30 && query === linked) setOpen((cur) => cur ?? page.items[0] ?? null);
       setError("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không tải được danh sách chuyến");
+      if (mine === turn.current) setError(err instanceof Error ? err.message : "Không tải được danh sách chuyến");
     }
   }, [params, linked, query]);
 
@@ -130,10 +135,19 @@ export function TripsPage() {
   }, [search]);
 
   async function loadMore() {
-    if (!cursor) return;
-    const page = await api.get<{ items: OpsTrip[]; next_cursor: string | null }>(`/ops/trips?${params(cursor)}`);
-    setRows((prev) => [...prev, ...asList<OpsTrip>(page.items)]);
-    setCursor(page.next_cursor);
+    if (!cursor || more.current) return;
+    more.current = true;
+    const mine = turn.current;
+    try {
+      const page = await api.get<{ items: OpsTrip[]; next_cursor: string | null }>(`/ops/trips?${params(cursor)}`);
+      if (mine !== turn.current) return;
+      setRows((prev) => [...prev, ...asList<OpsTrip>(page.items)]);
+      setCursor(page.next_cursor);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không tải thêm được");
+    } finally {
+      more.current = false;
+    }
   }
 
   return (

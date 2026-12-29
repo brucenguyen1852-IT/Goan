@@ -40,7 +40,7 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 export function ErrorText({ children }: { children: ReactNode }) {
-  return children ? <p className="error">{children}</p> : null;
+  return children ? <p className="error" role="alert">{children}</p> : null;
 }
 
 export function Button({

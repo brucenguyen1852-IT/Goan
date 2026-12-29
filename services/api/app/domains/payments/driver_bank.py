@@ -134,7 +134,8 @@ async def withdraw_to_bank(db: AsyncSession, user: User, amount: Decimal) -> Non
     profile = await users_repo.get_driver_profile_by_user(db, user.id)
     if profile is None or not has_account(profile):
         raise ConflictError("Thêm tài khoản nhận tiền trước khi rút")
-    await payments_service.withdraw(db, user.id, amount)
+    driver_id = user.id
+    await payments_service.withdraw(db, driver_id, amount)
     money = f"{int(vnd(amount)):,}".replace(",", ".")
     try:
         await support_service.create_ticket(
@@ -142,6 +143,7 @@ async def withdraw_to_bank(db: AsyncSession, user: User, amount: Decimal) -> Non
             user=user,
             subject=f"Rút tiền {money}đ",
             category=TicketCategory.PAYMENT,
+            by_system=True,
             body=f"Chuyển {money}đ tới {BANKS.get(profile.bank_bin or '', profile.bank_bin)}, "
             f"số {profile.bank_account_no}, chủ tài khoản {profile.bank_account_name}.",
         )
@@ -149,7 +151,7 @@ async def withdraw_to_bank(db: AsyncSession, user: User, amount: Decimal) -> Non
     except Exception as exc:
         await db.rollback()
         alerts.report(exc, "rút tiền: ví đã trừ nhưng chưa mở được phiếu chuyển khoản")
-        logger.exception("withdraw_ticket_failed driver_id=%s", user.id)
+        logger.exception("withdraw_ticket_failed driver_id=%s", driver_id)
 
 
 def _still_paying(trip: Trip) -> bool:

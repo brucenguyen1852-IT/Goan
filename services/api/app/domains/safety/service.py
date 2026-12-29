@@ -5,6 +5,7 @@ import hmac
 import logging
 import secrets
 import time
+import unicodedata
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -12,11 +13,13 @@ from pathlib import Path
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.core import alerts
 from app.core.constants import TripActorType, TripEventType, TripStatus, UserRole
 from app.core.exceptions import AppError, ConflictError, NotFoundError, PermissionDeniedError
 from app.core.images import require_image
 from app.core.logging import log_event
 from app.core.timeutil import ensure_utc
+from app.domains.auth import service as auth_service
 from app.domains.notifications import service as notifications
 from app.domains.safety import repository as repo
 from app.domains.safety.models import SafetyAlert, TripHandover
@@ -25,6 +28,7 @@ from app.domains.trips import events as trip_events
 from app.domains.trips.models import Trip
 from app.domains.users.models import User
 from app.integrations import sms
+from app.redis_client import get_redis
 
 logger = logging.getLogger("goan.safety")
 
@@ -65,7 +69,7 @@ def photo_url(key: str) -> str:
 
 
 def resolve_photo(key: str, exp: int, sig: str) -> Path:
-    if exp < int(time.time()) or not hmac.compare_digest(sig, _sign(key, exp)):
+    if exp < int(time.time()) or not hmac.compare_digest(sig.encode(), _sign(key, exp).encode()):
         raise PermissionDeniedError("Đường dẫn ảnh đã hết hạn")
     parts = key.split("/")
     if len(parts) != 3 or parts[0] != "handover" or "." not in parts[2] or ".." in key:
@@ -252,16 +256,29 @@ def share_url(token: str) -> str:
 async def create_share_link(db: AsyncSession, trip: Trip, user: User) -> str:
     if user.id not in {trip.rider_id, trip.driver_id}:
         raise PermissionDeniedError("Không có quyền với chuyến này")
+    if user.id != trip.rider_id:
+        raise PermissionDeniedError("Chỉ khách mới chia sẻ được link theo dõi chuyến")
     if trip.status not in ACTIVE and trip.status not in (TripStatus.REQUESTED, TripStatus.MATCHING):
         raise ConflictError("Chuyến đã kết thúc, không chia sẻ được nữa")
     return share_url(await ensure_share_token(db, trip))
 
 
+def _plain_name(name: str | None) -> str:
+    words = "".join(
+        c if c.isalpha() or c in " '-" else "." for c in unicodedata.normalize("NFC", name or "")
+    ).split()
+    return " ".join(w for w in words if "." not in w)[:30].strip()
+
+
 async def notify_passenger_booked(db: AsyncSession, trip: Trip, booker: User) -> None:
     if not trip.passenger_phone or not trip.passenger_pin:
         return
+    if sms.sends_texts():
+        redis = get_redis()
+        await auth_service.consume_sms_budget(redis, f"rider:{booker.id}")
+        await auth_service.consume_recipient_quota(redis, trip.passenger_phone)
     link = share_url(await ensure_share_token(db, trip))
-    who = booker.full_name or booker.phone
+    who = _plain_name(booker.full_name) or "Nguoi quen cua ban"
     text = _strip_accents(
         f"GoAn: {who} da dat tai xe lai ho dua ban ve. Ma nhan xe: {trip.passenger_pin} "
         f"- doc ma nay cho tai xe khi gap. Theo doi: {link}"
@@ -343,7 +360,10 @@ async def raise_sos(
         await db.commit()
     except Exception:
         await db.rollback()
+        await db.refresh(alert)
+        await db.refresh(user)
         logger.exception("sos_ticket_failed")
+    alerts.sos(role)
 
     notified = False
     if phone:
@@ -357,8 +377,7 @@ async def raise_sos(
         if link:
             text += f" Theo doi: {link}"
         try:
-            await sms.send_text(phone, text)
-            notified = True
+            notified = await sms.send_text(phone, text)
         except Exception:
             logger.exception("sos_sms_failed")
     return alert, link, notified

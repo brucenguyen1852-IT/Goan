@@ -50,8 +50,10 @@ async def register_push_token(
     return row
 
 
-async def revoke_push_token(db: AsyncSession, token: str) -> None:
-    row = (await db.execute(select(PushToken).where(PushToken.token == token))).scalar_one_or_none()
+async def revoke_push_token(db: AsyncSession, user_id: uuid.UUID, token: str) -> None:
+    row = await db.scalar(
+        select(PushToken).where(PushToken.token == token, PushToken.user_id == user_id)
+    )
     if row is not None:
         row.is_active = False
         await db.commit()

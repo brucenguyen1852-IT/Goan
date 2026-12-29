@@ -65,7 +65,7 @@ export function Badge({ n }: { n: number }) {
   if (!n) return null;
   return (
     <View pointerEvents="none" style={{ position: "absolute", top: -5, left: "62%", minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: color.danger, alignItems: "center", justifyContent: "center" }}>
-      <Text allowFontScaling={false} style={{ fontFamily: font.bold, fontSize: 11, lineHeight: 14, color: "#FFFFFF" }}>{n > 9 ? "9+" : n}</Text>
+      <Text allowFontScaling={false} style={{ fontFamily: font.bold, fontSize: 11, lineHeight: 14, color: scheme() === "dark" ? "#0B1B2C" : "#FFFFFF" }}>{n > 9 ? "9+" : n}</Text>
     </View>
   );
 }

@@ -1,8 +1,12 @@
+import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from decimal import Decimal
 
+from app.core import alerts
 from app.core.geo import haversine_km
+
+logger = logging.getLogger("goan.maps")
 
 ROAD_DISTANCE_FACTOR = Decimal("1.30")
 AVG_CITY_SPEED_KMH = Decimal("25")
@@ -62,7 +66,9 @@ class OsrmMapsProvider(MapsProvider):
                 r = await client.get(url, params={"overview": "full", "geometries": "geojson"})
                 r.raise_for_status()
                 route = r.json()["routes"][0]
-        except Exception:
+        except Exception as exc:
+            logger.warning("osrm_fallback kind=%s", type(exc).__name__)
+            alerts.report(exc, "tính đường đi: máy chủ bản đồ không trả lời, đang ước lượng")
             return await self.fallback.get_route(origin_lat, origin_lng, dest_lat, dest_lng)
         coords = route["geometry"]["coordinates"]
         step = max(1, len(coords) // 300)

@@ -53,17 +53,21 @@ export default function Quote() {
     setPromo(null);
     setPromoError(null);
     if (!promoCode || !est) return;
+    let alive = true;
     api.post<PromotionCheck>("/promotions/check", { code: promoCode, fare: est.breakdown.final_fare, distance_km: est.distance_km, time_band: est.time_band })
-      .then(setPromo)
-      .catch((e: Error) => setPromoError(e.message));
+      .then((r) => { if (alive) setPromo(r); })
+      .catch((e: Error) => { if (alive) setPromoError(e.message); });
+    return () => { alive = false; };
   }, [promoCode, est?.breakdown.final_fare]);
 
   useEffect(() => {
     if (!pickup || !dropoff) return;
+    let alive = true;
     api.post<FareEstimate>("/pricing/estimate", {
       pickup: { lat: pickup.lat, lng: pickup.lng }, dropoff: { lat: dropoff.lat, lng: dropoff.lng },
       requested_at: when ? when.toISOString() : null,
-    }).then(setEst).catch((e: Error) => setError(e.message));
+    }).then((r) => { if (alive) { setEst(r); setError(null); } }).catch((e: Error) => { if (alive) setError(e.message); });
+    return () => { alive = false; };
   }, [pickup, dropoff, when?.getTime()]);
 
   if (!pickup || !dropoff) {

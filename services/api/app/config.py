@@ -193,6 +193,7 @@ class Settings(BaseSettings):
     ZALO_OTP_PARAM: str = "otp"
     SMS_MAX_PER_DAY: int = 300
     SMS_MAX_PER_IP_HOUR: int = 20
+    SMS_MAX_TEXTS_PER_RECIPIENT_DAY: int = 4
 
     SMTP_HOST: str = "smtp.gmail.com"
     SMTP_PORT: int = 587
@@ -201,6 +202,7 @@ class Settings(BaseSettings):
     SMTP_FROM_NAME: str = "GoAn"
     EMAIL_LOGIN_DOMAINS: tuple[str, ...] = ("gmail.com",)
     EMAIL_MAX_PER_DAY: int = 450
+    EMAIL_MAX_PER_IP_HOUR: int = 20
 
     DRIVER_QR_POINTS_MAX: int = 20
     DRIVER_POINT_BONUS_RATE: Decimal = Decimal("0")

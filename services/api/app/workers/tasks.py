@@ -169,3 +169,14 @@ def dispatch_scheduled_trips() -> int:
             await close_redis()
 
     return _run(job)
+
+
+@celery_app.task(name="app.workers.tasks.check_server_health")
+def check_server_health() -> int:
+    from app.core import alerts, watch
+
+    problems = watch.problems()
+    if problems:
+        logger.error("server_health problems=%d", len(problems))
+        alerts.notice("[GoAn] Máy chủ cần được xem", problems)
+    return len(problems)

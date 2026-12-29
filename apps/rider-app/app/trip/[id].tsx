@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, Share, Text, TextInput, View } from "react-native";
+import { Linking, Pressable, Share, Text, TextInput, View } from "react-native";
 import { THANKS, mine,
   RideBack, atErrand, errandWait, headingTo, isErrand, serviceName, tripPlace,
   Button, H1, Icon, Note, P, PayLine, TransferCard, PersonCard, Plate, QuickActions, ReasonSheet, RouteLines, SearchBar, SheetCard, TripMap, TripSheet, TripSteps,
@@ -219,7 +219,8 @@ export default function TripScreen() {
           <SheetCard style={{ gap: 4 }}>
             <Text style={type.caption}>{tr("Mã của {0}", trip.passenger_name ?? passenger.passenger_name ?? tr("người đi"))}</Text>
             <Text style={{ fontFamily: font.bold, fontSize: 30, letterSpacing: 8, color: color.text }}>{passenger.pin}</Text>
-            <Text style={type.caption}>{tr("Đã nhắn tới {0}. Người đi đọc mã này cho tài xế để bắt đầu.", trip.passenger_phone ?? "")}</Text>
+            <Text style={type.caption}>{tr("Người đi đọc mã này cho tài xế để bắt đầu.")}</Text>
+            <Button variant="secondary" title={tr("Nhắn mã cho {0}", trip.passenger_phone ?? "")} onPress={() => { Linking.openURL(`sms:${trip.passenger_phone}?body=${encodeURIComponent(tr("Mình đặt GoAn đưa bạn về. Khi gặp tài xế, đọc mã này: {0}", passenger.pin ?? ""))}`).catch(() => undefined); }} />
           </SheetCard>
         ) : null}
 

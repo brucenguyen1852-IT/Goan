@@ -37,7 +37,10 @@ export function FleetMap({ drivers }: { drivers: FleetDriver[] }) {
       seen.add(driver.driver_id);
       const position: [number, number] = [driver.lat, driver.lng];
       const existing = markers.current.get(driver.driver_id);
+      const label = document.createElement("span");
+      label.append(driver.full_name_masked ?? "Tài xế", document.createElement("br"), driver.online_status === "on_trip" ? "Đang chạy chuyến" : "Sẵn sàng nhận chuyến");
       if (existing) {
+        existing.setPopupContent(label);
         existing.setLatLng(position);
         existing.setIcon(ICONS[driver.online_status] ?? ICONS.online);
       } else {
@@ -45,11 +48,7 @@ export function FleetMap({ drivers }: { drivers: FleetDriver[] }) {
           icon: ICONS[driver.online_status] ?? ICONS.online,
         })
           .addTo(map.current)
-          .bindPopup(
-            `${driver.full_name_masked ?? "Tài xế"}<br/>${
-              driver.online_status === "on_trip" ? "Đang chạy chuyến" : "Sẵn sàng nhận chuyến"
-            }`,
-          );
+          .bindPopup(label);
         markers.current.set(driver.driver_id, marker);
       }
     }

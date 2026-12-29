@@ -1,17 +1,28 @@
 import secrets
+from datetime import datetime, timezone
+from decimal import Decimal
 from html import escape
 from typing import cast
 
-import segno
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.routing import Route
 
 from app.config import settings
+from app.core import alerts
+from app.core.constants import TimeBand
+from app.database import get_db
 from app.domains.auth import email_login
 from app.domains.onboarding.legal import _DOCS, UPDATED
+from app.domains.pricing import service as pricing
+from app.domains.pricing.constants import NORMAL_BAND_END_HOUR, NORMAL_BAND_START_HOUR, FareRule
+from app.domains.site import parts
+from app.domains.site.api import KINDS
 from app.domains.site.layout import asset, base_url, contacts, home_url, page
+from app.domains.site.services import BY_SLUG, SERVICES
+from app.domains.site.style import SITE_CSS
 
 page_router = APIRouter(tags=["public"])
 
@@ -29,214 +40,11 @@ async def privacy_page() -> HTMLResponse:
 def _legal(doc: str) -> HTMLResponse:
     title, sections = _DOCS[doc]
     body = "".join(f"<h2>{h}</h2><p>{p}</p>" for h, p in sections)
-    return page(title, f'<h1>{title}</h1><p class="quiet">Cập nhật {UPDATED}</p>{body}')
-
-
-_HOME_CSS = """
-.hero{position:relative;background:var(--night);color:#fff;overflow:hidden;height:min(680px,calc(100svh - 68px));min-height:560px}
-.hero .sky{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:72% 100%}
-.hero:before{content:"";position:absolute;z-index:1;inset:0 auto 22% 0;width:58%;background:linear-gradient(90deg,var(--night) 45%,transparent);-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
-.hero .lane{position:absolute;left:0;bottom:8%;width:200%;height:17.2%;background-repeat:repeat-x;background-position:0 100%;background-size:auto 100%;animation:lane 60s linear infinite}
-.hero .car{position:absolute;bottom:3.2%;left:max(24px,calc(50% - 60px));height:15%;width:auto}
-@keyframes lane{to{transform:translateX(-50%)}}
-.hero .wrap{position:relative;z-index:2;padding-top:clamp(44px,9vh,92px)}
-.hero h1{font-size:clamp(42px,6.2vw,76px);line-height:1.04;letter-spacing:-.03em;margin:0 0 18px;max-width:9.5em}
-.hero p{font-size:20px;color:#D6E7F6;max-width:31em;margin:0 0 26px}
-.go{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px}
-.warm{background:var(--road);color:#1C0D03}.warm:hover{background:#FF8A42}
-.hero .go a:not(.button){color:#fff;font-weight:700;text-underline-offset:4px}
-.kinds{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}
-.kinds div{padding:34px 28px 34px 0}.kinds div+div{padding-left:28px;border-left:1px solid var(--line)}
-.kinds img{width:64px;height:64px;object-fit:contain;display:block;margin-bottom:12px}
-.kinds h2{font-size:20px;margin:0 0 4px}.kinds p{margin:0;color:var(--soft);font-size:16px}
-.big{font-size:clamp(30px,4vw,46px);line-height:1.1;letter-spacing:-.025em;margin:0 0 16px}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,7vw,96px);align-items:center;padding:clamp(56px,8vw,104px) 0 0}
-.row p{color:var(--soft);font-size:18px;max-width:33em}
-.row.flip>:first-child{order:2}
-.phone{justify-self:center;width:min(320px,82%);border-radius:40px;border:9px solid #10243A;overflow:hidden;background:#10243A;aspect-ratio:390/760}
-.phone img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
-.stage{background:var(--wash);border-radius:28px;display:grid;place-items:center;padding:44px 0 0;overflow:hidden;height:520px;align-items:start}
-.stage.warmbg{background:#FDE9DC}
-.ticks{list-style:none;margin:0 0 24px;padding:0;display:grid;gap:12px;font-size:18px}
-.ticks li{padding-left:34px;position:relative}
-.ticks li:before{content:"";position:absolute;left:2px;top:6px;width:16px;height:9px;border:solid var(--blue);border-width:0 0 3.5px 3.5px;transform:rotate(-45deg)}
-.safe{background:var(--deep);color:#fff;margin-top:clamp(64px,9vw,120px);padding:clamp(56px,7vw,88px) 0}
-.safe .big{max-width:14em}
-.safe dl{display:grid;grid-template-columns:repeat(2,1fr);gap:0 64px;margin:28px 0 0}
-.safe dl div{padding:20px 0;border-top:1px solid #2C5C87}
-.safe dt{font-weight:800;font-size:20px;margin-bottom:4px}.safe dd{margin:0;color:#CFE1F1}
-.join{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:clamp(56px,8vw,104px) 0 0}
-.join a{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;border-radius:24px;padding:34px;text-decoration:none;color:var(--ink);background:var(--wash)}
-.join a:last-child{background:#FDE9DC}
-.join h2{margin:0 0 6px;font-size:26px}.join p{margin:0 0 14px;color:var(--soft)}
-.join span{font-weight:700;color:var(--blue);text-decoration:underline;text-underline-offset:4px}
-.join a:hover span{color:var(--deep)}
-.join img{width:112px;height:112px;object-fit:contain}
-.apps{padding:clamp(56px,8vw,104px) 0;scroll-margin-top:60px}
-.apps .two{display:grid;grid-template-columns:1fr 1fr;gap:0 64px;margin-top:28px}
-.app{display:grid;grid-template-columns:148px 1fr;gap:24px;align-items:center;padding:24px 0;border-top:1px solid var(--line)}
-.app img{width:148px;height:148px;display:block}
-.app h3{margin:0 0 4px;font-size:21px}.app p{margin:0 0 14px;color:var(--soft);font-size:16px}
-.lead{background:var(--deep);color:#fff;overflow:hidden}
-.lead .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;min-height:480px}
-.lead h1{font-size:clamp(38px,5.4vw,64px);line-height:1.06;letter-spacing:-.03em}
-.lead p{font-size:19px;color:#D6E7F6;max-width:32em;margin-bottom:24px}
-.lead .phone{align-self:end;border-bottom:0;border-radius:40px 40px 0 0;aspect-ratio:390/560;margin-top:52px}
-.plate{justify-self:center;background:#fff;color:var(--ink);border-radius:20px;padding:22px 22px 18px;display:grid;justify-items:center;gap:8px;width:280px;font-size:18px}.plate img{width:236px;height:236px}
-.steps{list-style:none;counter-reset:s;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
-.steps li{counter-increment:s;border-top:4px solid var(--road);padding-top:16px}
-.steps li:before{content:counter(s) ".";font-weight:800;color:var(--soft);display:block}
-.steps h3{margin:2px 0 4px;font-size:20px}.steps p{margin:0;color:var(--soft);font-size:16px}
-.part{padding:clamp(56px,7vw,88px) 0 0}.part:last-child{padding-bottom:clamp(56px,7vw,88px)}
-.facts{display:grid;grid-template-columns:repeat(2,1fr);gap:0 64px;margin:24px 0 0}
-.facts div{border-top:1px solid var(--line);padding:18px 0}.facts dt{font-weight:800;font-size:19px}.facts dd{margin:2px 0 0;color:var(--soft)}
-.faq details{border-bottom:1px solid var(--line)}
-.faq summary{cursor:pointer;font-weight:700;font-size:18px;padding:16px 34px 16px 0;list-style:none;position:relative}
-.faq summary::-webkit-details-marker{display:none}
-.faq summary:after{content:"";position:absolute;right:6px;top:24px;width:9px;height:9px;border:solid var(--blue);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
-.faq details[open] summary:after{transform:rotate(225deg);top:28px}
-.faq details p{color:var(--soft);max-width:44em}
-@media (max-width:860px){
-.hero:before{display:none}.hero{height:auto;min-height:0;padding-bottom:300px}.hero .sky{object-position:78% 100%;height:auto;top:auto;bottom:0;height:330px}
-.hero .wrap{padding-top:36px}.hero p{font-size:18px}.hero .car{height:44px;bottom:12px;left:24px}.hero .lane{height:56px;bottom:26px}
-.kinds{grid-template-columns:1fr 1fr}.kinds div,.kinds div+div{padding:22px 12px 22px 0;border-left:0}.kinds div:nth-child(even){padding-left:12px}
-.row,.join,.apps .two,.lead .wrap,.safe dl,.facts{grid-template-columns:minmax(0,1fr)}.row.flip>:first-child{order:0}
-.stage{height:440px}.lead .wrap{padding-top:36px;gap:20px}.lead .phone{margin-top:0;width:260px}.plate{width:220px;margin-bottom:32px;font-size:16px}.plate img{width:176px;height:176px}
-.steps{grid-template-columns:1fr}.app{grid-template-columns:104px 1fr;gap:18px}.app img{width:104px;height:104px}.join a{padding:26px 22px}.join img{width:78px;height:78px}
-}
-@media (prefers-reduced-motion:reduce){.hero .lane{animation:none}}
-"""
-
-
-def _qr(url: str) -> str:
-    return segno.make(url, error="m", micro=False).svg_data_uri(scale=4, border=2, dark="#10243A")
-
-
-def _apps() -> str:
-    rows = "".join(
-        f"""<div class="app"><img src="{_qr(url)}" alt="Mã QR tải {name}"><div><h3>{name}</h3><p>{text}</p><a class="button" href="{escape(url, quote=True)}">Tải cho Android</a></div></div>"""
-        for name, text, url in (
-            (
-                "App khách",
-                "Đặt tài xế, theo dõi chuyến, gọi và nhắn tin.",
-                settings.APP_RIDER_ANDROID_URL,
-            ),
-            ("App tài xế", "Đăng ký, nhận chuyến, xem thu nhập.", settings.APP_DRIVER_ANDROID_URL),
-        )
-    )
-    return f"""<section class="apps" id="tai-app"><div class="wrap"><h2 class="big">Tải app GoAn</h2>
-<p class="quiet">Đang xem trên máy tính thì đưa camera điện thoại vào mã. Bản cho iPhone đang hoàn thiện.</p><div class="two">{rows}</div></div></section>"""
-
-
-def _phone(name: str, alt: str) -> str:
-    return f'<div class="phone"><img src="{asset(name)}" alt="{alt}" loading="lazy" width="390" height="844"></div>'
-
-
-@page_router.get("/", response_class=HTMLResponse, include_in_schema=False)
-@page_router.get("/gioi-thieu", response_class=HTMLResponse, include_in_schema=False)
-async def home_page() -> HTMLResponse:
-    kinds = "".join(
-        f'<div><img src="{asset(f"hinh-{i}.webp")}" alt="" width="64" height="64"><h2>{t}</h2><p>{p}</p></div>'
-        for i, t, p in (
-            ("home", "Lái hộ về nhà", "Tài xế lái xe của bạn, đưa cả bạn lẫn xe về."),
-            ("calendar", "Hẹn giờ", "Biết trước mấy giờ tan tiệc thì hẹn tài xế từ sớm."),
-            ("users", "Đặt hộ", "Gọi tài xế cho bố, cho sếp, cho bạn đang ở quán."),
-            ("car", "Đưa xe đi việc", "Rửa xe, bảo dưỡng, đăng kiểm rồi trả xe tận nhà."),
-        )
-    )
-    body = f"""
-<section class="hero"><img class="sky" src="{asset("canh-bg.webp")}" alt="Cầu Rồng Đà Nẵng về đêm" width="2460" height="1056" fetchpriority="high">
-<div class="lane" style="background-image:url({asset("canh-near.webp")})"></div><img class="car" src="{asset("canh-car.webp")}" alt="" width="666" height="156">
-<div class="wrap"><h1>Uống rồi thì để GoAn lái</h1>
-<p>Tài xế tới tận quán, cầm lái chính chiếc xe của bạn, đưa cả bạn lẫn xe về nhà. Sáng mai khỏi quay lại lấy xe.</p>
-<div class="go"><a class="button warm" href="#tai-app">Tải app đặt tài xế</a><a href="/tai-xe">Lái cùng GoAn</a></div></div></section>
-<div class="wrap"><section class="kinds" aria-label="Dịch vụ">{kinds}</section>
-<section class="row"><div><h2 class="big">Thấy giá rồi mới đặt</h2><p>Chọn điểm đón và điểm về, app hiện giá ngay. Lưu địa chỉ nhà một lần, lần sau chỉ cần một chạm.</p>
-<ul class="ticks"><li>Trả tiền mặt hoặc chuyển khoản khi về tới nơi</li><li>Xem trước từng khoản trong giá</li><li>Áp mã ưu đãi ngay lúc đặt</li></ul></div>
-<div class="stage">{_phone("app-gia.webp", "Màn hình đặt tài xế, hiện giá trước khi đặt")}</div></section>
-<section class="row flip"><div><h2 class="big">Biết tài xế đang ở đâu, xe đang tới đâu</h2><p>Theo dõi trên bản đồ từ lúc tài xế nhận chuyến tới khi về nhà. Gọi và nhắn tin ngay trong app.</p>
-<ul class="ticks"><li>Gửi link chuyến cho người nhà, họ mở bằng trình duyệt</li><li>Có gì không ổn thì nhắn hỗ trợ ngay trong chuyến</li></ul></div>
-<div class="stage warmbg">{_phone("app-chuyen.webp", "Màn hình theo dõi chuyến đang chạy")}</div></section></div>
-<section class="safe"><div class="wrap"><h2 class="big">Giao chìa khoá cho người lạ thì phải kỹ</h2>
-<dl><div><dt>Tài xế gặp trực tiếp mới được chạy</dt><dd>Lên văn phòng đối chiếu CCCD, bằng lái bản gốc, VNeID và lái thử.</dd></div>
-<div><dt>Đúng người mới bắt đầu được</dt><dd>Gặp nhau thì quét mã. Mã không khớp với chuyến thì chuyến không chạy.</dd></div>
-<div><dt>Chụp xe trước khi đi</dt><dd>Ảnh tình trạng xe lưu trong app. Nhận lại xe thấy khác thì báo trong {settings.HANDOVER_DISPUTE_WINDOW_HOURS} giờ.</dd></div>
-<div><dt>Nút SOS trong mọi chuyến</dt><dd>Bấm là tổng đài GoAn thấy vị trí của bạn ngay.</dd></div></dl></div></section>
-<div class="wrap"><section class="join">
-<a href="/tai-xe"><div><h2>Có bằng lái ô tô?</h2><p>Chạy buổi tối, tự chọn khoảng cách nhận khách.</p><span>Xem cách đăng ký</span></div><img src="{asset("hinh-steering.webp")}" alt="" width="112" height="112"></a>
-<a href="/doi-tac"><div><h2>Có quán, có gara?</h2><p>Dán một mã QR để khách quét là gọi được tài xế.</p><span>Xem cách hợp tác</span></div><img src="{_qr(home_url())}" alt="" width="112" height="112"></a></section></div>
-{_apps()}"""
     return page(
-        "GoAn, lái hộ đưa bạn và xe về nhà",
-        body,
-        description="Tài xế GoAn tới tận nơi ở Đà Nẵng, lái chính xe của bạn đưa bạn về nhà. Thấy giá trước khi đặt.",
-        css=_HOME_CSS,
-        wide=True,
-        here="/",
-    )
-
-
-@page_router.get("/tai-xe", response_class=HTMLResponse, include_in_schema=False)
-async def driver_page() -> HTMLResponse:
-    share = f"{settings.DRIVER_FARE_SHARE * 100:.0f}"
-    app = escape(settings.APP_DRIVER_ANDROID_URL, quote=True)
-    wait = f"{int(settings.WAIT_FEE_PER_MINUTE):,}".replace(",", ".")
-    body = f"""
-<section class="lead"><div class="wrap"><div><h1>Bạn nhận {share}% cước mỗi chuyến</h1>
-<p>Lái xe của khách về nhà họ. Bạn bật app lúc nào rảnh, nghỉ lúc nào cũng được.</p>
-<div class="go"><a class="button warm" href="{app}">Tải app tài xế cho Android</a></div></div>{_phone("app-taixe.webp", "Màn hình nhận chuyến của tài xế")}</div></section>
-<div class="wrap"><section class="part"><h2 class="big">Từ đăng ký tới chuyến đầu tiên</h2><ol class="steps">
-<li><h3>Đăng ký trong app</h3><p>Bằng số điện thoại hoặc Gmail. Chụp CCCD, bằng lái hoặc lấy ảnh từ VNeID.</p></li>
-<li><h3>GoAn gọi video</h3><p>Nhân viên xem giấy tờ và gọi bạn vài phút.</p></li>
-<li><h3>Lên văn phòng một lần</h3><p>Mang giấy tờ gốc, đối chiếu VNeID, chụp chân dung, lái thử, ký hợp đồng.</p></li>
-<li><h3>Nhập mã rồi chạy</h3><p>Nhận mã kích hoạt tại chỗ, nhập vào app là nhận được chuyến.</p></li></ol></section>
-<section class="part"><h2 class="big">Bạn được gì khi chạy</h2><dl class="facts">
-<div><dt>Tiền tới tay ngay</dt><dd>Khách trả thẳng cho bạn bằng tiền mặt hoặc chuyển khoản VietQR.</dd></div>
-<div><dt>Tự chọn khoảng cách</dt><dd>Chỉ nhận khách gần, hoặc bật Về nhà để nhận chuyến cùng hướng.</dd></div>
-<div><dt>Chờ lâu có tính tiền</dt><dd>Khách để bạn chờ quá {settings.WAIT_FREE_MINUTES} phút thì trả thêm {wait}đ mỗi phút.</dd></div>
-<div><dt>Khách quen của bạn</dt><dd>Đặt mã QR ở quán quen. Khách quét mã đó thì bạn được mời trước.</dd></div>
-<div><dt>Có người trực khi cần</dt><dd>Nhắn hỗ trợ hoặc bấm SOS ngay trong chuyến.</dd></div>
-<div><dt>Xem được từng đồng</dt><dd>App ghi cước, phần của bạn và phần GoAn giữ ở mỗi chuyến.</dd></div></dl></section>
-<section class="part"><h2 class="big">Cần có gì</h2><ul class="ticks"><li>Bằng lái ô tô còn hạn, từ hạng B</li><li>CCCD gắn chip và VNeID mức 2</li><li>Điện thoại Android có định vị</li><li>Một buổi lên văn phòng GoAn ở Đà Nẵng</li></ul>
-<a class="button" href="{app}">Tải app tài xế cho Android</a></section></div>"""
-    return page(
-        "Lái cùng GoAn, nhận chuyến lái hộ ở Đà Nẵng",
-        body,
-        description=f"Tài xế GoAn hưởng {share}% cước, khách trả thẳng cho bạn. Đăng ký trong app, lên văn phòng một lần.",
-        css=_HOME_CSS,
-        wide=True,
-        here="/tai-xe",
-    )
-
-
-@page_router.get("/doi-tac", response_class=HTMLResponse, include_in_schema=False)
-async def partner_page() -> HTMLResponse:
-    call = contacts()
-    ask = (
-        f'<p>Gọi hoặc viết cho GoAn để nhận mã.</p><div class="go">{call}</div>'
-        if call
-        else "<p>Nhắn GoAn trong app khách, mục Hỗ trợ, ghi tên và địa chỉ quán. Tài xế GoAn cũng tạo được mã ngay tại quán.</p>"
-    )
-    body = f"""
-<section class="lead"><div class="wrap"><div><h1>Khách uống xong có người lái về</h1>
-<p>Dán một mã QR ở quầy hoặc trên bàn. Khách quét là gọi được tài xế tới đúng địa chỉ quán, không phải gõ.</p></div>
-<div class="plate"><img src="{_qr(home_url())}" alt="Mã QR mở trang GoAn" width="220" height="220"><b>Quét để có người lái về</b></div></div></section>
-<div class="wrap"><section class="part"><h2 class="big">Bắt đầu trong một buổi</h2><ol class="steps">
-<li><h3>Nhận mã</h3><p>GoAn tạo mã riêng cho quán hoặc gara của bạn.</p></li>
-<li><h3>Dán ở chỗ dễ thấy</h3><p>Quầy thu ngân, bàn, cửa ra bãi xe.</p></li>
-<li><h3>Khách quét</h3><p>App mở sẵn điểm đón là quán của bạn.</p></li>
-<li><h3>Xem số liệu</h3><p>Bạn có một link riêng để xem lượt quét và số chuyến.</p></li></ol></section>
-<section class="part"><h2 class="big">Hợp với ai</h2><dl class="facts">
-<div><dt>Quán nhậu, nhà hàng, tiệc cưới</dt><dd>Khách ngồi thêm mà không lo đường về, bãi xe không giữ xe qua đêm.</dd></div>
-<div><dt>Gara, rửa xe, đăng kiểm</dt><dd>Khách bận thì tài xế GoAn lấy xe tận nhà mang tới và chở về.</dd></div></dl></section>
-<section class="part"><h2 class="big">Muốn có mã cho quán</h2>{ask}</section></div>"""
-    return page(
-        "GoAn cho quán và gara",
-        body,
-        description="Dán mã QR GoAn ở quán hoặc gara để khách gọi tài xế lái hộ chỉ bằng một lần quét.",
-        css=_HOME_CSS,
-        wide=True,
-        here="/doi-tac",
+        title,
+        f'<h1>{title}</h1><p class="quiet">Cập nhật {UPDATED}</p>{body}',
+        description=f"{title} của GoAn, dịch vụ lái hộ tại Đà Nẵng.",
+        here="/dieu-khoan" if doc == "terms" else "/bao-mat",
     )
 
 
@@ -250,7 +58,7 @@ _FAQ = (
             ),
             (
                 "Giá tính thế nào?",
-                "Theo quãng đường, có cộng thêm vào giờ khuya và giờ cao điểm. App hiện đủ từng khoản trước khi bạn đặt.",
+                'Theo quãng đường, có cộng thêm vào ban đêm và lúc cao điểm. Xem <a href="/bang-gia">bảng giá</a>, hoặc nhập địa chỉ để thấy giá chuyến của bạn.',
             ),
             ("Trả tiền bằng cách nào?", "Tiền mặt hoặc chuyển khoản cho tài xế khi tới nơi."),
             (
@@ -284,33 +92,482 @@ _FAQ = (
 )
 
 
+def _filled(rows: tuple[tuple[str, str], ...]) -> list[tuple[str, str]]:
+    hours = settings.HANDOVER_DISPUTE_WINDOW_HOURS
+    fee = parts.number(100 - settings.DRIVER_FARE_SHARE * 100)
+    return [(q, a.format(hours=hours, share=_share(), fee=fee)) for q, a in rows]
+
+
+def _faq_section(rows: tuple[tuple[str, str], ...], title: str = "Hay được hỏi") -> str:
+    return f"""<section class="part qa"><div><h2 class="big">{title}</h2><p class="quiet">Còn thắc mắc thì xem <a href="/ho-tro">trang hỗ trợ</a>.</p></div>
+<div class="faq">{parts.questions(rows)}</div></section>"""
+
+
+@page_router.get("/", response_class=HTMLResponse, include_in_schema=False)
+@page_router.get("/gioi-thieu", response_class=HTMLResponse, include_in_schema=False)
+async def home_page() -> HTMLResponse:
+    first, *others = SERVICES
+    rows = "".join(
+        f'<li><a href="/dich-vu/{s.slug}"><img src="{asset(f"hinh-{s.icon}.webp")}" alt="" width="72" height="72"><div><h3>{s.name}</h3><p>{s.line}</p></div></a></li>'
+        for s in others
+    )
+    body = f"""
+<section class="hero"><div class="scene"><img class="sky" src="{asset("canh-bg.webp")}" alt="Cầu Rồng Đà Nẵng về đêm" width="2460" height="1056" fetchpriority="high">
+<div class="lane" style="background-image:url({asset("canh-near.webp")})"></div><img class="car" src="{asset("canh-car.webp")}" alt="" width="666" height="156"></div>
+<div class="wrap"><h1>Uống rồi thì để GoAn lái</h1>
+<p>Tài xế tới tận quán, lái chính chiếc xe của bạn, đưa cả bạn lẫn xe về nhà.</p></div></section>
+<div class="wrap">{parts.booker()}
+<section class="part"><h2 class="big">Bạn cần tài xế cho việc gì?</h2><div class="svc">
+<a class="main" href="/dich-vu/{first.slug}"><div><h3>{first.name}</h3><p>{first.line} Sáng mai khỏi quay lại lấy xe.</p><span class="more-link">Xem một chuyến diễn ra thế nào</span></div>{parts.phone(first.image, first.alt)}</a>
+<ul>{rows}</ul></div></section>
+<section class="part"><h2 class="big">Một chuyến về nhà</h2>{parts.steps(first.how)}</section>
+<section class="row flip"><div><h2 class="big">Thấy xe trên bản đồ suốt đường về</h2><p>Theo dõi trên bản đồ từ lúc tài xế nhận chuyến tới khi về nhà. Gọi và nhắn tin ngay trong app.</p>
+{parts.ticks(("Gửi link chuyến cho người nhà, họ mở bằng trình duyệt", "Có gì không ổn thì nhắn hỗ trợ ngay trong chuyến", "Lần sau gọi lại đúng tài xế bạn ưng"))}</div>
+<div class="stage">{parts.phone("app-chuyen.webp", "Màn hình theo dõi chuyến đang chạy")}</div></section></div>
+<section class="safe"><div class="wrap"><h2 class="big">Giao chìa khoá cho người lạ thì phải kỹ</h2>{parts.facts(_safety_short())}
+<div class="go"><a href="/an-toan">Xem đủ các bước kiểm tra</a></div></div></section>
+<div class="wrap"><section class="join">
+<a href="/tai-xe"><div><h2>Có bằng lái ô tô?</h2><p>Nhận {_share()}% cước, tự chọn giờ chạy và khoảng cách đón khách.</p><span class="more-link">Tính thử thu nhập</span></div><img src="{asset("hinh-steering.webp")}" alt="" width="112" height="112"></a>
+<a href="/doi-tac"><div><h2>Có quán, có gara?</h2><p>Dán một mã QR, khách quét là gọi được tài xế tới đúng chỗ.</p><span class="more-link">Để lại số, GoAn gọi lại</span></div><img src="{parts.qr(home_url())}" alt="" width="112" height="112"></a></section>
+{_faq_section(tuple(_filled(_FAQ[0][1]))[:4])}</div>
+{parts.apps()}"""
+    return page(
+        "GoAn, lái hộ đưa bạn và xe về nhà",
+        body,
+        description="Tài xế GoAn tới tận nơi ở Đà Nẵng, lái chính xe của bạn đưa bạn về nhà. Xem giá ngay trên trang.",
+        css=SITE_CSS,
+        src="gia.js",
+        wide=True,
+        apps_here=True,
+        here="/",
+    )
+
+
+@page_router.get("/dich-vu/{slug}", response_class=HTMLResponse, include_in_schema=False)
+async def service_page(slug: str) -> HTMLResponse:
+    s = BY_SLUG.get(slug)
+    if s is None:
+        raise HTTPException(404)
+    others = "".join(
+        f'<li><a href="/dich-vu/{o.slug}"><img src="{asset(f"hinh-{o.icon}.webp")}" alt="" width="72" height="72"><div><h3>{o.name}</h3><p>{o.line}</p></div></a></li>'
+        for o in SERVICES
+        if o is not s
+    )
+    body = f"""
+<section class="lead over"><div class="wrap"><div><h1>{s.headline}</h1><p>{s.lead}</p></div>
+<img class="art" src="{asset(f"hinh-{s.icon}.webp")}" alt="" width="280" height="280"></div></section>
+<div class="wrap">{parts.booker(s.kind)}
+<section class="part"><h2 class="big">Diễn ra thế nào</h2>{parts.steps(s.how)}</section>
+<section class="row"><div><h2 class="big">{s.good}</h2>{parts.facts(s.facts).replace('class="facts"', 'class="facts one"')}</div>
+<div class="stage cool{" low" if s.low else ""}">{parts.phone(s.image, s.alt)}</div></section>
+{_faq_section(s.faq)}
+<section class="part"><h2 class="big">Dịch vụ khác</h2><div class="svc wide3"><ul>{others}</ul></div></section></div>
+{parts.apps()}"""
+    return page(
+        f"{s.title} | GoAn",
+        body,
+        description=f"{s.lead} Xem giá trước ngay trên trang.",
+        css=SITE_CSS,
+        src="gia.js",
+        wide=True,
+        apps_here=True,
+        here=f"/dich-vu/{s.slug}",
+    )
+
+
+def _share() -> str:
+    return parts.number(settings.DRIVER_FARE_SHARE * 100)
+
+
+def _minutes(km: int) -> int:
+    return int(Decimal(km) / pricing.AVG_CITY_SPEED_KMH * 60)
+
+
+def _tariff_rows(rules: list[tuple[TimeBand, FareRule]]) -> list[tuple[str, list[str]]]:
+    t = rules[0][1].tariff
+    if t is None:
+        return [
+            ("Cước mở", [parts.dong(r.base_fee) for _, r in rules]),
+            ("Mỗi km", [parts.dong(r.per_km) for _, r in rules]),
+            ("Mỗi phút chạy", [parts.dong(r.per_minute) for _, r in rules]),
+            ("Thấp nhất một chuyến", [parts.dong(r.min_fare) for _, r in rules]),
+        ]
+    factors = [pricing.band_factor(band) for band, _ in rules]
+    rows = [
+        (f"{parts.number(t.a_km)} km đầu", [parts.dong(t.a_price * f) for f in factors]),
+        ("Mỗi km tiếp theo", [parts.dong(t.b_price_per_km * f) for f in factors]),
+    ]
+    if t.b_until_km is not None and t.b_factor != 1:
+        rows.append(
+            (
+                f"Mỗi km sau {parts.number(t.b_until_km)} km",
+                [parts.dong(t.b_price_per_km * t.b_factor * f) for f in factors],
+            )
+        )
+    return rows
+
+
+def _sheet(caption: str, head: str, rows: list[tuple[str, list[str]]]) -> str:
+    lines = "".join(
+        f'<tr><th scope="row">{name}</th>{"".join(f"<td>{v}</td>" for v in values)}</tr>'
+        for name, values in rows
+    )
+    return f'<div class="sheet" tabindex="0" role="region" aria-label="{caption}"><table><thead><tr><th scope="col">{caption}</th>{head}</tr></thead><tbody>{lines}</tbody></table></div>'
+
+
+@page_router.get("/bang-gia", response_class=HTMLResponse, include_in_schema=False)
+async def price_page(db: AsyncSession = Depends(get_db)) -> HTMLResponse:
+    now = datetime.now(timezone.utc)
+    bands = (TimeBand.NORMAL, TimeBand.NIGHT, TimeBand.PEAK)
+    rules = [(b, await pricing.get_fare_rule(db, b, at=now)) for b in bands]
+    head = f"""<th scope="col">Ban ngày<span>{NORMAL_BAND_START_HOUR} giờ tới {NORMAL_BAND_END_HOUR} giờ</span></th>
+<th scope="col">Ban đêm<span>{NORMAL_BAND_END_HOUR} giờ tới {NORMAL_BAND_START_HOUR} giờ sáng</span></th><th scope="col">Cao điểm<span>Ngày lễ, lúc đông khách</span></th>"""
+    samples = [
+        (
+            f"{km} km",
+            [
+                parts.dong(
+                    pricing.calculate_fare(
+                        distance_km=Decimal(km),
+                        duration_minutes=_minutes(km),
+                        time_band=band,
+                        rule=rule,
+                    ).final_fare
+                )
+                for band, rule in rules
+            ],
+        )
+        for km in (3, 5, 8, 12, 20)
+    ]
+    promo = (
+        '<p class="note">Đang có giá ưu đãi. Bảng dưới là giá ưu đãi.</p>'
+        if rules[0][1].table_kind == "promo"
+        else ""
+    )
+    body = f"""
+<section class="lead over"><div class="wrap"><div><h1>Biết giá trước khi gọi tài xế</h1><p>Nhập điểm đón và điểm về để xem giá chuyến của bạn, hoặc xem bảng giá đầy đủ bên dưới.</p></div>
+<img class="art" src="{asset("hinh-ticket.webp")}" alt="" width="280" height="280"></div></section>
+<div class="wrap">{parts.booker()}
+<section class="part"><h2 class="big">Lái hộ về nhà</h2><p>Giá tính theo quãng đường và giờ đón. App hiện giá dự tính trước khi đặt, tới nơi thì tính theo chuyến chạy thật.</p>{
+        promo
+    }
+{_sheet("Cách tính", head, _tariff_rows(rules))}</section>
+<section class="part"><h2 class="big">Ví dụ cho dễ hình dung</h2>{
+        _sheet("Quãng đường", head, samples)
+    }
+<p class="quiet">Thời gian chạy ước tính theo tốc độ trong phố. Đã làm tròn tới nghìn đồng.</p></section>
+<section class="part"><h2 class="big">Đưa xe đi việc</h2>{
+        parts.facts(BY_SLUG["dua-xe-di-viec"].facts)
+    }</section>
+<section class="part"><h2 class="big">Khi nào phải trả thêm</h2>{
+        parts.facts(
+            (
+                (
+                    "Tài xế tới từ xa",
+                    f"Phải đi hơn {parts.number(settings.PICKUP_FREE_RADIUS_KM)} km để đón bạn thì cộng {parts.dong(settings.PICKUP_SURCHARGE_AMOUNT)}. Khoản này trả hết cho tài xế.",
+                ),
+                (
+                    "Để tài xế chờ",
+                    f"{settings.WAIT_FREE_MINUTES} phút đầu miễn phí, sau đó {parts.dong(settings.WAIT_FEE_PER_MINUTE)} mỗi phút, tính nhiều nhất {settings.WAIT_MAX_BILLABLE_MINUTES} phút.",
+                ),
+                (
+                    "Đường đi khác lúc đặt",
+                    "Đổi điểm đến, đi vòng hay kẹt xe lâu thì tiền tính lại theo chuyến chạy thật. App ghi rõ số tiền trước khi bạn trả.",
+                ),
+                (
+                    "Bị đòi thêm ngoài app",
+                    "Đường về của tài xế không tính cho bạn. Ai đòi thêm khoản không có trong app thì báo GoAn.",
+                ),
+            )
+        )
+    }</section></div>
+{parts.apps()}"""
+    return page(
+        "Bảng giá lái hộ ở Đà Nẵng | GoAn",
+        body,
+        description="Giá lái hộ GoAn theo km, ban ngày, ban đêm và cao điểm. Nhập địa chỉ để xem giá chuyến của bạn.",
+        css=SITE_CSS,
+        src="gia.js",
+        wide=True,
+        apps_here=True,
+        here="/bang-gia",
+    )
+
+
+def _safety_short() -> tuple[tuple[str, str], ...]:
+    return (
+        (
+            "Tài xế gặp trực tiếp mới được chạy",
+            "Lên văn phòng đối chiếu CCCD, bằng lái bản gốc, VNeID và lái thử.",
+        ),
+        (
+            "Đúng người mới bắt đầu được",
+            "Gặp nhau thì quét mã. Mã không khớp với chuyến thì chuyến không chạy.",
+        ),
+        (
+            "Chụp xe trước khi đi",
+            f"Ảnh tình trạng xe lưu trong app. Nhận lại xe thấy khác thì báo trong {settings.HANDOVER_DISPUTE_WINDOW_HOURS} giờ.",
+        ),
+        ("Nút SOS trong mọi chuyến", "Bấm là tổng đài GoAn thấy vị trí của bạn ngay."),
+    )
+
+
+@page_router.get("/an-toan", response_class=HTMLResponse, include_in_schema=False)
+async def safety_page() -> HTMLResponse:
+    hours = settings.HANDOVER_DISPUTE_WINDOW_HOURS
+    body = f"""
+<section class="lead"><div class="wrap"><div><h1>Giao chìa khoá cho người lạ thì phải kỹ</h1>
+<p>Từ lúc tài xế nộp hồ sơ tới khi xe nằm trong nhà bạn, bước nào cũng có người hoặc máy kiểm lại.</p></div>{
+        parts.phone("app-chuyen.webp", "Chuyến đang chạy hiện trên bản đồ")
+    }</div></section>
+<div class="wrap"><section class="part"><h2 class="big">Trước khi một tài xế được nhận chuyến</h2>{
+        parts.steps(
+            (
+                ("Xem giấy tờ", "CCCD, bằng lái còn hạn, gọi video đối mặt."),
+                (
+                    "Đối chiếu bản gốc",
+                    "Mang giấy tờ thật và VNeID tới văn phòng, nhân viên so từng mục.",
+                ),
+                ("Chụp chân dung, lái thử", "Ảnh chụp tại chỗ để so khuôn mặt về sau."),
+                ("Ký hợp đồng", "Ký xong mới có mã kích hoạt tài khoản."),
+            )
+        )
+    }</section>
+<section class="part"><h2 class="big">Trong chuyến của bạn</h2>{
+        parts.facts(
+            (
+                *_safety_short()[1:3],
+                (
+                    "Kiểm khuôn mặt trong ca",
+                    "Lúc rảnh, tài xế được yêu cầu chụp mặt bất chợt. Không khớp với ảnh ở văn phòng nhiều lần thì phải dừng nhận chuyến chờ GoAn xem.",
+                ),
+                (
+                    "Người nhà cùng theo dõi",
+                    "Gửi link chuyến qua Zalo hay tin nhắn, mở bằng trình duyệt là thấy xe đang ở đâu.",
+                ),
+                (
+                    "Gọi và nhắn trong app",
+                    "Trao đổi với tài xế ngay trong chuyến. Tin nhắn được lưu lại để GoAn xem khi có chuyện.",
+                ),
+                (
+                    "Nút SOS",
+                    "Bấm là tổng đài GoAn thấy vị trí của bạn ngay. Nguy hiểm trước mắt thì gọi 113 trước.",
+                ),
+            )
+        )
+    }</section>
+<section class="part"><h2 class="big">Nếu có chuyện</h2>{
+        parts.steps(
+            (
+                ("Mở lại chuyến", "Trong app, mục Hoạt động, chọn đúng chuyến đó."),
+                (f"Báo trong {hours} giờ", "Vết xước mới, đồ để quên, thái độ của tài xế."),
+                ("GoAn đối chiếu", "Ảnh chụp xe lúc nhận, đường đi, tin nhắn."),
+                ("Trả lời bạn", "Nhân viên nhắn lại trong mục Hỗ trợ."),
+            )
+        )
+    }</section>
+<section class="part end"><h2 class="big">Bạn cũng giúp được</h2>{
+        parts.ticks(
+            (
+                "Chỉ giao chìa khoá khi app đã báo quét mã đúng",
+                "Cất đồ quý trước khi giao xe",
+                "Đừng nhận lời đi riêng ngoài app: không có mã, không có ảnh xe, không ai xem lại được",
+            )
+        )
+    }<a class="button" href="{home_url()}#tai-app">Tải app GoAn</a></section></div>"""
+    return page(
+        "An toàn khi gọi tài xế lái hộ | GoAn",
+        body,
+        description="GoAn kiểm tài xế thế nào, chuyến của bạn được bảo vệ ra sao và làm gì khi có sự cố.",
+        css=SITE_CSS,
+        wide=True,
+        here="/an-toan",
+    )
+
+
+@page_router.get("/tai-xe", response_class=HTMLResponse, include_in_schema=False)
+async def driver_page(db: AsyncSession = Depends(get_db)) -> HTMLResponse:
+    share = _share()
+    app = escape(settings.APP_DRIVER_ANDROID_URL, quote=True)
+    rule = await pricing.get_fare_rule(db, TimeBand.NIGHT, at=datetime.now(timezone.utc))
+    options = "".join(
+        f'<option value="{int(pay)}"{" selected" if km == 5 else ""}>Khoảng {km} km</option>'
+        for km in (3, 5, 8)
+        for pay in (
+            pricing.calculate_fare(
+                distance_km=Decimal(km),
+                duration_minutes=_minutes(km),
+                time_band=TimeBand.NIGHT,
+                rule=rule,
+            ).driver_payout,
+        )
+    )
+    body = f"""
+<section class="lead"><div class="wrap"><div><h1>Bạn nhận {share}% cước mỗi chuyến</h1>
+<p>Lái xe của khách về nhà họ. Bạn bật app lúc nào rảnh, nghỉ lúc nào cũng được.</p>
+<div class="go"><a class="button warm" href="{app}">Tải app tài xế cho Android</a></div></div>{
+        parts.phone("app-taixe.webp", "Màn hình nhận chuyến của tài xế")
+    }</div></section>
+<div class="wrap"><section class="part"><h2 class="big">Tính thử một tháng</h2><div class="calc"><div class="in">
+<div><label for="trips">Số chuyến mỗi buổi<output id="trips-out" for="trips">3 chuyến</output></label><input type="range" id="trips" name="trips" min="1" max="5" value="3"></div>
+<div><label for="nights">Số buổi mỗi tuần<output id="nights-out" for="nights">5 buổi</output></label><input type="range" id="nights" name="nights" min="1" max="7" value="5"></div>
+<div class="f"><label for="km">Mỗi chuyến dài</label><select id="km" name="km">{
+        options
+    }</select></div></div>
+<div class="out" aria-live="polite"><p>Phần của bạn khoảng</p><b data-i="month"></b><p>Mỗi chuyến <span data-i="trip"></span>, theo giá ban đêm. Đây là phép tính từ bảng giá, không phải cam kết thu nhập. Chưa trừ thuế và tiền đi lại, và có hôm ít khách hơn.</p><noscript><p>Bật JavaScript để tính thử.</p></noscript></div></div></section>
+<section class="part"><h2 class="big">Từ đăng ký tới chuyến đầu tiên</h2>{
+        parts.steps(
+            (
+                (
+                    "Đăng ký trong app",
+                    "Bằng số điện thoại hoặc Gmail. Chụp CCCD, bằng lái hoặc lấy ảnh từ VNeID.",
+                ),
+                ("GoAn gọi video", "Nhân viên xem giấy tờ và gọi bạn vài phút."),
+                (
+                    "Lên văn phòng một lần",
+                    "Mang giấy tờ gốc, đối chiếu VNeID, chụp chân dung, lái thử, ký hợp đồng.",
+                ),
+                (
+                    "Nhập mã rồi chạy",
+                    "Nhận mã kích hoạt tại chỗ, nhập vào app là nhận được chuyến.",
+                ),
+            )
+        )
+    }</section>
+<section class="part"><h2 class="big">Bạn được gì khi chạy</h2>{
+        parts.facts(
+            (
+                (
+                    "Tiền tới tay ngay",
+                    "Khách trả thẳng cho bạn bằng tiền mặt hoặc chuyển khoản VietQR.",
+                ),
+                (
+                    "Tự chọn khoảng cách",
+                    "Chỉ nhận khách gần, hoặc bật Về nhà để nhận chuyến cùng hướng.",
+                ),
+                (
+                    "Chờ lâu có tính tiền",
+                    f"Khách để bạn chờ quá {settings.WAIT_FREE_MINUTES} phút thì trả thêm {parts.dong(settings.WAIT_FEE_PER_MINUTE)} mỗi phút.",
+                ),
+                (
+                    "Khách quen của bạn",
+                    "Đặt mã QR ở quán quen. Khách quét mã đó thì bạn được mời trước.",
+                ),
+                ("Có người trực khi cần", "Nhắn hỗ trợ hoặc bấm SOS ngay trong chuyến."),
+                ("Xem được từng đồng", "App ghi cước, phần của bạn và phần GoAn giữ ở mỗi chuyến."),
+            )
+        )
+    }</section>
+<section class="part"><h2 class="big">Cần có gì</h2>{
+        parts.ticks(
+            (
+                "Bằng lái ô tô còn hạn, từ hạng B",
+                "CCCD gắn chip và VNeID mức 2",
+                "Điện thoại Android có định vị",
+                "Một buổi lên văn phòng GoAn ở Đà Nẵng",
+            )
+        )
+    }<a class="button" href="{app}">Tải app tài xế cho Android</a></section>
+{
+        _faq_section(tuple(_filled(_FAQ[1][1]))).replace('class="part qa"', 'class="part qa end"')
+    }</div>"""
+    return page(
+        "Lái cùng GoAn, nhận chuyến lái hộ ở Đà Nẵng",
+        body,
+        description=f"Tài xế GoAn hưởng {share}% cước, khách trả thẳng cho bạn. Đăng ký trong app, lên văn phòng một lần.",
+        css=SITE_CSS,
+        src="thu-nhap.js",
+        wide=True,
+        here="/tai-xe",
+    )
+
+
+def _partner_form() -> str:
+    options = "".join(f'<option value="{k}">{v}</option>' for k, v in KINDS.items())
+    call = contacts()
+    reach = f'<div class="go">{call}</div>' if call else ""
+    if not alerts.enabled():
+        return f"""<section class="part end" id="dang-ky"><h2 class="big">Muốn có mã cho quán</h2>
+<p>Nhắn GoAn trong app khách, mục Hỗ trợ, ghi tên và địa chỉ quán. Tài xế GoAn cũng tạo được mã ngay tại quán.</p>{reach}</section>"""
+    return f"""<section class="ask end" id="dang-ky"><div><h2 class="big">Để lại số, GoAn gọi lại</h2>
+<p>GoAn gọi để hẹn ngày mang mã tới và chỉ cách xem số liệu. Không mất phí.</p>{reach}</div>
+<form method="post"><div class="f full"><label for="p-venue">Tên quán hoặc gara</label><input id="p-venue" name="venue" required minlength="2" maxlength="120" autocomplete="organization"></div>
+<div class="f"><label for="p-kind">Loại hình</label><select id="p-kind" name="kind">{options}</select></div>
+<div class="f"><label for="p-phone">Số điện thoại</label><input id="p-phone" name="phone" type="tel" inputmode="tel" required maxlength="20" autocomplete="tel"></div>
+<div class="f full"><label for="p-address">Địa chỉ</label><input id="p-address" name="address" required minlength="4" maxlength="200" autocomplete="street-address"></div>
+<div class="f full"><label for="p-contact">Tên người liên hệ</label><input id="p-contact" name="contact" required minlength="2" maxlength="80" autocomplete="name"></div>
+<div class="f full"><label for="p-note">Ghi chú (không bắt buộc)</label><textarea id="p-note" name="note" maxlength="400"></textarea></div>
+<div class="full"><button>Gửi cho GoAn</button><noscript><p>Trình duyệt đang tắt JavaScript nên chưa gửi được. Nhắn GoAn trong app, mục Hỗ trợ.</p></noscript></div><p class="say full" role="status" aria-live="polite"></p>
+<p class="quiet full">GoAn chỉ dùng thông tin này để liên hệ với bạn. Xem <a href="/bao-mat">chính sách bảo mật</a>.</p></form></section>"""
+
+
+@page_router.get("/doi-tac", response_class=HTMLResponse, include_in_schema=False)
+async def partner_page() -> HTMLResponse:
+    body = f"""
+<section class="lead"><div class="wrap"><div><h1>Khách uống xong có người lái về</h1>
+<p>Dán một mã QR ở quầy hoặc trên bàn. Khách quét là gọi được tài xế tới đúng địa chỉ quán, không phải gõ.</p>
+<div class="go"><a class="button warm" href="#dang-ky">Nhận mã cho quán</a></div></div>
+<div class="plate"><img src="{
+        parts.qr(home_url())
+    }" alt="Mã QR mở trang GoAn" width="236" height="236"><b>Quét để có người lái về</b></div></div></section>
+<div class="wrap"><section class="part"><h2 class="big">Hợp với ai</h2>{
+        parts.facts(
+            (
+                (
+                    "Quán nhậu, nhà hàng",
+                    "Khách ngồi thêm mà không lo đường về, bãi xe không giữ xe qua đêm.",
+                ),
+                (
+                    "Tiệc cưới, sự kiện",
+                    "Để mã ở bàn đón khách. Cả trăm người tan tiệc vẫn có chỗ gọi tài xế.",
+                ),
+                ("Khách sạn", "Lễ tân đặt hộ cho khách, khách chỉ cần đọc mã 4 số."),
+                (
+                    "Gara, rửa xe, đăng kiểm",
+                    "Khách bận thì tài xế GoAn lấy xe tận nhà mang tới và chở về.",
+                ),
+            )
+        )
+    }</section>
+<section class="part"><h2 class="big">Bắt đầu trong một buổi</h2>{
+        parts.steps(
+            (
+                ("Nhận mã", "GoAn tạo mã riêng cho quán hoặc gara của bạn."),
+                ("Dán ở chỗ dễ thấy", "Quầy thu ngân, bàn, cửa ra bãi xe."),
+                ("Khách quét", "App mở sẵn điểm đón là quán của bạn."),
+                ("Xem số liệu", "Bạn có một link riêng để xem lượt quét và số chuyến."),
+            )
+        )
+    }</section>{_partner_form()}</div>"""
+    return page(
+        "GoAn cho quán và gara",
+        body,
+        description="Dán mã QR GoAn ở quán hoặc gara để khách gọi tài xế lái hộ chỉ bằng một lần quét.",
+        css=SITE_CSS,
+        src="doi-tac.js" if alerts.enabled() else "",
+        wide=True,
+        here="/doi-tac",
+    )
+
+
 @page_router.get("/ho-tro", response_class=HTMLResponse, include_in_schema=False)
 async def help_page() -> HTMLResponse:
-    share = settings.DRIVER_FARE_SHARE * 100
-    fill = {
-        "hours": settings.HANDOVER_DISPUTE_WINDOW_HOURS,
-        "share": f"{share:.0f}",
-        "fee": f"{100 - share:.0f}",
-    }
     groups = "".join(
-        f"<h2>{name}</h2>"
-        + "".join(
-            f"<details><summary>{q}</summary><p>{a.format(**fill)}</p></details>" for q, a in rows
-        )
+        f'<section class="part qa"><div><h2 class="big">{name}</h2></div><div class="faq">{parts.questions(tuple(_filled(rows)))}</div></section>'
         for name, rows in _FAQ
     )
     call = contacts()
     reach = f'<div class="go">{call}</div>' if call else ""
-    body = f"""<h1>Cần giúp gì?</h1>
-<p>Đang trong chuyến hoặc có việc về một chuyến cụ thể thì nhắn trong app, mục Hỗ trợ. GoAn thấy ngay chuyến bạn đang nói tới.</p>{reach}
-<p class="note">Có nguy hiểm trước mắt: gọi 113 trước, rồi bấm SOS trong app.</p>
-<div class="faq">{groups}</div>
-<h2>Việc khác</h2><p><a href="/xoa-tai-khoan">Xoá tài khoản</a>, <a href="/dieu-khoan">điều khoản sử dụng</a>, <a href="/bao-mat">chính sách bảo mật</a>.</p>"""
+    body = f"""<section class="lead slim"><div class="wrap"><div><h1>Cần giúp gì?</h1>
+<p>Đang trong chuyến hoặc có việc về một chuyến cụ thể thì nhắn trong app, mục Hỗ trợ. GoAn thấy ngay chuyến bạn đang nói tới.</p>{reach}</div></div></section>
+<div class="wrap"><p class="note lift">Có nguy hiểm trước mắt: gọi <a href="tel:113">113</a> trước, rồi bấm SOS trong app.</p>{groups}
+<section class="part end"><h2 class="big">Việc khác</h2><ul class="ticks plain"><li><a href="/bang-gia">Xem bảng giá</a></li><li><a href="/an-toan">GoAn kiểm tài xế thế nào</a></li><li><a href="/xoa-tai-khoan">Xoá tài khoản</a></li><li><a href="/dieu-khoan">Điều khoản sử dụng</a></li><li><a href="/bao-mat">Chính sách bảo mật</a></li></ul></section></div>"""
     return page(
         "Hỗ trợ GoAn",
         body,
         description="Câu hỏi thường gặp của khách và tài xế GoAn, cách liên hệ khi cần giúp.",
-        css=_HOME_CSS,
+        css=SITE_CSS,
+        wide=True,
         here="/ho-tro",
     )
 
@@ -322,6 +579,9 @@ async def sitemap() -> Response:
         f"<url><loc>{base}{p}</loc></url>"
         for p in (
             "/",
+            *(f"/dich-vu/{s.slug}" for s in SERVICES),
+            "/bang-gia",
+            "/an-toan",
             "/tai-xe",
             "/doi-tac",
             "/ho-tro",
@@ -406,6 +666,7 @@ async def delete_account_page() -> HTMLResponse:
         description="Yêu cầu xoá tài khoản và dữ liệu cá nhân trên GoAn, không cần cài app.",
         css=_DELETE_CSS,
         script=_DELETE_JS if ways else "",
+        here="/xoa-tai-khoan",
         nonce=secrets.token_urlsafe(16),
     )
 

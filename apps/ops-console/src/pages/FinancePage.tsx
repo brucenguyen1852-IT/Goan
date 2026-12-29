@@ -26,6 +26,7 @@ export function FinancePage() {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [onceKey, setOnceKey] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -41,7 +42,7 @@ export function FinancePage() {
     if (!editing) return;
     setBusy(true);
     try {
-      await api.post(`/ops/finance/drivers/${editing.driver_id}/settle`, { amount: amount.replace(/\D/g, ""), note });
+      await api.post(`/ops/finance/drivers/${editing.driver_id}/settle`, { amount: amount.replace(/\D/g, ""), note }, onceKey);
       setEditing(null);
       setAmount("");
       setNote("");
@@ -76,7 +77,7 @@ export function FinancePage() {
                 <td><b>{vnd(r.owes)}</b><div className="small muted">gồm {vnd(r.pending)} thu nhập chờ 24 giờ</div></td>
                 <td>{r.blocked ? <Badge kind="bad">Chặn nhận chuyến</Badge> : <Badge kind="warn">Còn trong hạn mức</Badge>}</td>
                 <td>{r.last_settled_at ? new Date(r.last_settled_at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "Chưa nộp lần nào"}</td>
-                <td>{can("finance:payout:create") ? <Button onClick={() => { setEditing(r); setAmount(String(Math.round(Number(r.owes)))); }}>Ghi nhận nộp tiền</Button> : null}</td>
+                <td>{can("finance:payout:create") ? <Button onClick={() => { setEditing(r); setOnceKey(Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16)).join("-")); setNote(""); setAmount(String(Math.round(Number(r.owes)))); }}>Ghi nhận nộp tiền</Button> : null}</td>
               </tr>
             ))}
           </Table>

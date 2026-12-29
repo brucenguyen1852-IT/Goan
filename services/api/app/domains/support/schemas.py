@@ -103,6 +103,10 @@ class PastTicketOut(BaseModel):
 
 
 class TicketDetailOut(TicketRowOut):
+    by_system: bool | None = Field(
+        default=None,
+        description="Phiếu do hệ thống mở hay người gửi tự viết; null là phiếu cũ, chưa ghi",
+    )
     trip: TicketTripOut | None = None
     events: list[TicketEventOut] = []
     past: list[PastTicketOut] = []

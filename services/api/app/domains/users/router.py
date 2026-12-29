@@ -220,5 +220,6 @@ async def upload_driver_document(
 
     if kind not in onboarding_service.DOC_KINDS:
         raise ValidationAppError("Loại giấy tờ không hợp lệ")
+    onboarding_service.assert_room(user.id, kind)
     reference, size = await onboarding_service.save_doc(user.id, kind, file)
     return {"reference": reference, "kind": kind, "size_bytes": size}

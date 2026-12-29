@@ -4,10 +4,12 @@ import contextlib
 import hashlib
 import json
 import logging
+import uuid
 from typing import cast
 
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
+from redis.exceptions import RedisError
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import StreamingResponse
 
@@ -29,6 +31,7 @@ PROTECTED_SUFFIXES: tuple[str, ...] = (
     "/accept",
     "/appeal",
     "/transfer",
+    "/settle",
 )
 PROTECTED_EXACT: tuple[str, ...] = (
     "/api/v1/trips",
@@ -84,11 +87,15 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         key = build_key(_actor_from_request(request), request.method, path, raw_key[:128])
-        lock_key = key + ":lock"
+        lock_key, mine = key + ":lock", uuid.uuid4().hex
 
         try:
             redis = get_redis()
+            acquired = await redis.set(lock_key, mine, nx=True, ex=180)
             cached = await redis.get(key)
+            if acquired and cached is not None:
+                with contextlib.suppress(RedisError):
+                    await redis.delete(lock_key)
         except Exception:
             logger.warning("Redis không sẵn sàng, bỏ qua idempotency", exc_info=True)
             return await call_next(request)
@@ -101,7 +108,6 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
                 headers={REPLAY_HEADER: "true"},
             )
 
-        acquired = await redis.set(lock_key, "1", nx=True, ex=60)
         if not acquired:
             return JSONResponse(
                 status_code=409,
@@ -120,7 +126,7 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
                 chunks.append(chunk if isinstance(chunk, bytes) else str(chunk).encode())
             body = b"".join(chunks)
             if 200 <= response.status_code < 300 and len(body) <= MAX_CACHED_BODY:
-                with contextlib.suppress(ValueError, TypeError):
+                with contextlib.suppress(ValueError, TypeError, RedisError):
                     await redis.set(
                         key,
                         json.dumps({"status": response.status_code, "body": json.loads(body)}),
@@ -133,4 +139,6 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
                 media_type=response.media_type,
             )
         finally:
-            await redis.delete(lock_key)
+            with contextlib.suppress(RedisError):
+                if await redis.get(lock_key) == mine:
+                    await redis.delete(lock_key)

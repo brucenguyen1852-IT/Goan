@@ -134,6 +134,8 @@ Trang công khai mới ngoài `/t/` phải thêm đường dẫn vào `deploy/Ca
 **Website và Console ở hai tên miền, chung một máy chủ.** `goan.dpdns.org` là website (`domains/site`, ảnh ở `app/static/site`), link gửi khách và API của hai app;
 `console.goan.dpdns.org` là Console. Caddy chia theo `GOAN_WEB_HOST`, `/api/v1/ops/*` đóng ở tên miền website. Bật hoặc đổi bằng
 `deploy/set-domain.sh <website> <console>`; chưa chạy lệnh này thì mọi địa chỉ vẫn mở Console như trước. Cảnh Cầu Rồng khổ rộng vẽ từ `docs/brand/nguon/canh-cau-rong.js`.
+Trang ghép từ `parts.py`, bốn dịch vụ khai ở `services.py`, JS là file tĩnh (`app/static/site/*.js`, CSP chỉ cho `'self'`). Ô xem giá dùng `/public/site/places` (không cần đăng nhập, có giới hạn riêng)
+và `/rider/pricing/*`; mọi con số trên trang lấy từ cấu hình hoặc bảng giá đang chạy, đừng gõ tay. Phiếu quán, gara gửi thẳng về email báo lỗi, không có bảng riêng.
 
 **Tiền về không tự khớp nằm ở Console, mục Công nợ tài xế** (`/ops/finance/loose-transfers`): gắn lại đúng mã hoặc ghi đã trả khách.
 
@@ -218,6 +220,14 @@ nhân viên rời cuộc trò chuyện, khách nhắn tiếp thì phiếu tự m
 
 **Báo lỗi** (`core/alerts.py`): lỗi không lường trước ở API, job nền và vòng quét gửi email về `ALERT_EMAIL` (trống thì về `SMTP_USER`).
 Thư chỉ có loại lỗi, chỗ lỗi, mã tra cứu; không được thêm nội dung lỗi vì hay chứa số điện thoại.
+
+SOS cũng gửi email về đó. `core/watch.py` chạy 8 giờ sáng: bản sao lưu quá cũ hoặc ổ đĩa sắp đầy thì báo. WAL phải nén (`archive_command` ở
+`docker-compose.prod.yml`), để thô là đầy ổ 30 GB trong vài ngày.
+
+**Khoá dòng theo thứ tự chuyến rồi mới tới hồ sơ tài xế.** Chỗ nào đổi `online_status` hay đẩy chuyến sang `matching` phải khoá rồi đọc lại trạng thái
+(`lock_driver_profile`, `lock_trip`), không tin đối tượng đã nạp từ trước: từng có tài xế giữ hai chuyến và chuyến đã huỷ sống lại.
+
+**Phiếu rút tiền và hoàn ký quỹ tạo với `by_system=True`.** Console dựa vào cờ này để nói ví đã trừ; phiếu người dùng tự gõ tiêu đề giống hệt thì không có cờ.
 
 **Gói Python ghim cả `starlette`** (`fastapi` 0.136.x cho phép bản vá): từ FastAPI 0.137 `include_router` giữ router lồng nhau, làm hỏng nhãn
 `/metrics` và vòng đánh dấu `deprecated` ở `app/main.py`. Workflow "An ninh gói" quét lỗ hổng hằng tuần, danh sách bỏ qua kèm lý do nằm trong đó.

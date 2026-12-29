@@ -40,9 +40,9 @@ BIG_KINDS = {
     "university", "supermarket", "stadium", "bus_station", "beach", "theme_park", "museum",
 }  # fmt: skip
 ALLEY = r"(?:kiet|hem|ngo|ngach|k|h)"
-NUMBER = r"\d+[a-z]?\d?"
+NUMBER = r"\d+(?:[a-z]\d?)?"
 GROUP = re.compile(
-    rf"({ALLEY})?\s*({NUMBER}(?:\s*/\s*{ALLEY}?\s*{NUMBER})*)(?:-\d+[a-z]?)*(?=\s|$)"
+    rf"({ALLEY})?\s*({NUMBER}(?:\s*/\s*(?:{ALLEY}\s*)?{NUMBER})*)(?:-\d+[a-z]?)*(?=\s|$)"
 )
 LEAD = re.compile(r"^(?:so nha|nha so|so|nha)\s+(?=[kh]?\d\S*\s+[a-z])")
 ROAD_WORD = re.compile(r"^(?:duong|pho|d)\s+")

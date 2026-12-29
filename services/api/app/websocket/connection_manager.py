@@ -62,22 +62,27 @@ class ConnectionManager:
                     if payload.pop("_origin", None) == self._origin:
                         continue
                     await self._send_local(user_id, payload)
+                if self._connections:
+                    raise ConnectionError("pubsub closed")
                 return
             except asyncio.CancelledError:
                 raise
             except Exception:
-                logger.exception("ws pubsub listener error")
-                await asyncio.sleep(1)
+                logger.warning("ws_listener_down", exc_info=True)
+                await asyncio.sleep(2)
                 await self._resubscribe()
 
     async def _resubscribe(self) -> None:
-        channels = [USER_EVENTS_CHANNEL.format(user_id=k) for k in self._connections]
-        try:
-            self._pubsub = get_redis().pubsub()
-            if channels:
-                await self._pubsub.subscribe(*channels)
-        except Exception:
-            logger.warning("ws resubscribe failed", exc_info=True)
+        async with self._lock:
+            channels = [USER_EVENTS_CHANNEL.format(user_id=k) for k in self._connections]
+            pubsub = get_redis().pubsub()
+            try:
+                if channels:
+                    await pubsub.subscribe(*channels)
+            except Exception as exc:
+                logger.warning("ws_resubscribe_failed kind=%s", type(exc).__name__)
+                return
+            self._pubsub = pubsub
 
     async def _send_local(self, user_id: str, payload: dict[str, Any]) -> int:
         sent = 0

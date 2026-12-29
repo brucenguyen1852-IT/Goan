@@ -18,6 +18,7 @@ STRICT_RULES: tuple[tuple[str, int, int], ...] = (
     ("/api/v1/auth/email/verify", 60, 300),
     ("/api/v1/auth/email/signup", 60, 300),
     ("/api/v1/auth/verify-otp", 60, 300),
+    ("/api/v1/site/places", 120, 60),
 )
 TRIP_CREATE_RULE: tuple[str, int, int] = ("/api/v1/trips", 20, 60)
 

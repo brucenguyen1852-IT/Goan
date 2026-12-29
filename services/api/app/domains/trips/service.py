@@ -195,7 +195,7 @@ async def create_trip(
                 raise ConflictError("Mã yêu cầu đã được dùng, vui lòng thử lại")
             return existing, await _rebuild_estimate(db, existing)
 
-    await db.execute(select(User.id).where(User.id == rider.id).with_for_update())
+    await db.execute(select(User.id).where(User.id == rider.id).with_for_update(key_share=True))
     now = datetime.now(timezone.utc)
     lead = timedelta(minutes=settings.SCHEDULE_DISPATCH_LEAD_MINUTES)
     scheduled_at = ensure_utc(payload.scheduled_at) if payload.scheduled_at else None
@@ -465,7 +465,7 @@ async def verify_passenger_pin(
     profile = await _get_driver_profile(db, driver.id)
     if lat is not None and lng is not None:
         profile.current_lat, profile.current_lng = lat, lng
-    if not secrets.compare_digest(pin.strip(), trip.passenger_pin):
+    if not secrets.compare_digest(pin.strip().encode(), trip.passenger_pin.encode()):
         trip.passenger_pin_attempts += 1
         if trip.passenger_pin_attempts >= settings.PASSENGER_PIN_MAX_ATTEMPTS:
             await fraud_guards.open_review(
@@ -908,6 +908,8 @@ async def complete_trip(
             await db.commit()
     except Exception:
         await db.rollback()
+        await db.refresh(trip)
+        await db.refresh(driver)
         logger.exception("incentive_evaluate_failed")
 
     if trip.restaurant_partner_id is not None:
@@ -1248,6 +1250,9 @@ async def rate_trip(
             await db.commit()
     except Exception:
         await db.rollback()
+        await db.refresh(trip)
+        await db.refresh(rating)
+        await db.refresh(profile)
         logger.exception("incentive_evaluate_failed")
     log_event(
         logger,
@@ -1301,6 +1306,10 @@ async def dispatch_due_scheduled(db: AsyncSession, redis) -> int:
             dropoff_lng=trip.dropoff_lng,
         )
         if not drivers and trip.scheduled_at is not None and now < ensure_utc(trip.scheduled_at):
+            continue
+        await trips_repo.lock_trip(db, trip)
+        if trip.status is not TripStatus.REQUESTED:
+            await db.commit()
             continue
         trip.requested_at = now
         await db.commit()

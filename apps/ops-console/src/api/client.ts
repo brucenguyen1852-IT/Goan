@@ -1,4 +1,4 @@
-import { getSession, clearSession, setTokens } from "@/auth/session";
+import { getSession, clearSession, setTokens, syncSession } from "@/auth/session";
 
 const BASE = "/api/v1";
 
@@ -14,14 +14,21 @@ export class ApiError extends Error {
 
 let refreshing: Promise<string | null> | null = null;
 
-async function refreshAccessToken(): Promise<string | null> {
-  const session = getSession();
+async function refreshAccessToken(used: string): Promise<string | null> {
+  if (!navigator.locks) return refreshOnce(used);
+  return await navigator.locks.request("goan-ops-refresh", () => refreshOnce(used));
+}
+
+async function refreshOnce(used: string): Promise<string | null> {
+  const session = syncSession();
   if (!session) return null;
+  if (session.accessToken !== used) return session.accessToken;
   const response = await fetch(`${BASE}/ops/auth/refresh`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refresh_token: session.refreshToken }),
   });
+  if (response.status >= 500 || response.status === 429) throw await parseError(response);
   if (!response.ok) {
     clearSession();
     return null;
@@ -55,8 +62,8 @@ export async function request<T>(
 
   const response = await fetch(`${BASE}${path}`, { ...init, headers });
 
-  if (response.status === 401 && retry && session && !path.startsWith("/ops/auth/")) {
-    refreshing = refreshing ?? refreshAccessToken().finally(() => (refreshing = null));
+  if (response.status === 401 && retry && session && !/^\/ops\/auth\/(login|refresh|logout)/.test(path)) {
+    refreshing = refreshing ?? refreshAccessToken(session.accessToken).finally(() => (refreshing = null));
     const token = await refreshing;
     if (token) return request<T>(path, init, false);
     throw new ApiError(401, "Phiên làm việc đã hết hạn, đăng nhập lại");
@@ -68,8 +75,8 @@ export async function request<T>(
 
 export const api = {
   get: <T>(path: string) => request<T>(path),
-  post: <T>(path: string, body?: unknown) =>
-    request<T>(path, { method: "POST", body: JSON.stringify(body ?? {}) }),
+  post: <T>(path: string, body?: unknown, onceKey?: string) =>
+    request<T>(path, { method: "POST", body: JSON.stringify(body ?? {}), headers: onceKey ? { "Idempotency-Key": onceKey } : undefined }),
   put: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "PUT", body: JSON.stringify(body ?? {}) }),
   delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),

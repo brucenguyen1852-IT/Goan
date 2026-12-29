@@ -69,12 +69,12 @@ async def is_cut_off(redis: Redis, *, user_id: str, family: str | None, issued_a
 async def consume(redis: Redis, *, jti: str, family: str, user_id: str) -> None:
     used_key = USED_KEY.format(jti=jti)
     try:
-        already_used = await redis.exists(used_key)
+        first_use = await redis.set(used_key, "1", nx=True, ex=_ttl_seconds())
     except Exception:
         logger.warning("Redis lỗi khi kiểm tra token đã tiêu, cho qua", exc_info=True)
         return
 
-    if already_used:
+    if not first_use:
         await revoke_family(redis, family)
         log_event(
             logger,
@@ -88,7 +88,6 @@ async def consume(redis: Redis, *, jti: str, family: str, user_id: str) -> None:
         )
 
     try:
-        await redis.set(used_key, "1", ex=_ttl_seconds())
         await redis.delete(ACTIVE_KEY.format(jti=jti))
     except Exception:
         logger.warning("Redis lỗi khi đánh dấu token đã tiêu", exc_info=True)

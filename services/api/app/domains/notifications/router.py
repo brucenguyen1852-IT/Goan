@@ -25,7 +25,7 @@ async def register_device(
 async def revoke_device(
     body: RegisterPushTokenRequest,
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
 ) -> None:
     """Đăng xuất thì gỡ token của MÁY NÀY, không đụng tới các máy khác của cùng người."""
-    await service.revoke_push_token(db, body.token)
+    await service.revoke_push_token(db, user.id, body.token)

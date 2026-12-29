@@ -8,6 +8,7 @@ from app.domains.support import service
 from app.domains.support.constants import OPEN_TICKET_STATUSES
 from app.domains.support.models import SupportTicket
 from app.domains.support.schemas import CreateTicketRequest, TicketOut
+from app.domains.trips import service as trips_service
 from app.domains.users.models import User
 
 router = APIRouter(prefix="/support", tags=["support"])
@@ -20,6 +21,8 @@ async def create_ticket(
     user: User = Depends(get_current_user),
 ) -> TicketOut:
     """Mở ticket. Hội thoại `support` đi kèm được tạo luôn, không cần gọi thêm API nào."""
+    if body.trip_id is not None:
+        await trips_service.get_trip_for_user(db, body.trip_id, user)
     ticket = await service.create_ticket(
         db,
         user=user,

@@ -17,6 +17,7 @@ from app.core.logging import log_event
 from app.core.timeutil import ensure_utc
 from app.domains.fraud.models import FraudReviewQueue
 from app.domains.notifications import service as notifications
+from app.domains.users import repository as users_repo
 from app.domains.users.models import DriverProfile
 from app.integrations.face import UNAVAILABLE, get_face_matcher
 from app.websocket.events import ServerEvent
@@ -200,9 +201,12 @@ async def _queue(
 async def _stop_shift(db: AsyncSession, redis: Redis, profile: DriverProfile) -> None:
     from app.domains.users.service import go_offline
 
-    await db.refresh(profile)
+    await db.flush()
+    await users_repo.lock_driver_profile(db, profile.user_id)
     if profile.online_status is OnlineStatus.ONLINE:
         await go_offline(db, redis, profile)
+    else:
+        await db.commit()
 
 
 async def settle(db: AsyncSession, item: FraudReviewQueue, *, confirmed: bool) -> None:

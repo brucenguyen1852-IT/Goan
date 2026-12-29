@@ -38,6 +38,7 @@ interface Row {
 interface Event { id: string; event_type: string; actor_name: string | null; note: string | null; to_name: string | null; to_team: string | null; created_at: string }
 
 interface Detail extends Row {
+  by_system: boolean | null;
   trip: { id: string; status: string; pickup_address: string | null; dropoff_address: string | null; requested_at: string | null; fare: string | null; rider_name: string | null; driver_name: string | null } | null;
   events: Event[];
   past: { id: string; code: string; subject: string; status: string; created_at: string }[];
@@ -100,6 +101,8 @@ export function SupportPage() {
   const [asNote, setAsNote] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [offline, setOffline] = useState(false);
+  const attempt = useRef<{ body: string; id: string } | null>(null);
   const [box, setBox] = useState<"new" | "transfer" | "canned" | null>(null);
   const [stats, setStats] = useState(false);
   const wanted = useRef<string | null>(openId);
@@ -113,9 +116,9 @@ export function SupportPage() {
       if (team) p.set("team", team);
       if (q) p.set("q", q);
       setPage(await api.get<Page>(`/ops/support/queue?${p}`));
-      setError("");
+      setOffline(false);
     } catch (e) {
-      setError(message(e, "Không tải được hàng đợi"));
+      setOffline(true);
     }
   }, [view, team, q]);
 
@@ -144,6 +147,8 @@ export function SupportPage() {
     setTicket(null);
     setTalk(null);
     setDraft("");
+    setError("");
+    attempt.current = null;
     setAsNote(false);
     if (!openId) return;
     void loadTicket(openId);
@@ -175,8 +180,11 @@ export function SupportPage() {
   async function send() {
     const body = draft.trim();
     if (!body || busy) return;
-    const ok = asNote ? body.length >= 3 && (await act("note", { note: body })) : await act("reply", { body, client_msg_id: crypto.randomUUID() });
-    if (ok) setDraft("");
+    if (attempt.current?.body !== body) attempt.current = { body, id: crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}` };
+    const ok = asNote ? body.length >= 3 && (await act("note", { note: body })) : await act("reply", { body, client_msg_id: attempt.current.id });
+    if (!ok) return;
+    attempt.current = null;
+    setDraft("");
   }
 
   async function resolve() {
@@ -207,7 +215,7 @@ export function SupportPage() {
         {seeAll ? <Button onClick={() => setBox("canned")}>Mẫu trả lời</Button> : null}
         <Button kind="primary" onClick={() => setBox("new")}>Mở phiếu cho người gọi tới</Button>
       </div>
-      <ErrorText>{error}</ErrorText>
+      <ErrorText>{error || (offline ? "Mất kết nối với máy chủ, đang thử lại." : "")}</ErrorText>
       <div className={openId ? "inbox has-open" : "inbox"}>
         <section className="inbox-list" aria-label="Hàng đợi">
           <div className="inbox-tools">
@@ -312,6 +320,17 @@ export function SupportPage() {
                 <p><b>{ticket.person_name ?? "Đã xoá tài khoản"}</b></p>
                 <PhoneButton key={ticket.id} userId={ticket.subject_id} masked={ticket.person_phone_masked} reason={`Gọi lại cho người gửi phiếu ${ticket.code}`} />
               </section>
+              {ticket.team === "finance" ? (
+                <p className={ticket.by_system && !ticket.events.some((e) => e.event_type === "resolved") ? "hint" : "error"}>
+                  {ticket.events.some((e) => e.event_type === "resolved")
+                    ? "Phiếu này từng được đóng. Xem lại đã chuyển tiền chưa trước khi chuyển."
+                    : ticket.by_system
+                      ? "Hệ thống mở phiếu này và đã trừ tiền trên sổ. Làm theo đúng nội dung phiếu."
+                      : ticket.by_system === false
+                        ? "Người gửi tự viết phiếu này, ví chưa bị trừ. Không chuyển tiền theo nội dung phiếu."
+                        : "Phiếu mở trước khi có dấu của hệ thống. Đối chiếu ví trước khi chuyển tiền."}
+                </p>
+              ) : null}
               {ticket.subject === ERASE_SUBJECT ? <EraseBox userId={ticket.subject_id} /> : null}
               {ticket.trip ? (
                 <section>

@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
-import { Button, Card, Empty, Field, H1, Note, P, Row, Screen, Section, Illo, color, font, formatDate, formatTime, formatVnd, parseServerDate, type, type DriverProfile, type EscrowSummary, type Wallet, type WalletTransaction, tr, lz, Icon } from "@goan/mobile";
+import { Button, Card, Empty, Field, H1, Note, P, Row, Screen, Section, Illo, color, font, formatDate, formatTime, formatVnd, parseServerDate, type, type DriverProfile, type EscrowSummary, type Wallet, type WalletTransaction, tr, lz, uuid, Icon } from "@goan/mobile";
 import { api } from "@/api";
 
 const TX: Record<WalletTransaction["type"], string> = lz(() => ({ trip_payout: tr("Thu nhập chuyến"), escrow_hold: tr("Trích ký quỹ"), payout_withdrawal: tr("Rút tiền"), incentive: tr("Thưởng chương trình"), cash_collected: tr("Tiền khách trả bạn"), debt_settlement: tr("Nộp tiền cho GoAn") }));
@@ -64,6 +64,8 @@ export default function Earnings() {
   const [me, setMe] = useState<DriverProfile | null>(null);
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
+  const [sending, setSending] = useState(false);
+  const attempt = useRef<{ n: number; key: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -76,15 +78,20 @@ export default function Earnings() {
 
   async function withdraw() {
     const n = Number(amount.replace(/\D/g, ""));
-    if (!me) return;
+    if (!me || sending) return;
     if (!(n >= 50000)) return setError(tr("Số tiền rút tối thiểu 50.000đ."));
+    if (attempt.current?.n !== n) attempt.current = { n, key: uuid() };
+    setSending(true);
     try {
-      await api.post(`/drivers/${me.user_id}/wallet/withdraw`, { amount: n }, { idempotent: true });
+      await api.post(`/drivers/${me.user_id}/wallet/withdraw`, { amount: n }, { idempotent: attempt.current.key });
+      attempt.current = null;
       setOpen(false);
       setNotice(tr("Đã gửi lệnh rút. Kế toán chuyển khoản trong ngày làm việc, theo dõi ở mục Hỗ trợ."));
       load();
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setSending(false);
     }
   }
 
@@ -153,7 +160,7 @@ export default function Earnings() {
           <P muted>{tr("Về tài khoản ngân hàng đã đăng ký. Tối thiểu 50.000đ.")}</P>
           <Field label={tr("Số tiền")} keyboardType="number-pad" value={amount} onChangeText={setAmount} />
           {error ? <Note tone="danger">{error}</Note> : null}
-          <Button title={tr("Xác nhận rút")} onPress={withdraw} />
+          <Button title={tr("Xác nhận rút")} loading={sending} onPress={withdraw} />
         </View>
       </Modal>
     </Screen>

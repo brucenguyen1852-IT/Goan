@@ -65,7 +65,13 @@ PORTRAIT_PROBLEM = {
 }
 DOC_TYPES = ("image/jpeg", "image/png", "image/webp", "image/heic")
 DOC_MAX_BYTES = 8 * 1024 * 1024
+DOC_MAX_PER_KIND = 15
 OFFICE_STATUSES = ("video_verified", "appointment")
+
+
+def assert_room(user_id: uuid.UUID, kind: str) -> None:
+    if len(list((DOC_ROOT / str(user_id)).glob(f"{kind}-{'?' * 32}.*"))) >= DOC_MAX_PER_KIND:
+        raise AppError("Bạn đã gửi ảnh này quá nhiều lần. Liên hệ GoAn để được giúp")
 
 
 async def save_doc(user_id: uuid.UUID, kind: str, file: UploadFile) -> tuple[str, int]:
@@ -102,7 +108,9 @@ def doc_url(ref: str, exp: int | None = None) -> str:
 
 
 def resolve_doc(rel: str, exp: int, sig: str) -> Path:
-    if exp < int(time.time()) or not hmac.compare_digest(sig, _sign_doc(rel, exp)):
+    if exp < int(time.time()) or not hmac.compare_digest(
+        sig.encode(), _sign_doc(rel, exp).encode()
+    ):
         raise PermissionDeniedError("Đường dẫn đã hết hạn")
     parts = rel.split("/")
     if len(parts) != 2 or ".." in rel:

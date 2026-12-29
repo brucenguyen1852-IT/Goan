@@ -2,7 +2,7 @@ import * as Location from "expo-location";
 import { useKeepAwake } from "expo-keep-awake";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import { Linking, Text, TextInput, View } from "react-native";
+import { AppState, Linking, Text, TextInput, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import {
   RideBack, atErrand, errandWait, headingTo, isErrand, serviceName, tripPlace,
@@ -31,6 +31,7 @@ export default function DriverTrip() {
   const [summary, setSummary] = useState<CompleteTripResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [netError, setNetError] = useState<string | null>(null);
+  const [tracksAlways, setTracksAlways] = useState(true);
   const [lost, setLost] = useState(false);
   const [farNote, setFarNote] = useState<string | null>(null);
   const [farReason, setFarReason] = useState<string | null>(null);
@@ -108,8 +109,12 @@ export default function DriverTrip() {
   }, []);
 
   useEffect(() => {
-    if ((trip?.status === "in_progress" || trip?.status === "driver_arriving") && !simming.current) startTripGps(trip.id).catch(() => undefined);
+    const live = trip?.status === "in_progress" || trip?.status === "driver_arriving";
+    const track = () => { if (trip && live && !simming.current) startTripGps(trip.id).then(setTracksAlways).catch(() => setTracksAlways(false)); };
+    track();
     if (trip && ["completed", "rated", "cancelled_by_rider", "cancelled_by_driver"].includes(trip.status)) stopTripGps().catch(() => undefined);
+    const sub = AppState.addEventListener("change", (s) => { if (s === "active") track(); });
+    return () => sub.remove();
   }, [trip?.status, trip?.id]);
 
   const needCode = trip?.status === "driver_arriving" && !!trip.driver_arrived_at && !trip.passenger_phone;
@@ -320,6 +325,12 @@ export default function DriverTrip() {
         </View>
         {!over ? <TripSteps errand={errand} step={going ? 0 : waiting ? 1 : errand ? (trip.errand_left_at ? 3 : 2) : near || settling ? 3 : 2} /> : null}
         {error ?? netError ? <Note tone="danger">{error ?? netError}</Note> : null}
+        {!tracksAlways && (going || onRoad) ? (
+          <>
+            <Note tone="danger">{tr("Bật quyền vị trí \"Luôn cho phép\" cho GoAn, không thì mở bản đồ khác là ngừng ghi quãng đường và cước tính thiếu.")}</Note>
+            <Button variant="secondary" title={tr("Mở Cài đặt")} onPress={() => { Linking.openSettings().catch(() => undefined); }} />
+          </>
+        ) : null}
 
         {waiting && pickupDone && !forOther && !qrToken ? <Note>{tr("Đang lấy mã cho khách quét…")}</Note> : null}
         {waiting && pickupDone && !forOther && qrToken ? (

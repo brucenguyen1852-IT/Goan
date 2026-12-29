@@ -24,7 +24,9 @@ def sign(key: str, *parts: object) -> str:
 
 
 def callback_is_genuine(data: str, mac: str) -> bool:
-    return configured() and hmac.compare_digest(sign(settings.ZALOPAY_KEY2, data), mac)
+    return configured() and hmac.compare_digest(
+        sign(settings.ZALOPAY_KEY2, data).encode(), mac.encode()
+    )
 
 
 @dataclass

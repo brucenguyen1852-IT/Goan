@@ -98,9 +98,19 @@ function useCount(path: string | null, read: (r: never) => number, every: number
   return n;
 }
 
+let speaker: AudioContext | null = null;
+const wake = () => {
+  speaker ??= new AudioContext();
+  void speaker.resume();
+};
+window.addEventListener("pointerdown", wake);
+window.addEventListener("keydown", wake);
+
 function beep() {
   try {
-    const ctx = new AudioContext();
+    speaker ??= new AudioContext();
+    const ctx = speaker;
+    void ctx.resume();
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     o.frequency.value = 880;

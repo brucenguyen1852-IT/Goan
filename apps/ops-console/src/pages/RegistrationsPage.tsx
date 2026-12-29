@@ -104,6 +104,7 @@ export function RegistrationsPage() {
   const [code, setCode] = useState<{ name: string; code: string; hours: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const shownAt = useRef(0);
   const wanted = useRef(openId);
   wanted.current = openId;
 
@@ -120,7 +121,8 @@ export function RegistrationsPage() {
     try {
       const r = await api.get<Registration>(`/ops/driver-applications/${id}`);
       if (wanted.current !== id) return;
-      setItem((old) => (old && JSON.stringify({ ...old, docs: 0, office_portrait_url: !!old.office_portrait_url }) === JSON.stringify({ ...r, docs: 0, office_portrait_url: !!r.office_portrait_url }) ? old : r));
+      const stale = Date.now() - shownAt.current > 10 * 60_000;
+      setItem((old) => (!stale && old && JSON.stringify({ ...old, docs: 0, office_portrait_url: !!old.office_portrait_url }) === JSON.stringify({ ...r, docs: 0, office_portrait_url: !!r.office_portrait_url }) ? old : ((shownAt.current = Date.now()), r)));
     } catch (e) {
       if (wanted.current === id) setError(message(e, "Không mở được hồ sơ"));
     }

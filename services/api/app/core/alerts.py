@@ -102,6 +102,43 @@ def deliver(kind: str, where: str, place: str, request_id: str | None) -> bool:
         return False
 
 
+def _send_plain(subject: str, lines: list[str]) -> bool:
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = formataddr((settings.SMTP_FROM_NAME, settings.SMTP_USER))
+    msg["To"] = recipient()
+    msg.set_content("\n".join(lines))
+    try:
+        mailer._send(msg)
+    except Exception:
+        logger.exception("alert_mail_failed")
+        return False
+    return True
+
+
+def notice(subject: str, lines: list[str]) -> bool:
+    return enabled() and _send_plain(subject, lines)
+
+
+def sos(role: str) -> None:
+    if not enabled():
+        return
+    at = datetime.now(timezone.utc) + timedelta(hours=7)
+    who = "Tài xế" if role == "driver" else "Khách"
+    task = asyncio.create_task(
+        asyncio.to_thread(
+            _send_plain,
+            f"[GoAn] SOS: {who} vừa bấm khẩn cấp",
+            [
+                f"{who} bấm SOS trong chuyến lúc {at:%H:%M ngày %d/%m/%Y}.",
+                "Mở Console, mục An toàn để xem vị trí, số điện thoại và gọi lại ngay.",
+            ],
+        )
+    )
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
+
+
 def report_sync(exc: BaseException, where: str) -> bool:
     return deliver(type(exc).__name__, where, _place(exc), None)
 

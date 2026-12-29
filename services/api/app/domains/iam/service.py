@@ -254,6 +254,9 @@ def is_locked(staff: StaffUser, *, now: datetime | None = None) -> bool:
 
 
 async def _register_failure(db: AsyncSession, staff: StaffUser) -> None:
+    if staff.locked_until is not None and not is_locked(staff):
+        staff.failed_attempts = 0
+        staff.locked_until = None
     staff.failed_attempts += 1
     if staff.failed_attempts >= settings.STAFF_MAX_FAILED_ATTEMPTS:
         staff.locked_until = datetime.now(timezone.utc) + timedelta(
@@ -283,7 +286,17 @@ async def authenticate(
 
     if not staff.is_active:
         raise PermissionDeniedError("Tài khoản đã bị vô hiệu hoá")
-    if is_locked(staff):
+    mat_khau_dung = verify_password(password, staff.password_hash)
+    thiet_bi = (
+        await find_trusted_device(db, staff, device_token)
+        if device_token and (mat_khau_dung or is_locked(staff))
+        else None
+    )
+    if thiet_bi is not None and not mat_khau_dung:
+        thiet_bi.revoked_at = datetime.now(timezone.utc)
+        await db.commit()
+        thiet_bi = None
+    if is_locked(staff) and thiet_bi is None:
         raise PermissionDeniedError(
             "Tài khoản đang bị khoá tạm thời do nhập sai nhiều lần",
             details={
@@ -293,12 +306,6 @@ async def authenticate(
     if not staff.totp_secret:
         raise PermissionDeniedError("Tài khoản chưa thiết lập xác thực hai lớp")
 
-    mat_khau_dung = verify_password(password, staff.password_hash)
-    thiet_bi = (
-        await find_trusted_device(db, staff, device_token)
-        if mat_khau_dung and device_token
-        else None
-    )
     if thiet_bi is None:
         hai_lop_dung = bool(totp_code) and pyotp.TOTP(staff.totp_secret).verify(
             totp_code, valid_window=1

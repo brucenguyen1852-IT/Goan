@@ -23,6 +23,7 @@ from app.domains.loyalty import service as loyalty
 from app.domains.notifications import service as notifications
 from app.domains.partners.models import PartnerCommission
 from app.domains.payments import service as payments_service
+from app.domains.payments.bank import split_surplus
 from app.domains.payments.models import BankTransfer, DriverWallet, WalletTransaction
 from app.domains.users.models import DriverProfile, User
 
@@ -184,6 +185,7 @@ async def match_transfer(
         if order is None:
             raise ConflictError("Mã đơn không đúng, đơn đã giao, hoặc tiền chuyển chưa đủ giá đơn")
         row.order_id, owner = order.id, order.user_id
+        split_surplus(db, row, order.amount)
         title, text = "GoAn đã nhận tiền của bạn", "Mở app để xem thẻ quà hoặc gói hội viên."
     else:
         owner_id = await db.scalar(

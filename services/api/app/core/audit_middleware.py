@@ -9,6 +9,7 @@ from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
 from app.config import settings
+from app.core.logging import hide_path
 from app.core.security import decode_token
 from app.database import SessionFactory
 from app.domains.audit import service as audit_service
@@ -18,7 +19,7 @@ STAFF_ROLE = "staff"
 logger = logging.getLogger("goan.audit")
 
 AUDITED_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
-SKIP_PATHS = frozenset({"/api/v1/auth/request-otp"})
+SKIP_PATHS = frozenset({"/api/v1/auth/request-otp", "/api/v1/public/site/partner-lead"})
 MAX_BODY_BYTES = 32_000
 
 
@@ -33,7 +34,7 @@ class AuditMiddleware(BaseHTTPMiddleware):
             not settings.AUDIT_ENABLED
             or request.scope["type"] != "http"
             or request.method not in AUDITED_METHODS
-            or request.url.path in SKIP_PATHS
+            or request.url.path.rstrip("/") in SKIP_PATHS
         ):
             return await call_next(request)
 
@@ -86,9 +87,9 @@ class AuditMiddleware(BaseHTTPMiddleware):
         async with SessionFactory() as session:
             await audit_service.record(
                 session,
-                action=f"{request.method} {request.url.path}",
+                action=f"{request.method} {hide_path(request.url.path)}",
                 method=request.method,
-                path=request.url.path,
+                path=hide_path(request.url.path),
                 status_code=response.status_code,
                 actor_id=actor_id,
                 actor_staff_id=actor_staff_id,

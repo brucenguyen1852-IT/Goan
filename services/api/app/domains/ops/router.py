@@ -36,6 +36,7 @@ from app.domains.ops.schemas import (
 )
 from app.domains.trips import service as trips_service
 from app.domains.trips.models import Trip, TripGpsLog
+from app.domains.users import service as users_service
 from app.domains.users.models import DriverProfile, User
 from app.domains.users.search import user_matches
 from app.websocket.events import ServerEvent
@@ -215,6 +216,7 @@ async def lock_driver(
     profile = await _get_profile(db, driver_id)
     user = profile.user
     user.status = UserStatus.SUSPENDED
+    await users_service.close_sessions(db, profile.user_id)
     profile.online_status = OnlineStatus.OFFLINE
     profile.active_qr_token = None
     await db.commit()

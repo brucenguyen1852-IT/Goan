@@ -32,6 +32,7 @@ from app.domains.chat import service as chat_service
 from app.domains.notifications import service as notifications
 from app.domains.partners import service as partners_service
 from app.domains.pricing import service as pricing_service
+from app.domains.safety.models import SafetyAlert
 from app.domains.trips import events as trip_events
 from app.domains.trips import repository as trips_repo
 from app.domains.trips.errands import ERRAND_NAMES
@@ -161,6 +162,10 @@ def _is_eligible(profile: DriverProfile) -> bool:
 
 
 async def start_matching(db: AsyncSession, redis: Redis, trip: Trip) -> list[NearbyDriver]:
+    await trips_repo.lock_trip(db, trip)
+    if trip.status not in {TripStatus.REQUESTED, TripStatus.MATCHING}:
+        await db.commit()
+        return []
     if trip.status is TripStatus.REQUESTED:
         assert_transition(trip.status, TripStatus.MATCHING)
         await trip_events.record(
@@ -171,7 +176,7 @@ async def start_matching(db: AsyncSession, redis: Redis, trip: Trip) -> list[Nea
             to_status=TripStatus.MATCHING,
         )
         trip.status = TripStatus.MATCHING
-        await db.commit()
+    await db.commit()
 
     await redis.delete(TRIP_OFFER_KEY.format(trip_id=trip.id))
     return await send_wave(db, redis, trip)
@@ -358,6 +363,12 @@ async def release_by_driver(
         reason=reason or "",
     )
     await trips_service.watch_driver_cancellation(db, trip, previous)
+    if await db.scalar(
+        select(SafetyAlert.id)
+        .where(SafetyAlert.trip_id == trip.id, SafetyAlert.raised_by == driver_user_id)
+        .limit(1)
+    ):
+        trip.share_token = None
     trip.status = TripStatus.MATCHING
     trip.driver_id = None
     trip.matched_at = None
@@ -553,6 +564,7 @@ async def expire_stale_matching_trips(db: AsyncSession) -> int:
 async def retry_matching(db: AsyncSession, redis: Redis, trip: Trip, rider_id: uuid.UUID) -> Trip:
     if trip.rider_id != rider_id:
         raise PermissionDeniedError("Chỉ khách của chuyến mới được tìm lại tài xế")
+    await trips_repo.lock_trip(db, trip)
     if trip.status is not TripStatus.NO_DRIVER_FOUND:
         raise ConflictError("Chỉ tìm lại được khi chuyến đang ở trạng thái không tìm thấy tài xế")
 

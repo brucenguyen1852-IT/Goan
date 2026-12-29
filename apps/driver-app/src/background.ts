@@ -51,12 +51,19 @@ if (Platform.OS !== "web") TaskManager.defineTask(GPS_TASK, async ({ data, error
 const IN_EXPO_GO = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 let fg: Location.LocationSubscription | null = null;
 let recording: string | null = null;
+let asked = false;
 let askedAlways = false;
+
+async function mayTrack(): Promise<boolean> {
+  if ((await Location.getForegroundPermissionsAsync()).status === "granted") return true;
+  if (asked) return false;
+  asked = true;
+  return (await Location.requestForegroundPermissionsAsync()).status === "granted";
+}
 
 async function startForeground(): Promise<void> {
   if (fg) return;
-  const p = await Location.requestForegroundPermissionsAsync();
-  if (p.status !== "granted") {
+  if (!(await mayTrack())) {
     recording = null;
     return;
   }
@@ -75,16 +82,21 @@ async function mayTrackAlways(): Promise<boolean> {
   return (await Location.requestBackgroundPermissionsAsync()).status === "granted";
 }
 
-export async function startTripGps(tripId: string): Promise<void> {
-  if (Platform.OS === "web" || recording === tripId) return;
+export async function startTripGps(tripId: string): Promise<boolean> {
+  if (Platform.OS === "web") return true;
+  if (recording === tripId && (!fg || IN_EXPO_GO)) return true;
   recording = tripId;
   await AsyncStorage.setItem(ACTIVE, tripId);
-  if (IN_EXPO_GO) return startForeground();
+  if (IN_EXPO_GO) {
+    await startForeground();
+    return true;
+  }
   try {
-    await Location.requestForegroundPermissionsAsync();
-    if (!(await mayTrackAlways())) return await startForeground();
-    if (await Location.hasStartedLocationUpdatesAsync(GPS_TASK)) return;
-    await Location.startLocationUpdatesAsync(GPS_TASK, {
+    if (!(await mayTrack()) || !(await mayTrackAlways())) {
+      await startForeground();
+      return false;
+    }
+    if (!(await Location.hasStartedLocationUpdatesAsync(GPS_TASK))) await Location.startLocationUpdatesAsync(GPS_TASK, {
       accuracy: Location.Accuracy.BestForNavigation,
       timeInterval: 3000,
       distanceInterval: 10,
@@ -93,8 +105,20 @@ export async function startTripGps(tripId: string): Promise<void> {
       showsBackgroundLocationIndicator: true,
       activityType: Location.ActivityType.AutomotiveNavigation,
     });
+    if (recording !== tripId) {
+      if (!recording) await Location.stopLocationUpdatesAsync(GPS_TASK);
+      return false;
+    }
+    fg?.remove();
+    fg = null;
+    return true;
   } catch {
-    await startForeground();
+    try {
+      await startForeground();
+    } catch {
+      recording = null;
+    }
+    return false;
   }
 }
 
@@ -117,6 +141,7 @@ export async function reportSpot(tripId: string, known: { lat: number; lng: numb
     ]);
     if (fix) spot = { lat: fix.coords.latitude, lng: fix.coords.longitude };
   }
+  await Promise.race([flush().catch(() => undefined), new Promise((r) => setTimeout(r, 8000))]);
   if (spot) await api.post(`/trips/${tripId}/gps-ping`, spot).catch(() => undefined);
   return spot;
 }

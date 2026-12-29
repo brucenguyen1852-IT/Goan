@@ -6,6 +6,9 @@ import type { SosResult } from "./types";
 import { color, font } from "./theme";
 import { Button, H1, Note, P, Screen } from "./ui";
 
+const LOCATE_WAIT = 4000;
+const SOS_WAIT = 12_000;
+
 export function SosView({ api, tripId, contact, locate, onSafe, role }: {
   api: Api; tripId: string; contact?: string | null; role: "rider" | "driver";
   locate: () => Promise<{ lat: number; lng: number } | null>; onSafe: () => void;
@@ -17,19 +20,20 @@ export function SosView({ api, tripId, contact, locate, onSafe, role }: {
   async function alertTeam() {
     setBusy(true);
     setError(null);
+    const pos = await Promise.race([locate().catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), LOCATE_WAIT))]);
+    let r: SosResult | null = null;
     try {
-      const pos = await locate().catch(() => null);
-      const r = await api.post<SosResult>(`/trips/${tripId}/sos`, { ...(pos ?? {}), emergency_phone: contact || null });
+      r = await api.post<SosResult>(`/trips/${tripId}/sos`, { ...(pos ?? {}), emergency_phone: contact || null }, { timeoutMs: SOS_WAIT });
       setSent(r);
-      if (contact) {
-        const where = pos ? tr(" Vị trí: https://maps.google.com/?q={0},{1}", pos.lat, pos.lng) : "";
-        const track = r.share_url ? tr(" Theo dõi chuyến: {0}", r.share_url) : "";
-        Linking.openURL(`sms:${contact}?body=${encodeURIComponent(tr("Mình vừa bấm SOS trong chuyến GoAn, gọi lại cho mình ngay.{0}{1}", where, track))}`).catch(() => undefined);
-      }
     } catch (e) {
-      setError((e as Error).message);
+      setError(tr("Chưa báo được GoAn: {0} Đang nguy hiểm thì gọi 113 ngay.", (e as Error).message));
     } finally {
       setBusy(false);
+    }
+    if (contact) {
+      const where = pos ? tr(" Vị trí: https://maps.google.com/?q={0},{1}", pos.lat, pos.lng) : "";
+      const track = r?.share_url ? tr(" Theo dõi chuyến: {0}", r.share_url) : "";
+      Linking.openURL(`sms:${contact}?body=${encodeURIComponent(tr("Mình vừa bấm SOS trong chuyến GoAn, gọi lại cho mình ngay.{0}{1}", where, track))}`).catch(() => undefined);
     }
   }
 

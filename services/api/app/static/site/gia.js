@@ -1,0 +1,242 @@
+(() => {
+  const box = document.querySelector(".book");
+  if (!box) return;
+  const $ = (name) => box.querySelector(`[data-i=${name}]`);
+  const form = box.querySelector("form");
+  const vnd = (value) => `${Math.round(Number(value)).toLocaleString("vi-VN")}đ`;
+  const km = (value) => Number(value).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+  const picked = { from: null, to: null };
+  let errand = box.dataset.kind === "errand";
+  let turn = 0;
+
+  const say = (text, bad) => {
+    $("say").textContent = text;
+    $("say").className = bad ? "say bad" : "say";
+  };
+  const reset = () => {
+    turn += 1;
+    $("price").hidden = true;
+    say("");
+  };
+
+  const DAY = 86400000;
+  const HALF = 1800000;
+  const VN = 7 * 3600000;
+  const slots = () => {
+    const now = Date.now();
+    const midnight = Math.floor((now + VN) / DAY) * DAY - VN;
+    const [open, close] = [Number(box.dataset.open), Number(box.dataset.close)];
+    const hour = (now - midnight) / 3600000;
+    const canNow = !errand || (hour >= open && hour < close);
+    const select = $("when");
+    const keep = select.value;
+    select.replaceChildren();
+    if (canNow) select.append(new Option("Đi ngay", ""));
+    ["Hôm nay", "Ngày mai"].forEach((name, day) => {
+      const group = document.createElement("optgroup");
+      group.label = name;
+      for (let i = 0; i < 48; i += 1) {
+        const at = midnight + day * DAY + i * HALF;
+        if (at < now + HALF || (errand && (i / 2 < open || i / 2 >= close))) continue;
+        const clock = `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`;
+        group.append(new Option(`${clock} ${name.toLowerCase()}`, new Date(at).toISOString()));
+      }
+      if (group.children.length) select.append(group);
+    });
+    if ([...select.options].some((o) => o.value === keep)) select.value = keep;
+  };
+
+  const combo = (key) => {
+    const input = $(key);
+    const list = $(`${key}-list`);
+    const items = list.querySelector("ul");
+    const note = list.querySelector("p");
+    let found = [];
+    let at = -1;
+    let timer = 0;
+    let ask = 0;
+    const show = (open) => {
+      list.hidden = !open;
+      input.setAttribute("aria-expanded", String(open));
+      if (!open) input.removeAttribute("aria-activedescendant");
+    };
+    const mark = (next) => {
+      at = next;
+      [...items.children].forEach((li, i) => li.setAttribute("aria-selected", String(i === at)));
+      if (at >= 0) {
+        input.setAttribute("aria-activedescendant", items.children[at].id);
+        items.children[at].scrollIntoView({ block: "nearest" });
+      }
+    };
+    const drop = () => {
+      ask += 1;
+      clearTimeout(timer);
+      found = [];
+    };
+    const choose = (place) => {
+      drop();
+      picked[key] = place;
+      input.value = [place.name, place.address].filter(Boolean).join(", ");
+      show(false);
+      reset();
+    };
+    const search = async () => {
+      const mine = (ask += 1);
+      const q = input.value.trim();
+      if (q.length < 2) return show(false);
+      try {
+        const r = await fetch(`/api/v1/public/site/places?q=${encodeURIComponent(q)}`);
+        if (!r.ok) throw new Error();
+        found = await r.json();
+      } catch {
+        if (mine === ask) {
+          show(false);
+          say("Chưa tìm được địa chỉ. Kiểm tra mạng rồi gõ lại.", true);
+        }
+        return;
+      }
+      if (mine !== ask || document.activeElement !== input) return;
+      items.replaceChildren(
+        ...found.map((place, i) => {
+          const li = document.createElement("li");
+          const name = document.createElement("b");
+          const where = document.createElement("span");
+          li.id = `${key}-${i}`;
+          li.setAttribute("role", "option");
+          name.textContent = place.name;
+          where.textContent = place.address;
+          li.append(name, where);
+          li.addEventListener("pointerdown", (e) => e.preventDefault());
+          li.addEventListener("click", () => choose(place));
+          return li;
+        }),
+      );
+      note.textContent = found.length
+        ? "Dữ liệu địa chỉ © OpenStreetMap"
+        : "Không tìm thấy. Thử tên đường hoặc tên quán gần đó.";
+      mark(-1);
+      show(true);
+      const narrow = innerWidth <= 860;
+      (narrow ? input.parentElement : list).scrollIntoView({ block: narrow ? "start" : "nearest" });
+    };
+    input.addEventListener("input", () => {
+      picked[key] = null;
+      reset();
+      drop();
+      mark(-1);
+      timer = setTimeout(search, 220);
+    });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        drop();
+        show(false);
+      }
+      if (list.hidden || !found.length) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const step = e.key === "ArrowDown" ? 1 : -1;
+        mark((at + step + found.length) % found.length);
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        choose(found[Math.max(at, 0)]);
+      }
+    });
+    input.addEventListener("blur", () => {
+      show(false);
+      drop();
+    });
+    input.addEventListener("focus", () => {
+      if (!picked[key] && input.value.trim().length > 1) search();
+    });
+  };
+  combo("from");
+  combo("to");
+
+  const paint = () => {
+    box.querySelectorAll(".kind button").forEach((b) => b.setAttribute("aria-pressed", String((b.value === "errand") === errand)));
+    $("from-label").textContent = errand ? "Lấy và trả xe ở đâu" : "Đón ở đâu";
+    $("to-label").textContent = errand ? "Đưa xe tới đâu" : "Về đâu";
+    $("to").placeholder = errand ? "Gara, trạm đăng kiểm, chỗ rửa xe" : "Địa chỉ nhà bạn";
+    slots();
+  };
+  box.querySelectorAll(".kind button").forEach((b) =>
+    b.addEventListener("click", () => {
+      errand = b.value === "errand";
+      reset();
+      paint();
+    }),
+  );
+  $("when").addEventListener("change", reset);
+  $("when").addEventListener("focus", slots);
+  paint();
+
+  const lines = (r) => {
+    const b = r.breakdown;
+    const lowest = Number(b.final_fare) - Number(b.rounding) - Number(b.subtotal);
+    const rows = errand
+      ? [[`Trọn gói ${km(r.included_km)} km cả đi và về`, b.base_fee], ["Quãng đường thêm", b.distance_fee]]
+      : [["Cước mở", b.base_fee], [`Quãng đường ${km(r.distance_km)} km`, b.distance_fee], [`Thời gian ${r.duration_minutes} phút`, b.time_fee]];
+    return [...rows, ["Bù cho đủ giá tối thiểu", lowest], ["Làm tròn", b.rounding]].filter(([, v]) => Math.round(Number(v)) !== 0);
+  };
+  const BANDS = {
+    normal: "Giá ban ngày.",
+    night: "Giá ban đêm, từ 21 giờ tới 6 giờ.",
+    peak: "Đang là giờ cao điểm hoặc ngày lễ.",
+  };
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const missing = ["from", "to"].find((key) => !picked[key]);
+    if (missing) {
+      say("Chọn một địa chỉ trong danh sách gợi ý.", true);
+      return $(missing).focus();
+    }
+    if (picked.from.lat === picked.to.lat && picked.from.lng === picked.to.lng) return say("Hai địa chỉ đang trùng nhau. Chọn lại một trong hai.", true);
+    const wanted = $("when").value;
+    slots();
+    if ($("when").value !== wanted) {
+      reset();
+      say("Giờ vừa chọn đã qua. Xem lại giờ rồi bấm Xem giá.", true);
+      return $("when").focus();
+    }
+    reset();
+    const mine = turn;
+    const point = ({ lat, lng }) => ({ lat, lng });
+    const go = form.querySelector("button");
+    go.disabled = true;
+    say("Đang tính giá…");
+    try {
+      const body = { pickup: point(picked.from), [errand ? "stop" : "dropoff"]: point(picked.to) };
+      if ($("when").value) body.requested_at = $("when").value;
+      const r = await fetch(`/api/v1/rider/pricing/${errand ? "errand-estimate" : "estimate"}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (r.status === 429) throw new Error("Bạn xem giá nhiều lần liên tiếp. Đợi một phút rồi thử lại.");
+      const quote = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error((r.status === 400 && quote.error && quote.error.message) || "Chưa tính được giá. Thử lại sau ít phút.");
+      if (mine !== turn) return;
+      say("");
+      $("sum").textContent = vnd(quote.breakdown.final_fare);
+      $("trip").textContent = `${errand ? "Cả đi và về " : ""}${km(quote.distance_km)} km, khoảng ${quote.duration_minutes} phút`;
+      $("lines").replaceChildren(
+        ...lines(quote).flatMap(([name, value]) => {
+          const dt = document.createElement("dt");
+          const dd = document.createElement("dd");
+          dt.textContent = name;
+          dd.textContent = vnd(value);
+          return [dt, dd];
+        }),
+      );
+      $("band").textContent = errand ? box.dataset.errandNote : `${BANDS[quote.time_band] || ""} ${box.dataset.rideNote}`.trim();
+      $("price").hidden = false;
+      $("price").scrollIntoView({ block: "nearest" });
+    } catch (x) {
+      if (mine === turn) say(x instanceof TypeError ? "Mất kết nối. Kiểm tra mạng rồi bấm lại." : x.message, true);
+    } finally {
+      go.disabled = false;
+    }
+  });
+})();

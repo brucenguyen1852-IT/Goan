@@ -80,6 +80,7 @@ export default function Shift() {
 
   useEffect(() => {
     let sub: Location.LocationSubscription | null = null;
+    let gone = false;
     let last: { lat: number; lng: number } | null = null;
     if (DEMO) {
       setHere({ lat: DRIVER_DEMO_START.lat, lng: DRIVER_DEMO_START.lng });
@@ -92,15 +93,18 @@ export default function Shift() {
     (async () => {
       const perm = await Location.requestForegroundPermissionsAsync();
       if (perm.status !== "granted") return setError(tr("Cần quyền vị trí để nhận chuyến gần bạn."));
-      sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 8_000, distanceInterval: 20 }, (pos) => {
+      if (gone) return;
+      const watching = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 8_000, distanceInterval: 20 }, (pos) => {
         const p = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         setHere(p);
         last = p;
         if (online) api.post("/drivers/me/location", p).catch(() => undefined);
       });
-    })();
+      if (gone) watching.remove();
+      else sub = watching;
+    })().catch(() => { if (!gone) setError(tr("Chưa lấy được vị trí. Bật định vị rồi mở lại app.")); });
     const beat = setInterval(() => { if (online && last) api.post("/drivers/me/location", last).catch(() => undefined); }, 45_000);
-    return () => { clearInterval(beat); sub?.remove(); };
+    return () => { gone = true; clearInterval(beat); sub?.remove(); };
   }, [online, profile?.online_status]);
 
   useEffect(() => {

@@ -72,7 +72,8 @@ services:
       - -c
       - archive_mode=on
       - -c
-      - archive_command=test ! -f /wal_archive/%f && cp %p /wal_archive/%f
+      # Nén: mỗi file 16 MB phần lớn là số 0, để nguyên thì mỗi ngày hơn 2 GB. Ghi tên tạm rồi đổi tên để không bao giờ có file dở.
+      - archive_command=gzip -c %p > /wal_archive/%f.gz.tmp && mv /wal_archive/%f.gz.tmp /wal_archive/%f.gz
       - -c
       - archive_timeout=300
     healthcheck:
@@ -127,8 +128,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     logging: *logging
     env_file: ../services/api/.env
-    # Job hết hạn lưu trữ xoá ảnh chat trên đĩa, nên phải thấy cùng thư mục với api.
-    volumes: [apivar:/app/var]
+    # Job hết hạn lưu trữ xoá ảnh chat trên đĩa, nên phải thấy cùng thư mục với api. Thư mục sao lưu chỉ để đọc:
+    # mỗi ngày kiểm bản mới nhất còn mới không và ổ đĩa còn chỗ không.
+    volumes: [apivar:/app/var, "./backup:/backup:ro"]
     command: celery -A app.workers.celery_app.celery_app worker --loglevel=info --concurrency=${GOAN_WORKER_CONCURRENCY:-1}
     depends_on:
       postgres: {condition: service_healthy}
@@ -156,6 +158,7 @@ services:
     env_file: ../services/api/.env
     volumes:
       - ./backup.sh:/usr/local/bin/backup.sh:ro
+      - ./restore.sh:/usr/local/bin/restore.sh:ro
       - ./backup:/backup
       - wal_archive:/wal_archive
       - pgsocket:/var/run/postgresql

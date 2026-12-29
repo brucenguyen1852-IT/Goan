@@ -172,6 +172,7 @@ async def _tell_accountant(
         user=user,
         subject=f"Hoàn ký quỹ {money}đ",
         category=TicketCategory.PAYMENT,
+        by_system=True,
         body=body,
     )
 

@@ -9759,6 +9759,18 @@
             ],
             "title": "Assigned Agent Id"
           },
+          "by_system": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Phiếu do hệ thống mở hay người gửi tự viết; null là phiếu cũ, chưa ghi",
+            "title": "By System"
+          },
           "category": {
             "$ref": "#/components/schemas/TicketCategory"
           },

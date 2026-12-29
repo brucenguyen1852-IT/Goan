@@ -227,6 +227,7 @@ async def create_ticket(
     trip_id: uuid.UUID | None = None,
     body: str | None = None,
     auto_assign: bool = True,
+    by_system: bool = False,
 ) -> SupportTicket:
     from app.core.constants import UserRole
     from app.domains.loyalty.service import has_priority_support
@@ -270,7 +271,14 @@ async def create_ticket(
     )
     ticket.conversation_id = conversation.id
 
-    record_event(db, ticket, TicketEventType.CREATED, category=category.value, priority=muc.value)
+    record_event(
+        db,
+        ticket,
+        TicketEventType.CREATED,
+        category=category.value,
+        priority=muc.value,
+        by_system=by_system,
+    )
     agent = await pick_agent(db, team=doi, subject_id=user.id) if auto_assign else None
     if agent is not None:
         await _assign(db, ticket, agent)

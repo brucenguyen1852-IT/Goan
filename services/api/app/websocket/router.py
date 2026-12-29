@@ -1,3 +1,4 @@
+import asyncio
 import contextlib
 import logging
 import uuid
@@ -5,7 +6,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 
-from app.core.constants import UserRole
+from app.core.constants import UserRole, UserStatus
 from app.core.exceptions import AppError
 from app.core.logging import log_event
 from app.core.security import decode_token
@@ -20,6 +21,7 @@ from app.domains.trips import service as trips_service
 from app.domains.users import repository as users_repo
 from app.domains.users import service as users_service
 from app.domains.users.models import User
+from app.domains.users.schemas import LocationUpdate
 from app.redis_client import get_redis
 from app.websocket.connection_manager import manager
 from app.websocket.events import ClientEvent, ServerEvent, server_message
@@ -28,6 +30,8 @@ from app.websocket.ops_fleet import broadcaster
 logger = logging.getLogger("goan.ws")
 
 router = APIRouter()
+
+FLEET_RECHECK_SECONDS = 20
 
 
 @router.websocket("/ws")
@@ -43,6 +47,11 @@ async def websocket_endpoint(websocket: WebSocket, token: str = Query(...)) -> N
         return
     user_id = uuid.UUID(payload["sub"])
     role = UserRole(payload["role"])
+    async with SessionFactory() as db:
+        user = await db.get(User, user_id)
+        if user is None or user.status is UserStatus.BANNED:
+            await websocket.close(code=4403)
+            return
     await manager.connect(user_id, websocket)
     try:
         while True:
@@ -51,12 +60,17 @@ async def websocket_endpoint(websocket: WebSocket, token: str = Query(...)) -> N
                 await websocket.send_json(server_message(ServerEvent.AUTH_EXPIRED))
                 await websocket.close(code=4401)
                 break
-            message = await websocket.receive_json()
+            try:
+                message = await asyncio.wait_for(websocket.receive_json(), remaining)
+            except TimeoutError:
+                continue
             await _handle_message(user_id, role, message, websocket)
     except WebSocketDisconnect:
         pass
     except Exception:
         logger.exception("ws handler error")
+        with contextlib.suppress(Exception):
+            await websocket.close(code=1011)
     finally:
         await manager.disconnect(user_id, websocket)
 
@@ -100,7 +114,8 @@ async def _handle_message(
         return
 
     if msg_type == ClientEvent.LOCATION_UPDATE.value and role is UserRole.DRIVER:
-        lat, lng = float(message["lat"]), float(message["lng"])
+        spot = LocationUpdate.model_validate(message)
+        lat, lng = spot.lat, spot.lng
         async with SessionFactory() as db:
             profile = await users_repo.get_driver_profile_by_user(db, user_id)
             if profile is None:
@@ -135,6 +150,17 @@ async def _handle_message(
     log_event(logger, "ws_unknown_message", user_id=str(user_id), msg_type=str(msg_type))
 
 
+async def _may_watch_fleet(staff_id: uuid.UUID, stamp: str | None) -> bool:
+    async with SessionFactory() as db:
+        staff = await db.get(StaffUser, staff_id)
+        return (
+            staff is not None
+            and staff.is_active
+            and stamp == iam_service.session_stamp(staff)
+            and iam_service.has_permission(staff, "ops:fleet:read")
+        )
+
+
 @router.websocket("/ws/ops/fleet")
 async def ops_fleet_socket(websocket: WebSocket, token: str = Query(...)) -> None:
     try:
@@ -148,23 +174,20 @@ async def ops_fleet_socket(websocket: WebSocket, token: str = Query(...)) -> Non
         return
 
     staff_id = uuid.UUID(payload["sub"])
-    async with SessionFactory() as db:
-        staff = await db.get(StaffUser, staff_id)
-        if (
-            staff is None
-            or not staff.is_active
-            or payload.get("stamp") != iam_service.session_stamp(staff)
-            or not iam_service.has_permission(staff, "ops:fleet:read")
-        ):
-            await websocket.close(code=4403)
-            return
+    if not await _may_watch_fleet(staff_id, payload.get("stamp")):
+        await websocket.close(code=4403)
+        return
 
     await websocket.accept()
     await broadcaster.subscribe(websocket, staff_id)
     try:
         await broadcaster.broadcast_once()
         while True:
-            await websocket.receive_text()
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(websocket.receive_text(), FLEET_RECHECK_SECONDS)
+            if not await _may_watch_fleet(staff_id, payload.get("stamp")):
+                await websocket.close(code=4403)
+                break
     except WebSocketDisconnect:
         pass
     except Exception:

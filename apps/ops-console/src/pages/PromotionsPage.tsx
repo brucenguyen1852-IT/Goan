@@ -63,6 +63,8 @@ export function PromotionsPage() {
   const ask = useAsk();
   const [items, setItems] = useState<OpsPromotion[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [me, setMe] = useState<Me | null>(null);
   const [windows, setWindows] = useState<FareTable[]>([]);
@@ -82,6 +84,9 @@ export function PromotionsPage() {
 
   async function create(e: FormEvent) {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    setFormError(null);
     try {
       await api.post("/ops/promotions", {
         code: form.code,
@@ -107,7 +112,9 @@ export function PromotionsPage() {
       setForm(EMPTY);
       await load();
     } catch (err) {
-      setError((err as Error).message);
+      setFormError((err as Error).message);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -279,7 +286,8 @@ export function PromotionsPage() {
           <label>Đến <input type="time" value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} /></label>
           <label><input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} /> Hiện ở trang chủ app khách</label>
           <label><input type="checkbox" checked={form.first_trip_only} onChange={(e) => setForm({ ...form, first_trip_only: e.target.checked })} /> Chỉ chuyến đầu tiên</label>
-          <Button type="submit" kind="primary">Gửi duyệt</Button>
+          <ErrorText>{formError}</ErrorText>
+          <Button type="submit" kind="primary" disabled={saving}>Gửi duyệt</Button>
         </form>
       </Card>}
     </div>

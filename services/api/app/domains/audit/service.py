@@ -26,6 +26,7 @@ SENSITIVE_FIELDS = frozenset(
         "token",
         "qr_token",
         "national_id",
+        "national_id_number",
         "cccd",
         "license_number",
         "authorization",

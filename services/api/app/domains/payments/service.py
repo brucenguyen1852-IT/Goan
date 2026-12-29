@@ -5,6 +5,7 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -34,15 +35,17 @@ logger = logging.getLogger("goan.payments")
 async def get_or_create_wallet(
     db: AsyncSession, driver_id: uuid.UUID, *, lock: bool = False
 ) -> DriverWallet:
-    if lock:
-        await db.flush()
-        wallet = await db.get(DriverWallet, driver_id, with_for_update=True, populate_existing=True)
-    else:
-        wallet = await db.get(DriverWallet, driver_id)
+    await db.flush()
+    wallet = await db.get(
+        DriverWallet, driver_id, with_for_update=lock or None, populate_existing=lock
+    )
     if wallet is None:
-        wallet = DriverWallet(driver_id=driver_id)
-        db.add(wallet)
-        await db.flush()
+        try:
+            async with db.begin_nested():
+                wallet = DriverWallet(driver_id=driver_id)
+                db.add(wallet)
+        except IntegrityError:
+            wallet = await db.get_one(DriverWallet, driver_id, with_for_update=lock or None)
     return wallet
 
 

@@ -4,10 +4,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { api } from "@/api/client";
+import { ApiError, api } from "@/api/client";
 import {
   clearSession,
   getDeviceToken,
@@ -44,27 +45,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const loadMe = useCallback(async () => {
+  const turn = useRef(0);
+  const loadMe = useCallback(async (): Promise<void> => {
+    const mine = ++turn.current;
     if (!getSession()) {
       setMe(null);
       setLoading(false);
       return;
     }
     try {
-      setMe(await api.get<Me>("/ops/auth/me"));
-    } catch {
+      const next = await api.get<Me>("/ops/auth/me");
+      if (mine !== turn.current) return;
+      setMe(next);
+    } catch (err) {
+      if (mine !== turn.current) return;
+      if (!(err instanceof ApiError) || err.status === 429 || err.status >= 500) {
+        await new Promise((r) => setTimeout(r, 3000));
+        return mine === turn.current ? loadMe() : undefined;
+      }
       clearSession();
       setMe(null);
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
     void loadMe();
-    return subscribe(() => {
-      if (!getSession()) setMe(null);
-    });
+    return subscribe(() => void loadMe());
   }, [loadMe]);
 
   const login = useCallback(

@@ -51,11 +51,12 @@ def _identity(login_email: str) -> str:
     return f"email:{login_email}"
 
 
-async def request_code(redis: Redis, email: str) -> str:
+async def request_code(redis: Redis, email: str, client_ip: str) -> str:
     if not enabled():
         raise AppError("Đăng nhập bằng Gmail chưa bật. Dùng số điện thoại để tiếp tục.")
     identity = _identity(canonical(email))
     await auth_service.consume_otp_quota(redis, identity)
+    await _consume_ip_quota(redis, client_ip)
     await _consume_daily_budget(redis)
     code = generate_otp()
     key = OTP_KEY.format(phone=identity)
@@ -69,6 +70,20 @@ async def request_code(redis: Redis, email: str) -> str:
             raise AppError(str(exc)) from exc
     log_event(logger, "otp_issued", channel="email")
     return code
+
+
+async def _consume_ip_quota(redis: Redis, client_ip: str) -> None:
+    key = f"email:ip:{client_ip}:{datetime.now(timezone.utc):%Y%m%d%H}"
+    try:
+        count = await redis.incr(key)
+        if count == 1:
+            await redis.expire(key, 3600)
+    except Exception:
+        logger.warning("Redis lỗi khi đếm thư theo IP, cho qua", exc_info=True)
+        return
+    if count > settings.EMAIL_MAX_PER_IP_HOUR:
+        log_event(logger, "email_ip_budget_exceeded")
+        raise RateLimitedError("Đang có quá nhiều yêu cầu gửi mã. Bạn thử lại sau một giờ.")
 
 
 async def _consume_daily_budget(redis: Redis) -> None:
