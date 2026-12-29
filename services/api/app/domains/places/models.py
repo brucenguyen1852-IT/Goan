@@ -18,6 +18,7 @@ class SavedPlace(Base):
     )
     kind: Mapped[str] = mapped_column(String(10), nullable=False)
     label: Mapped[str] = mapped_column(String(60), nullable=False)
+    icon: Mapped[str | None] = mapped_column(String(20), nullable=True)
     address: Mapped[str] = mapped_column(String(255), nullable=False)
     lat: Mapped[float] = mapped_column(Float, nullable=False)
     lng: Mapped[float] = mapped_column(Float, nullable=False)

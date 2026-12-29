@@ -1,9 +1,10 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, FlatList, Image, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { AppState, FlatList, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HELLO, mine, IlloCard, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, type DriversAround, type HotVenue, type VenuePhoto, formatKm, type FareEstimate, haversineKm, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, addressAt, API_BASE } from "@goan/mobile";
 import { api } from "@/api";
+import { PhotoBanner, onPhoto } from "@/PhotoBanner";
 import { useRider, type Place } from "@/store";
 
 const LIVE: Trip["status"][] = ["requested", "matching", "matched", "driver_arriving", "qr_verified", "in_progress"];
@@ -72,9 +73,10 @@ function TodayVoucher({ p, onUse }: { p: Promotion; onUse: () => void }) {
   );
 }
 
+const DA_NANG = require("../../assets/da-nang-dem.jpg");
 const PHOTOS = new Map<string, VenuePhoto>();
 
-function VenueCard({ v, km, onPress }: { v: HotVenue; km: string | null; onPress: () => void }) {
+function VenueCard({ v, km, width, onPress }: { v: HotVenue; km: string | null; width: number; onPress: () => void }) {
   const [photo, setPhoto] = useState<VenuePhoto | null>(null);
   useEffect(() => {
     if (v.photo_url || !v.google) return setPhoto(v.photo_url ? { url: v.photo_url, credit: "" } : null);
@@ -87,25 +89,16 @@ function VenueCard({ v, km, onPress }: { v: HotVenue; km: string | null; onPress
     return () => { gone = true; };
   }, [v]);
   return (
-    <Pressy accessibilityLabel={[v.sponsored ? tr("Quảng cáo") : null, v.name, v.dishes, v.address, km, tr("Đón tại quán")].filter(Boolean).join(". ")} onPress={onPress}
-      style={{ width: 252, height: 268, borderRadius: 20, backgroundColor: color.paper, overflow: "hidden" }}>
-      <View style={{ height: 132, backgroundColor: color.field, alignItems: "center", justifyContent: "center" }}>
-        {photo ? <Image source={{ uri: photo.url }} onError={() => { PHOTOS.delete(`${v.id}:${v.google_photo}`); setPhoto(null); }} resizeMode="cover" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} /> : <Icon name="map-pin" size={40} />}
-        {photo?.credit ? <Text numberOfLines={1} style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: "rgba(7,26,48,0.62)", fontFamily: font.regular, fontSize: 11, color: "#FFFFFF" }}>{tr("Ảnh: {0}, Google Maps", photo.credit)}</Text> : null}
-        {v.sponsored ? <Text style={{ position: "absolute", top: 8, left: 8, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: "hidden", backgroundColor: "rgba(7,26,48,0.78)", fontFamily: font.semibold, fontSize: 12, color: "#FFFFFF" }}>{tr("Quảng cáo")}</Text> : null}
+    <PhotoBanner width={width} onPress={onPress} source={photo ? { uri: photo.url } : null} onError={() => { PHOTOS.delete(`${v.id}:${v.google_photo}`); setPhoto(null); }}
+      credit={photo?.credit ? tr("Ảnh: {0}, Google Maps", photo.credit) : undefined} badge={v.sponsored ? tr("Quảng cáo") : undefined}
+      label={[v.sponsored ? tr("Quảng cáo") : null, v.name, v.dishes, v.address, km, tr("Đón tại quán")].filter(Boolean).join(". ")}>
+      <Text numberOfLines={1} style={onPhoto.title}>{v.name}</Text>
+      {v.dishes ? <Text numberOfLines={1} style={onPhoto.body}>{v.dishes}</Text> : null}
+      <View style={onPhoto.row}>
+        <Text numberOfLines={1} style={[onPhoto.body, { flex: 1 }]}>{km ? tr("Cách bạn {0}", km) : v.address}</Text>
+        <Text style={onPhoto.action}>{tr("Đón tại quán")}</Text>
       </View>
-      <View style={{ flex: 1, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 12, justifyContent: "space-between" }}>
-        <View style={{ gap: 2 }}>
-          <Text numberOfLines={1} style={type.bodyStrong}>{v.name}</Text>
-          {v.dishes ? <Text numberOfLines={1} style={type.caption}>{v.dishes}</Text> : null}
-          <Text numberOfLines={2} style={type.caption}>{v.address}</Text>
-        </View>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.primaryDeep }}>{tr("Đón tại quán")}</Text>
-          {km ? <Text style={type.caption}>{km}</Text> : null}
-        </View>
-      </View>
-    </Pressy>
+    </PhotoBanner>
   );
 }
 
@@ -220,6 +213,34 @@ export default function Home() {
     router.push("/quote");
   }
 
+  const party = upcoming ? null : (
+    <View style={[{ borderRadius: 20 }, elevation()]}>
+      <PhotoBanner width={width - 32} source={DA_NANG} credit={tr("Ảnh: {0}", "kizamaya, CC BY 2.0")} label={[tr("Tiệc tối nay?"), tr("Hẹn trước, tài xế tới đúng giờ bạn chọn")].join(" ")} onPress={() => startSearch({ later: true })}>
+        <View style={onPhoto.row}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={onPhoto.title}>{tr("Tiệc tối nay?")}</Text>
+            <Text numberOfLines={2} style={onPhoto.body}>{tr("Hẹn trước, tài xế tới đúng giờ bạn chọn")}</Text>
+          </View>
+          <Text style={onPhoto.action}>{tr("Hẹn giờ")}</Text>
+        </View>
+      </PhotoBanner>
+    </View>
+  );
+  const card = venues.length > 1 ? width - 64 : width - 32;
+  const hot = (
+    <View>
+      <Text accessibilityRole="header" style={[type.title, { paddingHorizontal: 2 }]}>{tr("Quán nhậu hot tháng này")}</Text>
+      <FlatList horizontal data={venues} keyExtractor={(v) => v.id} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} showsHorizontalScrollIndicator={false} snapToInterval={card + 10} decelerationRate="fast"
+        contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 }} style={{ marginHorizontal: -16 }}
+        renderItem={({ item: v }) => (
+          <View style={[{ borderRadius: 20 }, elevation()]}>
+            <VenueCard v={v} width={card} km={pickup ? formatKm(haversineKm(pickup, v)) : null}
+              onPress={() => router.push({ pathname: "/pick-point", params: { k: "pickup", go: "1", lat: String(v.lat), lng: String(v.lng), name: v.name, address: v.address, level: "near" } })} />
+          </View>
+        )} />
+    </View>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: color.canvas }}>
       <ScrollView contentContainerStyle={{ paddingBottom: TAB_SPACE }}>
@@ -240,7 +261,7 @@ export default function Home() {
         <View style={{ paddingHorizontal: 16, paddingTop: 8, zIndex: 1 }}><WeatherCare sky={sky} /></View>
         <RoadScene width={width} sky={sky} />
       </View>
-      <View style={{ paddingHorizontal: 16, gap: 12, marginTop: upcoming && !active ? -16 : 12 }}>
+      <View style={{ paddingHorizontal: 16, gap: 12, marginTop: upcoming && !active && !venues.length ? -16 : 12 }}>
         {active ? (
           <Appear>
             <BrandBanner road={false} onPress={() => router.push(`/trip/${active.id}`)} style={{ minHeight: 0, paddingVertical: 14 }}>
@@ -251,12 +272,7 @@ export default function Home() {
               </View>
             </BrandBanner>
           </Appear>
-        ) : upcoming ? null : (
-          <BrandBanner slim onPress={() => startSearch({ later: true })} accessibilityLabel={tr("Tiệc tối nay? Hẹn tài xế từ bây giờ")} style={elevation()}>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: font.bold, fontSize: 15, lineHeight: 21, color: "#FFFFFF" }}>{tr("Tiệc tối nay? Hẹn tài xế từ bây giờ")}</Text>
-            <Text numberOfLines={1} style={{ fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: "rgba(255,255,255,0.88)" }}>{tr("Tài xế tới đúng giờ bạn chọn")}</Text>
-          </BrandBanner>
-        )}
+        ) : venues.length ? hot : party}
         <View style={{ backgroundColor: color.paper, borderRadius: 20, padding: 8, ...elevation() }}>
           <TakeMeHome home={home} atHome={atHome} fare={homeFare} onPress={() => (atHome ? startSearch() : home ? go(home) : router.push({ pathname: "/search", params: { k: "home", go: "1" } }))} />
           <Pressy accessibilityRole="search" accessibilityLabel={tr("Đi nơi khác")} onPress={() => startSearch()}
@@ -310,20 +326,7 @@ export default function Home() {
 
         <IlloCard title={tr("Đưa xe đi việc")} subtitle={tr("Đăng kiểm, bảo dưỡng, rửa, sạc. Tài xế lấy xe và trả tận nơi.")} illo="car" onPress={() => { tap(); router.push("/errand"); }} />
 
-        {venues.length ? (
-          <View style={{ gap: 2 }}>
-            <Text accessibilityRole="header" style={[type.title, { paddingHorizontal: 2 }]}>{tr("Quán nhậu hot tháng này")}</Text>
-            <Text style={[type.caption, { paddingHorizontal: 2 }]}>{tr("Uống rồi thì để GoAn lái")}</Text>
-            <FlatList horizontal data={venues} keyExtractor={(v) => v.id} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingVertical: 10 }} style={{ marginHorizontal: -16 }}
-              renderItem={({ item: v }) => (
-                <View style={[{ borderRadius: 20 }, elevation()]}>
-                  <VenueCard v={v} km={pickup ? formatKm(haversineKm(pickup, v)) : null}
-                    onPress={() => { tap(); router.push({ pathname: "/pick-point", params: { k: "pickup", go: "1", lat: String(v.lat), lng: String(v.lng), name: v.name, address: v.address, level: "near" } }); }} />
-                </View>
-              )} />
-          </View>
-        ) : null}
+        {active ? null : venues.length ? party : null}
 
         {today.length ? (
           <View style={{ gap: 8 }}>
@@ -338,9 +341,9 @@ export default function Home() {
         ) : null}
 
         <Section title={tr("Địa chỉ quen")} action={<Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push({ pathname: "/search", params: { k: "other" } })}><Text style={{ fontFamily: font.semibold, fontSize: 13.5, color: color.primaryDeep }}>{tr("Thêm")}</Text></Pressable>}>
-          {home ? <PlaceRow icon="home" title={tr("Nhà")} subtitle={home.address} onPress={() => go(home)} /> : <PlaceRow icon="home" title={tr("Thêm địa chỉ nhà")} subtitle={tr("Về nhà chỉ một chạm")} onPress={() => router.push({ pathname: "/search", params: { k: "home" } })} />}
-          {work ? <PlaceRow icon="briefcase" title={tr("Công ty")} subtitle={work.address} onPress={() => go(work)} last={!favorites.length} /> : <PlaceRow icon="briefcase" title={tr("Thêm địa chỉ công ty")} subtitle={tr("Hoặc nơi bạn hay tới")} onPress={() => router.push({ pathname: "/search", params: { k: "work" } })} last={!favorites.length} />}
-          {favorites.slice(0, 3).map((f, i, a) => <PlaceRow key={f.address} icon="heart" title={f.name} subtitle={f.address} onPress={() => go(f)} last={i === a.length - 1} />)}
+          {home ? <PlaceRow icon={home.icon ?? "home"} title={tr("Nhà")} subtitle={home.address} onPress={() => go(home)} /> : <PlaceRow icon="home" title={tr("Thêm địa chỉ nhà")} subtitle={tr("Về nhà chỉ một chạm")} onPress={() => router.push({ pathname: "/search", params: { k: "home" } })} />}
+          {work ? <PlaceRow icon={work.icon ?? "briefcase"} title={tr("Công ty")} subtitle={work.address} onPress={() => go(work)} last={!favorites.length} /> : <PlaceRow icon="briefcase" title={tr("Thêm địa chỉ công ty")} subtitle={tr("Hoặc nơi bạn hay tới")} onPress={() => router.push({ pathname: "/search", params: { k: "work" } })} last={!favorites.length} />}
+          {favorites.slice(0, 3).map((f, i, a) => <PlaceRow key={f.id ?? f.address} icon={f.icon ?? "map-pin"} title={f.name} subtitle={f.address} onPress={() => go(f)} last={i === a.length - 1} />)}
         </Section>
 
         {again.length ? (

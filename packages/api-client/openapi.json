@@ -9372,6 +9372,70 @@
         "title": "PilotOtpList",
         "type": "object"
       },
+      "PlaceEdit": {
+        "properties": {
+          "address": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Address",
+            "type": "string"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "enum": [
+                  "map-pin",
+                  "heart",
+                  "star-solid",
+                  "home",
+                  "apartment",
+                  "users",
+                  "briefcase",
+                  "school",
+                  "hospital",
+                  "gym",
+                  "food",
+                  "coffee",
+                  "cart",
+                  "car",
+                  "plane"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
+          },
+          "label": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lng",
+            "type": "number"
+          }
+        },
+        "required": [
+          "label",
+          "address",
+          "lat",
+          "lng"
+        ],
+        "title": "PlaceEdit",
+        "type": "object"
+      },
       "PlaceFound": {
         "properties": {
           "address": {
@@ -9490,6 +9554,34 @@
             "title": "Address",
             "type": "string"
           },
+          "icon": {
+            "anyOf": [
+              {
+                "enum": [
+                  "map-pin",
+                  "heart",
+                  "star-solid",
+                  "home",
+                  "apartment",
+                  "users",
+                  "briefcase",
+                  "school",
+                  "hospital",
+                  "gym",
+                  "food",
+                  "coffee",
+                  "cart",
+                  "car",
+                  "plane"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
+          },
           "kind": {
             "default": "other",
             "enum": [
@@ -9535,6 +9627,34 @@
             "minLength": 1,
             "title": "Address",
             "type": "string"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "enum": [
+                  "map-pin",
+                  "heart",
+                  "star-solid",
+                  "home",
+                  "apartment",
+                  "users",
+                  "briefcase",
+                  "school",
+                  "hospital",
+                  "gym",
+                  "food",
+                  "coffee",
+                  "cart",
+                  "car",
+                  "plane"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
           },
           "id": {
             "format": "uuid",
@@ -32255,6 +32375,64 @@
         "tags": [
           "places"
         ]
+      },
+      "put": {
+        "deprecated": true,
+        "description": "Sửa tên, vị trí hoặc biểu tượng của địa chỉ đã lưu. Bỏ trống icon thì giữ icon cũ.",
+        "operationId": "edit_place_api_v1_places__place_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "place_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Place Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Place",
+        "tags": [
+          "places"
+        ]
       }
     },
     "/api/v1/pricing/errand-estimate": {
@@ -34754,6 +34932,63 @@
           }
         ],
         "summary": "Delete Place",
+        "tags": [
+          "rider"
+        ]
+      },
+      "put": {
+        "description": "Sửa tên, vị trí hoặc biểu tượng của địa chỉ đã lưu. Bỏ trống icon thì giữ icon cũ.",
+        "operationId": "edit_place_api_v1_rider_places__place_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "place_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Place Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Place",
         "tags": [
           "rider"
         ]

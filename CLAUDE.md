@@ -188,7 +188,7 @@ Beat chỉ được chạy **một** bản, tách khỏi worker: hai bản là t
 `GOOGLE_DAILY_CAPS`, website được một phần tư; hết trần hoặc Google lỗi thì tự về nguồn cũ. Khoá nằm trong địa chỉ gọi, nên `httpx` không được ghi log mức INFO. Website chỉ dùng Google khi có `GOOGLE_MAPS_WEB_KEY`
 (bản đồ `ban-do-google.js`, CSP nới ở `layout.py`). APK dùng Google khi secret GitHub `GOOGLE_MAPS_ANDROID_KEY` có lúc build (`app.config.js` nâng `versionCode` lên 10, `maps.native.tsx` so số này vì APK cũ không có khoá mở bản đồ Google là sập).
 
-**Quán nhậu hot ở trang chủ app khách** (`places/venues.py`, bảng `venue_banners`) sửa ở Console, mục Banner quán, tối đa `VENUE_BANNERS_MAX` quán. `app/data/hot_venues.json` chỉ là danh sách ban đầu do migration
+**Quán nhậu hot ở đầu trang chủ app khách** (`places/venues.py`, bảng `venue_banners`) sửa ở Console, mục Banner quán, tối đa `VENUE_BANNERS_MAX` quán. `app/data/hot_venues.json` chỉ là danh sách ban đầu do migration
 nạp một lần. Ảnh GoAn tải lên (`var/venue-photos`) được dùng trước; chưa có thì hỏi ảnh Google theo `google_place_id`, phải hiện tên người chụp, không lưu ảnh lẫn link ảnh (Google trả `no-cache`), và có trần `photo` trong `GOOGLE_DAILY_CAPS` vì mỗi ảnh là hai lượt
 gọi tính tiền. Không chép số sao hay lời khen của Google. Giới thiệu quán và món ăn, không quảng cáo rượu bia; quán trả tiền thì bật `sponsored` để app ghi chữ Quảng cáo.
 

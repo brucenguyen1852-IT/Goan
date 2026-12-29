@@ -1,9 +1,20 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create, tr } from "@goan/mobile";
-import type { Coordinate, ErrandType, PayWith } from "@goan/mobile";
+import type { Coordinate, ErrandType, IconName, PayWith } from "@goan/mobile";
 
-export interface Place extends Coordinate { name: string; address: string; id?: string }
-export interface ServerPlace { id: string; kind: "home" | "work" | "other"; label: string; address: string; lat: number; lng: number }
+export interface Place extends Coordinate { name: string; address: string; id?: string; icon?: PlaceIcon | null }
+export type PlaceKind = "home" | "work" | "other";
+export interface ServerPlace { id: string; kind: PlaceKind; label: string; address: string; lat: number; lng: number; icon: PlaceIcon | null }
+export const PLACE_ICONS = {
+  "map-pin": "Địa điểm", heart: "Yêu thích", "star-solid": "Đánh dấu sao", home: "Nhà", apartment: "Chung cư",
+  users: "Bạn bè, người thân", briefcase: "Công ty", school: "Trường học", hospital: "Bệnh viện", gym: "Phòng tập",
+  food: "Quán ăn", coffee: "Cà phê", cart: "Chợ, siêu thị", car: "Bãi xe, gara", plane: "Sân bay",
+} satisfies Partial<Record<IconName, string>>;
+export type PlaceIcon = keyof typeof PLACE_ICONS;
+export const DEFAULT_ICON: Record<PlaceKind, PlaceIcon> = { home: "home", work: "briefcase", other: "map-pin" };
+const toPlace = (r: ServerPlace): Place => ({ id: r.id, name: r.label, address: r.address, lat: r.lat, lng: r.lng, icon: r.icon });
+export const findPlace = (s: { home: Place | null; work: Place | null; favorites: Place[] }, kind: PlaceKind, id?: string): Place | null =>
+  kind === "home" ? s.home : kind === "work" ? s.work : (id && s.favorites.find((f) => f.id === id)) || null;
 export interface Vehicle { model: string; plate: string; gearbox: "auto" | "manual" }
 export interface EmergencyContact { name: string; phone: string }
 
@@ -20,9 +31,8 @@ interface State extends LocalProfile, Draft {
   syncPlaces: () => Promise<void>;
   syncProfile: () => Promise<void>;
   saveVehicle: (v: Vehicle | null, e?: EmergencyContact | null) => Promise<void>;
-  savePlace: (kind: "home" | "work" | "other", p: Place, label?: string) => Promise<void>;
-  removeFavorite: (p: Place) => Promise<void>;
-  clearPlace: (kind: "home" | "work") => Promise<void>;
+  savePlace: (kind: PlaceKind, p: Place, label?: string) => Promise<Place>;
+  removePlace: (kind: PlaceKind, p: Place) => Promise<void>;
   resetDraft: () => void;
 }
 
@@ -71,12 +81,11 @@ export const useRider = create<State>((set, get) => ({
     const { api } = await import("@/api");
     const rows = await api.get<ServerPlace[]>("/places").catch(() => null);
     if (!rows) return;
-    const toPlace = (r: ServerPlace): Place => ({ id: r.id, name: r.label, address: r.address, lat: r.lat, lng: r.lng });
     const home = rows.find((r) => r.kind === "home");
     const work = rows.find((r) => r.kind === "work");
     await get().save({
-      home: home ? toPlace(home) : get().home,
-      work: work ? toPlace(work) : get().work,
+      home: home ? toPlace(home) : get().home?.id ? null : get().home,
+      work: work ? toPlace(work) : get().work?.id ? null : get().work,
       favorites: rows.filter((r) => r.kind === "other").map(toPlace),
     });
   },
@@ -99,23 +108,20 @@ export const useRider = create<State>((set, get) => ({
   },
   async savePlace(kind, p, label) {
     const { api } = await import("@/api");
-    const name = label ?? (kind === "home" ? tr("Nhà") : kind === "work" ? tr("Công ty") : p.name);
-    const row = await api.post<ServerPlace>("/places", { kind, label: name.slice(0, 60), address: p.address.slice(0, 255), lat: p.lat, lng: p.lng }).catch(() => null);
-    const saved: Place = { ...p, id: row?.id, name };
-    if (kind === "home") await get().save({ home: saved });
-    else if (kind === "work") await get().save({ work: saved });
-    else await get().save({ favorites: [...get().favorites.filter((f) => f.address !== p.address), saved] });
+    const old = findPlace(get(), kind, p.id);
+    const name = label ?? old?.name ?? (kind === "home" ? tr("Nhà") : kind === "work" ? tr("Công ty") : p.name);
+    const icon = p.icon ?? old?.icon;
+    const body = { label: name.slice(0, 60), address: p.address.slice(0, 255), lat: p.lat, lng: p.lng, ...(icon ? { icon } : {}) };
+    const saved = toPlace(await (old?.id ? api.put<ServerPlace>(`/places/${old.id}`, body) : api.post<ServerPlace>("/places", { kind, ...body })));
+    const { favorites } = get();
+    if (kind === "other") await get().save({ favorites: favorites.some((f) => f.id === saved.id) ? favorites.map((f) => (f.id === saved.id ? saved : f)) : [...favorites, saved] });
+    else await get().save(kind === "home" ? { home: saved } : { work: saved });
+    return saved;
   },
-  async removeFavorite(p) {
+  async removePlace(kind, p) {
     const { api } = await import("@/api");
     if (p.id) await api.del(`/places/${p.id}`);
-    await get().save({ favorites: get().favorites.filter((f) => f.address !== p.address) });
-  },
-  async clearPlace(kind) {
-    const { api } = await import("@/api");
-    const id = get()[kind]?.id;
-    if (id) await api.del(`/places/${id}`);
-    await get().save(kind === "home" ? { home: null } : { work: null });
+    await get().save(kind === "home" ? { home: null } : kind === "work" ? { work: null } : { favorites: get().favorites.filter((f) => f !== p && f.id !== p.id) });
   },
   resetDraft() {
     set({ dropoff: null, partnerToken: null, garageToken: null, promoCode: null, scheduledAt: null, forOther: false, errandStop: null, again: null });

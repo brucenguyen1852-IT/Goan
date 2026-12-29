@@ -63,6 +63,7 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "legal_content": ("rider", "driver"),
     "company_info": ("rider", "driver"),
     "save_place": ("rider",),
+    "edit_place": ("rider",),
     "delete_place": ("rider",),
     "get_home_mode": ("driver",),
     "set_home": ("driver",),

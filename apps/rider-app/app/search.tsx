@@ -3,15 +3,17 @@ import { useEffect, useState } from "react";
 import { Text } from "react-native";
 import { api } from "@/api";
 import { sharpen, type PlaceHint, CITY_CENTER, DEMO, DEMO_START, Empty, Field, H1, Note, Row, Screen, Section, color, formatKm, haversineKm, searchPlaces, type, tr, Icon } from "@goan/mobile";
+import { useSavePlace } from "@/saving";
 import { useRider, type Place } from "@/store";
 
 export default function Search() {
   const router = useRouter();
-  const { k, go, q: typed } = useLocalSearchParams<{ k?: string; go?: string; q?: string }>();
+  const { k, go, id, q: typed } = useLocalSearchParams<{ k?: string; id?: string; go?: string; q?: string }>();
   const forPickup = k === "pickup";
   const forErrand = k === "errand";
   const saving = k === "home" || k === "work" || k === "other" ? k : null;
-  const { pickup, recent, home, work, favorites, setDraft, rememberDropoff, savePlace } = useRider();
+  const { pickup, recent, home, work, favorites, setDraft, rememberDropoff } = useRider();
+  const savePlace = useSavePlace();
   const origin = pickup ?? (DEMO ? DEMO_START : CITY_CENTER);
   const [q, setQ] = useState(typed ?? "");
   const [results, setResults] = useState<PlaceHint[]>([]);
@@ -51,7 +53,7 @@ export default function Search() {
       const p = await sharpen(api, h);
       if (p.level && (forPickup || saving || p.level !== "exact")) {
         const { lat, lng, name, address, level } = p;
-        return router.replace({ pathname: "/pick-point", params: { k: k ?? "dropoff", ...(go ? { go } : {}), lat: String(lat), lng: String(lng), name, address, level, q } });
+        return router.replace({ pathname: "/pick-point", params: { k: k ?? "dropoff", ...(go ? { go } : {}), ...(id ? { id } : {}), lat: String(lat), lng: String(lng), name, address, level, q } });
       }
       await take(p);
     } catch (e) {
@@ -63,15 +65,7 @@ export default function Search() {
 
   async function take({ lat, lng, name, address }: Place) {
     const p: Place = { lat, lng, name, address };
-    if (saving) {
-      await savePlace(saving, p);
-      if (go) {
-        setDraft({ dropoff: p, scheduledAt: null, forOther: false, again: null });
-        return router.replace("/quote");
-      }
-      router.canGoBack() ? router.back() : router.replace("/account");
-      return;
-    }
+    if (saving) return savePlace(saving, p, { id, go });
     if (forPickup) {
       setDraft({ pickup: p, partnerToken: null });
       router.back();
@@ -91,10 +85,10 @@ export default function Search() {
 
   return (
     <Screen back>
-      <H1>{saving === "home" ? tr("Địa chỉ nhà") : saving === "work" ? tr("Địa chỉ công ty") : saving === "other" ? tr("Thêm địa chỉ quen") : forPickup ? tr("Đón ở đâu?") : forErrand ? tr("Đưa xe tới đâu?") : tr("Về đâu?")}</H1>
+      <H1>{saving === "home" ? tr("Địa chỉ nhà") : saving === "work" ? tr("Địa chỉ công ty") : saving === "other" ? (id ? tr("Đổi vị trí") : tr("Thêm địa chỉ quen")) : forPickup ? tr("Đón ở đâu?") : forErrand ? tr("Đưa xe tới đâu?") : tr("Về đâu?")}</H1>
       <Field label={tr("Tìm địa chỉ")} placeholder={forErrand ? tr("Tên gara, trạm đăng kiểm, trạm sạc") : tr("Số nhà, tên đường, quán, toà nhà")} value={q} onChangeText={setQ} autoFocus returnKeyType="search" />
       <Section><Row title={tr("Chọn trên bản đồ")} subtitle={forPickup ? tr("Đặt ghim đúng cổng, đúng cửa quán") : tr("Kéo bản đồ tới đúng chỗ")} icon={<Icon name="map-pin" size={20} color={color.primaryDeep} />} right={<Icon name="chevron-right" size={18} color={color.muted} />}
-        onPress={() => router.replace({ pathname: "/pick-point", params: { k: k ?? "dropoff", ...(go ? { go } : {}) } })} last /></Section>
+        onPress={() => router.replace({ pathname: "/pick-point", params: { k: k ?? "dropoff", ...(go ? { go } : {}), ...(id ? { id } : {}) } })} last /></Section>
       {error ? <Note tone="danger">{error}</Note> : null}
       <Section>
         {list.map((p, i) => (

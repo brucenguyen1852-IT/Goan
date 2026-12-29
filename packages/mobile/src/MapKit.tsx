@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { AccessibilityInfo, ActivityIndicator, Animated, BackHandler, Easing, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Alert, Animated, BackHandler, Easing, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import MapView, { Circle, Marker as BaseMarker, Polyline } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Ellipse, Path } from "react-native-svg";
@@ -313,6 +313,7 @@ export function PointPicker({ api, known, start, kind, title, confirm, onPick, o
           setSaving(true);
           const spot = `${at.lat.toFixed(5)}, ${at.lng.toFixed(5)}`;
           try { await onPick({ lat: at.lat, lng: at.lng, name: place?.name ?? tr("Điểm bạn chọn trên bản đồ"), address: place?.address || place?.name || spot }); }
+          catch (e) { Alert.alert((e as Error).message); }
           finally { setSaving(false); }
         }} />
       </View>

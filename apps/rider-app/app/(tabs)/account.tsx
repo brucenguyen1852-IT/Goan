@@ -31,6 +31,10 @@ export default function Account() {
     await api.post("/auth/logout", { refresh_token: refreshToken }).catch(() => undefined);
     closeRealtime();
     await clear();
+    const { save, setDraft, resetDraft } = useRider.getState();
+    resetDraft();
+    setDraft({ pickup: null });
+    await save({ vehicle: null, emergency: null, home: null, work: null, recent: [], favorites: [] });
   }
 
   const value = (text: string) => <Text style={type.caption}>{text}</Text>;
@@ -73,7 +77,7 @@ export default function Account() {
           <MenuRow icon="globe" title={tr("Ngôn ngữ")} value={value(langName(lang))} onPress={() => router.push({ pathname: "/display", params: { k: "lang" } })} />
           <MenuRow icon="moon" title={tr("Chế độ sáng, tối")} value={value(themeName(theme))} onPress={() => router.push({ pathname: "/display", params: { k: "theme" } })} />
           <MenuRow icon="shield" title={tr("Đăng nhập và bảo mật")} onPress={() => router.push("/security")} />
-          <MenuRow icon="heart" title={tr("Địa chỉ đã lưu")} onPress={() => router.push("/places")} />
+          <MenuRow icon="map-pin" title={tr("Địa chỉ đã lưu")} onPress={() => router.push("/places")} />
           <MenuRow icon="list" title={tr("Hoá đơn")} onPress={() => router.push("/invoices")} last />
         </MenuGroup>
 

@@ -16,14 +16,36 @@ from app.domains.users.models import User
 router = APIRouter(prefix="/places", tags=["places"])
 
 Kind = Literal["home", "work", "other"]
+PlaceIcon = Literal[
+    "map-pin",
+    "heart",
+    "star-solid",
+    "home",
+    "apartment",
+    "users",
+    "briefcase",
+    "school",
+    "hospital",
+    "gym",
+    "food",
+    "coffee",
+    "cart",
+    "car",
+    "plane",
+]
 
 
-class PlaceIn(BaseModel):
-    kind: Kind = "other"
+class PlaceEdit(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
     label: str = Field(min_length=1, max_length=60)
     address: str = Field(min_length=1, max_length=255)
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
+    icon: PlaceIcon | None = None
+
+
+class PlaceIn(PlaceEdit):
+    kind: Kind = "other"
 
 
 class PlaceOut(PlaceIn):
@@ -55,7 +77,7 @@ async def save_place(
     if payload.kind in ("home", "work"):
         existing = next((p for p in places if p.kind == payload.kind), None)
         if existing is not None:
-            for k, v in payload.model_dump().items():
+            for k, v in payload.model_dump(exclude_unset=True).items():
                 setattr(existing, k, v)
             await db.commit()
             return PlaceOut.model_validate(existing)
@@ -68,14 +90,33 @@ async def save_place(
     return PlaceOut.model_validate(place)
 
 
+async def _own(db: AsyncSession, place_id: uuid.UUID, user_id: uuid.UUID) -> SavedPlace:
+    place = await db.get(SavedPlace, place_id)
+    if place is None or place.user_id != user_id:
+        raise NotFoundError("Không tìm thấy địa chỉ")
+    return place
+
+
+@router.put("/{place_id}", response_model=PlaceOut)
+async def edit_place(
+    place_id: uuid.UUID,
+    payload: PlaceEdit,
+    rider: User = Depends(get_current_rider),
+    db: AsyncSession = Depends(get_db),
+) -> PlaceOut:
+    """Sửa tên, vị trí hoặc biểu tượng của địa chỉ đã lưu. Bỏ trống icon thì giữ icon cũ."""
+    place = await _own(db, place_id, rider.id)
+    for k, v in payload.model_dump(exclude_unset=True).items():
+        setattr(place, k, v)
+    await db.commit()
+    return PlaceOut.model_validate(place)
+
+
 @router.delete("/{place_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_place(
     place_id: uuid.UUID,
     rider: User = Depends(get_current_rider),
     db: AsyncSession = Depends(get_db),
 ) -> None:
-    place = await db.get(SavedPlace, place_id)
-    if place is None or place.user_id != rider.id:
-        raise NotFoundError("Không tìm thấy địa chỉ")
-    await db.delete(place)
+    await db.delete(await _own(db, place_id, rider.id))
     await db.commit()
