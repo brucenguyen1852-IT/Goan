@@ -216,7 +216,7 @@ class Settings(BaseSettings):
         "https://github.com/brucenguyen1852-IT/Goan/releases/download/apk/goan-driver-app.apk"
     )
 
-    PUBLIC_BASE_URL: str = "http://103.167.88.194:8090"
+    PUBLIC_BASE_URL: str = "https://goan.dpdns.org"
     SHARE_LINK_GRACE_MINUTES: int = 30
 
     HANDOVER_REQUIRED: bool = True

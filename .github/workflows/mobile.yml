@@ -18,7 +18,7 @@ on:
         default: "Bản thử"
 
 env:
-  EXPO_PUBLIC_API_URL: http://103.167.88.194:8090
+  EXPO_PUBLIC_API_URL: https://goan.dpdns.org
 
 permissions:
   contents: write
