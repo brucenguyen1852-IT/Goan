@@ -10,7 +10,8 @@ import { CallHost, ChatWatch, useRealtime, useSession, color, statusBarStyle, us
 import "@/background";
 import "@/alert";
 import { api } from "@/api";
-import { declinedOffers, useShift, type Offer } from "@/shift";
+import { seenOffer, useShift, type Offer } from "@/shift";
+import { NextOffer } from "@/NextOffer";
 import { usePushRegistration } from "@/push";
 
 SplashScreen.preventAutoHideAsync();
@@ -22,10 +23,10 @@ function RealtimeBridge() {
   useRealtime((m) => {
     if (m.type === "trip_offer") {
       const next = m as unknown as Offer;
-      if (declinedOffers.has(next.trip_id) || useShift.getState().offer) return;
+      if (seenOffer(next) || useShift.getState().offer) return;
       useShift.getState().setOffer({ ...next, received_at: Date.now() });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      router.navigate("/(tabs)");
+      if (!next.after_current) router.navigate("/(tabs)");
     }
     if (m.type === "selfie_check_required") router.navigate("/selfie");
     if (m.type === "system_notice") {
@@ -39,11 +40,11 @@ function RealtimeBridge() {
     const t = setInterval(async () => {
       if (useShift.getState().offer) return;
       try {
-        const list = await api.get<Omit<Offer, "received_at">[]>("/matching/offers");
-        const next = list.find((o) => !declinedOffers.has(o.trip_id));
+        const list = await api.get<Omit<Offer, "received_at">[]>("/matching/offers?chain=true");
+        const next = list.find((o) => !seenOffer(o));
         if (next && !useShift.getState().offer) {
           useShift.getState().setOffer({ ...next, received_at: Date.now() });
-          router.navigate("/(tabs)");
+          if (!next.after_current) router.navigate("/(tabs)");
         }
       } catch {
       }
@@ -90,6 +91,7 @@ export default function RootLayout() {
         <Stack.Screen name="selfie" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
       </Stack>
       <ChatWatch api={api} />
+      {signedIn ? <NextOffer /> : null}
       <CallHost api={api} />
       <LogoIntro />
     </SafeAreaProvider>

@@ -23,6 +23,7 @@ export default function TripScreen() {
   const [trip, setTrip] = useState<Trip | null>(null);
   const [driver, setDriver] = useState<TripContact | null>(null);
   const [driverAt, setDriverAt] = useState<LL | null>(null);
+  const [queuedMin, setQueuedMin] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [netError, setNetError] = useState<string | null>(null);
   const [released, setReleased] = useState(false);
@@ -69,8 +70,8 @@ export default function TripScreen() {
   useEffect(() => {
     if (!tracking) return;
     const tick = () =>
-      api.get<{ lat: number | null; lng: number | null }>(`/trips/${id}/driver-location`)
-        .then((p) => { if (mounted.current && p.lat != null && p.lng != null) setDriverAt({ lat: p.lat, lng: p.lng }); })
+      api.get<{ lat: number | null; lng: number | null; eta_minutes?: number | null }>(`/trips/${id}/driver-location`)
+        .then((p) => { if (mounted.current) setQueuedMin(p.eta_minutes ?? null); if (mounted.current && p.lat != null && p.lng != null) setDriverAt({ lat: p.lat, lng: p.lng }); })
         .catch(() => undefined);
     tick();
     const t = setInterval(tick, 3000);
@@ -173,6 +174,7 @@ export default function TripScreen() {
   const title =
     searching ? tr("Đang tìm tài xế")
     : st === "no_driver_found" ? tr("Chưa tìm được tài xế")
+    : trip.queued ? (queuedMin != null ? tr("Tài xế tới sau khoảng {0} phút", queuedMin) : tr("Tài xế sắp tới đón bạn"))
     : coming ? (etaMin != null ? tr("Tài xế tới sau {0} phút", etaMin) : tr("Tài xế đang đến"))
     : arrived ? tr("Tài xế đã tới điểm đón")
     : settling ? (errand ? tr("Xe đã về với bạn") : tr("Bạn và xe đã về tới nơi"))
@@ -184,6 +186,7 @@ export default function TripScreen() {
   const sub =
     searching ? tr("Đã tìm {0}. Bạn có thể huỷ bất cứ lúc nào.", `${Math.floor(searchedSec / 60)}:${String(searchedSec % 60).padStart(2, "0")}`)
     : st === "no_driver_found" ? tr("Các tài xế gần đây đều đang bận. Bạn không mất phí.")
+    : trip.queued ? tr("Tài xế đang trả khách ở gần bạn, xong là tới đón ngay.")
     : coming && km != null ? tr("Cách bạn {0}, tới lúc {1}", formatKm(km), arriveAt)
     : working ? (wait.fee > 0 ? tr("Đã chờ {0} phút, phí chờ hiện {1}.", wait.waited, formatVnd(wait.fee)) : tr("Đã chờ {0} phút. Giá đã gồm {1} phút.", wait.waited, wait.free))
     : settling ? (due > 0 ? tr("Trả tài xế xong là chuyến hoàn thành.") : tr("Ưu đãi đã trả hết chuyến này."))
@@ -310,6 +313,7 @@ export default function TripScreen() {
           </View>
         ) : null}
         {st.startsWith("cancelled") && Number(trip.cancellation_fee) > 0 ? <P muted>{tr("Phí huỷ")} {formatVnd(trip.cancellation_fee)}</P> : null}
+        {done && trip.errand_type === "inspection" ? <Button variant="secondary" title={tr("Cập nhật hạn đăng kiểm mới")} onPress={() => router.push("/vehicle")} /> : null}
         {done ? <Button variant="secondary" title={tr("Báo cáo sự cố")} onPress={() => router.push({ pathname: "/ticket-new", params: { trip: trip.id } })} /> : null}
       </TripSheet>
       <ReasonSheet open={cancelOpen} onClose={() => setCancelOpen(false)} title={tr("Huỷ chuyến?")} note={coming || arrived ? tr("Tài xế đang trên đường tới. Bạn không mất phí khi huỷ.") : tr("Bạn không mất phí khi huỷ.")}

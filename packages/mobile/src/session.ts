@@ -31,6 +31,13 @@ export function accountId(): string | null {
   }
 }
 
+const GMAIL_KEY = "goan.gmail.v1";
+
+export const lastGmail = {
+  get: () => store.getItemAsync(GMAIL_KEY).catch(() => null),
+  set: (email: string) => Promise.resolve(store.setItemAsync(GMAIL_KEY, email)).catch(() => undefined),
+};
+
 export const useSession = create<SessionState>((set, get) => ({
   ready: false,
   phone: null,

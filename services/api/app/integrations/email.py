@@ -35,6 +35,15 @@ def _message(to: str, code: str) -> EmailMessage:
     return msg
 
 
+async def send_note(to: str, subject: str, body: str) -> None:
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = formataddr((settings.SMTP_FROM_NAME, settings.SMTP_USER))
+    msg["To"] = to
+    msg.set_content(body)
+    await _deliver(msg)
+
+
 def _send(msg: EmailMessage) -> None:
     with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as smtp:
         smtp.starttls(context=ssl.create_default_context())
@@ -43,8 +52,12 @@ def _send(msg: EmailMessage) -> None:
 
 
 async def send_code(to: str, code: str) -> None:
+    await _deliver(_message(to, code))
+
+
+async def _deliver(msg: EmailMessage) -> None:
     try:
-        await asyncio.to_thread(_send, _message(to, code))
+        await asyncio.to_thread(_send, msg)
     except (OSError, smtplib.SMTPException) as exc:
         logger.error("email_send_failed kind=%s", type(exc).__name__)
         raise EmailError("Chưa gửi được thư, vui lòng thử lại sau ít phút") from exc

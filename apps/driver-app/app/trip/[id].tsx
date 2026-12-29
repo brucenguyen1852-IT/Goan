@@ -22,8 +22,12 @@ const UNPAID = lz(() => ([tr("Khách không chịu trả"), tr("Khách hẹn tr�
 const FAR_REASONS = lz(() => ([tr("Khách đổi điểm đến"), tr("Khách xuống sớm"), tr("Ghim điểm đến trên bản đồ bị sai"), tr("Lý do khác")]));
 
 export default function DriverTrip() {
-  useKeepAwake();
   const { id } = useLocalSearchParams<{ id: string }>();
+  return <TripRun key={id} id={id} />;
+}
+
+function TripRun({ id }: { id: string }) {
+  useKeepAwake();
   const router = useRouter();
   const qrToken = useShift((st) => st.qrToken);
   const [trip, setTrip] = useState<Trip | null>(null);
@@ -49,6 +53,7 @@ export default function DriverTrip() {
   const [pinOpen, setPinOpen] = useState(false);
   const [pin, setPin] = useState("");
   const [now, setNow] = useState(Date.now());
+  const [next, setNext] = useState<Trip | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -59,6 +64,10 @@ export default function DriverTrip() {
       if (t.status === "driver_arriving") {
         const h = await api.get<Handover[]>(`/trips/${id}/handover`).catch(() => null);
         if (h) setHandovers(h);
+      }
+      if (t.status === "in_progress") {
+        const q = await api.get<Trip | null>("/trips/queued").catch(() => undefined);
+        if (q !== undefined) setNext(q);
       }
     } catch (e) {
       if (e instanceof ApiError && (e.status === 403 || e.status === 404)) {
@@ -78,7 +87,7 @@ export default function DriverTrip() {
     const t = setInterval(load, 5000);
     return () => clearInterval(t);
   }, [load]);
-  useRealtime((m) => { if (m.trip_id === id) load(); });
+  useRealtime((m) => { if (m.trip_id === id || (next && m.trip_id === next.id)) load(); });
 
   const mine = trip?.driver_id;
   useEffect(() => {
@@ -87,7 +96,7 @@ export default function DriverTrip() {
 
   const [sim, setSim] = useState<string | null>(null);
   const simming = useRef(false);
-  const toPickup = (trip?.status === "matched" || trip?.status === "driver_arriving") && !trip.driver_arrived_at;
+  const toPickup = (trip?.status === "matched" || trip?.status === "driver_arriving") && !trip.driver_arrived_at && !trip.queued;
   const onRoad = trip?.status === "in_progress" || trip?.status === "qr_verified";
   const planned = useMemo(() => (trip?.route_polyline ? { points: parsePolyline(trip.route_polyline), km: Number(trip.distance_km ?? 0), min: trip.duration_minutes ?? 1, road: true } : null), [trip?.route_polyline, trip?.distance_km, trip?.duration_minutes]);
   const goal = useMemo(() => (!trip ? null : toPickup ? { lat: trip.pickup_lat, lng: trip.pickup_lng } : onRoad && !atErrand(trip) ? headingTo(trip) : null), [trip?.id, toPickup, onRoad, trip?.errand_arrived_at, trip?.errand_left_at]);
@@ -110,13 +119,13 @@ export default function DriverTrip() {
   }, []);
 
   useEffect(() => {
-    const live = trip?.status === "in_progress" || trip?.status === "driver_arriving";
+    const live = (trip?.status === "in_progress" || trip?.status === "driver_arriving") && !trip.queued;
     const track = () => { if (trip && live && !simming.current) startTripGps(trip.id).then(setTracksAlways).catch(() => setTracksAlways(false)); };
     track();
     if (trip && ["completed", "rated", "cancelled_by_rider", "cancelled_by_driver"].includes(trip.status)) stopTripGps().catch(() => undefined);
     const sub = AppState.addEventListener("change", (s) => { if (s === "active") track(); });
     return () => sub.remove();
-  }, [trip?.status, trip?.id]);
+  }, [trip?.status, trip?.id, trip?.queued]);
 
   const needCode = trip?.status === "driver_arriving" && !!trip.driver_arrived_at && !trip.passenger_phone;
   useEffect(() => {
@@ -195,6 +204,7 @@ export default function DriverTrip() {
           const r = await api.post<CompleteTripResponse>(`/trips/${trip!.id}/complete`, { ...(spot ?? {}), far_reason: why }, { idempotent: true });
           setSummary(r);
           stopTripGps().catch(() => undefined);
+          api.get<Trip | null>("/trips/driving").then(setNext).catch(() => undefined);
         } else {
           setTrip(await api.post<Trip>(`/trips/${trip!.id}/payment-due`, { ...(spot ?? {}), far_reason: why }));
         }
@@ -255,10 +265,11 @@ export default function DriverTrip() {
 
   async function cancel() {
     await run(async () => {
+      const waiting = trip!.queued;
       const t = await api.post<Trip>(`/trips/${trip!.id}/cancel`, { reason }, { idempotent: true });
       setCancelOpen(false);
       if (t.status === "matching") {
-        await stopTripGps().catch(() => undefined);
+        if (!waiting) await stopTripGps().catch(() => undefined);
         router.replace("/(tabs)");
       }
     });
@@ -268,7 +279,7 @@ export default function DriverTrip() {
     const f = summary.fare;
     const riderPays = paidAmount(summary.trip);
     return (
-      <Screen footer={<Button title={tr("Tiếp tục nhận chuyến")} onPress={() => router.replace("/(tabs)")} />}>
+      <Screen footer={next ? <Button title={tr("Đón khách tiếp theo")} onPress={() => router.replace(`/trip/${next.id}`)} /> : <Button title={tr("Tiếp tục nhận chuyến")} onPress={() => router.replace("/(tabs)")} />}>
         <H1>{owed ? tr("Đã kết thúc chuyến") : pick(TRIP_DONE, summary.trip.id)}</H1>
         <PayLine label={owed ? tr("Khách còn nợ") : tr("Đã thu của khách")} amount={riderPays} />
         {owed ? <Note>{tr("GoAn đã nhận báo cáo và sẽ liên hệ khách. Bạn theo dõi trong mục Hỗ trợ.")}</Note> : null}
@@ -281,7 +292,7 @@ export default function DriverTrip() {
           <KV k={tr("Thực nhận")} v={formatVnd(summary.driver_actual_payout)} total />
         </SheetCard>
         <P muted>{tr(owed ? "Phần nộp lại GoAn {0} vẫn ghi vào ví. GoAn xem lại khi xử lý báo cáo này." : "Bạn giữ toàn bộ tiền khách trả. Phần nộp lại GoAn {0} đã ghi vào ví.", formatVnd(Math.max(0, riderPays - Number(summary.driver_actual_payout))))}</P>
-        <RideBack title={tr("Cần xe về?")} note={tr("Gọi xe ôm hoặc taxi về, hoặc bật nhận chuyến tiếp ngay tại đây.")} />
+        {next ? <SheetCard><Text style={type.title}>{tr("Khách tiếp theo đang chờ bạn")}</Text><Text style={type.caption}>{next.pickup_address ?? tr("Điểm đón")}</Text></SheetCard> : <RideBack title={tr("Cần xe về?")} note={tr("Gọi xe ôm hoặc taxi về, hoặc bật nhận chuyến tiếp ngay tại đây.")} />}
         {summary.route_deviation_detected ? <Note tone="warning">{tr("Quãng đường dài hơn nhiều so với lộ trình gợi ý nên chuyến được chuyển kiểm tra. Bạn có thể giải trình trong mục Hỗ trợ.")}</Note> : null}
       </Screen>
     );
@@ -289,20 +300,23 @@ export default function DriverTrip() {
 
   const riding = st === "in_progress" || st === "qr_verified";
   const near = distM != null && distM <= 300;
-  const title = going ? tr("Tới đón khách")
+  const title = trip.queued ? tr("Chuyến tiếp theo của bạn")
+    : going ? tr("Tới đón khách")
     : waiting ? (!pickupDone ? tr("Chụp ảnh xe trước khi lái") : forOther ? tr("Nhập mã của người đi") : tr("Đưa mã cho khách quét"))
     : settling ? (paid || due <= 0 ? tr("Vuốt để hoàn thành chuyến") : tr("Thu tiền của khách"))
     : riding && errand ? (outbound ? tr("Đưa xe đi {0}", work) : working ? tr("Chờ {0} xong", work) : tr("Đưa xe về trả khách"))
     : riding ? tr("Đưa khách về")
     : st === "cancelled_by_rider" ? tr("Khách đã huỷ chuyến") : st === "cancelled_by_driver" ? tr("Bạn đã huỷ chuyến") : tr("Chuyến đã kết thúc");
-  const sub = waiting
+  const sub = trip.queued ? tr("Trả khách đang đi xong, chuyến này tự bắt đầu.")
+    : waiting
     ? (billableMin > 0 ? tr("Đã chờ {0} phút, phí chờ {1}", waitedMin, formatVnd(billableMin * WAIT_FEE_PER_MINUTE)) : tr("Đã chờ {0} phút. Miễn phí {1} phút đầu.", waitedMin, WAIT_FREE_MINUTES))
     : settling ? null
     : working ? (wait.fee > 0 ? tr("Đã chờ {0} phút, phí chờ {1}", wait.waited, formatVnd(wait.fee)) : tr("Đã chờ {0} phút. Giá đã gồm {1} phút.", wait.waited, wait.free))
     : !(going || riding) ? null : live ? tr("Còn {0}, khoảng {1} phút, tới lúc {2}", formatKm(live.km), live.min, formatTime(new Date(now + live.min * 60000).toISOString())) : distM != null ? tr("Còn {0}", formatKm(distM / 1000)) : null;
   const over = st.startsWith("cancelled") || st === "completed" || st === "rated";
 
-  const footer = going ? <Button title={tr("Đã đến điểm đón")} loading={busy} onPress={() => post("arrived")} />
+  const footer = trip.queued ? <Button title={tr("Về chuyến đang chạy")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))} />
+    : going ? <Button title={tr("Đã đến điểm đón")} loading={busy} onPress={() => post("arrived")} />
     : waiting && !pickupDone ? <Button title={tr("Chụp ảnh nhận xe")} onPress={() => router.push({ pathname: "/handover", params: { trip: trip.id } })} />
     : waiting && forOther ? <Button title={tr("Nhập mã 4 số")} onPress={() => { setPin(""); setPinOpen(true); }} />
     : riding && outbound ? <Button title={tr("Đã tới nơi làm việc")} loading={busy} onPress={() => post("errand/arrived")} />
@@ -325,7 +339,7 @@ export default function DriverTrip() {
           <H1>{title}</H1>
           {sub ? <Text style={type.caption}>{sub}</Text> : null}
         </View>
-        {!over ? <TripSteps errand={errand} step={going ? 0 : waiting ? 1 : errand ? (trip.errand_left_at ? 3 : 2) : near || settling ? 3 : 2} /> : null}
+        {!over && !trip.queued ? <TripSteps errand={errand} step={going ? 0 : waiting ? 1 : errand ? (trip.errand_left_at ? 3 : 2) : near || settling ? 3 : 2} /> : null}
         {error ?? netError ? <Note tone="danger">{error ?? netError}</Note> : null}
         {!tracksAlways && (going || onRoad) ? (
           <>
@@ -368,13 +382,24 @@ export default function DriverTrip() {
         {!over ? (
           <QuickActions items={[
             ...(settling ? [{ icon: "rotate-ccw" as const, label: tr("Chưa tới, chạy tiếp"), onPress: () => run(() => api.del(`/trips/${trip.id}/payment-due`)) }] : []),
-            ...(going || (riding && !working && !settling) ? [{ icon: "navigation" as const, label: tr("Chỉ đường"), onPress: navigate }] : []),
+            ...((going && !trip.queued) || (riding && !working && !settling) ? [{ icon: "navigation" as const, label: tr("Chỉ đường"), onPress: navigate }] : []),
             ...(waiting && pickupDone ? [{ icon: "camera" as const, label: tr("Chụp lại ảnh"), onPress: () => router.push({ pathname: "/handover", params: { trip: trip.id } }) }] : []),
             { icon: "sos" as const, label: "SOS", danger: true, onPress: () => router.push({ pathname: "/sos", params: { trip: trip.id } }) },
           ]} />
         ) : null}
-        {SIM && (going || (riding && !working && !settling)) ? <Button variant="secondary" title={sim ?? (going ? tr("Giả lập chạy tới điểm đón") : tr("Giả lập chở khách tới nơi"))} disabled={!!sim} onPress={simulateDrive} /> : null}
+        {SIM && ((going && !trip.queued) || (riding && !working && !settling)) ? <Button variant="secondary" title={sim ?? (going ? tr("Giả lập chạy tới điểm đón") : tr("Giả lập chở khách tới nơi"))} disabled={!!sim} onPress={simulateDrive} /> : null}
 
+        {next && riding ? (
+          <SheetCard style={{ gap: 10 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={type.bodyStrong}>{tr("Chuyến tiếp theo đã giữ")}</Text>
+                <Text numberOfLines={2} style={type.caption}>{tr("Đón: {0}", next.pickup_address ?? tr("điểm đón"))}</Text>
+              </View>
+              <Button variant="secondary" title={tr("Xem")} onPress={() => router.push(`/trip/${next.id}`)} />
+            </View>
+          </SheetCard>
+        ) : null}
         {!over ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /><Text style={type.caption}>{byTransfer ? tr("Khách chuyển khoản khi tới nơi") : tr("Khách trả tiền mặt khi tới nơi")}</Text></SheetCard> : null}
         {riding && !settling && !near && (!errand || !!trip.errand_left_at) ? <P muted>{tr("Kết thúc khi còn cách điểm đến dưới 300 m. Khách xuống chỗ khác thì vẫn bấm Đã tới nơi rồi chọn lý do.")}</P> : null}
         {st === "completed" || st === "rated" ? (

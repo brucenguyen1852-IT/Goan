@@ -19,6 +19,7 @@ export interface Offer {
   stop?: { lat: number; lng: number; address: string | null } | null;
   pickup_surcharge?: string;
   distance_km?: string;
+  after_current?: boolean;
   received_at: number;
 }
 
@@ -42,6 +43,10 @@ export const useShift = create<Shift>((set) => ({
 export const OFFER_TTL_MS = 20_000;
 
 export const declinedOffers = new Set<string>();
+
+export const missedNext = new Set<string>();
+
+export const seenOffer = (o: Omit<Offer, "received_at">) => declinedOffers.has(o.trip_id) || (!!o.after_current && missedNext.has(o.trip_id));
 
 AsyncStorage.getItem(QR_KEY)
   .then((t) => { if (t && !useShift.getState().qrToken) useShift.setState({ qrToken: t }); })

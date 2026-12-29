@@ -182,6 +182,13 @@ def remind_company_papers() -> int:
     return len(lines)
 
 
+@celery_app.task(name="app.workers.tasks.remind_inspections")
+def remind_inspections() -> int:
+    from app.domains.users import reminders
+
+    return _run(reminders.remind_inspections)
+
+
 @celery_app.task(name="app.workers.tasks.check_server_health")
 def check_server_health() -> int:
     from app.core import alerts, watch

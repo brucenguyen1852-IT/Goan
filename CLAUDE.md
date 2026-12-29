@@ -31,6 +31,7 @@ Backend chạy trong `services/api` với venv đã kích hoạt (`source .venv/
 | Migration | `alembic upgrade head` · `alembic check` (model lệch migration là đỏ) |
 | Sinh lại contract API | `make -C services/api openapi` rồi `pnpm --filter @goan/api-client generate` (gộp: `pnpm api:client`) |
 | Smoke E2E (server thật) | `make -C services/api smoke` — 33 bước, một luồng nghiệp vụ |
+| Nối chuyến, đăng kiểm, thưởng mã | `make -C services/api chain` — cần server đang chạy; chia phần: `python -m scripts.chain_e2e moi tron bo dua` |
 | Rà soát ngang API | `make -C services/api audit` — mọi endpoint, mọi vai trò, cả trường hợp phải bị từ chối |
 | Frontend | `pnpm build` · `pnpm typecheck` (turbo, từ thư mục gốc). `src/generated/` không commit nên clone mới phải chạy `pnpm --filter @goan/api-client generate` trước |
 | Một app | `pnpm --filter @goan/ops-console dev` (tương tự `rider-app`, `driver-app`) |
@@ -107,7 +108,7 @@ sau chuyến. Rút tiền ví mở ticket cho kế toán chuyển tay. Mã QR t�
 
 **Kéo khách, quán đi riêng** (`fraud/private_deals.py`): chỉ bắt chỗ có dấu (tin nhắn của tài xế, chuyến huỷ sau khi gặp mà tài xế vẫn tới điểm đến,
 khách hay quán báo), luôn vào hàng chờ người xem. Đã xác nhận thì mất quyền mời trước và thưởng của mã trong `PRIVATE_DEAL_SIDELINE_DAYS`. Giữ khách ở lại app
-bằng "Gọi lại" (`trips.preferred_driver_id`, app gửi `rebook_trip_id`) và thưởng người đưa mã (`DRIVER_POINT_BONUS_RATE`, mặc định 0 = tắt).
+bằng "Gọi lại" (`trips.preferred_driver_id`, app gửi `rebook_trip_id`) và thưởng người đưa mã (`DRIVER_POINT_BONUS_RATE`, 3% cước, không bao giờ vượt phần GoAn còn giữ sau khuyến mãi, bảo hiểm và hoa hồng quán; đặt 0 là tắt).
 
 **Đăng nhập Gmail là mã 6 số qua email** (`auth/email_login.py`), không phải OAuth. `User.login_email` đã xác nhận bằng mã, khác `User.email`
 tự gõ. Trang chào có nút Đăng ký và Đăng nhập, cùng đi qua `AuthFlow` (`packages/mobile/src/Auth.tsx`). Đăng ký
@@ -247,6 +248,14 @@ Thư chỉ có loại lỗi, chỗ lỗi, mã tra cứu; không được thêm n
 
 SOS cũng gửi email về đó. `core/watch.py` chạy 8 giờ sáng: bản sao lưu quá cũ hoặc ổ đĩa sắp đầy thì báo. WAL phải nén (`archive_command` ở
 `docker-compose.prod.yml`), để thô là đầy ổ 30 GB trong vài ngày.
+
+**Nối chuyến** (`matching/service.py`, `chain_base` tới `sweep_queued`): tài xế còn dưới `CHAIN_REMAINING_KM` là trả khách thì được mời chuyến có điểm đón gần nơi trả. Lúc bấm nhận nới tới `CHAIN_ACCEPT_KM` vì GPS xê dịch, không bỏ hẳn giới hạn. Chuyến giữ chỗ là
+`driver_arriving` có `after_trip_id` (`Trip.queued`): mọi bước của nó phải gọi `assert_not_queued()`, và **không bao giờ trả vị trí tài xế** cho khách của nó vì tài xế đang chở người khác. Chuyến trước
+xong hoặc bị huỷ thì `wake_next()` cho chuyến sau chạy, vòng quét là lưới đỡ; chờ quá `CHAIN_MAX_WAIT_MINUTES` thì tự tìm người khác, không tính tài xế huỷ. Đổi trạng thái tài xế khi chuyến kết thúc phải qua
+`free_driver()`. Chỉ mời app gửi `/matching/offers?chain=true`: app cũ mở lời mời giữa chuyến là văng khỏi màn chuyến. App tài xế chỉ ghi GPS cho một chuyến, đừng gọi `startTripGps` cho chuyến giữ chỗ.
+
+**Nhắc hạn đăng kiểm** (`users/reminders.py`): khách tự nhập ngày ở Xe của tôi, nhắc trước 30, 7, 1 ngày; thông báo trước, không tới mới gửi `login_email`, trần `INSPECTION_EMAILS_PER_DAY` và vẫn trừ vào
+`EMAIL_MAX_PER_DAY` để mã đăng nhập không hết lượt. Xoá ngày là thôi nhắc. Mã cho người được đặt hộ cũng đi qua thông báo trước, không tới mới nhắn SMS; tin SOS thì luôn là SMS.
 
 **Khoá dòng theo thứ tự chuyến rồi mới tới hồ sơ tài xế.** Chỗ nào đổi `online_status` hay đẩy chuyến sang `matching` phải khoá rồi đọc lại trạng thái
 (`lock_driver_profile`, `lock_trip`), không tin đối tượng đã nạp từ trước: từng có tài xế giữ hai chuyến và chuyến đã huỷ sống lại.

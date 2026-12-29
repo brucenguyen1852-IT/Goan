@@ -7,10 +7,9 @@ import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { atErrand, headingTo, useRealtime, isErrand, serviceName, WeatherStrip, useSky, ApiError, Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, MeMarker, ZoneMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type PickupRange, useWeatherAt, type Trip, tr, Icon, elevation, StopDot } from "@goan/mobile";
 import { api } from "@/api";
-import { primeOfferAlerts, startOfferAlert, stopOfferAlert } from "@/alert";
-import { declinedOffers, OFFER_TTL_MS, useShift, type Offer } from "@/shift";
-
-const offerPlace = (o: Offer) => o.stop ?? (o.dropoff.lat != null && o.dropoff.lng != null ? o.dropoff : null);
+import { primeOfferAlerts } from "@/alert";
+import { offerPlace, skipOffer, takeOffer, useOfferClock } from "@/offer";
+import { useShift } from "@/shift";
 
 interface HomeMode { home_lat: number | null; home_lng: number | null; home_address: string | null; radius_km: number | null; uses_left: number }
 
@@ -26,11 +25,12 @@ function tripNow(t: Trip): { title: string; place: string | null } {
 
 export default function Shift() {
   const router = useRouter();
-  const { qrToken, offer, setQr, setOffer } = useShift();
+  const { qrToken, offer: waiting, setQr } = useShift();
+  const offer = waiting?.after_current ? null : waiting;
+  const left = useOfferClock(offer);
   const [profile, setProfile] = useState<DriverProfile | null>(null);
   const [zones, setZones] = useState<HeatmapZone[]>([]);
   const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
-  const [left, setLeft] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
@@ -108,27 +108,11 @@ export default function Shift() {
   }, [online, profile?.online_status]);
 
   useEffect(() => {
-    if (!offer) return stopOfferAlert();
-    startOfferAlert(tr("Đón: {0} → {1}", offer.pickup.address ?? tr("điểm đón"), offerPlace(offer)?.address ?? tr("điểm đến")));
-    return stopOfferAlert;
-  }, [offer?.trip_id]);
-
-  useEffect(() => {
     if (!offer) return slide.setValue(0);
     AccessibilityInfo.isReduceMotionEnabled().then((reduce) =>
       reduce ? slide.setValue(1) : Animated.timing(slide, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(),
     );
   }, [offer?.trip_id, slide]);
-
-  useEffect(() => {
-    if (!offer) return;
-    const t = setInterval(() => {
-      const ms = OFFER_TTL_MS - (Date.now() - offer.received_at);
-      setLeft(Math.max(0, Math.ceil(ms / 1000)));
-      if (ms <= 0) setOffer(null);
-    }, 250);
-    return () => clearInterval(t);
-  }, [offer, setOffer]);
 
   async function goOnline() {
     primeOfferAlerts();
@@ -179,27 +163,14 @@ export default function Shift() {
 
   async function accept() {
     if (!offer) return;
-    const id = offer.trip_id;
-    setOffer(null);
     setError(null);
-    declinedOffers.add(id);
-    const take = () => api.post<Trip>(`/matching/trips/${id}/accept`);
     try {
-      const t = await take().catch((e) => { if (e instanceof ApiError && e.status === 0) return new Promise<Trip>((ok, no) => setTimeout(() => take().then(ok, no), 1500)); throw e; });
+      const t = await takeOffer(offer);
       router.push(`/trip/${t.id}`);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 0) declinedOffers.delete(id);
       await refresh();
       setError((e as Error).message);
     }
-  }
-
-  function decline() {
-    if (offer) {
-      declinedOffers.add(offer.trip_id);
-      api.post(`/matching/trips/${offer.trip_id}/decline`).catch(() => undefined);
-    }
-    setOffer(null);
   }
 
   const [way, setWay] = useState<RouteInfo | null>(null);
@@ -310,7 +281,7 @@ export default function Shift() {
         </>}
       </View>
 
-      <Modal transparent visible={!!offer} animationType="none" onRequestClose={decline}>
+      <Modal transparent visible={!!offer} animationType="none" onRequestClose={skipOffer}>
       {offer ? (
         <View style={{ flex: 1, backgroundColor: color.scrim, justifyContent: "flex-end" }}>
           <Animated.View accessibilityViewIsModal style={{ transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [620, 0] }) }], backgroundColor: color.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: "hidden" }}>
@@ -349,7 +320,7 @@ export default function Shift() {
               ) : null}
               {toPickup != null && toPickup > 5 ? <Note>{tr("Bạn ở xa hơn 5 km nên được cộng 20.000đ phụ thu đón xa, nhận 100%.")}</Note> : null}
               <View style={{ flexDirection: "row", gap: 10 }}>
-                <View style={{ width: 100 }}><Button variant="secondary" title={tr("Bỏ qua")} onPress={decline} /></View>
+                <View style={{ width: 100 }}><Button variant="secondary" title={tr("Bỏ qua")} onPress={skipOffer} /></View>
                 <View style={{ flex: 1 }}><Button variant="go" title={tr("Nhận chuyến · {0}s", left)} onPress={() => { tap("success"); accept(); }} /></View>
               </View>
             </View>

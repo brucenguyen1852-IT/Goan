@@ -82,6 +82,10 @@ celery_app.conf.beat_schedule = {
         "task": "app.workers.tasks.remind_company_papers",
         "schedule": crontab(hour=1, minute=5),
     },
+    "remind-inspections": {
+        "task": "app.workers.tasks.remind_inspections",
+        "schedule": crontab(hour=2, minute=10),
+    },
     "check-server-health": {
         "task": "app.workers.tasks.check_server_health",
         "schedule": crontab(hour=1, minute=0),

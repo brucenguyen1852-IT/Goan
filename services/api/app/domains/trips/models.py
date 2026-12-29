@@ -93,6 +93,7 @@ class Trip(Base, TimestampMixin):
     preferred_driver_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    after_trip_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     insurance_voided: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     passenger_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
@@ -138,6 +139,10 @@ class Trip(Base, TimestampMixin):
     share_token: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
     idempotency_key: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+
+    @property
+    def queued(self) -> bool:
+        return self.after_trip_id is not None and self.status is TripStatus.DRIVER_ARRIVING
 
     @property
     def amount_due(self) -> Decimal | None:

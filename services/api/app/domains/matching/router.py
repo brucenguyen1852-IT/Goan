@@ -38,15 +38,20 @@ class PendingOffer(BaseModel):
     pay_with: str = "cash"
     errand_note: str | None = None
     stop: OfferPoint | None = None
+    after_current: bool = False
 
 
 @router.get("/offers", response_model=list[PendingOffer])
 async def pending_offers(
+    chain: bool = Query(False, description="App nhận được chuyến nối tiếp khi đang chạy chuyến"),
     driver: User = Depends(get_current_driver),
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
 ) -> list[PendingOffer]:
-    """Lời mời đang chờ tài xế này (fallback HTTP khi WebSocket không tới được)."""
+    """Lời mời đang chờ tài xế này (fallback HTTP khi WebSocket không tới được).
+
+    `chain=true` báo máy chủ rằng app này biết hiện chuyến nối tiếp, nên tài xế sắp trả khách mới
+    được mời. App cũ không gửi thì không bao giờ bị mời giữa chuyến."""
     from collections.abc import Awaitable
     from typing import cast
 
@@ -55,11 +60,17 @@ async def pending_offers(
     from app.core.constants import OnlineStatus, TripStatus
     from app.domains.trips.models import Trip
     from app.domains.users import repository as users_repo
-    from app.redis_client import TRIP_DECLINED_KEY, TRIP_OFFER_KEY
+    from app.redis_client import DRIVER_CHAIN_READY_KEY, TRIP_DECLINED_KEY, TRIP_OFFER_KEY
 
     profile = await users_repo.get_driver_profile_by_user(db, driver.id)
-    if profile is None or profile.online_status is not OnlineStatus.ONLINE:
+    if profile is None or profile.online_status is OnlineStatus.OFFLINE:
         return []
+    on_trip = profile.online_status is OnlineStatus.ON_TRIP
+    if on_trip:
+        if not chain or not settings.CHAIN_ENABLED:
+            return []
+        key = DRIVER_CHAIN_READY_KEY.format(driver_id=driver.id)
+        await redis.set(key, "1", ex=settings.CHAIN_READY_SECONDS)
     trips = (
         (await db.execute(select(Trip).where(Trip.status == TripStatus.MATCHING))).scalars().all()
     )
@@ -72,6 +83,8 @@ async def pending_offers(
             Awaitable[bool], redis.sismember(TRIP_DECLINED_KEY.format(trip_id=t.id), str(driver.id))
         )
         if invited and not declined:
+            if on_trip and not await matching_service.chain_base(db, redis, profile, t):
+                continue
             out.append(
                 PendingOffer(
                     trip_id=t.id,
@@ -83,6 +96,7 @@ async def pending_offers(
                     expires_in_sec=settings.MATCHING_OFFER_TTL_SECONDS,
                     vehicle_model=t.vehicle_model,
                     vehicle_gearbox=t.vehicle_gearbox,
+                    after_current=on_trip,
                     **matching_service.offer_details(t),
                 )
             )

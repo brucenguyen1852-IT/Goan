@@ -26,6 +26,8 @@ NEW_COLUMNS = {
         "selfie_attempts": "INTEGER NOT NULL DEFAULT 0",
     },
     "users": {
+        "inspection_due": "DATE",
+        "inspection_reminded": "SMALLINT",
         "login_email": "VARCHAR(255)",
         "phone_verified": "BOOLEAN NOT NULL DEFAULT 1",
     },
@@ -41,6 +43,7 @@ NEW_COLUMNS = {
         "handled_by": "CHAR(32)",
     },
     "trips": {
+        "after_trip_id": "CHAR(32)",
         "promo_code": "VARCHAR(32)",
         "discount_amount": "NUMERIC(12, 0) NOT NULL DEFAULT 0",
         "pay_with": "VARCHAR(16) NOT NULL DEFAULT 'cash'",

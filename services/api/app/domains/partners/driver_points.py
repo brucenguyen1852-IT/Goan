@@ -75,6 +75,18 @@ def _out(p: Partner, trips: int = 0) -> QrPointOut:
     )
 
 
+async def lock_wallets(db: AsyncSession, trip: Trip, driver_id: uuid.UUID) -> None:
+    """Khoá ví tài xế và ví người đưa mã theo một thứ tự, hai chuyến chéo mã không chờ nhau."""
+    if settings.DRIVER_POINT_BONUS_RATE <= 0 or trip.restaurant_partner_id is None:
+        return
+    point = await db.get(Partner, trip.restaurant_partner_id)
+    owner_id = point.created_by_driver_id if point is not None else None
+    if owner_id is None:
+        return
+    for user_id in sorted({driver_id, owner_id}):
+        await payments_service.get_or_create_wallet(db, user_id, lock=True)
+
+
 async def pay_owner_bonus(db: AsyncSession, trip: Trip, *, partner_commission: Decimal) -> Decimal:
     rate = settings.DRIVER_POINT_BONUS_RATE
     if rate <= 0 or trip.restaurant_partner_id is None or trip.final_fare is None:
@@ -88,7 +100,12 @@ async def pay_owner_bonus(db: AsyncSession, trip: Trip, *, partner_commission: D
         return Decimal("0")
     if await private_deals.is_sidelined(db, owner_id):
         return Decimal("0")
-    kept = (trip.platform_commission or Decimal("0")) - trip.discount_amount - partner_commission
+    kept = (
+        (trip.platform_commission or Decimal("0"))
+        - trip.discount_amount
+        - (trip.insurance_fee or Decimal("0"))
+        - partner_commission
+    )
     amount = min(vnd(trip.final_fare * rate), vnd(kept))
     if amount <= 0:
         return Decimal("0")

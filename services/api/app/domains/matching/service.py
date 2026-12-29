@@ -41,6 +41,7 @@ from app.domains.trips.state_machine import assert_transition
 from app.domains.users import repository as users_repo
 from app.domains.users.models import DriverProfile, User
 from app.redis_client import (
+    DRIVER_CHAIN_READY_KEY,
     DRIVER_GEO_KEY,
     TRIP_DECLINED_KEY,
     TRIP_LOCK_KEY,
@@ -56,6 +57,7 @@ logger = logging.getLogger("goan.matching")
 class NearbyDriver:
     driver_id: uuid.UUID
     distance_km: Decimal
+    after_current: bool = False
 
 
 async def find_nearby_drivers(
@@ -154,11 +156,108 @@ def fits_home_mode(
 
 
 def _is_eligible(profile: DriverProfile) -> bool:
-    if profile.online_status is not OnlineStatus.ONLINE:
-        return False
+    return profile.online_status is OnlineStatus.ONLINE and _in_good_standing(profile)
+
+
+def _in_good_standing(profile: DriverProfile) -> bool:
     if profile.fraud_strikes >= settings.FRAUD_STRIKE_LOCK_THRESHOLD:
         return False
     return profile.user is None or profile.user.status is UserStatus.ACTIVE
+
+
+ROAD_FACTOR = Decimal("1.3")
+
+
+def _road_minutes(km: Decimal) -> Decimal:
+    return km * ROAD_FACTOR / Decimal("25") * Decimal("60")
+
+
+def _left_to_drive_km(profile: DriverProfile, running: Trip) -> Decimal | None:
+    if running.dropoff_lat is None or running.dropoff_lng is None:
+        return None
+    if running.service == "errand" and running.errand_left_at is None:
+        return None
+    if profile.current_lat is None or profile.current_lng is None:
+        return None
+    return haversine_km(
+        profile.current_lat, profile.current_lng, running.dropoff_lat, running.dropoff_lng
+    )
+
+
+def _hop_km(running: Trip, trip: Trip) -> Decimal:
+    return haversine_km(
+        running.dropoff_lat or 0, running.dropoff_lng or 0, trip.pickup_lat, trip.pickup_lng
+    )
+
+
+async def chain_base(
+    db: AsyncSession,
+    redis: Redis,
+    profile: DriverProfile,
+    trip: Trip,
+    *,
+    within_km: Decimal | None = None,
+) -> Trip | None:
+    """Chuyến tài xế sắp trả khách mà `trip` có thể nối vào, hoặc None."""
+    if not settings.CHAIN_ENABLED or profile.online_status is not OnlineStatus.ON_TRIP:
+        return None
+    if not _in_good_standing(profile) or profile.selfie_requested_at is not None:
+        return None
+    now = datetime.now(timezone.utc)
+    if profile.next_selfie_check_at is not None and ensure_utc(profile.next_selfie_check_at) <= now:
+        return None
+    if not await redis.exists(DRIVER_CHAIN_READY_KEY.format(driver_id=profile.user_id)):
+        return None
+    rows = await db.scalars(
+        select(Trip)
+        .where(Trip.driver_id == profile.user_id, Trip.status.in_(trips_repo.DRIVING))
+        .execution_options(populate_existing=True)
+    )
+    driving = list(rows)
+    if len(driving) != 1 or driving[0].status is not TripStatus.IN_PROGRESS:
+        return None
+    running = driving[0]
+    left = _left_to_drive_km(profile, running)
+    if left is None or left > (within_km or settings.CHAIN_REMAINING_KM):
+        return None
+    reach = min(
+        settings.CHAIN_PICKUP_KM,
+        Decimal(profile.pickup_radius_km or settings.PICKUP_RANGE_DEFAULT_KM),
+    )
+    return running if _hop_km(running, trip) <= reach else None
+
+
+async def find_chain_drivers(
+    db: AsyncSession,
+    redis: Redis,
+    trip: Trip,
+    *,
+    exclude: Collection[str] = (),
+    only: uuid.UUID | None = None,
+) -> list[NearbyDriver]:
+    if not settings.CHAIN_ENABLED:
+        return []
+    driver_ids = [
+        d
+        for d in await db.scalars(
+            select(Trip.driver_id).where(
+                Trip.status == TripStatus.IN_PROGRESS, Trip.driver_id.is_not(None)
+            )
+        )
+        if d is not None and str(d) not in exclude and (only is None or d == only)
+    ]
+    found = []
+    for profile in await users_repo.get_driver_profiles_by_user_ids(db, driver_ids):
+        if not fits_home_mode(profile, trip.dropoff_lat, trip.dropoff_lng):
+            continue
+        running = await chain_base(db, redis, profile, trip)
+        if running is None:
+            continue
+        left = _left_to_drive_km(profile, running) or Decimal("0")
+        extra = Decimal(settings.CHAIN_HANDOVER_MINUTES) / _road_minutes(Decimal("1"))
+        km = (left + _hop_km(running, trip) + extra).quantize(Decimal("0.01"))
+        found.append(NearbyDriver(profile.user_id, km, after_current=True))
+    return found
 
 
 async def start_matching(db: AsyncSession, redis: Redis, trip: Trip) -> list[NearbyDriver]:
@@ -243,7 +342,7 @@ async def send_wave(db: AsyncSession, redis: Redis, trip: Trip) -> list[NearbyDr
     own = await _own_driver_account(db, trip)
 
     async def nearby(only: uuid.UUID | None = None) -> list[NearbyDriver]:
-        return await find_nearby_drivers(
+        free = await find_nearby_drivers(
             db,
             redis,
             lat=trip.pickup_lat,
@@ -253,6 +352,11 @@ async def send_wave(db: AsyncSession, redis: Redis, trip: Trip) -> list[NearbyDr
             exclude=already | declined | own,
             only=only,
         )
+        ending = await find_chain_drivers(
+            db, redis, trip, exclude=already | declined | own, only=only
+        )
+        merged = sorted(free + ending, key=lambda d: d.distance_km)
+        return merged[: settings.MATCHING_OFFER_FANOUT]
 
     drivers: list[NearbyDriver] = []
     firsts = await _first_choices(db, trip)
@@ -269,28 +373,36 @@ async def send_wave(db: AsyncSession, redis: Redis, trip: Trip) -> list[NearbyDr
     await cast(Awaitable[int], redis.sadd(offer_key, *[str(d.driver_id) for d in drivers]))
     await redis.expire(offer_key, ttl)
 
-    await notifications.notify_users(
-        [d.driver_id for d in drivers],
-        ServerEvent.TRIP_OFFER,
-        trip_id=str(trip.id),
-        pickup={"lat": trip.pickup_lat, "lng": trip.pickup_lng, "address": trip.pickup_address},
-        dropoff={"lat": trip.dropoff_lat, "lng": trip.dropoff_lng, "address": trip.dropoff_address},
-        estimated_fare=str(trip.estimated_fare or 0),
-        expires_in_sec=settings.MATCHING_OFFER_TTL_SECONDS,
-        vehicle_model=trip.vehicle_model,
-        vehicle_gearbox=trip.vehicle_gearbox,
-        **offer_details(trip),
-    )
+    for after_current in (False, True):
+        await notifications.notify_users(
+            [d.driver_id for d in drivers if d.after_current is after_current],
+            ServerEvent.TRIP_OFFER,
+            trip_id=str(trip.id),
+            pickup={"lat": trip.pickup_lat, "lng": trip.pickup_lng, "address": trip.pickup_address},
+            dropoff={
+                "lat": trip.dropoff_lat,
+                "lng": trip.dropoff_lng,
+                "address": trip.dropoff_address,
+            },
+            estimated_fare=str(trip.estimated_fare or 0),
+            expires_in_sec=settings.MATCHING_OFFER_TTL_SECONDS,
+            vehicle_model=trip.vehicle_model,
+            vehicle_gearbox=trip.vehicle_gearbox,
+            after_current=after_current,
+            **offer_details(trip),
+        )
     fare = f"{int(trip.estimated_fare or 0):,}".replace(",", ".")
     what = ERRAND_NAMES.get(trip.errand_type or "")
     title = f"Có việc đưa xe đi {what}" if what else "Có chuyến lái hộ mới"
     for d in drivers:
         km = f"{d.distance_km}".replace(".", ",")
+        where = "Gần điểm bạn sắp trả khách" if d.after_current else f"Cách bạn {km} km"
+        heading = "Có chuyến tiếp theo cho bạn" if d.after_current else title
         await notifications.push_soon(
             db,
             d.driver_id,
-            title="Khách quen gọi lại bạn" if d.driver_id == trip.preferred_driver_id else title,
-            body=f"Cách bạn {km} km, cước khoảng {fare}đ. Mở app để nhận.",
+            title="Khách quen gọi lại bạn" if d.driver_id == trip.preferred_driver_id else heading,
+            body=f"{where}, cước khoảng {fare}đ. Mở app để nhận.",
             data={"type": "trip_offer", "trip_id": str(trip.id)},
         )
     await trip_events.record(
@@ -339,31 +451,42 @@ async def advance_searches(db: AsyncSession, redis: Redis) -> int:
 async def release_by_driver(
     db: AsyncSession, redis: Redis, trip: Trip, driver_user_id: uuid.UUID, reason: str | None
 ) -> Trip:
-    from app.domains.trips import service as trips_service
-
     if not (reason or "").strip():
         raise AppError("Tài xế huỷ chuyến bắt buộc phải có lý do")
     await trips_repo.lock_trip(db, trip)
     if trip.driver_id != driver_user_id:
         raise PermissionDeniedError("Không có quyền huỷ chuyến này")
+    return await _release(db, redis, trip, driver_user_id, reason or "", by_driver=True)
+
+
+async def _release(
+    db: AsyncSession,
+    redis: Redis,
+    trip: Trip,
+    driver_user_id: uuid.UUID,
+    reason: str,
+    *,
+    by_driver: bool,
+) -> Trip:
+    from app.domains.trips import service as trips_service
+
     previous = trip.status
     assert_transition(previous, TripStatus.MATCHING)
     met = await trips_service.driver_made_real_progress(db, trip)
 
-    profile = await users_repo.get_driver_profile_by_user(db, driver_user_id)
-    if profile is not None and profile.online_status is OnlineStatus.ON_TRIP:
-        profile.online_status = OnlineStatus.ONLINE
+    await trips_service.free_driver(db, trip)
     await trip_events.record(
         db,
         trip.id,
         TripEventType.MATCHING_RETRIED,
         from_status=previous,
         to_status=TripStatus.MATCHING,
-        actor_type=TripActorType.DRIVER,
-        actor_id=driver_user_id,
-        reason=reason or "",
+        actor_type=TripActorType.DRIVER if by_driver else TripActorType.SYSTEM,
+        actor_id=driver_user_id if by_driver else None,
+        reason=reason,
     )
-    await trips_service.watch_driver_cancellation(db, trip, previous)
+    if by_driver:
+        await trips_service.watch_driver_cancellation(db, trip, previous)
     if await db.scalar(
         select(SafetyAlert.id)
         .where(SafetyAlert.trip_id == trip.id, SafetyAlert.raised_by == driver_user_id)
@@ -372,6 +495,7 @@ async def release_by_driver(
         trip.share_token = None
     trip.status = TripStatus.MATCHING
     trip.driver_id = None
+    trip.after_trip_id = None
     trip.matched_at = None
     trip.driver_to_pickup_distance_km = None
     trip.pickup_surcharge = Decimal("0")
@@ -441,7 +565,8 @@ async def accept_offer(
     if profile is None:
         await redis.delete(lock_key)
         raise NotFoundError("Không tìm thấy hồ sơ tài xế")
-    if not _is_eligible(profile):
+    running = await chain_base(db, redis, profile, trip, within_km=settings.CHAIN_ACCEPT_KM)
+    if running is None and not _is_eligible(profile):
         await redis.delete(lock_key)
         raise PermissionDeniedError("Tài xế không đủ điều kiện nhận chuyến")
 
@@ -451,10 +576,15 @@ async def accept_offer(
     trip.driver_id = driver_user_id
     trip.status = TripStatus.MATCHED
     trip.matched_at = datetime.now(timezone.utc)
+    trip.after_trip_id = running.id if running is not None else None
 
     if profile.current_lat is not None and profile.current_lng is not None:
-        trip.driver_to_pickup_distance_km = haversine_km(
-            profile.current_lat, profile.current_lng, trip.pickup_lat, trip.pickup_lng
+        trip.driver_to_pickup_distance_km = (
+            _hop_km(running, trip)
+            if running is not None
+            else haversine_km(
+                profile.current_lat, profile.current_lng, trip.pickup_lat, trip.pickup_lng
+            )
         )
         trip.pickup_surcharge = pricing_service.calculate_pickup_surcharge(
             trip.driver_to_pickup_distance_km
@@ -489,12 +619,17 @@ async def accept_offer(
         actor_type=TripActorType.DRIVER,
         actor_id=driver_user_id,
         driver_to_pickup_km=str(trip.driver_to_pickup_distance_km or ""),
+        after_current=running is not None,
     )
     trip.status = TripStatus.DRIVER_ARRIVING
     await db.commit()
     await redis.delete(offer_key)
 
-    eta_minutes = _eta_minutes(trip.driver_to_pickup_distance_km)
+    eta_minutes = (
+        queued_eta_minutes(profile, running, trip)
+        if running is not None
+        else _eta_minutes(trip.driver_to_pickup_distance_km)
+    )
     await notifications.notify_user(
         trip.rider_id,
         ServerEvent.TRIP_MATCHED,
@@ -507,6 +642,7 @@ async def accept_offer(
             "avatar": profile.user.avatar_url if profile.user else None,
         },
         eta_minutes=eta_minutes,
+        queued=running is not None,
     )
     await chat_service.get_or_create_trip_conversation(
         db, trip_id=trip.id, rider_id=trip.rider_id, driver_id=driver_user_id
@@ -516,7 +652,9 @@ async def accept_offer(
         db,
         trip.rider_id,
         title="Đã có tài xế nhận chuyến",
-        body=f"{name} đang tới điểm đón, khoảng {eta_minutes} phút nữa.",
+        body=f"{name} sắp trả khách gần bạn rồi tới đón, khoảng {eta_minutes} phút nữa."
+        if running is not None
+        else f"{name} đang tới điểm đón, khoảng {eta_minutes} phút nữa.",
         data={"type": "trip_status", "trip_id": str(trip.id)},
     )
     log_event(logger, "trip_matched", trip_id=str(trip.id), driver_id=str(driver_user_id))
@@ -527,6 +665,86 @@ def _eta_minutes(distance_km: Decimal | None) -> int:
     if not distance_km:
         return 5
     return max(int(Decimal(distance_km) / Decimal("25") * Decimal("60")), 1)
+
+
+def queued_eta_minutes(profile: DriverProfile, running: Trip, trip: Trip) -> int:
+    left = _left_to_drive_km(profile, running) or Decimal("0")
+    minutes = _road_minutes(left + _hop_km(running, trip)) + settings.CHAIN_HANDOVER_MINUTES
+    return max(int(minutes), 1)
+
+
+async def wake_next(db: AsyncSession, redis: Redis, driver_id: uuid.UUID) -> Trip | None:
+    """Chuyến trước đã xong thì chuyến đang giữ chỗ bắt đầu tính là tài xế tới đón."""
+    trip = await trips_repo.get_queued_trip(db, driver_id)
+    if trip is None:
+        return None
+    await trips_repo.lock_trip(db, trip)
+    if not trip.queued or trip.driver_id != driver_id or trip.after_trip_id is None:
+        await db.commit()
+        return None
+    profile = await users_repo.lock_driver_profile(db, driver_id)
+    if (
+        profile is None
+        or profile.online_status is OnlineStatus.OFFLINE
+        or not _in_good_standing(profile)
+    ):
+        return await _drop_queued(db, redis, trip, driver_id, "Tài xế không còn nhận chuyến")
+    running = await db.get(Trip, trip.after_trip_id, populate_existing=True)
+    if running is not None and running.status in trips_repo.DRIVING:
+        held_since = ensure_utc(trip.matched_at) or datetime.now(timezone.utc)
+        waited = datetime.now(timezone.utc) - held_since
+        if waited < timedelta(minutes=settings.CHAIN_MAX_WAIT_MINUTES):
+            await db.commit()
+            return None
+        return await _drop_queued(db, redis, trip, driver_id, "Chuyến trước kéo dài quá lâu")
+    trip.after_trip_id = None
+    trip.matched_at = datetime.now(timezone.utc)
+    await db.commit()
+    await notifications.notify_users(
+        [trip.rider_id, driver_id],
+        ServerEvent.TRIP_STATUS_CHANGED,
+        trip_id=str(trip.id),
+        status=trip.status.value,
+    )
+    await notifications.push_soon(
+        db,
+        trip.rider_id,
+        title="Tài xế đang tới đón bạn",
+        body="Tài xế vừa xong chuyến trước. Mở app để xem tài xế đang ở đâu.",
+        data={"type": "trip_status", "trip_id": str(trip.id)},
+    )
+    log_event(logger, "trip_chain_started", trip_id=str(trip.id), driver_id=str(driver_id))
+    return trip
+
+
+async def _drop_queued(
+    db: AsyncSession, redis: Redis, trip: Trip, driver_id: uuid.UUID, reason: str
+) -> Trip:
+    released = await _release(db, redis, trip, driver_id, reason, by_driver=False)
+    await notifications.notify_user(
+        driver_id,
+        ServerEvent.TRIP_STATUS_CHANGED,
+        trip_id=str(trip.id),
+        status=trip.status.value,
+        driver_released=True,
+    )
+    log_event(logger, "trip_chain_dropped", trip_id=str(trip.id), driver_id=str(driver_id))
+    return released
+
+
+async def sweep_queued(db: AsyncSession, redis: Redis) -> int:
+    driver_ids = await db.scalars(
+        select(Trip.driver_id).where(
+            Trip.status == TripStatus.DRIVER_ARRIVING,
+            Trip.after_trip_id.is_not(None),
+            Trip.driver_id.is_not(None),
+        )
+    )
+    woken = 0
+    for driver_id in list(driver_ids):
+        if driver_id is not None and await wake_next(db, redis, driver_id) is not None:
+            woken += 1
+    return woken
 
 
 async def mark_no_driver_found(db: AsyncSession, trip: Trip) -> Trip:

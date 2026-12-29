@@ -54,7 +54,7 @@ _DOCS = {
         [
             (
                 "Dữ liệu thu thập",
-                "Số điện thoại, họ tên, email (nếu cung cấp), vị trí trong chuyến, lịch sử chuyến. Với tài xế: thêm CCCD, GPLX, ảnh chân dung, ảnh selfie xác minh trong ca.",
+                "Số điện thoại, họ tên, email (nếu cung cấp), dòng xe, biển số và hạn đăng kiểm (nếu cung cấp, để nhắc hạn), vị trí trong chuyến, lịch sử chuyến. Với tài xế: thêm CCCD, GPLX, ảnh chân dung, ảnh selfie xác minh trong ca.",
             ),
             (
                 "Mục đích",

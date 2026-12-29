@@ -101,6 +101,13 @@ class Settings(BaseSettings):
     MATCHING_TIMEOUT_SECONDS: int = 180
     MATCHING_OFFER_TTL_SECONDS: int = 20
     MATCHING_CANDIDATE_POOL: int = 100
+    CHAIN_ENABLED: bool = True
+    CHAIN_REMAINING_KM: Decimal = Decimal("3")
+    CHAIN_ACCEPT_KM: Decimal = Decimal("4.5")
+    CHAIN_PICKUP_KM: Decimal = Decimal("3")
+    CHAIN_HANDOVER_MINUTES: int = 5
+    CHAIN_MAX_WAIT_MINUTES: int = 25
+    CHAIN_READY_SECONDS: int = 900
     MATCHING_SWEEP_SECONDS: float = 3.0
     DRIVER_MAP_RADIUS_KM: int = 3
     DRIVER_MAP_CELL_M: int = 200
@@ -216,10 +223,12 @@ class Settings(BaseSettings):
     SMTP_FROM_NAME: str = "GoAn"
     EMAIL_LOGIN_DOMAINS: tuple[str, ...] = ("gmail.com",)
     EMAIL_MAX_PER_DAY: int = 450
+    INSPECTION_REMIND_DAYS: tuple[int, ...] = (30, 7, 1)
+    INSPECTION_EMAILS_PER_DAY: int = 100
     EMAIL_MAX_PER_IP_HOUR: int = 20
 
     DRIVER_QR_POINTS_MAX: int = 20
-    DRIVER_POINT_BONUS_RATE: Decimal = Decimal("0")
+    DRIVER_POINT_BONUS_RATE: Decimal = Decimal("0.03")
 
     PRIVATE_DEAL_WATCH_HOURS: int = 3
     PRIVATE_DEAL_RADIUS_M: int = 400

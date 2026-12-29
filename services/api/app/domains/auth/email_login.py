@@ -57,7 +57,7 @@ async def request_code(redis: Redis, email: str, client_ip: str) -> str:
     identity = _identity(canonical(email))
     await auth_service.consume_otp_quota(redis, identity)
     await _consume_ip_quota(redis, client_ip)
-    await _consume_daily_budget(redis)
+    await consume_daily_budget(redis)
     code = generate_otp()
     key = OTP_KEY.format(phone=identity)
     await redis.set(key, code, ex=settings.OTP_TTL_SECONDS)
@@ -86,7 +86,7 @@ async def _consume_ip_quota(redis: Redis, client_ip: str) -> None:
         raise RateLimitedError("Đang có quá nhiều yêu cầu gửi mã. Bạn thử lại sau một giờ.")
 
 
-async def _consume_daily_budget(redis: Redis) -> None:
+async def consume_daily_budget(redis: Redis) -> None:
     day = datetime.now(timezone.utc).strftime("%Y%m%d")
     key = f"email:sent:{day}"
     try:

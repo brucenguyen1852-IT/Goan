@@ -69,7 +69,7 @@ async def fleet_snapshot(
         .scalars()
         .all()
     )
-    trip_by_driver = {t.driver_id: t.id for t in active_trips if t.driver_id}
+    trip_by_driver = {t.driver_id: t.id for t in active_trips if t.driver_id and not t.queued}
 
     drivers = [
         FleetDriverOut(

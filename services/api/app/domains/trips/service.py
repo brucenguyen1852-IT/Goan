@@ -146,6 +146,25 @@ async def _notify_status(trip: Trip, db: AsyncSession | None = None) -> None:
             )
 
 
+def assert_not_queued(trip: Trip) -> None:
+    if trip.queued:
+        raise ConflictError("Xong chuyến đang chạy rồi mới bắt đầu đón khách này")
+
+
+async def free_driver(db: AsyncSession, trip: Trip) -> None:
+    from app.domains.users import repository as users_repo
+
+    if trip.driver_id is None:
+        return
+    profile = await users_repo.lock_driver_profile(db, trip.driver_id)
+    if (
+        profile is not None
+        and profile.online_status is OnlineStatus.ON_TRIP
+        and not await trips_repo.has_other_driving_trip(db, trip.driver_id, trip.id)
+    ):
+        profile.online_status = OnlineStatus.ONLINE
+
+
 ACTIVE_TRIP_STATUSES = frozenset(
     {
         TripStatus.REQUESTED,
@@ -460,6 +479,7 @@ async def verify_passenger_pin(
         raise ConflictError("Chuyến này không đặt hộ, cần khách quét mã QR")
     if trip.status is not TripStatus.DRIVER_ARRIVING:
         raise ConflictError("Chuyến không ở bước chờ đón khách")
+    assert_not_queued(trip)
     if trip.passenger_pin_attempts >= settings.PASSENGER_PIN_MAX_ATTEMPTS:
         raise ConflictError("Nhập sai mã quá nhiều lần. Gọi tổng đài để được hỗ trợ")
 
@@ -506,6 +526,7 @@ async def verify_qr(
     if trip.status is not TripStatus.DRIVER_ARRIVING:
         raise ConflictError("Chuyến không ở bước chờ quét mã")
 
+    assert_not_queued(trip)
     profile = await _get_driver_profile(db, trip.driver_id)
     await fraud_service.check_qr_verified(db, trip, profile, qr_token)
 
@@ -535,6 +556,7 @@ async def meet_code(db: AsyncSession, trip: Trip, driver: User) -> str:
         raise PermissionDeniedError("Chuyến không thuộc về tài xế này")
     if trip.status is not TripStatus.DRIVER_ARRIVING:
         raise ConflictError("Chuyến không ở bước chờ quét mã")
+    assert_not_queued(trip)
     profile = await _get_driver_profile(db, driver.id)
     if not profile.active_qr_token:
         profile.active_qr_token = generate_qr_token()
@@ -549,6 +571,7 @@ async def record_gps_ping(
         raise PermissionDeniedError("Chuyến không thuộc về tài xế này")
     if trip.status not in {TripStatus.DRIVER_ARRIVING, TripStatus.IN_PROGRESS}:
         raise ConflictError("Chỉ ghi GPS khi đang đón khách hoặc đang chạy")
+    assert_not_queued(trip)
 
     now = datetime.now(timezone.utc)
     floor = ensure_utc(trip.matched_at) - timedelta(minutes=1) if trip.matched_at else now
@@ -762,7 +785,12 @@ async def complete_trip(
             route_deviation_detected=False,
         )
 
-    profile = await _get_driver_profile(db, driver.id)
+    assert_not_queued(trip)
+    from app.domains.users import repository as users_repo
+
+    profile = await users_repo.lock_driver_profile(db, driver.id)
+    if profile is None:
+        raise NotFoundError("Không tìm thấy hồ sơ tài xế")
 
     if trip.status is not TripStatus.IN_PROGRESS or trip.qr_verified_at is None:
         if trip.status in {TripStatus.MATCHED, TripStatus.DRIVER_ARRIVING}:
@@ -840,6 +868,9 @@ async def complete_trip(
     trip.platform_commission = fare.platform_commission
     trip.insurance_fee = insurance_fee
 
+    from app.domains.partners import driver_points
+
+    await driver_points.lock_wallets(db, trip, driver.id)
     actual_payout = await escrow_service.accrue(db, profile, fare.driver_payout, trip_id=trip.id)
     escrow_deducted = vnd(fare.driver_payout - actual_payout)
 
@@ -863,14 +894,16 @@ async def complete_trip(
     await payments_service.credit_driver_wallet(db, driver.id, actual_payout, trip_id=trip.id)
 
     commission = await partners_service.record_trip_commission(db, trip)
-    from app.domains.partners import driver_points
-
     await driver_points.pay_owner_bonus(
         db, trip, partner_commission=commission.amount if commission else Decimal("0")
     )
 
     profile.total_trips += 1
-    profile.online_status = OnlineStatus.ONLINE
+    profile.online_status = (
+        OnlineStatus.ON_TRIP
+        if await trips_repo.has_other_driving_trip(db, driver.id, trip.id)
+        else OnlineStatus.ONLINE
+    )
 
     pair = await fraud_guards.count_pair_trips(
         db, trip.rider_id, driver.id, now - timedelta(hours=24)
@@ -1077,9 +1110,7 @@ async def cancel_trip(
     await promotions_service.release(db, trip)
 
     if trip.driver_id is not None:
-        profile = await _get_driver_profile(db, trip.driver_id)
-        if profile.online_status is OnlineStatus.ON_TRIP:
-            profile.online_status = OnlineStatus.ONLINE
+        await free_driver(db, trip)
 
         if charge_fee and trip.cancellation_fee > 0:
             await payments_service.charge_trip(
@@ -1106,7 +1137,7 @@ async def cancel_trip(
 
 
 async def driver_made_real_progress(db: AsyncSession, trip: Trip) -> bool:
-    if trip.driver_id is None:
+    if trip.driver_id is None or trip.queued:
         return False
     profile = await _get_driver_profile(db, trip.driver_id)
     pos = await _latest_driver_position(db, trip, profile)
@@ -1158,6 +1189,7 @@ async def mark_driver_arrived(
         raise PermissionDeniedError("Chuyến không thuộc về tài xế này")
     if trip.status is not TripStatus.DRIVER_ARRIVING:
         raise ConflictError("Chỉ báo đã tới khi đang trên đường đón khách")
+    assert_not_queued(trip)
     if trip.driver_arrived_at is not None:
         return trip
 

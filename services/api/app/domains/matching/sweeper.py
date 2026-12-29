@@ -22,6 +22,7 @@ async def run_once() -> None:
         return
     async with SessionFactory() as db:
         await matching_service.advance_searches(db, redis)
+        await matching_service.sweep_queued(db, redis)
         if await redis.set("drivers:idle_sweep", "1", nx=True, ex=IDLE_EVERY_SECONDS):
             await users_service.offline_idle_drivers(db, redis)
             await selfie.sweep(db, redis)

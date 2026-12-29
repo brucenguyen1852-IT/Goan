@@ -9121,6 +9121,11 @@
       },
       "PendingOffer": {
         "properties": {
+          "after_current": {
+            "default": false,
+            "title": "After Current",
+            "type": "boolean"
+          },
           "driver_payout": {
             "anyOf": [
               {
@@ -10056,6 +10061,19 @@
               }
             ],
             "title": "Full Name"
+          },
+          "inspection_due": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Hạn đăng kiểm xe; gửi null để xoá và thôi nhắc",
+            "title": "Inspection Due"
           },
           "vehicle_gearbox": {
             "anyOf": [
@@ -14037,6 +14055,11 @@
             ],
             "title": "Qr Verified At"
           },
+          "queued": {
+            "default": false,
+            "title": "Queued",
+            "type": "boolean"
+          },
           "rated_at": {
             "anyOf": [
               {
@@ -14527,6 +14550,18 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "inspection_due": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inspection Due"
           },
           "login_email": {
             "anyOf": [
@@ -19304,8 +19339,22 @@
     },
     "/api/v1/driver/matching/offers": {
       "get": {
-        "description": "Lời mời đang chờ tài xế này (fallback HTTP khi WebSocket không tới được).",
+        "description": "Lời mời đang chờ tài xế này (fallback HTTP khi WebSocket không tới được).\n\n`chain=true` báo máy chủ rằng app này biết hiện chuyến nối tiếp, nên tài xế sắp trả khách mới\nđược mời. App cũ không gửi thì không bao giờ bị mời giữa chuyến.",
         "operationId": "pending_offers_api_v1_driver_matching_offers_get",
+        "parameters": [
+          {
+            "description": "App nhận được chuyến nối tiếp khi đang chạy chuyến",
+            "in": "query",
+            "name": "chain",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "App nhận được chuyến nối tiếp khi đang chạy chuyến",
+              "title": "Chain",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -19320,6 +19369,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -19694,6 +19753,41 @@
         ]
       }
     },
+    "/api/v1/driver/trips/queued": {
+      "get": {
+        "description": "Chuyến tài xế đã nhận trước, chờ xong chuyến đang chạy mới đi đón. Không có thì null.",
+        "operationId": "my_queued_trip_api_v1_driver_trips_queued_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TripOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response My Queued Trip Api V1 Driver Trips Queued Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Queued Trip",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
     "/api/v1/driver/trips/{trip_id}": {
       "get": {
         "operationId": "get_trip_api_v1_driver_trips__trip_id__get",
@@ -19969,7 +20063,7 @@
     },
     "/api/v1/driver/trips/{trip_id}/driver-location": {
       "get": {
-        "description": "Vị trí mới nhất của tài xế chuyến này (fallback HTTP cho event `driver_location`).",
+        "description": "Vị trí mới nhất của tài xế chuyến này (fallback HTTP cho event `driver_location`).\n\nTài xế còn đang chở khách khác thì chỉ trả số phút ước tính, không trả vị trí.",
         "operationId": "trip_driver_location_api_v1_driver_trips__trip_id__driver_location_get",
         "parameters": [
           {
@@ -22952,8 +23046,22 @@
     "/api/v1/matching/offers": {
       "get": {
         "deprecated": true,
-        "description": "Lời mời đang chờ tài xế này (fallback HTTP khi WebSocket không tới được).",
+        "description": "Lời mời đang chờ tài xế này (fallback HTTP khi WebSocket không tới được).\n\n`chain=true` báo máy chủ rằng app này biết hiện chuyến nối tiếp, nên tài xế sắp trả khách mới\nđược mời. App cũ không gửi thì không bao giờ bị mời giữa chuyến.",
         "operationId": "pending_offers_api_v1_matching_offers_get",
+        "parameters": [
+          {
+            "description": "App nhận được chuyến nối tiếp khi đang chạy chuyến",
+            "in": "query",
+            "name": "chain",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "App nhận được chuyến nối tiếp khi đang chạy chuyến",
+              "title": "Chain",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -22968,6 +23076,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -35566,7 +35684,7 @@
     },
     "/api/v1/rider/trips/{trip_id}/driver-location": {
       "get": {
-        "description": "Vị trí mới nhất của tài xế chuyến này (fallback HTTP cho event `driver_location`).",
+        "description": "Vị trí mới nhất của tài xế chuyến này (fallback HTTP cho event `driver_location`).\n\nTài xế còn đang chở khách khác thì chỉ trả số phút ước tính, không trả vị trí.",
         "operationId": "trip_driver_location_api_v1_rider_trips__trip_id__driver_location_get",
         "parameters": [
           {
@@ -36889,6 +37007,42 @@
         ]
       }
     },
+    "/api/v1/trips/queued": {
+      "get": {
+        "deprecated": true,
+        "description": "Chuyến tài xế đã nhận trước, chờ xong chuyến đang chạy mới đi đón. Không có thì null.",
+        "operationId": "my_queued_trip_api_v1_trips_queued_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TripOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response My Queued Trip Api V1 Trips Queued Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Queued Trip",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
     "/api/v1/trips/{trip_id}": {
       "get": {
         "deprecated": true,
@@ -37170,7 +37324,7 @@
     "/api/v1/trips/{trip_id}/driver-location": {
       "get": {
         "deprecated": true,
-        "description": "Vị trí mới nhất của tài xế chuyến này (fallback HTTP cho event `driver_location`).",
+        "description": "Vị trí mới nhất của tài xế chuyến này (fallback HTTP cho event `driver_location`).\n\nTài xế còn đang chở khách khác thì chỉ trả số phút ước tính, không trả vị trí.",
         "operationId": "trip_driver_location_api_v1_trips__trip_id__driver_location_get",
         "parameters": [
           {

@@ -94,6 +94,8 @@ async def erase(db: AsyncSession, user: User) -> None:
         "vehicle_model",
         "vehicle_plate",
         "vehicle_gearbox",
+        "inspection_due",
+        "inspection_reminded",
         "emergency_name",
         "emergency_phone",
     ):

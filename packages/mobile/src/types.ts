@@ -38,7 +38,7 @@ export interface Trip {
   stop_lat?: number | null; stop_lng?: number | null; stop_address?: string | null;
   errand_arrived_at?: string | null; errand_left_at?: string | null; errand_wait_minutes?: number; errand_wait_fee?: string;
   errand_tariff?: { free_minutes: number; fee_per_minute: string; max_minutes: number } | null;
-  amount_due?: string | null; pay_with?: PayWith;
+  amount_due?: string | null; pay_with?: PayWith; queued?: boolean;
 }
 export type PayWith = "cash" | "transfer";
 export const PAY_LABEL: Record<PayWith, string> = lz(() => ({ cash: tr("Tiền mặt"), transfer: tr("Chuyển khoản") }));
@@ -89,7 +89,7 @@ export interface CompleteTripResponse {
 
 export interface User {
   login_email?: string | null; phone_verified?: boolean;
-  email?: string | null; terms_accepted?: boolean;
+  email?: string | null; terms_accepted?: boolean; inspection_due?: string | null;
   id: string; phone: string; full_name: string; role: "rider" | "driver" | "admin";
   status: "active" | "suspended" | "banned"; national_id_verified: boolean;
   national_id_masked?: string | null; avatar_url?: string | null;

@@ -34,7 +34,7 @@ export default function Account() {
     const { save, setDraft, resetDraft } = useRider.getState();
     resetDraft();
     setDraft({ pickup: null });
-    await save({ vehicle: null, emergency: null, home: null, work: null, recent: [], favorites: [] });
+    await save({ vehicle: null, emergency: null, inspectionDue: null, home: null, work: null, recent: [], favorites: [] });
   }
 
   const value = (text: string) => <Text style={type.caption}>{text}</Text>;

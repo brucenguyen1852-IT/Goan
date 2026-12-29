@@ -1,8 +1,11 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, File, Form, UploadFile, status
 from pydantic import BaseModel, EmailStr, Field
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.exceptions import AppError
 from app.database import get_db
 from app.deps import get_current_driver, get_current_user, get_driver_profile, get_redis
 from app.domains.auth import email_login
@@ -10,6 +13,7 @@ from app.domains.auth.schemas import VietnamPhone
 from app.domains.fraud import selfie as selfie_service
 from app.domains.users import service as users_service
 from app.domains.users.models import DriverProfile, User
+from app.domains.users.reminders import vietnam_today
 from app.domains.users.schemas import (
     DriverProfileOut,
     EkycResult,
@@ -41,6 +45,7 @@ def _me_out(user: User) -> UserOut:
         vehicle_model=user.vehicle_model,
         vehicle_plate=user.vehicle_plate,
         vehicle_gearbox=user.vehicle_gearbox,
+        inspection_due=user.inspection_due,
         emergency_name=user.emergency_name,
         emergency_phone=user.emergency_phone,
     )
@@ -51,6 +56,9 @@ async def me(user: User = Depends(get_current_user)) -> UserOut:
     return _me_out(user)
 
 
+INSPECTION_MAX_DAYS = 5 * 366
+
+
 class ProfileUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
     email: EmailStr | None = None
@@ -58,6 +66,9 @@ class ProfileUpdate(BaseModel):
     vehicle_model: str | None = Field(default=None, max_length=60)
     vehicle_plate: str | None = Field(default=None, max_length=20)
     vehicle_gearbox: str | None = Field(default=None, pattern="^(auto|manual)$")
+    inspection_due: date | None = Field(
+        default=None, description="Hạn đăng kiểm xe; gửi null để xoá và thôi nhắc"
+    )
     emergency_name: str | None = Field(default=None, max_length=80)
     emergency_phone: str | None = Field(default=None, max_length=20)
 
@@ -90,6 +101,15 @@ async def update_me(
         value = getattr(payload, field)
         if value is not None:
             setattr(user, field, value.strip() or None)
+    if "inspection_due" in payload.model_fields_set and payload.inspection_due != (
+        user.inspection_due
+    ):
+        if payload.inspection_due is not None and not (
+            abs((payload.inspection_due - vietnam_today()).days) <= INSPECTION_MAX_DAYS
+        ):
+            raise AppError("Hạn đăng kiểm chưa đúng, xem lại năm trên giấy hoặc tem")
+        user.inspection_due = payload.inspection_due
+        user.inspection_reminded = None
     if user.vehicle_plate:
         user.vehicle_plate = user.vehicle_plate.upper()
     await db.commit()

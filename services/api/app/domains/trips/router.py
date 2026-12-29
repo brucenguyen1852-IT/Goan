@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import datetime
 
@@ -46,6 +47,8 @@ from app.domains.trips.schemas import (
     VerifyQrRequest,
 )
 from app.domains.users.models import User
+
+logger = logging.getLogger("goan.trips")
 
 router = APIRouter(prefix="/trips", tags=["trips"])
 
@@ -101,6 +104,15 @@ async def my_driving_trip(
     return _out(trip, driver) if trip is not None else None
 
 
+@router.get("/queued", response_model=TripOut | None)
+async def my_queued_trip(
+    driver: User = Depends(get_current_driver), db: AsyncSession = Depends(get_db)
+) -> TripOut | None:
+    """Chuyến tài xế đã nhận trước, chờ xong chuyến đang chạy mới đi đón. Không có thì null."""
+    trip = await trips_repo.get_queued_trip(db, driver.id)
+    return _out(trip, driver) if trip is not None else None
+
+
 @router.get("/{trip_id}", response_model=TripOut)
 async def get_trip(
     trip_id: uuid.UUID,
@@ -128,7 +140,9 @@ async def trip_driver_location(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """Vị trí mới nhất của tài xế chuyến này (fallback HTTP cho event `driver_location`)."""
+    """Vị trí mới nhất của tài xế chuyến này (fallback HTTP cho event `driver_location`).
+
+    Tài xế còn đang chở khách khác thì chỉ trả số phút ước tính, không trả vị trí."""
     from app.domains.users import repository as users_repo
 
     trip = await trips_service.get_trip_for_user(db, trip_id, user)
@@ -137,6 +151,14 @@ async def trip_driver_location(
     profile = await users_repo.get_driver_profile_by_user(db, trip.driver_id)
     if profile is None:
         return {"lat": None, "lng": None}
+    if trip.queued:
+        running = await trips_repo.get_driving_trip(db, trip.driver_id)
+        eta = (
+            matching_service.queued_eta_minutes(profile, running, trip)
+            if running is not None and running.id != trip.id
+            else None
+        )
+        return {"lat": None, "lng": None, "eta_minutes": eta}
     return {"lat": profile.current_lat, "lng": profile.current_lng}
 
 
@@ -154,6 +176,8 @@ async def cancel_trip(
         trip = await matching_service.release_by_driver(db, redis, trip, user.id, payload.reason)
     else:
         trip = await trips_service.cancel_trip(db, trip, user, payload.reason, redis=redis)
+        if trip.driver_id is not None:
+            await matching_service.wake_next(db, redis, trip.driver_id)
     return _out(trip, user)
 
 
@@ -249,6 +273,7 @@ async def complete_trip(
     payload: CompleteTripRequest,
     driver: User = Depends(get_current_driver),
     db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ) -> CompleteTripResponse:
     trip = await trips_service.get_trip_for_user(db, trip_id, driver)
     result = await trips_service.complete_trip(
@@ -260,13 +285,18 @@ async def complete_trip(
         far_reason=payload.far_reason,
         idempotency_key=payload.idempotency_key,
     )
-    return CompleteTripResponse(
+    response = CompleteTripResponse(
         trip=_out(result.trip, driver),
         fare=result.fare,
         driver_actual_payout=result.driver_actual_payout,
         escrow_deducted=result.escrow_deducted,
         route_deviation_detected=result.route_deviation_detected,
     )
+    try:
+        await matching_service.wake_next(db, redis, driver.id)
+    except Exception:
+        logger.exception("chain_wake_failed")
+    return response
 
 
 @router.get("/{trip_id}/meet-code", response_model=MeetCodeOut)

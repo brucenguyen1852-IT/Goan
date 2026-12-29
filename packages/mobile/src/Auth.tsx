@@ -4,7 +4,7 @@ import { ApiError, API_BASE, type Api } from "./api";
 import { HI, mine, NEW_DRIVER, NEW_RIDER } from "./cute";
 import { formatPhone, normalizePhone } from "./format";
 import { tr } from "./i18n";
-import { useSession } from "./session";
+import { lastGmail, useSession } from "./session";
 import { Icon } from "./Icon";
 import { color, font } from "./theme";
 import type { OtpRequestResponse, TokenPair } from "./types";
@@ -147,7 +147,9 @@ export function AuthFlow({ api, role, mode, start }: { api: Api; role: "rider" |
     });
   };
 
-  const finish = (t: TokenPair) => useSession.getState().setTokens(t.access_token, t.refresh_token, number ?? undefined);
+  useEffect(() => { if (mode === "login") void lastGmail.get().then((g) => { if (g) setEmail((old) => old || g); }); }, [mode]);
+
+  const finish = (t: TokenPair) => { if (gmail) void lastGmail.set(email.trim().toLowerCase()); return useSession.getState().setTokens(t.access_token, t.refresh_token, number ?? undefined); };
 
   const enter = (code: string, person?: { full_name: string; accept_terms: true }) => run(async () => {
     await finish(await api.post<TokenPair>(gmail ? "/auth/email/verify" : "/auth/verify-otp", { ...(gmail ? { email: email.trim() } : { phone: number }), otp: code, role, ...person }));

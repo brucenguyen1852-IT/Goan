@@ -11,6 +11,13 @@ from app.core.constants import TripStatus
 from app.core.geo import EARTH_RADIUS_KM
 from app.domains.trips.models import Trip, TripEvent, TripGpsLog, TripRating
 
+DRIVING = (
+    TripStatus.MATCHED,
+    TripStatus.DRIVER_ARRIVING,
+    TripStatus.QR_VERIFIED,
+    TripStatus.IN_PROGRESS,
+)
+
 
 async def get_trip(db: AsyncSession, trip_id: uuid.UUID) -> Trip | None:
     return await db.get(Trip, trip_id)
@@ -55,19 +62,30 @@ async def get_driving_trip(db: AsyncSession, driver_id: uuid.UUID) -> Trip | Non
         select(Trip)
         .where(
             Trip.driver_id == driver_id,
-            Trip.status.in_(
-                (
-                    TripStatus.MATCHED,
-                    TripStatus.DRIVER_ARRIVING,
-                    TripStatus.QR_VERIFIED,
-                    TripStatus.IN_PROGRESS,
-                )
-            ),
+            Trip.status.in_(DRIVING),
         )
-        .order_by(Trip.matched_at.desc())
+        .order_by(Trip.after_trip_id.is_not(None), Trip.matched_at.desc())
         .limit(1)
     )
     return (await db.execute(stmt)).scalar_one_or_none()
+
+
+async def has_other_driving_trip(
+    db: AsyncSession, driver_id: uuid.UUID, except_trip_id: uuid.UUID
+) -> bool:
+    stmt = select(Trip.id).where(
+        Trip.driver_id == driver_id, Trip.id != except_trip_id, Trip.status.in_(DRIVING)
+    )
+    return (await db.execute(stmt.limit(1))).first() is not None
+
+
+async def get_queued_trip(db: AsyncSession, driver_id: uuid.UUID) -> Trip | None:
+    stmt = select(Trip).where(
+        Trip.driver_id == driver_id,
+        Trip.after_trip_id.is_not(None),
+        Trip.status == TripStatus.DRIVER_ARRIVING,
+    )
+    return (await db.execute(stmt.limit(1))).scalar_one_or_none()
 
 
 async def list_gps_logs(db: AsyncSession, trip_id: uuid.UUID) -> list[TripGpsLog]:

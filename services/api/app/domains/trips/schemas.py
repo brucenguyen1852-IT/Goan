@@ -118,6 +118,7 @@ class TripOut(BaseModel):
     errand_wait_fee: Decimal = Decimal("0")
     errand_tariff: dict | None = None
     amount_due: Decimal | None = None
+    queued: bool = False
 
 
 class TripContactOut(BaseModel):

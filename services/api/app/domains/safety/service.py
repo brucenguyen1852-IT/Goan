@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core import alerts
-from app.core.constants import TripActorType, TripEventType, TripStatus, UserRole
+from app.core.constants import TripActorType, TripEventType, TripStatus, UserRole, UserStatus
 from app.core.exceptions import AppError, ConflictError, NotFoundError, PermissionDeniedError
 from app.core.images import require_image
 from app.core.logging import log_event
@@ -25,6 +25,7 @@ from app.domains.safety import repository as repo
 from app.domains.safety.models import SafetyAlert, TripHandover
 from app.domains.safety.schemas import HandoverOut, HandoverSubmit
 from app.domains.trips import events as trip_events
+from app.domains.trips import repository as trips_repo
 from app.domains.trips.models import Trip
 from app.domains.users.models import User
 from app.integrations import sms
@@ -270,14 +271,41 @@ def _plain_name(name: str | None) -> str:
     return " ".join(w for w in words if "." not in w)[:30].strip()
 
 
+async def _push_passenger(db: AsyncSession, trip: Trip, booker: User, link: str) -> bool:
+    """Người đi có app GoAn thì nhận mã qua thông báo, khỏi tốn một tin SMS."""
+    from sqlalchemy import select
+
+    passenger_id = await db.scalar(
+        select(User.id).where(
+            User.phone == trip.passenger_phone,
+            User.role == UserRole.RIDER,
+            User.status == UserStatus.ACTIVE,
+            User.phone_verified.is_(True),
+        )
+    )
+    if passenger_id is None:
+        return False
+    given = (_plain_name(booker.full_name).split() or ["Người quen"])[-1]
+    delivered = await notifications.send_push(
+        db,
+        passenger_id,
+        title=f"Mã nhận xe của bạn: {trip.passenger_pin}",
+        body=f"{given} đã đặt tài xế lái hộ đưa bạn về. Đọc mã này cho tài xế khi gặp.",
+        data={"type": "passenger_pin", "url": link},
+    )
+    return delivered > 0
+
+
 async def notify_passenger_booked(db: AsyncSession, trip: Trip, booker: User) -> None:
     if not trip.passenger_phone or not trip.passenger_pin:
         return
-    if sms.sends_texts():
-        redis = get_redis()
-        await auth_service.consume_sms_budget(redis, f"rider:{booker.id}")
-        await auth_service.consume_recipient_quota(redis, trip.passenger_phone)
+    redis = get_redis()
+    await auth_service.consume_recipient_quota(redis, trip.passenger_phone)
     link = share_url(await ensure_share_token(db, trip))
+    if await _push_passenger(db, trip, booker, link):
+        return
+    if sms.sends_texts():
+        await auth_service.consume_sms_budget(redis, f"rider:{booker.id}")
     who = _plain_name(booker.full_name) or "Nguoi quen cua ban"
     text = _strip_accents(
         f"GoAn: {who} da dat tai xe lai ho dua ban ve. Ma nhan xe: {trip.passenger_pin} "
@@ -298,6 +326,8 @@ async def raise_sos(
 ) -> tuple[SafetyAlert, str | None, bool]:
     if user.id not in {trip.rider_id, trip.driver_id}:
         raise PermissionDeniedError("Không có quyền với chuyến này")
+    if trip.queued and user.id == trip.driver_id:
+        trip = await trips_repo.get_driving_trip(db, user.id) or trip
     if trip.status not in ACTIVE:
         ended = trip.completed_at or trip.cancelled_at
         if ended is None or datetime.now(timezone.utc) - ensure_utc(ended) > timedelta(hours=1):
@@ -423,6 +453,8 @@ async def public_track(db: AsyncSession, token: str) -> dict:
             label = "Xe đang ở nơi làm việc" if trip.errand_arrived_at else "Đang đưa xe đi"
         else:
             label = "Đang đưa xe về"
+    if trip.queued:
+        label = "Tài xế sắp xong chuyến trước, rồi tới đón"
     driver = None
     position = None
     if trip.driver_id is not None:
@@ -435,7 +467,7 @@ async def public_track(db: AsyncSession, token: str) -> dict:
             if profile and profile.rating_avg is not None
             else None,
         }
-        if live:
+        if live and not trip.queued:
             points = await trips_repo.list_gps_logs(db, trip.id)
             if points:
                 position = {

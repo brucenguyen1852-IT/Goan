@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from decimal import Decimal
 from typing import Literal
 
@@ -23,6 +24,7 @@ class UserOut(BaseModel):
     vehicle_model: str | None = None
     vehicle_plate: str | None = None
     vehicle_gearbox: str | None = None
+    inspection_due: date | None = None
     emergency_name: str | None = None
     emergency_phone: str | None = None
 

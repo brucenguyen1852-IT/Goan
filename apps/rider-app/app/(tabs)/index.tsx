@@ -102,6 +102,15 @@ function VenueCard({ v, km, width, onPress }: { v: HotVenue; km: string | null; 
   );
 }
 
+function InspectionCard({ due, onBook, onUpdate }: { due: string; onBook: () => void; onUpdate: () => void }) {
+  const left = Math.round((Date.parse(due) - Date.parse(new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10))) / 86400_000);
+  if (!(left <= 30)) return null;
+  const day = due.split("-").reverse().join("/");
+  return left < 0
+    ? <IlloCard title={tr("Xe đã quá hạn đăng kiểm")} subtitle={tr("Hạn cũ là {0}. Đăng kiểm rồi thì cập nhật ngày mới.", day)} illo="calendar" onPress={onUpdate} />
+    : <IlloCard title={left === 0 ? tr("Hôm nay hết hạn đăng kiểm") : tr("Còn {0} ngày là hết hạn đăng kiểm", left)} subtitle={tr("Hạn {0}. Đặt tài xế đưa xe đi rồi trả về tận chỗ.", day)} illo="calendar" onPress={onBook} />;
+}
+
 const AT_HOME_KM = 0.3;
 
 function TakeMeHome({ home, atHome, fare, onPress }: { home: Place | null; atHome: boolean; fare: string | null; onPress: () => void }) {
@@ -125,7 +134,7 @@ export default function Home() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { pickup, home, work, favorites, setDraft, syncPlaces } = useRider();
+  const { pickup, home, work, favorites, inspectionDue, setDraft, syncPlaces } = useRider();
   const [name, setName] = useState<string | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [promos, setPromos] = useState<Promotion[]>([]);
@@ -305,6 +314,8 @@ export default function Home() {
             </Pressable>
           </Appear>
         ) : null}
+
+        {inspectionDue && !active ? <InspectionCard due={inspectionDue} onBook={() => { tap(); setDraft({ errandType: "inspection" }); router.push("/errand"); }} onUpdate={() => { tap(); router.push("/vehicle"); }} /> : null}
 
         {notice ? (
           <View accessible style={{ backgroundColor: color.paper, borderRadius: 20, padding: 16, ...elevation(), flexDirection: "row", alignItems: "center", gap: 12 }}>

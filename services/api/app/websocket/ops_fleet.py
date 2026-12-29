@@ -45,7 +45,7 @@ async def build_snapshot() -> dict[str, Any]:
             .scalars()
             .all()
         )
-    trip_by_driver = {t.driver_id: str(t.id) for t in active if t.driver_id}
+    trip_by_driver = {t.driver_id: str(t.id) for t in active if t.driver_id and not t.queued}
     return {
         "taken_at": datetime.now(timezone.utc).isoformat(),
         "drivers_online": sum(1 for p in profiles if p.online_status is OnlineStatus.ONLINE),

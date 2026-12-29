@@ -1,14 +1,16 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
+    Date,
     DateTime,
     ForeignKey,
     Index,
     Integer,
     Numeric,
+    SmallInteger,
     String,
     Uuid,
     true,
@@ -52,6 +54,8 @@ class User(Base, TimestampMixin):
     vehicle_model: Mapped[str | None] = mapped_column(String(60), nullable=True)
     vehicle_plate: Mapped[str | None] = mapped_column(String(20), nullable=True)
     vehicle_gearbox: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    inspection_due: Mapped[date | None] = mapped_column(Date, nullable=True)
+    inspection_reminded: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     emergency_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
     emergency_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
     status: Mapped[UserStatus] = mapped_column(
