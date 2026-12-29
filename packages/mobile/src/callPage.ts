@@ -1,17 +1,19 @@
 export type EngineCommand =
-  | { t: "start"; role: "caller" | "callee"; ice: { urls: string[]; username?: string | null; credential?: string | null }[] }
+  | { t: "start"; role: "caller" | "callee"; video?: boolean; ice: { urls: string[]; username?: string | null; credential?: string | null }[] }
   | { t: "remote"; sdp: string }
   | { t: "mute"; on: boolean }
+  | { t: "flip" }
   | { t: "tone"; kind: "ring" | "back" | "end" | null };
 export type EngineEvent =
   | { t: "ready" }
   | { t: "sdp"; sdp: string }
   | { t: "state"; state: "connected" | "disconnected" | "failed" }
-  | { t: "error"; code: "mic" | "rtc" };
+  | { t: "error"; code: "mic" | "cam" | "rtc" };
 
-export const CALL_PAGE = `<!doctype html><meta charset="utf-8"><audio id="a" autoplay playsinline></audio><script>
+export const CALL_PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:#07131F;overflow:hidden}video{position:absolute;object-fit:cover;display:none}#v{inset:0;width:100%;height:100%}#me{top:calc(env(safe-area-inset-top) + 76px);right:16px;width:104px;height:148px;border-radius:14px;background:#12273D}#me.front{transform:scaleX(-1)}.video video{display:block}</style><audio id="a" autoplay playsinline></audio><video id="v" autoplay playsinline></video><video id="me" class="front" autoplay playsinline muted></video><script>
 (function () {
-  var pc, stream, ctx, timer, remote = null, applied = false, role = null;
+  var pc, stream, ctx, timer, remote = null, applied = false, role = null, front = true, turning = false;
+  function el(id) { return document.getElementById(id); }
   function out(m) {
     if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(m));
     else parent.postMessage({ goanCall: m }, "*");
@@ -62,24 +64,44 @@ export const CALL_PAGE = `<!doctype html><meta charset="utf-8"><audio id="a" aut
     if (role) return;
     role = m.role;
     if (!navigator.mediaDevices || !window.RTCPeerConnection) return rtcFail();
-    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (s) {
+    if (m.video) document.documentElement.className = "video";
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: m.video ? camera() : false }).then(function (s) {
       stream = s;
+      if (m.video) el("me").srcObject = s;
       pc = new RTCPeerConnection({ iceServers: m.ice.map(function (i) { return i.username ? i : { urls: i.urls }; }) });
       s.getTracks().forEach(function (t) { pc.addTrack(t, s); });
-      pc.ontrack = function (e) { var a = document.getElementById("a"); a.srcObject = e.streams[0]; var p = a.play(); if (p) p.catch(function () {}); };
+      pc.ontrack = function (e) { var a = el(m.video ? "v" : "a"); a.srcObject = e.streams[0]; var p = a.play(); if (p) p.catch(function () {}); };
       pc.onconnectionstatechange = function () {
         var st = pc.connectionState;
         if (st === "connected" || st === "disconnected" || st === "failed") out({ t: "state", state: st });
       };
       if (role === "caller") return pc.createOffer().then(send).then(apply).catch(rtcFail);
       apply();
-    }, function () { out({ t: "error", code: "mic" }); });
+    }, function () { out({ t: "error", code: m.video ? "cam" : "mic" }); });
+  }
+  function camera() { return { facingMode: front ? "user" : "environment", width: { ideal: 1280 }, height: { ideal: 720 } }; }
+  function flip(back) {
+    var old = stream && stream.getVideoTracks()[0], to = pc && pc.getSenders().filter(function (s) { return s.track && s.track.kind === "video"; })[0];
+    if (!old || !to || (turning && !back)) return;
+    turning = true;
+    front = !front;
+    old.stop();
+    navigator.mediaDevices.getUserMedia({ video: camera() }).then(function (s) {
+      var next = s.getVideoTracks()[0];
+      if (!front) next.contentHint = "detail";
+      stream.removeTrack(old);
+      stream.addTrack(next);
+      el("me").className = front ? "front" : "";
+      el("me").srcObject = stream;
+      return to.replaceTrack(next);
+    }).then(function () { turning = false; }, function () { if (back) turning = false; else flip(true); });
   }
   window.goan = function (m) {
     if (m.t === "start") start(m);
     if (m.t === "remote") { remote = m.sdp; if (role !== "caller" || (pc && pc.localDescription)) apply(); }
     if (m.t === "mute" && stream) stream.getAudioTracks().forEach(function (t) { t.enabled = !m.on; });
     if (m.t === "tone") tone(m.kind);
+    if (m.t === "flip") flip();
   };
   window.addEventListener("message", function (e) { if (e.source === parent && e.data && e.data.goanCmd) window.goan(e.data.goanCmd); });
   out({ t: "ready" });

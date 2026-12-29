@@ -65,6 +65,10 @@ _DOCS = {
                 "Số CCCD được mã hoá khi lưu. App đọc chữ và mã QR trên giấy tờ ngay trên điện thoại, không gửi ảnh cho bên thứ ba. Ảnh giấy tờ lưu ở vùng riêng, chỉ nhân viên có quyền mới xem qua đường dẫn có thời hạn.",
             ),
             (
+                "Cuộc gọi trong app",
+                "Gọi giữa khách và tài xế, gọi video giữa nhân viên GoAn và tài xế đang nộp hồ sơ đều nối bằng hệ thống của GoAn, không qua nền tảng khác. GoAn không ghi âm, không ghi hình, chỉ lưu thời điểm và thời lượng cuộc gọi.",
+            ),
+            (
                 "So khuôn mặt tài xế",
                 "Selfie trong ca được so với ảnh chân dung ngay trên máy chủ GoAn, không gửi cho bên thứ ba. Khớp thì xoá ngay. Không khớp hoặc máy chưa so được thì nhân viên xem lại; ảnh chỉ được giữ khi đang chờ xem hoặc đã xác nhận có gian lận, tối đa 12 tháng sau khi xử lý.",
             ),

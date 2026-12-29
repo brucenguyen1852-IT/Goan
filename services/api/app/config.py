@@ -286,7 +286,6 @@ class Settings(BaseSettings):
     DRIVER_ACTIVATION_REQUIRED: bool = True
     ACTIVATION_CODE_TTL_HOURS: int = 24
     ACTIVATION_MAX_ATTEMPTS: int = 5
-    VIDEO_CALL_BASE_URL: str = "https://meet.jit.si"
 
     GPS_MAX_SPEED_KMH: float = 150.0
     GPS_JUMP_MIN_M: int = 300

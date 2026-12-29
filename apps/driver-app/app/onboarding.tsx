@@ -1,8 +1,8 @@
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, BackHandler, Image, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import { Button, Field, H1, Note, P, Screen, color, dayText, dayToIso, font, useSession, tr, typeDay, lz, locale, Icon, parseTs, type IconName, type User } from "@goan/mobile";
+import { ActivityIndicator, BackHandler, Image, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Button, Field, H1, Note, P, Screen, color, dayText, dayToIso, font, useIncomingCalls, useSession, tr, typeDay, lz, locale, Icon, parseTs, type IconName, type User } from "@goan/mobile";
 import { api } from "@/api";
 import { CccdScan } from "@/CccdScan";
 import { DocCamera, type Shot } from "@/DocCamera";
@@ -15,7 +15,7 @@ type Status = "none" | "submitted" | "needs_changes" | "video_verified" | "appoi
 interface Application {
   status: Status; status_label: string; full_name?: string | null; email?: string | null; license_class?: string | null; area?: string | null; docs_source?: Source;
   license_number?: string | null; license_years?: number | null; license_expires_on?: string | null; date_of_birth?: string | null; address?: string | null; national_id_last4?: string | null; docs_done?: string[];
-  staff_note?: string | null; video_call_url?: string | null; appointment_at?: string | null; activated_at?: string | null; office_address: string;
+  staff_note?: string | null; appointment_at?: string | null; activated_at?: string | null; office_address: string;
   office_portrait?: "none" | "waiting" | "confirmed"; vneid_verified?: boolean;
 }
 
@@ -126,6 +126,7 @@ function OfficeTask({ icon, title, note, done, children }: { icon: "camera" | "s
 
 function StatusView({ app, reload, onChange, onActivated }: { app: Application; reload: () => Promise<void>; onChange: (a: Application) => void; onActivated: (a: Application) => void }) {
   const router = useRouter();
+  useIncomingCalls(app.status !== "rejected");
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -154,8 +155,7 @@ function StatusView({ app, reload, onChange, onActivated }: { app: Application; 
     <Screen
       scroll={false}
       footer={
-        app.video_call_url ? <Button variant="go" title={tr("Tham gia cuộc gọi video")} onPress={() => Linking.openURL(app.video_call_url!)} />
-        : canActivate ? <Button title={tr("Kích hoạt tài khoản")} loading={busy} onPress={activate} />
+        canActivate ? <Button title={tr("Kích hoạt tài khoản")} loading={busy} onPress={activate} />
         : <Button variant="secondary" title={tr("Nhắn GoAn hỗ trợ")} onPress={() => router.push("/chat/support")} />
       }
     >
@@ -165,14 +165,7 @@ function StatusView({ app, reload, onChange, onActivated }: { app: Application; 
         <H1>{app.status === "rejected" ? tr("Hồ sơ không được duyệt") : canActivate ? tr("Lên văn phòng để kích hoạt") : tr("Hồ sơ đang chờ duyệt")}</H1>
         {app.status === "rejected" ? <Note tone="danger">{app.staff_note || tr("Liên hệ tổng đài GoAn để biết thêm.")}</Note> : <Progress status={app.status} />}
 
-        {app.video_call_url ? (
-          <View style={{ padding: 16, borderRadius: 14, backgroundColor: color.primarySoft, gap: 6 }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 16.5, color: color.text }}>{tr("GoAn đang gọi video xác minh")}</Text>
-            <Text style={{ fontFamily: font.regular, fontSize: 14.5, lineHeight: 21, color: color.text }}>{tr("Chuẩn bị CCCD và GPLX bản gốc, ngồi chỗ đủ sáng. Nhân viên sẽ đối chiếu mặt bạn với giấy tờ.")}</Text>
-          </View>
-        ) : null}
-
-        {app.status === "submitted" && !app.video_call_url ? (
+        {app.status === "submitted" ? (
           <P muted>{tr("GoAn đã nhận hồ sơ của {0}. Nhân viên xem hồ sơ rồi hẹn bạn lên văn phòng trong giờ hành chính. Bạn có thể đóng app, có lịch GoAn sẽ báo.", app.full_name ?? "")}</P>
         ) : null}
 
@@ -243,7 +236,7 @@ const LICENSE_FIELDS: ReadField[] = ["license_class", "license_number", "license
 
 function startDraft(old: Application): Draft {
   const blank: Draft = {
-    step: 1, source: old.docs_source ?? "photo", refs: {}, auto: {}, extra: {}, qr: null, hand: old.status === "needs_changes" ? [...CCCD_FIELDS, ...LICENSE_FIELDS] : [],
+    step: 1, source: old.docs_source ?? "photo", refs: {}, auto: {}, extra: {}, qr: null, hand: [],
     f: {
       full_name: old.full_name ?? "", national_id: "", date_of_birth: dayText(old.date_of_birth), address: old.address ?? "",
       license_class: old.license_class ?? "", license_number: old.license_number ?? "", license_expires_on: dayText(old.license_expires_on),
@@ -251,7 +244,9 @@ function startDraft(old: Application): Draft {
     },
   };
   const kept = readDraft<Partial<Draft>>();
-  return kept ? { ...blank, ...kept, f: { ...blank.f, ...kept.f } } : blank;
+  if (!kept) return blank;
+  const f = { ...blank.f, ...kept.f };
+  return { ...blank, ...kept, f, hand: kept.hand ?? [...CCCD_FIELDS, ...LICENSE_FIELDS].filter((k) => f[k] && f[k] !== kept.auto?.[k]) };
 }
 
 function fill(p: Draft, from: string, { info, exact }: Found): Draft {
@@ -263,12 +258,13 @@ function fill(p: Draft, from: string, { info, exact }: Found): Draft {
     license_class: info.license_class, license_number: info.license_number, license_expires_on: dayText(info.license_expires_on),
   };
   const f = { ...p.f }, auto = { ...p.auto };
+  const other = license && !!info.license_number && !p.hand.includes("license_number") && info.license_number !== f.license_number;
   for (const k of license ? LICENSE_FIELDS : CCCD_FIELDS) {
     const v = read[k];
     if (!exact && f[k] && p.hand.includes(k)) continue;
     if (v) f[k] = auto[k] = v;
-    else if (auto[k]) {
-      if (f[k] === auto[k]) f[k] = "";
+    else if (auto[k] || other) {
+      if (other || f[k] === auto[k]) f[k] = "";
       delete auto[k];
     }
   }
@@ -383,7 +379,7 @@ function ApplicationForm({ old, onDone }: { old: Application; onDone: (a: Applic
         license_years: f.years, area: f.area.join(", ").slice(0, 80), docs: refs, docs_source: source,
         date_of_birth: born, address: f.address.trim(), license_expires_on: expires, license_issued_on: d.extra.license_issued_on,
         ...(nid && nid === d.auto.national_id ? { gender: d.extra.gender, national_id_issued_on: d.extra.national_id_issued_on } : {}),
-        scan: { fields: (Object.keys(d.auto) as ReadField[]).filter((k) => d.auto[k] === f[k]), license_name: d.extra.license_name, license_birth: d.extra.license_birth },
+        scan: { fields: (Object.keys(d.auto) as ReadField[]).filter((k) => d.auto[k] === f[k]), license_name: d.extra.license_name?.slice(0, 60).trim(), license_birth: d.extra.license_birth },
       });
       sent.current = true;
       dropDraft();

@@ -11,13 +11,13 @@
       "bundleIdentifier": "vn.goan.driver",
       "supportsTablet": false,
       "infoPlist": {
-        "NSCameraUsageDescription": "GoAn dùng camera để chụp giấy tờ và selfie xác minh trước khi nhận chuyến.",
+        "NSCameraUsageDescription": "GoAn dùng camera để chụp giấy tờ, selfie xác minh và gọi video với nhân viên GoAn.",
         "NSLocationWhenInUseUsageDescription": "GoAn dùng vị trí để gửi chuyến gần bạn.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Khi đang chở khách, GoAn ghi vị trí cả lúc khoá màn hình để tính cước đúng quãng đường.",
         "UIBackgroundModes": [
           "location"
         ],
-        "NSMicrophoneUsageDescription": "GoAn dùng micro để bạn gọi cho khách ngay trong app."
+        "NSMicrophoneUsageDescription": "GoAn dùng micro để bạn gọi cho khách và nhân viên GoAn ngay trong app."
       },
       "buildNumber": "3"
     },
@@ -48,8 +48,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "GoAn dùng camera để chụp selfie xác minh.",
-          "microphonePermission": "GoAn dùng micro để bạn gọi cho khách ngay trong app."
+          "cameraPermission": "GoAn dùng camera để chụp giấy tờ, selfie xác minh và gọi video với nhân viên GoAn.",
+          "microphonePermission": "GoAn dùng micro để bạn gọi cho khách và nhân viên GoAn ngay trong app."
         }
       ],
       [

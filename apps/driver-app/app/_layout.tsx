@@ -31,7 +31,7 @@ function RealtimeBridge() {
     if (m.type === "selfie_check_required") router.navigate("/selfie");
     if (m.type === "system_notice") {
       const kind = (m as { kind?: string }).kind;
-      router.navigate(kind === "video_call" || kind === "application" ? "/onboarding" : "/(tabs)/account");
+      router.navigate(kind === "application" ? "/onboarding" : "/(tabs)/account");
     }
   });
   const signedIn = useSession((s) => !!s.accessToken);

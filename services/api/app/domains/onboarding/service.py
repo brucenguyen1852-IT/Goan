@@ -213,7 +213,10 @@ async def submit(db: AsyncSession, user: User, data: dict) -> DriverApplication:
     scan = dict(data.get("scan") or {"fields": []})
     if app is not None and app.scan:
         old = {k: getattr(app, k, None) for k in app.scan["fields"]} | {"national_id": old_nid}
-        same = {k for k in app.scan["fields"] if {**fields, "national_id": nid}[k] == old[k]}
+        new = fields | {"national_id": nid}
+        photo = {k: "license" if k.startswith("license_") else "id_front" for k in old}
+        same = {k for k in app.scan["fields"] if new[k] == old[k]}
+        same = {k for k in same if docs.get(photo[k]) == app.docs.get(photo[k])}
         scan["fields"] = sorted({*scan["fields"], *same})
         if number == app.license_number:
             for k in ("license_name", "license_birth"):

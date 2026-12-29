@@ -4,6 +4,7 @@ import { Badge, Button, Empty, ErrorText } from "@goan/ui";
 import { api, request } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Modal, useAsk } from "@/components/Ask";
+import { VideoCall } from "@/components/VideoCall";
 import { ago, message, utc, when } from "@/lib";
 
 type Status = "submitted" | "needs_changes" | "video_verified" | "appointment" | "activated" | "rejected";
@@ -43,7 +44,7 @@ interface Registration {
   docs: Record<string, string>;
   docs_source: string;
   staff_note: string | null;
-  video_room_url: string | null;
+  video_requested_at: string | null;
   video_verified_at: string | null;
   appointment_at: string | null;
   office_portrait_url: string | null;
@@ -106,6 +107,7 @@ export function RegistrationsPage() {
   const [list, setList] = useState<{ counts: Record<Status, number>; items: Row[] } | null>(null);
   const [item, setItem] = useState<Registration | null>(null);
   const [code, setCode] = useState<{ name: string; code: string; hours: number } | null>(null);
+  const [calling, setCalling] = useState<{ id: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const shownAt = useRef(0);
@@ -201,25 +203,27 @@ export function RegistrationsPage() {
       </div>
       <ErrorText>{error}</ErrorText>
       <div className={openId ? "review has-open" : "review"}>
-        <section className="inbox-list" aria-label="Danh sách hồ sơ">
-          <div className="inbox-rows">
-            {!list ? <Empty>Đang tải…</Empty> : !list.items.length ? <Empty>{q ? "Không có hồ sơ nào khớp." : TABS.find((t) => t.key === tab)?.empty}</Empty> : list.items.map((r) => {
-              const late = r.status === "appointment" && r.appointment_at && utc(r.appointment_at).getTime() < Date.now();
-              return (
-                <button key={r.id} type="button" className="ticket" aria-current={openId === r.id} onClick={() => open(r.id)}>
-                  <span className="ticket-top"><b>{r.full_name}</b><span className="small muted">{ago(r.updated_at)}</span></span>
-                  <span className="ticket-last">{r.phone_masked}, {r.area}, hạng {r.license_class}</span>
-                  <span className="ticket-foot">
-                    {q ? <Badge kind={STATE[r.status].kind}>{STATE[r.status].text}</Badge> : null}
-                    {r.status === "appointment" ? <Badge kind={late ? "bad" : "muted"}>{late ? "Quá giờ hẹn" : "Hẹn"} {when(r.appointment_at)}</Badge> : null}
-                    {r.status === "appointment" && r.missing > 0 && r.missing < 6 ? <span className="small muted">còn {r.missing} việc</span> : null}
-                    {r.docs_source === "vneid" ? <span className="small muted">Ảnh từ VNeID</span> : null}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+        {calling ? <VideoCall appId={calling.id} name={calling.name} onClose={() => { setCalling(null); void loadItem(calling.id); }} /> : (
+          <section className="inbox-list" aria-label="Danh sách hồ sơ">
+            <div className="inbox-rows">
+              {!list ? <Empty>Đang tải…</Empty> : !list.items.length ? <Empty>{q ? "Không có hồ sơ nào khớp." : TABS.find((t) => t.key === tab)?.empty}</Empty> : list.items.map((r) => {
+                const late = r.status === "appointment" && r.appointment_at && utc(r.appointment_at).getTime() < Date.now();
+                return (
+                  <button key={r.id} type="button" className="ticket" aria-current={openId === r.id} onClick={() => open(r.id)}>
+                    <span className="ticket-top"><b>{r.full_name}</b><span className="small muted">{ago(r.updated_at)}</span></span>
+                    <span className="ticket-last">{r.phone_masked}, {r.area}, hạng {r.license_class}</span>
+                    <span className="ticket-foot">
+                      {q ? <Badge kind={STATE[r.status].kind}>{STATE[r.status].text}</Badge> : null}
+                      {r.status === "appointment" ? <Badge kind={late ? "bad" : "muted"}>{late ? "Quá giờ hẹn" : "Hẹn"} {when(r.appointment_at)}</Badge> : null}
+                      {r.status === "appointment" && r.missing > 0 && r.missing < 6 ? <span className="small muted">còn {r.missing} việc</span> : null}
+                      {r.docs_source === "vneid" ? <span className="small muted">Ảnh từ VNeID</span> : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {!openId ? <section className="inbox-empty"><Empty>Chọn một hồ sơ ở bên trái.</Empty></section> : !item ? <section className="inbox-empty"><Empty>Đang mở hồ sơ…</Empty></section> : (
           <section className="case" aria-label={`Hồ sơ của ${item.full_name}`}>
@@ -247,8 +251,12 @@ export function RegistrationsPage() {
             {item.warnings.length && item.status !== "activated" && item.status !== "rejected" ? (
               <div className="case-note warn" role="note"><b>Xem kỹ khi gặp tài xế</b><ul className="look">{item.warnings.map((w) => <li key={w}>{w}</li>)}</ul></div>
             ) : null}
-            {canAct && (item.status === "submitted" || item.status === "video_verified" || item.status === "appointment") ? <AppointmentStep key={item.appointment_at ?? "new"} item={item} busy={busy} post={post} /> : null}
-            {canAct && item.status === "submitted" ? <VideoStep item={item} busy={busy} post={post} ask={ask} /> : null}
+            {canAct && (item.status === "submitted" || item.status === "video_verified" || item.status === "appointment") ? (
+              <>
+                <AppointmentStep key={item.appointment_at ?? "new"} item={item} busy={busy} post={post} />
+                <VideoStep item={item} busy={busy} calling={!!calling} post={post} ask={ask} onCall={() => setCalling({ id: item.id, name: item.full_name })} />
+              </>
+            ) : null}
             {canAct && (item.status === "video_verified" || item.status === "appointment") ? <OfficeStep item={item} busy={busy} error={error} run={run} post={post} onIssue={() => void issue()} /> : null}
             {canAct && item.status === "rejected" ? (
               <div className="task"><p>Từ chối nhầm, hoặc tài xế đã khắc phục? Mở lại để tài xế nộp lại giấy tờ.</p><Button disabled={busy} onClick={() => void requestChanges("Mở lại hồ sơ")}>Mở lại hồ sơ</Button></div>
@@ -287,26 +295,26 @@ export function RegistrationsPage() {
 
 type Post = <T>(path: string, body?: unknown) => Promise<T | null>;
 
-function VideoStep({ item, busy, post, ask }: { item: Registration; busy: boolean; post: Post; ask: ReturnType<typeof useAsk> }) {
-  async function call() {
-    const tab = window.open("about:blank", "_blank");
-    const r = await post<Registration>("video-call");
-    if (r?.video_room_url && tab) {
-      tab.opener = null;
-      tab.location.href = r.video_room_url;
-    } else tab?.close();
-  }
+function VideoStep({ item, busy, calling, post, ask, onCall }: { item: Registration; busy: boolean; calling: boolean; post: Post; ask: ReturnType<typeof useAsk>; onCall: () => void }) {
   async function pass() {
     const note = await ask({ title: "Giấy tờ và người khớp nhau?", body: "Hồ sơ được ghi là đã gọi video, còn chờ hẹn lịch. Tài xế nhận thông báo.", confirm: "Đã khớp", field: { label: "Ghi chú, không bắt buộc", placeholder: "Ví dụ: GPLX còn hạn tới 2031" } });
     if (note !== null) await post("video-verified", { note: note || null });
   }
+  if (item.status !== "submitted") {
+    return (
+      <div className="task slim">
+        <p>Cần nhìn mặt hoặc giấy tờ trước giờ hẹn?</p>
+        <Button disabled={busy || calling} onClick={onCall}>Gọi video</Button>
+      </div>
+    );
+  }
   return (
     <div className="task">
       <h3>Chưa chắc thì gọi video trước</h3>
-      <p className="hint">Không bắt buộc. Trong cuộc gọi, tài xế cầm CCCD và GPLX bản gốc lên camera để bạn so mặt với ảnh.</p>
+      <p className="hint">Không bắt buộc. App của tài xế đổ chuông, nghe máy là thấy nhau ngay tại đây. Nhờ tài xế cầm CCCD và GPLX bản gốc lên camera để bạn so mặt với ảnh.</p>
       <div className="actions">
-        <Button disabled={busy} onClick={() => void call()}>{item.video_room_url ? "Gọi lại video" : "Gọi video"}</Button>
-        {item.video_room_url ? <Button disabled={busy} onClick={() => void pass()}>Đã gọi, người và giấy tờ khớp</Button> : null}
+        <Button disabled={busy || calling} onClick={onCall}>{item.video_requested_at ? "Gọi lại video" : "Gọi video"}</Button>
+        {item.video_requested_at ? <Button disabled={busy} onClick={() => void pass()}>Đã gọi, người và giấy tờ khớp</Button> : null}
       </div>
     </div>
   );

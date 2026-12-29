@@ -12,7 +12,8 @@ class IceServer(BaseModel):
 
 class CallOut(BaseModel):
     id: uuid.UUID
-    trip_id: uuid.UUID
+    trip_id: uuid.UUID | None
+    video: bool
     status: Literal["ringing", "active", "ended"]
     role: Literal["caller", "callee"]
     peer_name: str | None
@@ -24,7 +25,7 @@ class CallOut(BaseModel):
 
 
 class SdpIn(BaseModel):
-    sdp: str = Field(min_length=10, max_length=20_000)
+    sdp: str = Field(min_length=10, max_length=60_000)
 
 
 class EndCallIn(BaseModel):

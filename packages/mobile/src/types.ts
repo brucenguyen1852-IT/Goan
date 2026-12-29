@@ -54,7 +54,7 @@ export interface TripContact {
   can_call_in_app?: boolean;
 }
 export interface CallState {
-  id: string; trip_id: string; status: "ringing" | "active" | "ended"; role: "caller" | "callee"; peer_name: string | null;
+  id: string; trip_id: string | null; video?: boolean; status: "ringing" | "active" | "ended"; role: "caller" | "callee"; peer_name: string | null;
   offer: string | null; answer: string | null; end_reason: string | null; ring_seconds: number;
   ice_servers: { urls: string[]; username: string | null; credential: string | null }[];
 }

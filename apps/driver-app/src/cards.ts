@@ -61,7 +61,7 @@ export function readPrinted(text: string[], kind: CardKind): CardInfo | null {
   if (kind === "id_front") {
     const home = rows.findIndex((r) => /RESIDENCE/.test(r));
     const start = home < 0 ? "" : lines[home]!.replace(/^.*[Rr]esidence[\s:.]*/, "");
-    const rest = home < 0 ? [] : lines.slice(home + 1, home + 4).filter((l) => !/:|GIA TRI|EXPIR|CONG HOA|DOC LAP|CAN CUOC|IDENTITY/.test(plain(l)) && !DATE.test(l) && /\p{L}{2}/u.test(l));
+    const rest = home < 0 ? [] : lines.slice(home + 1, home + 4).filter((l) => !/:|GIA TRI|EXPIR|CONG HOA XA HOI|DOC LAP ?-|CAN CUOC|IDENTITY/.test(plain(l)) && !DATE.test(l) && /\p{L}{2}/u.test(l));
     const address = [start, ...rest.slice(0, start ? 1 : 2)].filter(Boolean).join(", ").slice(0, 255);
     return tidy({ national_id: number, full_name: name, address, date_of_birth: born, gender: gender(/SEX[^A-Z\n]*\n?([A-Z]+)/.exec(flat)?.[1]) });
   }

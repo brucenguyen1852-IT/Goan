@@ -17,11 +17,11 @@ import { tap } from "./ui";
 
 export { callSupported };
 
-const BLUE = "#1465A6", DEEP = "#0B3A63", GREEN = "#1C7547", RED = "#C93B33";
+const BLUE = "#1465A6", DEEP = "#0B3A63", GREEN = "#1C7547", RED = "#C93B33", SHADE = "rgba(7,19,31,0.72)";
 const KEEP = "goan-call";
 const CONNECT_MS = 25_000;
 
-interface Target { tripId: string; name: string | null; phone: string | null }
+interface Target { tripId: string | null; name: string | null; phone: string | null }
 interface CallStore {
   call: CallState | null;
   target: Target | null;
@@ -51,7 +51,7 @@ export async function startCall(target: Target): Promise<void> {
 export async function checkIncoming(): Promise<void> {
   const cur = useCall.getState();
   if (!api || !callSupported() || (cur.target && !cur.over)) return;
-  const call = await api.get<CallState | null>("/calls/incoming").catch(() => null);
+  const call = await api.get<CallState | null>("/calls/incoming?video=true").catch(() => null);
   const now = useCall.getState();
   if (!call || (now.target && !now.over)) return;
   useCall.setState({ call, target: { tripId: call.trip_id, name: call.peer_name, phone: null }, over: null, small: false, n: now.n + 1 });
@@ -103,6 +103,7 @@ function Session({ target, api: a }: { target: Target; api: Api }) {
   const id = call?.id;
   const status = call?.status;
   const incoming = call?.role === "callee" && status === "ringing";
+  const video = !!call?.video;
 
   const sync = useCallback(async () => {
     if (!id) return;
@@ -130,11 +131,11 @@ function Session({ target, api: a }: { target: Target; api: Api }) {
       if (e.state === "failed") finish(tr("Mất kết nối cuộc gọi"), true);
       else setLinked(e.state === "connected" ? "yes" : "lost");
     }
-    if (e.t === "error") finish(e.code === "mic" ? tr("GoAn chưa được dùng micro. Bật micro cho app trong Cài đặt rồi gọi lại.") : tr("Không nối được cuộc gọi"), true);
+    if (e.t === "error") finish(e.code === "cam" ? tr("GoAn chưa được dùng camera và micro. Bật cả hai cho app trong Cài đặt, rồi nhắn GoAn gọi lại.") : e.code === "mic" ? tr("GoAn chưa được dùng micro. Bật micro cho app trong Cài đặt rồi gọi lại.") : tr("Không nối được cuộc gọi"), true);
   }
 
   const go = ready && !!call && !over && (call.role === "caller" || status === "active");
-  useEffect(() => { if (go) engine.current?.send({ t: "start", role: call!.role, ice: call!.ice_servers }); }, [go]);
+  useEffect(() => { if (go) engine.current?.send({ t: "start", role: call!.role, video, ice: call!.ice_servers }); }, [go]);
   const remote = call?.role === "caller" ? call.answer : call?.offer;
   useEffect(() => { if (go && remote) engine.current?.send({ t: "remote", sdp: remote }); }, [go, remote]);
   useEffect(() => { engine.current?.send({ t: "mute", on: muted }); }, [muted, linked]);
@@ -193,17 +194,17 @@ function Session({ target, api: a }: { target: Target; api: Api }) {
   const line = over ?? (linked === "lost" ? tr("Mạng yếu, đang nối lại…")
     : linked === "yes" ? clock(sec)
     : status === "active" ? tr("Đang nối máy…")
-    : incoming ? tr("Đang gọi cho bạn")
+    : incoming ? (video ? tr("Đang gọi video cho bạn. Chuẩn bị sẵn CCCD và bằng lái bản gốc.") : tr("Đang gọi cho bạn"))
     : call ? tr("Đang đổ chuông…") : tr("Đang gọi…"));
 
   return (
     <>
-      <CallEngine ref={engine} onEvent={onEvent} />
+      <CallEngine ref={engine} onEvent={onEvent} show={video && status === "active" && !over} />
       <Overlay small={small && !over}>
         {small && !over
           ? <SmallBar name={target.name} line={line} onPress={() => useCall.setState({ small: false })} />
           : (
-            <CallScreen name={target.name ?? call?.peer_name ?? null} line={line} canShrink={!incoming && !over} onShrink={() => useCall.setState({ small: true })}>
+            <CallScreen name={target.name ?? call?.peer_name ?? null} line={line} clear={video && status === "active" && !over} canShrink={!incoming && !over && !video} onShrink={() => useCall.setState({ small: true })}>
               {retry ? (
                 <>
                   <Round icon="x" label={tr("Đóng")} bg="rgba(255,255,255,0.16)" onPress={reset} />
@@ -218,6 +219,7 @@ function Session({ target, api: a }: { target: Target; api: Api }) {
               ) : (
                 <>
                   <Round icon={muted ? "mic-off" : "mic"} label={muted ? tr("Bật tiếng") : tr("Tắt tiếng")} bg={muted ? "#FFFFFF" : "rgba(255,255,255,0.16)"} fg={muted ? BLUE : "#FFFFFF"} onPress={() => setMuted((v) => !v)} />
+                  {video ? <Round icon="camera" label={tr("Đổi camera")} bg="rgba(255,255,255,0.16)" onPress={() => engine.current?.send({ t: "flip" })} /> : null}
                   <Round icon="phone-down" label={tr("Gác máy")} bg={RED} onPress={hangUp} />
                 </>
               )}
@@ -236,7 +238,7 @@ function Overlay({ small, children }: { small: boolean; children: ReactNode }) {
   return FullWindow ? <FullWindow>{body}</FullWindow> : body;
 }
 
-function CallScreen({ name, line, canShrink, onShrink, children }: { name: string | null; line: string; canShrink: boolean; onShrink: () => void; children: ReactNode }) {
+function CallScreen({ name, line, clear, canShrink, onShrink, children }: { name: string | null; line: string; clear: boolean; canShrink: boolean; onShrink: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const who = name ?? "GoAn";
@@ -245,6 +247,15 @@ function CallScreen({ name, line, canShrink, onShrink, children }: { name: strin
     const sub = BackHandler.addEventListener("hardwareBackPress", () => { if (canShrink) onShrink(); return true; });
     return () => sub.remove();
   }, [canShrink, onShrink]);
+  if (clear) return (
+    <View accessibilityViewIsModal style={{ flex: 1, paddingTop: insets.top, justifyContent: "space-between" }}>
+      <View style={{ alignSelf: "flex-start", margin: 16, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, backgroundColor: SHADE, flexDirection: "row", gap: 10 }}>
+        <Text style={{ fontFamily: font.semibold, fontSize: 15, color: "#FFFFFF" }}>{who}</Text>
+        <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.regular, fontSize: 15, color: "#FFFFFF", fontVariant: ["tabular-nums"] }}>{line}</Text>
+      </View>
+      <View style={{ backgroundColor: SHADE, paddingTop: 20, paddingBottom: 16 + insets.bottom, paddingHorizontal: 16, flexDirection: "row", justifyContent: "space-evenly" }}>{children}</View>
+    </View>
+  );
   return (
     <View accessibilityViewIsModal style={{ flex: 1, backgroundColor: sky.bg, paddingTop: insets.top }}>
       <View style={{ height: 52, justifyContent: "center", paddingHorizontal: 12 }}>

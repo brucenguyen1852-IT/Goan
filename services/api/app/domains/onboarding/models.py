@@ -40,7 +40,6 @@ class DriverApplication(Base):
     )
     status: Mapped[str] = mapped_column(String(20), default="submitted", nullable=False)
     staff_note: Mapped[str | None] = mapped_column(Text, nullable=True)
-    video_room_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
     video_requested_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

@@ -144,7 +144,7 @@ một ngày nên `EMAIL_MAX_PER_DAY` đặt 450.
 
 ## Cuộc gọi trong app (coturn)
 
-Âm thanh đi thẳng giữa hai điện thoại; khi nhà mạng chặn nối thẳng (thường gặp ở 4G) thì đi vòng qua
+Tiếng và hình (gọi video từ Console tới app tài xế) đi thẳng giữa hai máy; khi nhà mạng chặn nối thẳng (thường gặp ở 4G) thì đi vòng qua
 `turn`. `server-setup.sh` tự sinh `TURN_SECRET`, viết `deploy/turnserver.conf` và bật dịch vụ này.
 
 Cần mở ở **tường lửa của nhà cung cấp máy chủ** (script chỉ lo được `ufw`): `3478` UDP và TCP,

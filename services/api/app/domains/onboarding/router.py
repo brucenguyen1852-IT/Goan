@@ -1,12 +1,12 @@
 import re
-import secrets
 import uuid
 from datetime import date, datetime, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, EmailStr, Field, field_validator
+from redis.asyncio import Redis
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,7 +14,10 @@ from app.config import settings
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.pii import mask_phone
 from app.database import get_db
-from app.deps import get_current_driver, require_permission
+from app.deps import get_current_driver, get_redis, require_permission
+from app.domains.calls import service as calls
+from app.domains.calls.router import host_of
+from app.domains.calls.schemas import CallOut
 from app.domains.iam import service as iam_service
 from app.domains.iam.models import StaffUser
 from app.domains.notifications import service as notifications
@@ -113,7 +116,6 @@ class ApplicationOut(BaseModel):
     docs_done: list[str] = []
     docs_source: Literal["photo", "vneid"] = "photo"
     staff_note: str | None = None
-    video_call_url: str | None = None
     appointment_at: datetime | None = None
     activated_at: datetime | None = None
     office_portrait: Literal["none", "waiting", "confirmed"] = "none"
@@ -124,14 +126,6 @@ class ApplicationOut(BaseModel):
 def _mine(app: DriverApplication | None) -> ApplicationOut:
     if app is None:
         return ApplicationOut(status="none", status_label="Chưa đăng ký")
-    live = (
-        app.video_requested_at
-        and (
-            datetime.now(timezone.utc)
-            - app.video_requested_at.replace(tzinfo=app.video_requested_at.tzinfo or timezone.utc)
-        ).total_seconds()
-        < 1800
-    )
     return ApplicationOut(
         status=app.status,
         status_label=service.STATUS_LABEL.get(app.status, app.status),
@@ -148,7 +142,6 @@ def _mine(app: DriverApplication | None) -> ApplicationOut:
         docs_done=sorted(app.docs),
         docs_source="vneid" if app.docs_source == "vneid" else "photo",
         staff_note=app.staff_note,
-        video_call_url=app.video_room_url if live and app.status == "submitted" else None,
         appointment_at=app.appointment_at,
         activated_at=app.activated_at,
         office_portrait="confirmed"
@@ -241,7 +234,7 @@ class OpsApplicationOut(BaseModel):
     docs: dict[str, str]
     docs_source: str
     staff_note: str | None
-    video_room_url: str | None
+    video_requested_at: datetime | None
     video_verified_at: datetime | None
     appointment_at: datetime | None
     office_portrait_url: str | None
@@ -300,7 +293,7 @@ async def _ops_out(db: AsyncSession, app: DriverApplication, staff: StaffUser) -
         docs={k: service.doc_url(v) for k, v in (app.docs or {}).items()},
         docs_source=app.docs_source,
         staff_note=app.staff_note,
-        video_room_url=app.video_room_url,
+        video_requested_at=app.video_requested_at,
         video_verified_at=app.video_verified_at,
         appointment_at=app.appointment_at,
         office_portrait_url=service.doc_url(app.office_portrait) if app.office_portrait else None,
@@ -404,27 +397,22 @@ async def get_application(
     return await _ops_out(db, await _get(db, app_id), staff)
 
 
-@ops_router.post("/{app_id}/video-call", response_model=OpsApplicationOut)
+@ops_router.post("/{app_id}/video-call", response_model=CallOut)
 async def start_video_call(
     app_id: uuid.UUID,
+    request: Request,
     staff: StaffUser = Depends(require_permission("driver:profile:approve")),
     db: AsyncSession = Depends(get_db),
-) -> OpsApplicationOut:
-    """Mở phòng gọi video xác minh và báo tài xế tham gia."""
+    redis: Redis = Depends(get_redis),
+) -> CallOut:
+    """Gọi video thẳng từ Console tới app của tài xế. Nối máy tiếp qua /ops/calls/{call_id}."""
     app = await _get(db, app_id)
-    if app.status != "submitted":
-        raise ConflictError("Chỉ gọi xác minh hồ sơ đang chờ xem")
-    app.video_room_url = f"{settings.VIDEO_CALL_BASE_URL.rstrip('/')}/GoAn-XacMinh-{secrets.token_urlsafe(12).replace('-', '').replace('_', '')}"
+    if app.status not in service.BOOKABLE_STATUSES:
+        raise ConflictError("Hồ sơ này không gọi video được")
+    call = await calls.video_to_driver(db, redis, app.id, app.user_id, staff.id, host_of(request))
     app.video_requested_at = datetime.now(timezone.utc)
     await db.commit()
-    await _notify(
-        db,
-        app,
-        "GoAn đang gọi video xác minh",
-        "Mở app GoAn tài xế và bấm Tham gia cuộc gọi.",
-        "video_call",
-    )
-    return await _ops_out(db, app, staff)
+    return call
 
 
 class NoteIn(BaseModel):

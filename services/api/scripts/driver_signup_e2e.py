@@ -19,6 +19,7 @@ from app.domains.audit.models import AuditLog
 from app.domains.iam import service as iam
 from app.domains.onboarding.service import DOC_ROOT, get_for_user
 from app.domains.users.models import User
+from app.redis_client import CALL_KEY, get_redis
 
 BASE = os.environ.get("GOAN_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 results: list[bool] = []
@@ -82,6 +83,104 @@ def papers(me: httpx.Client, user_id: uuid.UUID) -> dict[str, str]:
     name = f"selfie-{uuid.uuid4().hex}.jpg"
     (DOC_ROOT / str(user_id) / name).write_bytes(photo())
     return docs | {"selfie": f"private://driver-docs/{user_id}/{name}"}
+
+
+async def office_work(user_id: uuid.UUID) -> tuple[int, bool]:
+    async with SessionFactory() as db:
+        app = await get_for_user(db, user_id)
+        return len(app.checklist), app.office_portrait_confirmed_at is not None
+
+
+def video_call(
+    app_id: str,
+    me: httpx.Client,
+    stranger: httpx.Client,
+    hr: httpx.Client,
+    hr2: httpx.Client,
+    sales: httpx.Client,
+) -> None:
+    mine, desk = f"{BASE}/api/v1/driver/calls", f"{BASE}/api/v1/ops/calls"
+    check("Kinh doanh không gọi video được", sales.post(f"/{app_id}/video-call").status_code == 403)
+    r = hr.post(f"/{app_id}/video-call")
+    call = r.json()
+    check(
+        "Nhân sự gọi video thẳng tới app",
+        r.status_code == 200
+        and (call["video"], call["role"], call["status"]) == (True, "caller", "ringing")
+        and call["trip_id"] is None
+        and call["peer_name"] == "Tài xế thử",
+        r.text,
+    )
+    one = call["id"]
+    check("App cũ không đổ chuông cuộc gọi video", me.get(f"{mine}/incoming").json() is None)
+    ring = me.get(f"{mine}/incoming?video=true").json()
+    check(
+        "App mới đổ chuông, không lộ tên nhân viên",
+        ring and ring["id"] == one and ring["peer_name"] is None and ring["role"] == "callee",
+        ring,
+    )
+    check(
+        "Người ngoài không xem, không nghe, không gác được cuộc gọi",
+        [
+            stranger.get(f"{mine}/{one}").status_code,
+            stranger.post(f"{mine}/{one}/answer").status_code,
+            stranger.post(f"{mine}/{one}/end", json={}).status_code,
+            hr2.get(f"{desk}/{one}").status_code,
+            hr2.post(f"{desk}/{one}/sdp", json={"sdp": "v=0 chen ngang"}).status_code,
+            hr2.post(f"{desk}/{one}/end", json={}).status_code,
+        ]
+        == [404] * 6,
+    )
+    check(
+        "Tài xế và nhân viên không gọi nhầm cửa của nhau",
+        me.get(f"{desk}/{one}").status_code in (401, 403)
+        and hr.get(f"{mine}/{one}").status_code in (401, 403),
+    )
+    r = hr2.post(f"/{app_id}/video-call")
+    check("Hai nhân viên không gọi chồng nhau", r.status_code == 409, r.text)
+
+    offer, answer = "v=0 lời mời " + "a" * 9000, "v=0 trả lời " + "b" * 9000
+    hr.post(f"{desk}/{one}/sdp", json={"sdp": offer})
+    early = me.post(f"{mine}/{one}/sdp", json={"sdp": answer})
+    check("Chưa nghe máy thì chưa nối được", early.status_code == 400, early.text)
+    big = hr.post(f"{desk}/{one}/sdp", json={"sdp": "v" * 60_001})
+    check("Lời chào nối quá dài bị từ chối", big.status_code == 422, big.status_code)
+    r = me.post(f"{mine}/{one}/answer")
+    check("Nghe máy là nhận lời mời của Console", r.json().get("offer") == offer, r.text[:200])
+    me.post(f"{mine}/{one}/sdp", json={"sdp": answer})
+    seen = hr.get(f"{desk}/{one}").json()
+    check(
+        "Console nhận câu trả lời để nối hình",
+        (seen["status"], seen["answer"]) == ("active", answer),
+        seen["status"],
+    )
+    me.post(f"{mine}/{one}/end", json={})
+    seen = hr.get(f"{desk}/{one}").json()
+    check(
+        "Tài xế gác máy thì Console biết",
+        (seen["status"], seen["end_reason"], seen["offer"]) == ("ended", "hangup", None),
+        seen,
+    )
+
+    two = hr.post(f"/{app_id}/video-call").json()["id"]
+    three = hr.post(f"/{app_id}/video-call").json()["id"]
+    ring = me.get(f"{mine}/incoming?video=true").json()
+    check(
+        "Gọi lại thì chỉ còn cuộc mới đổ chuông",
+        ring["id"] == three and hr.get(f"{desk}/{two}").json()["end_reason"] == "replaced",
+        ring,
+    )
+    hr.post(f"{desk}/{three}/end", json={})
+    check(
+        "Console gác máy thì app thôi đổ chuông",
+        me.get(f"{mine}/incoming?video=true").json() is None,
+    )
+    four = hr.post(f"/{app_id}/video-call").json()["id"]
+    me.post(f"{mine}/{four}/end", json={})
+    check(
+        "Tài xế từ chối thì Console biết",
+        hr.get(f"{desk}/{four}").json()["end_reason"] == "declined",
+    )
 
 
 async def main() -> None:
@@ -181,6 +280,21 @@ async def main() -> None:
         r.status_code == 200 and r.json()["status"] == "appointment",
         r.text,
     )
+    _, stranger = await driver()
+    hr2 = await staff("hr")
+    video_call(app_id, me, stranger, hr, hr2, sales)
+    left = hr.post(f"/{app_id}/video-call").json()["id"]
+    me.post(f"{BASE}/api/v1/driver/calls/{left}/answer")
+    hr.get(f"{BASE}/api/v1/ops/calls/{left}")
+    busy = hr2.post(f"/{app_id}/video-call").status_code
+    await get_redis().hset(CALL_KEY.format(call_id=left), "seen_at", "1")
+    free = hr2.post(f"/{app_id}/video-call")
+    check("Cuộc gọi bị bỏ dở không chặn nhân viên khác", (busy, free.status_code) == (409, 200))
+    hr2.post(f"{BASE}/api/v1/ops/calls/{free.json()['id']}/end", json={})
+    check(
+        "Hồ sơ ghi lúc gọi video gần nhất",
+        bool(hr.get(f"/{app_id}").json()["video_requested_at"]),
+    )
     check("Tài xế thấy giờ hẹn", bool(me.get("/application").json()["appointment_at"]))
     r = hr.post(f"/{app_id}/issue-code")
     check(
@@ -191,8 +305,9 @@ async def main() -> None:
 
     hr.post(f"/{app_id}/request-changes", json={"reason": "Ảnh bằng lái bị loá"})
     check(
-        "Hồ sơ chờ bổ sung không hẹn được",
-        hr.post(f"/{app_id}/appointment", json={"at": soon}).status_code == 409,
+        "Hồ sơ chờ bổ sung không hẹn, không gọi video được",
+        hr.post(f"/{app_id}/appointment", json={"at": soon}).status_code == 409
+        and hr.post(f"/{app_id}/video-call").status_code == 409,
     )
     old_app = {
         k: full[k]
@@ -229,6 +344,21 @@ async def main() -> None:
         "Bằng lái hết hạn trong lúc chờ được cảnh báo", len(seen["warnings"]) == 3, seen["warnings"]
     )
 
+    hr.post(f"/{app_id}/request-changes", json={"reason": "Ảnh CCCD bị loá"})
+    fresh = {"docs": papers(me, user_id), "scan": {"fields": []}}
+    me.post("/application", json=full | fresh)
+    seen = hr.get(f"/{app_id}").json()
+    check("Chụp ảnh khác thì bỏ dấu máy đọc cũ", seen["scanned"] == [], seen["scanned"])
+    check("Giấy tờ không đổi số thì giữ việc đã làm", await office_work(user_id) == (2, True))
+    hr.post(f"/{app_id}/request-changes", json={"reason": "Sai số bằng lái"})
+    me.post("/application", json=full | fresh | {"license_number": "480170000001"})
+    seen = hr.get(f"/{app_id}").json()
+    check("Bằng lái khác thì bỏ tên đọc từ bằng cũ", seen["warnings"] == [], seen["warnings"])
+    check(
+        "Đổi giấy tờ thì phải kiểm lại từ đầu tại văn phòng",
+        await office_work(user_id) == (0, False),
+    )
+
     hr.post(f"/{app_id}/request-changes", json={"reason": "Sai giấy tờ của người khác"})
     r = me.post(
         "/application",
@@ -251,11 +381,6 @@ async def main() -> None:
     check("Bốn chỗ lệch đều được cảnh báo", len(seen["warnings"]) == 4, seen["warnings"])
     async with SessionFactory() as db:
         mine = await get_for_user(db, user_id)
-        check(
-            "Đổi giấy tờ thì phải kiểm lại từ đầu tại văn phòng",
-            mine.checklist == {} and mine.office_portrait_confirmed_at is None,
-            mine.checklist,
-        )
         mine.license_number = f"048085{tail}"
         await db.commit()
     seen = hr.get(f"/{app_id}").json()
@@ -270,9 +395,18 @@ async def main() -> None:
     async with SessionFactory() as db:
         logs = (await db.scalars(select(AuditLog).where(AuditLog.actor_id == user_id))).all()
         text = " ".join(str(log.payload) for log in logs)
-    private = (full["national_id"], "480171234567", "1990-08-05", "Lê Duẩn", "NGUYEN VAN THU")
+    private = (
+        full["national_id"],
+        full["license_number"],
+        full["date_of_birth"],
+        full["national_id_issued_on"],
+        "Lê Duẩn",
+        "NGUYEN VAN THU",
+        "'gender': 'N",
+        "v=0",
+    )
     check(
-        "Nhật ký không ghi số giấy tờ, ngày sinh, chỗ ở",
+        "Nhật ký không ghi số giấy tờ, ngày sinh, giới tính, chỗ ở, địa chỉ mạng",
         bool(logs) and not any(v in text for v in private),
         text[:300],
     )

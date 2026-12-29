@@ -75,12 +75,13 @@ def ice_servers(user_id: uuid.UUID, host: str) -> list[IceServer]:
     ]
 
 
-async def _out(db: AsyncSession, call: dict[str, str], user: User, host: str) -> CallOut:
-    caller = call["caller_id"] == str(user.id)
+async def _out(db: AsyncSession, call: dict[str, str], me: uuid.UUID, host: str) -> CallOut:
+    caller = call["caller_id"] == str(me)
     peer = await db.get(User, uuid.UUID(call["callee_id"] if caller else call["caller_id"]))
     return CallOut(
         id=uuid.UUID(call["id"]),
-        trip_id=uuid.UUID(call["trip_id"]),
+        trip_id=uuid.UUID(call["trip_id"]) if call.get("trip_id") else None,
+        video=bool(call.get("video")),
         status=_status(call),
         role="caller" if caller else "callee",
         peer_name=peer.full_name if peer else None,
@@ -88,7 +89,7 @@ async def _out(db: AsyncSession, call: dict[str, str], user: User, host: str) ->
         answer=call.get("answer"),
         end_reason=call.get("end_reason"),
         ring_seconds=settings.CALL_RING_SECONDS,
-        ice_servers=ice_servers(user.id, host),
+        ice_servers=ice_servers(me, host),
     )
 
 
@@ -96,6 +97,51 @@ async def _tell(call: dict[str, str], *user_ids: str) -> None:
     await notifications.notify_users(
         list(user_ids), ServerEvent.CALL_UPDATE, call_id=call["id"], status=_status(call)
     )
+
+
+def _room(call: dict[str, str]) -> str:
+    return call.get("trip_id") or call.get("application_id", "")
+
+
+async def _current(redis: Redis, room: uuid.UUID) -> dict[str, str] | None:
+    key = CALL_TRIP_KEY.format(trip_id=room)
+    call_id = await redis.get(key)
+    call = await _load(redis, call_id) if call_id else None
+    if call and _status(call) != "ended":
+        return call
+    await redis.delete(key)
+    return None
+
+
+async def _ring(
+    redis: Redis, room: uuid.UUID, caller_id: uuid.UUID, callee_id: uuid.UUID, **extra: str
+) -> dict[str, str] | None:
+    quota_key = CALL_QUOTA_KEY.format(trip_id=room, user_id=caller_id)
+    count = await redis.incr(quota_key)
+    if count == 1:
+        await redis.expire(quota_key, 600)
+    if count > settings.CALL_MAX_PER_10_MINUTES:
+        raise RateLimitedError("Bạn đã gọi nhiều lần liên tiếp. Nhắn tin hoặc thử lại sau ít phút.")
+
+    call = {
+        "id": str(uuid.uuid4()),
+        "caller_id": str(caller_id),
+        "callee_id": str(callee_id),
+        "created_at": str(time.time()),
+        **extra,
+    }
+    key = CALL_KEY.format(call_id=call["id"])
+    await cast(Awaitable[int], redis.hset(key, mapping=cast(dict[Any, Any], call)))
+    await redis.expire(key, _TTL)
+    if not await redis.set(CALL_TRIP_KEY.format(trip_id=room), call["id"], nx=True, ex=_TTL):
+        await redis.delete(key)
+        return None
+    await redis.set(
+        CALL_USER_KEY.format(user_id=callee_id), call["id"], ex=settings.CALL_RING_SECONDS + 5
+    )
+    await notifications.notify_user(callee_id, ServerEvent.CALL_INCOMING, call_id=call["id"])
+    log_event(logger, "call_started", call_id=call["id"], room=str(room))
+    return call
 
 
 async def start(
@@ -107,74 +153,83 @@ async def start(
         raise ConflictError("Chỉ gọi được khi chuyến đang diễn ra")
     callee_id = trip.driver_id if user.id == trip.rider_id else trip.rider_id
 
-    trip_key = CALL_TRIP_KEY.format(trip_id=trip.id)
-    current_id = await redis.get(trip_key)
-    current = await _load(redis, current_id) if current_id else None
-    if current and _status(current) != "ended":
+    current = await _current(redis, trip.id)
+    if current:
         if (
             _status(current) == "ringing"
             and not _rang_out(current)
             and current["callee_id"] == str(user.id)
         ):
-            return await _out(db, current, user, host)
+            return await _out(db, current, user.id, host)
         await _finish(db, redis, current, "replaced")
-    await redis.delete(trip_key)
 
-    quota_key = CALL_QUOTA_KEY.format(trip_id=trip.id, user_id=user.id)
-    count = await redis.incr(quota_key)
-    if count == 1:
-        await redis.expire(quota_key, 600)
-    if count > settings.CALL_MAX_PER_10_MINUTES:
-        raise RateLimitedError("Bạn đã gọi nhiều lần liên tiếp. Nhắn tin hoặc thử lại sau ít phút.")
-
-    call_id = str(uuid.uuid4())
-    if not await redis.set(trip_key, call_id, nx=True, ex=_TTL):
-        raced = await _load(redis, await redis.get(trip_key) or "")
+    call = await _ring(redis, trip.id, user.id, callee_id, trip_id=str(trip.id))
+    if call is None:
+        raced = await _current(redis, trip.id)
         if raced is None or raced["callee_id"] != str(user.id):
             raise ConflictError("Cuộc gọi đang được nối, thử lại sau vài giây")
-        return await _out(db, raced, user, host)
-    call = {
-        "id": call_id,
-        "trip_id": str(trip.id),
-        "caller_id": str(user.id),
-        "callee_id": str(callee_id),
-        "created_at": str(time.time()),
-    }
-    for field, value in call.items():
-        await _put(redis, call_id, field, value)
-    await redis.expire(CALL_KEY.format(call_id=call_id), _TTL)
-    await redis.set(
-        CALL_USER_KEY.format(user_id=callee_id), call_id, ex=settings.CALL_RING_SECONDS + 5
-    )
-
-    await notifications.notify_user(callee_id, ServerEvent.CALL_INCOMING, call_id=call_id)
+        return await _out(db, raced, user.id, host)
     who = "Khách" if user.id == trip.rider_id else "Tài xế"
     await notifications.push_soon(
         db,
         callee_id,
         title=f"{who} đang gọi cho bạn",
         body="Chạm để nghe máy trong app GoAn.",
-        data={"type": "call", "trip_id": str(trip.id), "call_id": call_id},
+        data={"type": "call", "trip_id": str(trip.id), "call_id": call["id"]},
     )
-    log_event(logger, "call_started", call_id=call_id, trip_id=str(trip.id))
-    return await _out(db, call, user, host)
+    return await _out(db, call, user.id, host)
 
 
-async def _member_call(redis: Redis, call_id: uuid.UUID, user: User) -> dict[str, str]:
+async def video_to_driver(
+    db: AsyncSession,
+    redis: Redis,
+    application_id: uuid.UUID,
+    driver_id: uuid.UUID,
+    staff_id: uuid.UUID,
+    host: str,
+) -> CallOut:
+    current = await _current(redis, application_id)
+    if current:
+        quiet = time.time() - float(current.get("seen_at") or current["created_at"])
+        if current["caller_id"] != str(staff_id) and quiet < settings.CALL_RING_SECONDS:
+            raise ConflictError("Nhân viên khác đang gọi tài xế này")
+        await _finish(db, redis, current, "replaced")
+    call = await _ring(
+        redis, application_id, staff_id, driver_id, application_id=str(application_id), video="1"
+    )
+    if call is None:
+        raise ConflictError("Cuộc gọi đang được nối, thử lại sau vài giây")
+    await notifications.push_soon(
+        db,
+        driver_id,
+        title="GoAn đang gọi video cho bạn",
+        body="Chạm để nghe máy. Chuẩn bị sẵn CCCD và bằng lái bản gốc.",
+        data={"type": "video_call", "call_id": call["id"]},
+    )
+    return await _out(db, call, staff_id, host)
+
+
+async def _member_call(redis: Redis, call_id: uuid.UUID, me: uuid.UUID) -> dict[str, str]:
     call = await _load(redis, call_id)
-    if call is None or str(user.id) not in {call["caller_id"], call["callee_id"]}:
+    if call is None or str(me) not in {call["caller_id"], call["callee_id"]}:
         raise NotFoundError("Cuộc gọi không còn nữa")
     return call
 
 
-async def get(db: AsyncSession, redis: Redis, call_id: uuid.UUID, user: User, host: str) -> CallOut:
-    call = await _member_call(redis, call_id, user)
+async def get(
+    db: AsyncSession, redis: Redis, call_id: uuid.UUID, me: uuid.UUID, host: str
+) -> CallOut:
+    call = await _member_call(redis, call_id, me)
     if _rang_out(call):
         call = await _finish(db, redis, call, "missed")
-    return await _out(db, call, user, host)
+    elif call.get("video") and call["caller_id"] == str(me) and _status(call) != "ended":
+        await _put(redis, call["id"], "seen_at", str(time.time()))
+    return await _out(db, call, me, host)
 
 
-async def incoming(db: AsyncSession, redis: Redis, user: User, host: str) -> CallOut | None:
+async def incoming(
+    db: AsyncSession, redis: Redis, user: User, host: str, video: bool
+) -> CallOut | None:
     call_id = await redis.get(CALL_USER_KEY.format(user_id=user.id))
     call = await _load(redis, call_id) if call_id else None
     if call is None or call["callee_id"] != str(user.id) or _status(call) != "ringing":
@@ -182,13 +237,15 @@ async def incoming(db: AsyncSession, redis: Redis, user: User, host: str) -> Cal
     if _rang_out(call):
         await _finish(db, redis, call, "missed")
         return None
-    return await _out(db, call, user, host)
+    if call.get("video") and not video:
+        return None
+    return await _out(db, call, user.id, host)
 
 
 async def answer(
     db: AsyncSession, redis: Redis, call_id: uuid.UUID, user: User, host: str
 ) -> CallOut:
-    call = await _member_call(redis, call_id, user)
+    call = await _member_call(redis, call_id, user.id)
     if call["callee_id"] != str(user.id):
         raise PermissionDeniedError("Chỉ người được gọi mới nghe máy được")
     if _rang_out(call):
@@ -199,28 +256,30 @@ async def answer(
         call["answered_at"] = str(time.time())
         await _put(redis, call["id"], "answered_at", call["answered_at"])
         await _tell(call, call["caller_id"])
-    return await _out(db, call, user, host)
+    return await _out(db, call, user.id, host)
 
 
-async def set_sdp(redis: Redis, call_id: uuid.UUID, user: User, sdp: str) -> None:
-    call = await _member_call(redis, call_id, user)
+async def set_sdp(redis: Redis, call_id: uuid.UUID, me: uuid.UUID, sdp: str) -> None:
+    call = await _member_call(redis, call_id, me)
     if _status(call) == "ended":
         raise ConflictError("Cuộc gọi đã kết thúc")
-    caller = call["caller_id"] == str(user.id)
+    caller = call["caller_id"] == str(me)
     if not caller and _status(call) != "active":
         raise AppError("Chưa nghe máy")
     await _put(redis, call["id"], "offer" if caller else "answer", sdp)
     await _tell(call, call["callee_id"] if caller else call["caller_id"])
 
 
-async def end(db: AsyncSession, redis: Redis, call_id: uuid.UUID, user: User, failed: bool) -> None:
-    call = await _member_call(redis, call_id, user)
+async def end(
+    db: AsyncSession, redis: Redis, call_id: uuid.UUID, me: uuid.UUID, failed: bool
+) -> None:
+    call = await _member_call(redis, call_id, me)
     if _status(call) == "active":
         reason = "failed" if failed else "hangup"
     elif failed:
         reason = "failed"
     else:
-        reason = "cancelled" if call["caller_id"] == str(user.id) else "declined"
+        reason = "cancelled" if call["caller_id"] == str(me) else "declined"
     await _finish(db, redis, call, "missed" if _rang_out(call) else reason)
 
 
@@ -237,15 +296,13 @@ async def _finish(
     await cast(Awaitable[int], redis.hdel(CALL_KEY.format(call_id=call["id"]), "offer", "answer"))
     call.pop("offer", None)
     call.pop("answer", None)
-    trip_key = CALL_TRIP_KEY.format(trip_id=call["trip_id"])
-    if await redis.get(trip_key) == call["id"]:
-        await redis.delete(trip_key)
+    room_key = CALL_TRIP_KEY.format(trip_id=_room(call))
+    if await redis.get(room_key) == call["id"]:
+        await redis.delete(room_key)
     await _tell(call, call["caller_id"], call["callee_id"])
-    if reason != "replaced":
+    if reason != "replaced" and call.get("trip_id"):
         await _write_log(db, call, reason, talked)
-    log_event(
-        logger, "call_ended", call_id=call["id"], trip_id=call["trip_id"], reason=reason, sec=talked
-    )
+    log_event(logger, "call_ended", call_id=call["id"], room=_room(call), reason=reason, sec=talked)
     return call
 
 

@@ -774,17 +774,6 @@
             "title": "Status Label",
             "type": "string"
           },
-          "video_call_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Video Call Url"
-          },
           "vneid_verified": {
             "default": false,
             "title": "Vneid Verified",
@@ -1927,14 +1916,26 @@
             "type": "string"
           },
           "trip_id": {
-            "format": "uuid",
-            "title": "Trip Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          },
+          "video": {
+            "title": "Video",
+            "type": "boolean"
           }
         },
         "required": [
           "id",
           "trip_id",
+          "video",
           "status",
           "role",
           "peer_name",
@@ -7103,16 +7104,17 @@
             "title": "Status Label",
             "type": "string"
           },
-          "video_room_url": {
+          "video_requested_at": {
             "anyOf": [
               {
+                "format": "date-time",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Video Room Url"
+            "title": "Video Requested At"
           },
           "video_verified_at": {
             "anyOf": [
@@ -7168,7 +7170,7 @@
           "docs",
           "docs_source",
           "staff_note",
-          "video_room_url",
+          "video_requested_at",
           "video_verified_at",
           "appointment_at",
           "office_portrait_url",
@@ -11642,7 +11644,7 @@
       "SdpIn": {
         "properties": {
           "sdp": {
-            "maxLength": 20000,
+            "maxLength": 60000,
             "minLength": 10,
             "title": "Sdp",
             "type": "string"
@@ -16363,6 +16365,20 @@
       "get": {
         "deprecated": true,
         "operationId": "incoming_call_api_v1_calls_incoming_get",
+        "parameters": [
+          {
+            "description": "App nghe được cuộc gọi video; app cũ không gửi thì không đổ chuông",
+            "in": "query",
+            "name": "video",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "App nghe được cuộc gọi video; app cũ không gửi thì không đổ chuông",
+              "title": "Video",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -16381,6 +16397,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -17143,6 +17169,20 @@
     "/api/v1/driver/calls/incoming": {
       "get": {
         "operationId": "incoming_call_api_v1_driver_calls_incoming_get",
+        "parameters": [
+          {
+            "description": "App nghe được cuộc gọi video; app cũ không gửi thì không đổ chuông",
+            "in": "query",
+            "name": "video",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "App nghe được cuộc gọi video; app cũ không gửi thì không đổ chuông",
+              "title": "Video",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -17161,6 +17201,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -24426,6 +24476,157 @@
         ]
       }
     },
+    "/api/v1/ops/calls/{call_id}": {
+      "get": {
+        "operationId": "ops_get_call_api_v1_ops_calls__call_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Get Call",
+        "tags": [
+          "ops-calls"
+        ]
+      }
+    },
+    "/api/v1/ops/calls/{call_id}/end": {
+      "post": {
+        "description": "Nhân viên gác máy, hoặc trình duyệt báo không nối được.",
+        "operationId": "ops_end_call_api_v1_ops_calls__call_id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndCallIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops End Call",
+        "tags": [
+          "ops-calls"
+        ]
+      }
+    },
+    "/api/v1/ops/calls/{call_id}/sdp": {
+      "post": {
+        "operationId": "ops_send_call_sdp_api_v1_ops_calls__call_id__sdp_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SdpIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Send Call Sdp",
+        "tags": [
+          "ops-calls"
+        ]
+      }
+    },
     "/api/v1/ops/chat/attachments/{attachment_id}": {
       "get": {
         "description": "Xem ảnh khách gửi: cùng ranh giới quyền với đọc tin, URL có hạn 15 phút.",
@@ -27136,7 +27337,7 @@
     },
     "/api/v1/ops/driver-applications/{app_id}/video-call": {
       "post": {
-        "description": "Mở phòng gọi video xác minh và báo tài xế tham gia.",
+        "description": "Gọi video thẳng từ Console tới app của tài xế. Nối máy tiếp qua /ops/calls/{call_id}.",
         "operationId": "start_video_call_api_v1_ops_driver_applications__app_id__video_call_post",
         "parameters": [
           {
@@ -27155,7 +27356,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OpsApplicationOut"
+                  "$ref": "#/components/schemas/CallOut"
                 }
               }
             },
@@ -33541,6 +33742,20 @@
     "/api/v1/rider/calls/incoming": {
       "get": {
         "operationId": "incoming_call_api_v1_rider_calls_incoming_get",
+        "parameters": [
+          {
+            "description": "App nghe được cuộc gọi video; app cũ không gửi thì không đổ chuông",
+            "in": "query",
+            "name": "video",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "App nghe được cuộc gọi video; app cũ không gửi thì không đổ chuông",
+              "title": "Video",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -33559,6 +33774,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [

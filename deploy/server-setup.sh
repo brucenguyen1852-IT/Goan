@@ -136,7 +136,7 @@ no-tcp-relay
 no-multicast-peers
 user-quota=8
 total-quota=120
-max-bps=32000
+max-bps=250000
 denied-peer-ip=0.0.0.0-0.255.255.255
 denied-peer-ip=10.0.0.0-10.255.255.255
 denied-peer-ip=100.64.0.0-100.127.255.255

@@ -215,6 +215,8 @@ không bao giờ thấy câu trả lời. `list_messages` không có mốc thì 
 **Gọi trong app** (`domains/calls` + `packages/mobile/src/Call*.tsx`): WebRTC chạy trong WebView ẩn,
 máy chủ chỉ chuyển lời chào nối qua HTTP, WebSocket chỉ báo "có thay đổi, hỏi lại". Trạng thái ở Redis,
 không ghi âm. Gọi qua 4G cần coturn (`turn` trong `deploy/`) và các cổng UDP mở ở nhà cung cấp máy chủ.
+Nhân viên gọi video cho tài xế đang nộp hồ sơ cũng đi đường này (`video_to_driver()`, Console `components/VideoCall.tsx`, `/ops/calls/*`), không qua nền tảng ngoài. App cũ
+không biết gọi video nên chỉ đổ chuông khi app hỏi `/calls/incoming?video=true`. Console được dùng camera, micro nhờ `Permissions-Policy` riêng trong `deploy/Caddyfile`; website thì không.
 
 **Ảnh và push đụng tới dữ liệu cá nhân sau khi cuộc trò chuyện kết thúc.** Ảnh không có URL cố
 định: mỗi lần xem sinh một URL ký hạn 15 phút (ảnh chat: `integrations/storage.py`; biên bản xe và giấy tờ tài xế nằm

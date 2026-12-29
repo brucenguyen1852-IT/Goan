@@ -83,6 +83,8 @@ Disallow: /
 	}
 
 	handle {
+		# Console gọi video cho tài xế nên được dùng camera và micro; website và API thì không.
+		header Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
 		root * /srv/console
 		try_files {path} /index.html
 		file_server
@@ -95,7 +97,7 @@ Disallow: /
 		# Dấu ? : chỉ đặt khi backend chưa đặt. Trang công khai tự gửi chính sách chặt hơn.
 		?Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
 		?Referrer-Policy strict-origin-when-cross-origin
-		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		?Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-Server
 	}
 }

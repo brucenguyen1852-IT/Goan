@@ -21,6 +21,7 @@ from app.core.observability import RequestIdMiddleware, setup_sentry, setup_trac
 from app.database import engine
 from app.domains.approvals.router import router as approvals_router
 from app.domains.auth.router import router as auth_router
+from app.domains.calls.router import ops_router as ops_calls_router
 from app.domains.calls.router import router as calls_router
 from app.domains.chat.public_router import router as chat_file_router
 from app.domains.chat.router import router as chat_router
@@ -187,6 +188,7 @@ for r in (
     driver_bank_router,
     qr_points_router,
     calls_router,
+    ops_calls_router,
     weather_router,
     geo_router,
     membership_router,
