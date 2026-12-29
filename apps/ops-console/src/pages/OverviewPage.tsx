@@ -54,8 +54,8 @@ export function OverviewPage() {
   const nowHour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Ho_Chi_Minh" })) % 24;
   const todo = [
     { n: data.risk_pending, t: "Tín hiệu gian lận chờ xem", sub: data.risk_payout_holds ? `${data.risk_payout_holds} tài xế đang bị giữ tiền rút` : null, to: "/risk", perm: "risk:queue:read" },
-    { n: data.drivers_pending_approval, t: "Hồ sơ tài xế chờ duyệt", sub: null, to: "/drivers", perm: "driver:profile:read" },
-    { n: data.tickets_open, t: "Phiếu hỗ trợ chưa đóng", sub: null, to: "/triage", perm: "support:ticket:write" },
+    { n: data.drivers_pending_approval, t: "Hồ sơ tài xế chờ duyệt", sub: null, to: "/registrations", perm: "driver:profile:read" },
+    { n: data.tickets_open, t: "Phiếu hỗ trợ chưa đóng", sub: null, to: "/support", perm: "support:ticket:write" },
   ].filter((x) => can(x.perm));
 
   return (

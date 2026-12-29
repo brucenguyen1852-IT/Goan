@@ -66,6 +66,17 @@
             "title": "Agent Id",
             "type": "string"
           },
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
           "da_ket_luan": {
             "title": "Da Ket Luan",
             "type": "integer"
@@ -692,6 +703,111 @@
         "title": "ApplicationOut",
         "type": "object"
       },
+      "ApplicationPage": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ApplicationRow"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "counts",
+          "items"
+        ],
+        "title": "ApplicationPage",
+        "type": "object"
+      },
+      "ApplicationRow": {
+        "properties": {
+          "appointment_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appointment At"
+          },
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "docs_source": {
+            "title": "Docs Source",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "license_class": {
+            "title": "License Class",
+            "type": "string"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "phone_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Masked"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "full_name",
+          "phone_masked",
+          "area",
+          "license_class",
+          "docs_source",
+          "appointment_at",
+          "missing",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ApplicationRow",
+        "type": "object"
+      },
       "AppointmentIn": {
         "properties": {
           "at": {
@@ -1099,6 +1215,17 @@
               }
             ],
             "title": "Actor Id"
+          },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
           },
           "actor_role": {
             "anyOf": [
@@ -1923,6 +2050,38 @@
           "expires_in_hours"
         ],
         "title": "CodeOut",
+        "type": "object"
+      },
+      "ColleagueOut": {
+        "properties": {
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "on_duty": {
+            "title": "On Duty",
+            "type": "boolean"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "full_name",
+          "roles",
+          "on_duty"
+        ],
+        "title": "ColleagueOut",
         "type": "object"
       },
       "CommissionPaidRequest": {
@@ -4768,6 +4927,21 @@
         "title": "NoteIn",
         "type": "object"
       },
+      "NoteRequest": {
+        "properties": {
+          "note": {
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "NoteRequest",
+        "type": "object"
+      },
       "OfferPoint": {
         "properties": {
           "address": {
@@ -4883,6 +5057,18 @@
             "title": "Checklist Required",
             "type": "array"
           },
+          "code_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Expires At"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -4909,6 +5095,13 @@
           "docs_source": {
             "title": "Docs Source",
             "type": "string"
+          },
+          "done_by": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Done By",
+            "type": "object"
           },
           "email": {
             "title": "Email",
@@ -5089,6 +5282,8 @@
           "checklist_items",
           "checklist_required",
           "activated_at",
+          "code_expires_at",
+          "done_by",
           "created_at"
         ],
         "title": "OpsApplicationOut",
@@ -5113,6 +5308,56 @@
           "driver_id"
         ],
         "title": "OpsAssignRequest",
+        "type": "object"
+      },
+      "OpsCreateTicketRequest": {
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/TicketCategory",
+            "default": "other"
+          },
+          "note": {
+            "description": "Người gọi nói gì",
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Note",
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 20,
+            "minLength": 9,
+            "title": "Phone",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/SubjectType"
+          },
+          "subject": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Subject",
+            "type": "string"
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          }
+        },
+        "required": [
+          "phone",
+          "role",
+          "subject",
+          "note"
+        ],
+        "title": "OpsCreateTicketRequest",
         "type": "object"
       },
       "OpsDriverOut": {
@@ -5227,6 +5472,99 @@
           "escrow_balance"
         ],
         "title": "OpsDriverOut",
+        "type": "object"
+      },
+      "OpsMessageOut": {
+        "properties": {
+          "attachment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachment Id"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "client_msg_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Msg Id"
+          },
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MessageKind"
+          },
+          "sender_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Name"
+          },
+          "sender_staff_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Staff Id"
+          },
+          "sender_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender User Id"
+          }
+        },
+        "required": [
+          "id",
+          "conversation_id",
+          "kind",
+          "body",
+          "created_at"
+        ],
+        "title": "OpsMessageOut",
         "type": "object"
       },
       "OpsNearbyDriver": {
@@ -6544,6 +6882,40 @@
           "pin"
         ],
         "title": "PassengerOut",
+        "type": "object"
+      },
+      "PastTicketOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatus"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "subject",
+          "status",
+          "created_at"
+        ],
+        "title": "PastTicketOut",
         "type": "object"
       },
       "PaymentDueRequest": {
@@ -8605,22 +8977,6 @@
         "title": "RoleOut",
         "type": "object"
       },
-      "RolePermissionsRequest": {
-        "properties": {
-          "permissions": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Permissions",
-            "type": "array"
-          }
-        },
-        "required": [
-          "permissions"
-        ],
-        "title": "RolePermissionsRequest",
-        "type": "object"
-      },
       "SdpIn": {
         "properties": {
           "sdp": {
@@ -8894,11 +9250,17 @@
           "totp_provisioning_uri": {
             "title": "Totp Provisioning Uri",
             "type": "string"
+          },
+          "totp_qr": {
+            "description": "Ảnh PNG dạng data URI để quét bằng app xác thực",
+            "title": "Totp Qr",
+            "type": "string"
           }
         },
         "required": [
           "staff",
-          "totp_provisioning_uri"
+          "totp_provisioning_uri",
+          "totp_qr"
         ],
         "title": "StaffCreateResponse",
         "type": "object"
@@ -9052,6 +9414,27 @@
         "title": "StaffOut",
         "type": "object"
       },
+      "StaffPasswordRequest": {
+        "properties": {
+          "current_password": {
+            "maxLength": 128,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 128,
+            "minLength": 12,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "StaffPasswordRequest",
+        "type": "object"
+      },
       "StaffRefreshRequest": {
         "properties": {
           "refresh_token": {
@@ -9063,6 +9446,22 @@
           "refresh_token"
         ],
         "title": "StaffRefreshRequest",
+        "type": "object"
+      },
+      "StaffResetRequest": {
+        "properties": {
+          "password": {
+            "description": "Mật khẩu tạm",
+            "maxLength": 128,
+            "minLength": 12,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "StaffResetRequest",
         "type": "object"
       },
       "StaffRolesRequest": {
@@ -9307,9 +9706,48 @@
         "title": "TicketCategory",
         "type": "string"
       },
-      "TicketEventOut": {
+      "TicketCounts": {
         "properties": {
-          "actor_staff_id": {
+          "mine": {
+            "title": "Mine",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "todo": {
+            "title": "Todo",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "todo",
+          "mine",
+          "waiting",
+          "overdue"
+        ],
+        "title": "TicketCounts",
+        "type": "object"
+      },
+      "TicketDetailOut": {
+        "properties": {
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
+          "assigned_agent_id": {
             "anyOf": [
               {
                 "format": "uuid",
@@ -9319,7 +9757,236 @@
                 "type": "null"
               }
             ],
-            "title": "Actor Staff Id"
+            "title": "Assigned Agent Id"
+          },
+          "category": {
+            "$ref": "#/components/schemas/TicketCategory"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "events": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TicketEventOut"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "first_response_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Response At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_from_staff": {
+            "default": false,
+            "title": "Last From Staff",
+            "type": "boolean"
+          },
+          "last_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Message"
+          },
+          "last_message_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Message At"
+          },
+          "overdue": {
+            "default": false,
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "past": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PastTicketOut"
+            },
+            "title": "Past",
+            "type": "array"
+          },
+          "person_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Name"
+          },
+          "person_phone_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Phone Masked"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/TicketPriority"
+          },
+          "reopened_count": {
+            "title": "Reopened Count",
+            "type": "integer"
+          },
+          "resolution_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Note"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "sla_due_at": {
+            "format": "date-time",
+            "title": "Sla Due At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatus"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_type": {
+            "$ref": "#/components/schemas/SubjectType"
+          },
+          "suggested_reply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Reply"
+          },
+          "team": {
+            "$ref": "#/components/schemas/TicketTeam"
+          },
+          "trip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketTripOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "subject",
+          "subject_type",
+          "subject_id",
+          "category",
+          "priority",
+          "status",
+          "team",
+          "sla_due_at",
+          "reopened_count",
+          "created_at"
+        ],
+        "title": "TicketDetailOut",
+        "type": "object"
+      },
+      "TicketEventOut": {
+        "properties": {
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
           },
           "created_at": {
             "format": "date-time",
@@ -9334,16 +10001,37 @@
             "title": "Id",
             "type": "string"
           },
-          "payload": {
+          "note": {
             "anyOf": [
               {
-                "type": "object"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Payload"
+            "title": "Note"
+          },
+          "to_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Name"
+          },
+          "to_team": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketTeam"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -9363,7 +10051,8 @@
           "escalated",
           "resolved",
           "reopened",
-          "released"
+          "released",
+          "note"
         ],
         "title": "TicketEventType",
         "type": "string"
@@ -9422,6 +10111,229 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/TicketPriority"
+          },
+          "reopened_count": {
+            "title": "Reopened Count",
+            "type": "integer"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "sla_due_at": {
+            "format": "date-time",
+            "title": "Sla Due At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatus"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_type": {
+            "$ref": "#/components/schemas/SubjectType"
+          },
+          "team": {
+            "$ref": "#/components/schemas/TicketTeam"
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "subject",
+          "subject_type",
+          "subject_id",
+          "category",
+          "priority",
+          "status",
+          "team",
+          "sla_due_at",
+          "reopened_count",
+          "created_at"
+        ],
+        "title": "TicketOut",
+        "type": "object"
+      },
+      "TicketPage": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/TicketCounts"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TicketRowOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "counts",
+          "items"
+        ],
+        "title": "TicketPage",
+        "type": "object"
+      },
+      "TicketPriority": {
+        "enum": [
+          "low",
+          "normal",
+          "high",
+          "urgent"
+        ],
+        "title": "TicketPriority",
+        "type": "string"
+      },
+      "TicketRowOut": {
+        "properties": {
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
+          "assigned_agent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Agent Id"
+          },
+          "category": {
+            "$ref": "#/components/schemas/TicketCategory"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "first_response_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Response At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_from_staff": {
+            "default": false,
+            "title": "Last From Staff",
+            "type": "boolean"
+          },
+          "last_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Message"
+          },
+          "last_message_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Message At"
+          },
+          "overdue": {
+            "default": false,
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "person_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Name"
+          },
+          "person_phone_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Phone Masked"
           },
           "priority": {
             "$ref": "#/components/schemas/TicketPriority"
@@ -9503,18 +10415,8 @@
           "reopened_count",
           "created_at"
         ],
-        "title": "TicketOut",
+        "title": "TicketRowOut",
         "type": "object"
-      },
-      "TicketPriority": {
-        "enum": [
-          "low",
-          "normal",
-          "high",
-          "urgent"
-        ],
-        "title": "TicketPriority",
-        "type": "string"
       },
       "TicketStatus": {
         "enum": [
@@ -9537,6 +10439,92 @@
         ],
         "title": "TicketTeam",
         "type": "string"
+      },
+      "TicketTripOut": {
+        "properties": {
+          "driver_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Name"
+          },
+          "dropoff_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dropoff Address"
+          },
+          "fare": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fare"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pickup_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Address"
+          },
+          "requested_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested At"
+          },
+          "rider_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rider Name"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "TicketTripOut",
+        "type": "object"
       },
       "TierOut": {
         "properties": {
@@ -9653,145 +10641,6 @@
           "reason"
         ],
         "title": "TransferRequest",
-        "type": "object"
-      },
-      "TriageItemOut": {
-        "description": "Một dòng trong hộp thư điều phối (xem `support/triage.py`).",
-        "properties": {
-          "code": {
-            "title": "Code",
-            "type": "string"
-          },
-          "draft_reply": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Draft Reply"
-          },
-          "follow_through": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Follow Through",
-            "type": "array"
-          },
-          "minutes_to_sla": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Minutes To Sla"
-          },
-          "overdue": {
-            "title": "Overdue",
-            "type": "boolean"
-          },
-          "priority": {
-            "$ref": "#/components/schemas/TicketPriority"
-          },
-          "reasons": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Reasons",
-            "type": "array"
-          },
-          "stale": {
-            "title": "Stale",
-            "type": "boolean"
-          },
-          "status": {
-            "$ref": "#/components/schemas/TicketStatus"
-          },
-          "subject_type": {
-            "$ref": "#/components/schemas/SubjectType"
-          },
-          "summary": {
-            "title": "Summary",
-            "type": "string"
-          },
-          "ticket_id": {
-            "format": "uuid",
-            "title": "Ticket Id",
-            "type": "string"
-          },
-          "tier": {
-            "title": "Tier",
-            "type": "string"
-          },
-          "topic": {
-            "title": "Topic",
-            "type": "string"
-          },
-          "trip_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Trip Code"
-          },
-          "trip_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Trip Id"
-          }
-        },
-        "required": [
-          "ticket_id",
-          "code",
-          "tier",
-          "topic",
-          "reasons",
-          "summary",
-          "subject_type",
-          "priority",
-          "status",
-          "stale",
-          "overdue",
-          "follow_through"
-        ],
-        "title": "TriageItemOut",
-        "type": "object"
-      },
-      "TriageOut": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/TriageItemOut"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "skipped": {
-            "title": "Skipped",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "skipped",
-          "items"
-        ],
-        "title": "TriageOut",
         "type": "object"
       },
       "TripActorType": {
@@ -19318,6 +20167,18 @@
             }
           },
           {
+            "description": "Chỉ việc làm trên Console",
+            "in": "query",
+            "name": "staff_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Chỉ việc làm trên Console",
+              "title": "Staff Only",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "resource_type",
             "required": false,
@@ -19603,6 +20464,46 @@
         ]
       }
     },
+    "/api/v1/ops/auth/password": {
+      "post": {
+        "description": "Tự đổi mật khẩu, phải nhập đúng mật khẩu đang dùng. Mọi phiên đang mở đều phải đăng nhập lại.",
+        "operationId": "change_my_password_api_v1_ops_auth_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change My Password",
+        "tags": [
+          "ops-iam"
+        ]
+      }
+    },
     "/api/v1/ops/auth/refresh": {
       "post": {
         "deprecated": true,
@@ -19695,106 +20596,9 @@
         ]
       }
     },
-    "/api/v1/ops/chat/conversations/{conversation_id}/join": {
-      "post": {
-        "description": "Tham gia hội thoại 3 bên. Cả khách và tài xế đều thấy tin hệ thống báo có CSKH vào.",
-        "operationId": "join_conversation_api_v1_ops_chat_conversations__conversation_id__join_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "conversation_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Conversation Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConversationOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Join Conversation",
-        "tags": [
-          "ops-support"
-        ]
-      }
-    },
-    "/api/v1/ops/chat/conversations/{conversation_id}/leave": {
-      "post": {
-        "operationId": "leave_conversation_api_v1_ops_chat_conversations__conversation_id__leave_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "conversation_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Conversation Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConversationOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Leave Conversation",
-        "tags": [
-          "ops-support"
-        ]
-      }
-    },
     "/api/v1/ops/chat/conversations/{conversation_id}/messages": {
       "get": {
-        "description": "Đọc nội dung một hội thoại từ Console.\n\nAgent chỉ có `read_own` vẫn đọc được hội thoại mình đang tham gia — nhưng không đọc được\nhội thoại của người khác, đó là ranh giới giữa \"làm việc\" và \"tò mò\".",
+        "description": "Đọc nội dung một hội thoại từ Console, cùng ranh giới quyền với phiếu chứa hội thoại đó.",
         "operationId": "read_conversation_api_v1_ops_chat_conversations__conversation_id__messages_get",
         "parameters": [
           {
@@ -19826,7 +20630,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/MessageOut"
+                    "$ref": "#/components/schemas/OpsMessageOut"
                   },
                   "title": "Response Read Conversation Api V1 Ops Chat Conversations  Conversation Id  Messages Get",
                   "type": "array"
@@ -19948,6 +20752,7 @@
     },
     "/api/v1/ops/driver-applications": {
       "get": {
+        "description": "Hồ sơ theo từng bước, người chờ lâu nhất lên đầu. Có `q` thì tìm trong mọi bước.",
         "operationId": "list_applications_api_v1_ops_driver_applications_get",
         "parameters": [
           {
@@ -19966,6 +20771,25 @@
               ],
               "title": "Status"
             }
+          },
+          {
+            "description": "Tên hoặc số điện thoại",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tên hoặc số điện thoại",
+              "title": "Q"
+            }
           }
         ],
         "responses": {
@@ -19973,11 +20797,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/OpsApplicationOut"
-                  },
-                  "title": "Response List Applications Api V1 Ops Driver Applications Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/ApplicationPage"
                 }
               }
             },
@@ -20652,6 +21472,25 @@
                 }
               ],
               "title": "Account Status"
+            }
+          },
+          {
+            "description": "Tên hoặc số điện thoại",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tên hoặc số điện thoại",
+              "title": "Q"
             }
           },
           {
@@ -22904,64 +23743,6 @@
         ]
       }
     },
-    "/api/v1/ops/roles/{code}/permissions": {
-      "put": {
-        "description": "Sửa quyền của vai trò mà không cần deploy — đúng lý do vai trò nằm ở DB.",
-        "operationId": "set_role_permissions_api_v1_ops_roles__code__permissions_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "code",
-            "required": true,
-            "schema": {
-              "title": "Code",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RolePermissionsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RoleOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Set Role Permissions",
-        "tags": [
-          "ops-iam"
-        ]
-      }
-    },
     "/api/v1/ops/safety/alerts": {
       "get": {
         "description": "Cảnh báo SOS. `active` = chưa đóng. Số điện thoại hiện đầy đủ nếu có quyền xem PII —\nlúc khẩn cấp người trực cần gọi lại ngay.",
@@ -23522,6 +24303,65 @@
         ]
       }
     },
+    "/api/v1/ops/staff/{staff_id}/reset-access": {
+      "post": {
+        "description": "Cấp lại mật khẩu và mã QR xác thực khi nhân sự quên mật khẩu hoặc mất điện thoại.",
+        "operationId": "reset_staff_access_api_v1_ops_staff__staff_id__reset_access_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staff_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Staff Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffCreateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reset Staff Access",
+        "tags": [
+          "ops-iam"
+        ]
+      }
+    },
     "/api/v1/ops/staff/{staff_id}/roles": {
       "put": {
         "operationId": "set_roles_api_v1_ops_staff__staff_id__roles_put",
@@ -23628,34 +24468,6 @@
         ]
       }
     },
-    "/api/v1/ops/stats/today": {
-      "get": {
-        "description": "Vài con số cho đầu trang Console. Không thay thế báo cáo phân tích (P5).",
-        "operationId": "stats_today_api_v1_ops_stats_today_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "title": "Response Stats Today Api V1 Ops Stats Today Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Stats Today",
-        "tags": [
-          "ops-fleet"
-        ]
-      }
-    },
     "/api/v1/ops/support/canned-responses": {
       "get": {
         "operationId": "list_canned_api_v1_ops_support_canned_responses_get",
@@ -23759,7 +24571,70 @@
         ]
       }
     },
+    "/api/v1/ops/support/colleagues": {
+      "get": {
+        "description": "Những người có thể nhận phiếu, để chuyển đúng người.",
+        "operationId": "colleagues_api_v1_ops_support_colleagues_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ColleagueOut"
+                  },
+                  "title": "Response Colleagues Api V1 Ops Support Colleagues Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Colleagues",
+        "tags": [
+          "ops-support"
+        ]
+      }
+    },
     "/api/v1/ops/support/presence": {
+      "get": {
+        "operationId": "my_presence_api_v1_ops_support_presence_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PresenceOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response My Presence Api V1 Ops Support Presence Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Presence",
+        "tags": [
+          "ops-support"
+        ]
+      },
       "post": {
         "description": "Agent bật/tắt trực. Cũng là nhịp \"tôi còn sống\" cho job bàn giao ca.",
         "operationId": "set_presence_api_v1_ops_support_presence_post",
@@ -23808,9 +24683,25 @@
     },
     "/api/v1/ops/support/queue": {
       "get": {
-        "description": "Hàng đợi CSKH, sắp theo hạn SLA gấp nhất.\n\nAgent chỉ có quyền `read_own` thì luôn nhận về đúng việc của mình, kể cả khi họ tự gọi API\nvới `mine=false` — ẩn nút trên giao diện không phải là phân quyền.",
+        "description": "Hàng đợi hỗ trợ, việc khẩn và sắp quá hạn lên đầu.\n\nNhân sự không có quyền xem mọi hội thoại thì chỉ thấy phiếu của bộ phận mình và phiếu được\ngiao cho mình. Lọc theo bộ phận thì phiếu giao cho mình vẫn hiện. Có `q` thì tìm trong mọi\ntrạng thái và mọi bộ phận.",
         "operationId": "support_queue_api_v1_ops_support_queue_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "todo",
+              "enum": [
+                "todo",
+                "mine",
+                "waiting",
+                "done"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "team",
@@ -23828,31 +24719,22 @@
             }
           },
           {
+            "description": "Mã phiếu, tên, số điện thoại hoặc nội dung",
             "in": "query",
-            "name": "status",
+            "name": "q",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/TicketStatus"
+                  "maxLength": 60,
+                  "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Status"
-            }
-          },
-          {
-            "description": "Chỉ ticket được phân công cho tôi",
-            "in": "query",
-            "name": "mine",
-            "required": false,
-            "schema": {
-              "default": false,
-              "description": "Chỉ ticket được phân công cho tôi",
-              "title": "Mine",
-              "type": "boolean"
+              "description": "Mã phiếu, tên, số điện thoại hoặc nội dung",
+              "title": "Q"
             }
           },
           {
@@ -23860,7 +24742,7 @@
             "name": "limit",
             "required": false,
             "schema": {
-              "default": 50,
+              "default": 100,
               "maximum": 200,
               "minimum": 1,
               "title": "Limit",
@@ -23873,11 +24755,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TicketOut"
-                  },
-                  "title": "Response Support Queue Api V1 Ops Support Queue Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/TicketPage"
                 }
               }
             },
@@ -23907,7 +24785,7 @@
     },
     "/api/v1/ops/support/stats": {
       "get": {
-        "description": "Bảng chất lượng CSKH: phản hồi đầu, thời gian xử lý, tỷ lệ reopen, tỷ lệ đạt SLA.\n\nĐòi `read_all` vì đây là số liệu về hiệu suất của người khác — trưởng nhóm xem, không\nphải mọi agent.",
+        "description": "Chất lượng hỗ trợ theo từng người: phản hồi đầu, thời gian xử lý, tỷ lệ mở lại, đúng hạn.",
         "operationId": "support_stats_api_v1_ops_support_stats_get",
         "parameters": [
           {
@@ -23956,8 +24834,56 @@
         ]
       }
     },
+    "/api/v1/ops/support/tickets": {
+      "post": {
+        "description": "Mở phiếu thay người vừa gọi tới tổng đài. Người mở nhận phiếu luôn.",
+        "operationId": "open_ticket_for_caller_api_v1_ops_support_tickets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsCreateTicketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Open Ticket For Caller",
+        "tags": [
+          "ops-support"
+        ]
+      }
+    },
     "/api/v1/ops/support/tickets/{ticket_id}": {
       "get": {
+        "description": "Phiếu kèm người gửi, chuyến liên quan, dấu vết xử lý và các phiếu trước đó.",
         "operationId": "get_ticket_api_v1_ops_support_tickets__ticket_id__get",
         "parameters": [
           {
@@ -23976,7 +24902,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TicketOut"
+                  "$ref": "#/components/schemas/TicketDetailOut"
                 }
               }
             },
@@ -24024,7 +24950,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TicketOut"
+                  "$ref": "#/components/schemas/TicketDetailOut"
                 }
               }
             },
@@ -24052,10 +24978,10 @@
         ]
       }
     },
-    "/api/v1/ops/support/tickets/{ticket_id}/events": {
-      "get": {
-        "description": "Dấu vết từng bước xử lý — câu trả lời cho \"vì sao ticket này nằm ba ngày\".",
-        "operationId": "ticket_events_api_v1_ops_support_tickets__ticket_id__events_get",
+    "/api/v1/ops/support/tickets/{ticket_id}/note": {
+      "post": {
+        "description": "Ghi chú nội bộ. Khách và tài xế không thấy.",
+        "operationId": "note_ticket_api_v1_ops_support_tickets__ticket_id__note_post",
         "parameters": [
           {
             "in": "path",
@@ -24068,16 +24994,22 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TicketEventOut"
-                  },
-                  "title": "Response Ticket Events Api V1 Ops Support Tickets  Ticket Id  Events Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/TicketDetailOut"
                 }
               }
             },
@@ -24099,7 +25031,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Ticket Events",
+        "summary": "Note Ticket",
         "tags": [
           "ops-support"
         ]
@@ -24135,7 +25067,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TicketOut"
+                  "$ref": "#/components/schemas/TicketDetailOut"
                 }
               }
             },
@@ -24252,7 +25184,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TicketOut"
+                  "$ref": "#/components/schemas/TicketDetailOut"
                 }
               }
             },
@@ -24310,7 +25242,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TicketOut"
+                  "$ref": "#/components/schemas/TicketDetailOut"
                 }
               }
             },
@@ -24333,83 +25265,6 @@
           }
         ],
         "summary": "Transfer Ticket",
-        "tags": [
-          "ops-support"
-        ]
-      }
-    },
-    "/api/v1/ops/support/triage": {
-      "get": {
-        "description": "Hộp thư điều phối: hàng đợi đã chia 4 mức, kèm bản nháp trả lời cho việc cần làm.\n\nCùng ranh giới quyền với `/queue`. Mức `skip` chỉ trả số đếm. Mọi bản nháp vẫn phải gửi\nqua `/tickets/{id}/reply` để hệ thống tự ghi phản hồi đầu tiên và nhận việc.",
-        "operationId": "support_triage_api_v1_ops_support_triage_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "team",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/TicketTeam"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Team"
-            }
-          },
-          {
-            "in": "query",
-            "name": "mine",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Mine",
-              "type": "boolean"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 100,
-              "maximum": 200,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TriageOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Support Triage",
         "tags": [
           "ops-support"
         ]
@@ -25210,7 +26065,7 @@
     },
     "/api/v1/ops/users/{user_id}/reveal-pii": {
       "post": {
-        "description": "Xem số điện thoại và CCCD đầy đủ. Mỗi lần gọi là một dòng audit kèm lý do.\n\n`AuditMiddleware` lấy `reason` từ body và ghi vào `audit_logs.reason` — không cần ghi thêm\nở đây, ghi hai lần chỉ làm nhật ký khó đọc.",
+        "description": "Xem số điện thoại đầy đủ; số CCCD chỉ kèm theo khi có quyền `pii:full:read`. Mỗi lần gọi là một dòng audit kèm lý do.\n\n`AuditMiddleware` lấy `reason` từ body và ghi vào `audit_logs.reason` — không cần ghi thêm\nở đây, ghi hai lần chỉ làm nhật ký khó đọc.",
         "operationId": "reveal_pii_api_v1_ops_users__user_id__reveal_pii_post",
         "parameters": [
           {

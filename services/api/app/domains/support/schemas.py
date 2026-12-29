@@ -1,8 +1,10 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.domains.chat.schemas import MessageOut
 from app.domains.support.constants import (
     AgentStatus,
     SubjectType,
@@ -15,6 +17,8 @@ from app.domains.support.constants import (
 
 
 class CreateTicketRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     subject: str = Field(min_length=3, max_length=200)
     category: TicketCategory = TicketCategory.OTHER
     priority: TicketPriority = TicketPriority.NORMAL
@@ -41,40 +45,128 @@ class TicketOut(BaseModel):
     resolved_at: datetime | None = None
     sla_due_at: datetime
     reopened_count: int
-    resolution_note: str | None = None
     created_at: datetime
+
+
+class TicketRowOut(TicketOut):
+    resolution_note: str | None = None
+    person_name: str | None = None
+    person_phone_masked: str | None = None
+    agent_name: str | None = None
+    last_message: str | None = None
+    last_message_at: datetime | None = None
+    last_from_staff: bool = False
+    overdue: bool = False
+
+
+class TicketCounts(BaseModel):
+    todo: int
+    mine: int
+    waiting: int
+    overdue: int
+
+
+class TicketPage(BaseModel):
+    counts: TicketCounts
+    items: list[TicketRowOut]
 
 
 class TicketEventOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: uuid.UUID
     event_type: TicketEventType
-    actor_staff_id: uuid.UUID | None = None
-    payload: dict | None = None
+    actor_name: str | None = None
+    note: str | None = None
+    to_name: str | None = None
+    to_team: TicketTeam | None = None
     created_at: datetime
 
 
+class TicketTripOut(BaseModel):
+    id: uuid.UUID
+    status: str
+    pickup_address: str | None = None
+    dropoff_address: str | None = None
+    requested_at: datetime | None = None
+    fare: Decimal | None = None
+    rider_name: str | None = None
+    driver_name: str | None = None
+
+
+class PastTicketOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    code: str
+    subject: str
+    status: TicketStatus
+    created_at: datetime
+
+
+class TicketDetailOut(TicketRowOut):
+    trip: TicketTripOut | None = None
+    events: list[TicketEventOut] = []
+    past: list[PastTicketOut] = []
+    suggested_reply: str | None = None
+
+
+class OpsCreateTicketRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    phone: str = Field(min_length=9, max_length=20)
+    role: SubjectType
+    subject: str = Field(min_length=3, max_length=200)
+    category: TicketCategory = TicketCategory.OTHER
+    trip_id: uuid.UUID | None = None
+    note: str = Field(min_length=3, max_length=2000, description="Người gọi nói gì")
+
+
+class NoteRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    note: str = Field(min_length=3, max_length=2000)
+
+
+class ColleagueOut(BaseModel):
+    id: uuid.UUID
+    full_name: str
+    roles: list[str]
+    on_duty: bool
+
+
+class OpsMessageOut(MessageOut):
+    sender_name: str | None = None
+
+
 class TransferRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     to_agent_id: uuid.UUID | None = None
     to_team: TicketTeam | None = None
     reason: str = Field(min_length=3, max_length=500)
 
 
 class ResolveRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     note: str = Field(min_length=3, max_length=2000)
 
 
 class ReopenRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     reason: str = Field(min_length=3, max_length=500)
 
 
 class ReplyRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     body: str = Field(min_length=1, max_length=4000)
     client_msg_id: str | None = Field(default=None, max_length=64)
 
 
 class PresenceRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     status: AgentStatus
     team: TicketTeam = TicketTeam.CS
     max_chats: int | None = Field(default=None, ge=1, le=50)
@@ -103,6 +195,8 @@ class CannedResponseOut(BaseModel):
 
 
 class CannedResponseRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     team: TicketTeam = TicketTeam.CS
     title: str = Field(min_length=1, max_length=120)
     body: str = Field(min_length=1, max_length=4000)
@@ -112,6 +206,7 @@ class CannedResponseRequest(BaseModel):
 
 class AgentPerformanceOut(BaseModel):
     agent_id: str
+    agent_name: str | None = None
     tickets: int
     dang_mo: int
     da_ket_luan: int
@@ -131,29 +226,3 @@ class SupportStatsOut(BaseModel):
     ty_le_reopen: float
     ty_le_dat_sla: float | None = None
     agents: list[AgentPerformanceOut]
-
-
-class TriageItemOut(BaseModel):
-    """Một dòng trong hộp thư điều phối (xem `support/triage.py`)."""
-
-    ticket_id: uuid.UUID
-    code: str
-    tier: str
-    topic: str
-    reasons: list[str]
-    summary: str
-    subject_type: SubjectType
-    priority: TicketPriority
-    status: TicketStatus
-    trip_id: uuid.UUID | None = None
-    trip_code: str | None = None
-    draft_reply: str | None = None
-    stale: bool
-    overdue: bool
-    minutes_to_sla: int | None = None
-    follow_through: list[str]
-
-
-class TriageOut(BaseModel):
-    skipped: int
-    items: list[TriageItemOut]

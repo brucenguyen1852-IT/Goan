@@ -4,10 +4,12 @@ import hashlib
 import logging
 import secrets
 import uuid
+from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
 import pyotp
-from sqlalchemy import select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -19,7 +21,7 @@ from app.core.exceptions import (
 )
 from app.core.logging import log_event
 from app.core.security import hash_password, verify_password
-from app.domains.iam.constants import PERMISSIONS, ROLES, WILDCARD
+from app.domains.iam.constants import BOSS, LEGACY_ROLES, PERMISSIONS, ROLES, WILDCARD
 from app.domains.iam.models import (
     Permission,
     Role,
@@ -35,48 +37,65 @@ _SAI_THONG_TIN = "Email, mật khẩu hoặc mã xác thực không đúng"
 
 
 async def sync_catalog(db: AsyncSession) -> dict[str, int]:
-    added_perms = 0
-    existing_perms = {p.code: p for p in (await db.execute(select(Permission))).scalars().all()}
-    for code, description in PERMISSIONS.items():
-        if code not in existing_perms:
-            perm = Permission(code=code, description=description)
-            db.add(perm)
-            existing_perms[code] = perm
-            added_perms += 1
-    if WILDCARD not in existing_perms:
-        perm = Permission(code=WILDCARD, description="Toàn quyền (chỉ super_admin)")
-        db.add(perm)
-        existing_perms[WILDCARD] = perm
-        added_perms += 1
+    perms = {p.code: p for p in (await db.execute(select(Permission))).scalars().all()}
+    wanted = {**PERMISSIONS, WILDCARD: "Toàn quyền (chỉ Boss)"}
+    added = 0
+    for code, description in wanted.items():
+        if code not in perms:
+            perms[code] = Permission(code=code, description=description)
+            db.add(perms[code])
+            added += 1
+        perms[code].description = description
     await db.flush()
 
+    roles = {r.code: r for r in (await db.execute(select(Role))).scalars().all()}
     added_roles = 0
-    added_links = 0
-    existing_roles = {r.code: r for r in (await db.execute(select(Role))).scalars().all()}
     for code, (name, perm_codes) in ROLES.items():
-        role = existing_roles.get(code)
+        role = roles.get(code)
         if role is None:
-            role = Role(code=code, name=name, is_system=True)
+            role = roles[code] = Role(code=code, name=name, is_system=True)
             db.add(role)
             await db.flush()
-            existing_roles[code] = role
             added_roles += 1
-        current = {
-            link.permission_id
-            for link in (
-                await db.execute(select(RolePermission).where(RolePermission.role_id == role.id))
-            )
-            .scalars()
-            .all()
-        }
-        for perm_code in perm_codes:
-            perm = existing_perms[perm_code]
-            if perm.id not in current:
-                db.add(RolePermission(role_id=role.id, permission_id=perm.id))
-                added_links += 1
+        role.name = name
+        await db.execute(delete(RolePermission).where(RolePermission.role_id == role.id))
+        db.add_all(RolePermission(role_id=role.id, permission_id=perms[c].id) for c in perm_codes)
 
+    retired = [r for code, r in roles.items() if code not in ROLES]
+    for old in retired:
+        links = await db.scalars(select(StaffRole).where(StaffRole.role_id == old.id))
+        for link in links.all():
+            heir = LEGACY_ROLES.get(old.code)
+            if heir and not await db.scalar(
+                select(StaffRole.id).where(
+                    StaffRole.staff_user_id == link.staff_user_id,
+                    StaffRole.role_id == roles[heir].id,
+                )
+            ):
+                db.add(StaffRole(staff_user_id=link.staff_user_id, role_id=roles[heir].id))
+                await db.flush()
+    gone = [r.id for r in retired]
+    stale = [p.id for code, p in perms.items() if code not in wanted]
+    await db.execute(delete(StaffRole).where(StaffRole.role_id.in_(gone)))
+    await db.execute(
+        delete(RolePermission).where(
+            or_(RolePermission.role_id.in_(gone), RolePermission.permission_id.in_(stale))
+        )
+    )
+    await db.execute(delete(Role).where(Role.id.in_(gone)))
+    await db.execute(delete(Permission).where(Permission.id.in_(stale)))
     await db.commit()
-    return {"permissions": added_perms, "roles": added_roles, "role_permissions": added_links}
+    return {"permissions": added, "roles": added_roles, "retired_roles": len(gone)}
+
+
+async def names(db: AsyncSession, ids: Iterable[uuid.UUID | None]) -> dict[uuid.UUID, str]:
+    wanted = {i for i in ids if i is not None}
+    if not wanted:
+        return {}
+    rows = await db.execute(
+        select(StaffUser.id, StaffUser.full_name).where(StaffUser.id.in_(wanted))
+    )
+    return {row.id: row.full_name for row in rows}
 
 
 def permissions_of(staff: StaffUser) -> set[str]:
@@ -94,44 +113,6 @@ def assert_permission(staff: StaffUser, required: str) -> None:
             f"Thiếu quyền '{required}'",
             details={"required_permission": required, "email": staff.email},
         )
-
-
-async def set_role_permissions(db: AsyncSession, role: Role, permission_codes: list[str]) -> Role:
-    if role.code == "super_admin":
-        raise PermissionDeniedError("Không được sửa quyền của vai trò quản trị hệ thống")
-
-    perms = list(
-        (await db.execute(select(Permission).where(Permission.code.in_(permission_codes))))
-        .scalars()
-        .all()
-    )
-    found = {p.code for p in perms}
-    missing = [code for code in permission_codes if code not in found]
-    if missing:
-        raise NotFoundError("Quyền không tồn tại", details={"permissions": missing})
-    if WILDCARD in found:
-        raise PermissionDeniedError("Không được gán quyền vạn năng cho vai trò thường")
-
-    for link in (
-        (await db.execute(select(RolePermission).where(RolePermission.role_id == role.id)))
-        .scalars()
-        .all()
-    ):
-        await db.delete(link)
-    await db.flush()
-    for perm in perms:
-        db.add(RolePermission(role_id=role.id, permission_id=perm.id))
-    await db.commit()
-    await db.refresh(role)
-    log_event(logger, "role_permissions_changed", role=role.code, permissions=sorted(found))
-    return role
-
-
-async def get_role(db: AsyncSession, code: str) -> Role:
-    role = (await db.execute(select(Role).where(Role.code == code))).scalar_one_or_none()
-    if role is None:
-        raise NotFoundError("Vai trò không tồn tại")
-    return role
 
 
 async def list_permissions(db: AsyncSession) -> list[Permission]:
@@ -205,7 +186,24 @@ async def _replace_roles(db: AsyncSession, staff: StaffUser, role_codes: list[st
     await db.flush()
 
 
+async def _keep_one_boss(db: AsyncSession, leaving: StaffUser) -> None:
+    await db.execute(select(Role.id).where(Role.code == BOSS).with_for_update())
+    await db.refresh(leaving)
+    if not leaving.is_active or BOSS not in {r.code for r in leaving.roles}:
+        return
+    others = await db.scalar(
+        select(func.count(func.distinct(StaffUser.id)))
+        .join(StaffRole, StaffRole.staff_user_id == StaffUser.id)
+        .join(Role, Role.id == StaffRole.role_id)
+        .where(Role.code == BOSS, StaffUser.is_active.is_(True), StaffUser.id != leaving.id)
+    )
+    if not others:
+        raise ConflictError("Đây là Boss duy nhất. Thêm một Boss khác trước đã")
+
+
 async def set_roles(db: AsyncSession, staff: StaffUser, role_codes: list[str]) -> StaffUser:
+    if BOSS not in role_codes:
+        await _keep_one_boss(db, staff)
     await _replace_roles(db, staff, role_codes)
     await db.commit()
     await db.refresh(staff)
@@ -214,6 +212,7 @@ async def set_roles(db: AsyncSession, staff: StaffUser, role_codes: list[str]) -
 
 
 async def deactivate(db: AsyncSession, staff: StaffUser, reason: str) -> StaffUser:
+    await _keep_one_boss(db, staff)
     staff.is_active = False
     staff.deactivated_at = datetime.now(timezone.utc)
     staff.deactivated_reason = reason
@@ -323,10 +322,33 @@ async def authenticate(
     return staff
 
 
+async def reset_access(db: AsyncSession, staff: StaffUser, password: str) -> str:
+    secret = pyotp.random_base32()
+    staff.password_hash = hash_password(password)
+    staff.totp_secret = secret
+    staff.totp_confirmed_at = None
+    staff.failed_attempts = 0
+    staff.locked_until = None
+    await db.commit()
+    await revoke_devices(db, staff)
+    await db.refresh(staff)
+    log_event(logger, "staff_access_reset", staff_id=str(staff.id))
+    return pyotp.TOTP(secret).provisioning_uri(name=staff.email, issuer_name=settings.APP_NAME)
+
+
 async def change_password(db: AsyncSession, staff: StaffUser, new_password: str) -> None:
     staff.password_hash = hash_password(new_password)
     await db.commit()
     log_event(logger, "staff_password_changed", staff_id=str(staff.id))
+
+
+def session_stamp(staff: StaffUser) -> str:
+    return hashlib.sha256(f"{staff.password_hash}{staff.totp_secret}".encode()).hexdigest()[:16]
+
+
+def assert_session(payload: dict[str, Any], staff: StaffUser) -> None:
+    if payload.get("stamp") != session_stamp(staff):
+        raise UnauthorizedError("Phiên đăng nhập đã bị thu hồi, đăng nhập lại")
 
 
 def _hash_device_token(token: str) -> str:

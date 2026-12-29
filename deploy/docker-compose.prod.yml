@@ -39,6 +39,7 @@ services:
       - "${GOAN_HTTPS_BIND:-443}:443"
     environment:
       GOAN_SITE: ${GOAN_SITE:-:80}
+      GOAN_WEB_HOST: ${GOAN_WEB_HOST:-website.invalid}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./console:/srv/console:ro

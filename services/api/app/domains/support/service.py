@@ -1,23 +1,28 @@
 from __future__ import annotations
 
+import contextlib
 import logging
 import uuid
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, and_, case, func, or_, select, true
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.core.exceptions import ConflictError, NotFoundError, PermissionDeniedError
 from app.core.logging import log_event
 from app.domains.chat import service as chat_service
-from app.domains.chat.constants import ConversationKind, MemberRole
-from app.domains.chat.models import Conversation, ConversationMember
+from app.domains.chat.constants import ConversationKind, MemberRole, MessageKind
+from app.domains.chat.models import Conversation, ConversationMember, Message
+from app.domains.iam import service as iam_service
 from app.domains.iam.models import StaffUser
 from app.domains.support.constants import (
     CLOSED_TICKET_STATUSES,
     DEFAULT_TEAM,
     MIN_PRIORITY,
+    NEEDS_REPLY,
     OPEN_TICKET_STATUSES,
     PRIORITY_ORDER,
     AgentStatus,
@@ -30,8 +35,32 @@ from app.domains.support.constants import (
 )
 from app.domains.support.models import AgentPresence, CannedResponse, SupportTicket, TicketEvent
 from app.domains.users.models import User
+from app.domains.users.search import like_text, user_matches
 
 logger = logging.getLogger("goan.support")
+
+READ_ALL = "support:conversation:read_all"
+TEAM_ACCESS = {"driver:profile:approve": TicketTeam.DRIVER_OPS}
+
+
+def _visible_teams(staff: StaffUser) -> tuple[TicketTeam, ...] | None:
+    if iam_service.has_permission(staff, READ_ALL):
+        return None
+    return tuple(t for perm, t in TEAM_ACCESS.items() if iam_service.has_permission(staff, perm))
+
+
+def _on_team(staff: StaffUser, team: TicketTeam) -> bool:
+    teams = _visible_teams(staff)
+    return iam_service.has_permission(staff, "support:ticket:write") and (
+        teams is None or team in teams
+    )
+
+
+def visible(staff: StaffUser) -> ColumnElement[bool]:
+    teams = _visible_teams(staff)
+    if teams is None:
+        return true()
+    return or_(SupportTicket.assigned_agent_id == staff.id, SupportTicket.team.in_(teams))
 
 
 async def _next_code(db: AsyncSession, moment: datetime) -> str:
@@ -109,13 +138,21 @@ async def pick_agent(
         .all()
     )
     ung_vien.sort(key=lambda p: (p.agent_id not in quen_viec, p.active_chats))
-    chon = ung_vien[0]
-    return await db.get(StaffUser, chon.agent_id)
+    for p in ung_vien:
+        agent = await db.get(StaffUser, p.agent_id)
+        if agent is not None and agent.is_active and _on_team(agent, team):
+            return agent
+    return None
 
 
 async def _presence_of(db: AsyncSession, agent_id: uuid.UUID) -> AgentPresence | None:
     return (
-        await db.execute(select(AgentPresence).where(AgentPresence.agent_id == agent_id))
+        await db.execute(
+            select(AgentPresence)
+            .where(AgentPresence.agent_id == agent_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
     ).scalar_one_or_none()
 
 
@@ -127,6 +164,8 @@ async def set_presence(
     team: TicketTeam = TicketTeam.CS,
     max_chats: int | None = None,
 ) -> AgentPresence:
+    if not _on_team(staff, team):
+        raise PermissionDeniedError("Bạn không trực được bộ phận này")
     presence = await _presence_of(db, staff.id)
     if presence is None:
         presence = AgentPresence(
@@ -134,7 +173,15 @@ async def set_presence(
             team=team,
             max_chats=max_chats or get_settings().AGENT_DEFAULT_MAX_CHATS,
         )
-        db.add(presence)
+        try:
+            async with db.begin_nested():
+                db.add(presence)
+        except IntegrityError:
+            presence = await db.scalar(
+                select(AgentPresence).where(AgentPresence.agent_id == staff.id)
+            )
+            if presence is None:
+                raise
     presence.status = status
     presence.team = team
     if max_chats is not None:
@@ -149,6 +196,8 @@ async def _assign(
     db: AsyncSession, ticket: SupportTicket, agent: StaffUser, *, actor: StaffUser | None = None
 ) -> None:
     truoc = ticket.assigned_agent_id
+    for agent_id in sorted({truoc or agent.id, agent.id}):
+        await _presence_of(db, agent_id)
     if truoc and truoc != agent.id:
         cu = await _presence_of(db, truoc)
         if cu is not None and cu.active_chats > 0:
@@ -156,7 +205,7 @@ async def _assign(
     ticket.assigned_agent_id = agent.id
     ticket.status = TicketStatus.ASSIGNED
     moi = await _presence_of(db, agent.id)
-    if moi is not None:
+    if moi is not None and truoc != agent.id:
         moi.active_chats += 1
     record_event(
         db,
@@ -177,20 +226,21 @@ async def create_ticket(
     priority: TicketPriority = TicketPriority.NORMAL,
     trip_id: uuid.UUID | None = None,
     body: str | None = None,
+    auto_assign: bool = True,
 ) -> SupportTicket:
     from app.core.constants import UserRole
     from app.domains.loyalty.service import has_priority_support
 
     now = datetime.now(timezone.utc)
+    user_id = user.id
     muc = effective_priority(category, priority)
     if muc in (TicketPriority.LOW, TicketPriority.NORMAL) and await has_priority_support(db, user):
         muc = TicketPriority.HIGH
     doi = DEFAULT_TEAM[category]
 
     ticket = SupportTicket(
-        code=await _next_code(db, now),
         subject_type=SubjectType.DRIVER if user.role is UserRole.DRIVER else SubjectType.RIDER,
-        subject_id=user.id,
+        subject_id=user_id,
         trip_id=trip_id,
         category=category,
         priority=muc,
@@ -198,8 +248,15 @@ async def create_ticket(
         subject=subject,
         sla_due_at=sla_due_at(muc, now=now),
     )
-    db.add(ticket)
-    await db.flush()
+    for attempt in range(20):
+        ticket.code = await _next_code(db, now)
+        try:
+            async with db.begin_nested():
+                db.add(ticket)
+            break
+        except IntegrityError:
+            if attempt == 19:
+                raise
 
     conversation = Conversation(kind=ConversationKind.SUPPORT, subject=subject)
     db.add(conversation)
@@ -214,7 +271,7 @@ async def create_ticket(
     ticket.conversation_id = conversation.id
 
     record_event(db, ticket, TicketEventType.CREATED, category=category.value, priority=muc.value)
-    agent = await pick_agent(db, team=doi, subject_id=user.id)
+    agent = await pick_agent(db, team=doi, subject_id=user.id) if auto_assign else None
     if agent is not None:
         await _assign(db, ticket, agent)
 
@@ -240,38 +297,136 @@ async def create_ticket(
 async def get_ticket(db: AsyncSession, ticket_id: uuid.UUID) -> SupportTicket:
     ticket = await db.get(SupportTicket, ticket_id)
     if ticket is None:
-        raise NotFoundError("Không tìm thấy ticket")
+        raise NotFoundError("Không tìm thấy phiếu")
     return ticket
+
+
+VIEWS: dict[str, Callable[[StaffUser], ColumnElement[bool]]] = {
+    "todo": lambda _: SupportTicket.status.in_(NEEDS_REPLY),
+    "mine": lambda s: and_(
+        SupportTicket.status.in_(OPEN_TICKET_STATUSES), SupportTicket.assigned_agent_id == s.id
+    ),
+    "waiting": lambda _: SupportTicket.status == TicketStatus.WAITING_CUSTOMER,
+    "done": lambda _: SupportTicket.status.in_(CLOSED_TICKET_STATUSES),
+}
+
+
+def _of_team(staff: StaffUser, team: TicketTeam | None) -> ColumnElement[bool]:
+    if team is None:
+        return true()
+    return or_(SupportTicket.team == team, SupportTicket.assigned_agent_id == staff.id)
 
 
 async def queue(
     db: AsyncSession,
+    staff: StaffUser,
     *,
+    view: str = "todo",
     team: TicketTeam | None = None,
-    status: TicketStatus | None = None,
-    agent_id: uuid.UUID | None = None,
-    limit: int = 50,
+    q: str | None = None,
+    limit: int = 100,
 ) -> list[SupportTicket]:
-    stmt = select(SupportTicket)
-    if team is not None:
-        stmt = stmt.where(SupportTicket.team == team)
-    if status is not None:
-        stmt = stmt.where(SupportTicket.status == status)
+    stmt = select(SupportTicket).where(visible(staff))
+    if q and q.strip():
+        like = like_text(q)
+        stmt = stmt.where(
+            or_(
+                SupportTicket.code.ilike(like),
+                SupportTicket.subject.ilike(like),
+                SupportTicket.subject_id.in_(select(User.id).where(user_matches(q))),
+            )
+        ).order_by(SupportTicket.created_at.desc())
     else:
-        stmt = stmt.where(SupportTicket.status.in_(OPEN_TICKET_STATUSES))
-    if agent_id is not None:
-        stmt = stmt.where(SupportTicket.assigned_agent_id == agent_id)
-    stmt = stmt.order_by(SupportTicket.sla_due_at.asc()).limit(limit)
-    return list((await db.execute(stmt)).scalars().all())
+        stmt = stmt.where(VIEWS[view](staff), _of_team(staff, team))
+        if view == "done":
+            stmt = stmt.order_by(SupportTicket.resolved_at.desc().nulls_last())
+        else:
+            stmt = stmt.order_by(
+                case((SupportTicket.priority == TicketPriority.URGENT, 0), else_=1),
+                case((SupportTicket.first_response_at.is_(None), 0), else_=1),
+                SupportTicket.sla_due_at.asc(),
+            )
+    return list((await db.execute(stmt.limit(limit))).scalars().all())
+
+
+async def counts(
+    db: AsyncSession, staff: StaffUser, team: TicketTeam | None = None
+) -> dict[str, int]:
+    async def n(*where: ColumnElement[bool]) -> int:
+        return int(
+            await db.scalar(
+                select(func.count())
+                .select_from(SupportTicket)
+                .where(visible(staff), _of_team(staff, team), *where)
+            )
+            or 0
+        )
+
+    now = datetime.now(timezone.utc)
+    return {
+        "todo": await n(VIEWS["todo"](staff)),
+        "mine": await n(VIEWS["mine"](staff)),
+        "waiting": await n(VIEWS["waiting"](staff)),
+        "overdue": await n(
+            VIEWS["todo"](staff),
+            SupportTicket.first_response_at.is_(None),
+            SupportTicket.sla_due_at <= now,
+        ),
+    }
+
+
+async def last_messages(db: AsyncSession, ids: Iterable[uuid.UUID | None]) -> dict:
+    wanted = {i for i in ids if i is not None}
+    if not wanted:
+        return {}
+    newest = (
+        select(Message.conversation_id, func.max(Message.created_at).label("at"))
+        .where(Message.conversation_id.in_(wanted), Message.kind != MessageKind.SYSTEM)
+        .group_by(Message.conversation_id)
+        .subquery()
+    )
+    rows = await db.scalars(
+        select(Message).join(
+            newest,
+            and_(
+                Message.conversation_id == newest.c.conversation_id,
+                Message.created_at == newest.c.at,
+            ),
+        )
+    )
+    return {m.conversation_id: m for m in rows}
+
+
+async def open_for_caller(
+    db: AsyncSession,
+    staff: StaffUser,
+    *,
+    user: User,
+    subject: str,
+    category: TicketCategory,
+    trip_id: uuid.UUID | None,
+    note: str,
+) -> SupportTicket:
+    ticket = await create_ticket(
+        db, user=user, subject=subject, category=category, trip_id=trip_id, auto_assign=False
+    )
+    await _assign(db, ticket, staff, actor=staff)
+    ticket.first_response_at = datetime.now(timezone.utc)
+    record_event(db, ticket, TicketEventType.FIRST_RESPONSE, actor=staff)
+    record_event(db, ticket, TicketEventType.NOTE, actor=staff, note=note.strip())
+    await db.commit()
+    await db.refresh(ticket)
+    return ticket
 
 
 async def claim(db: AsyncSession, ticket: SupportTicket, staff: StaffUser) -> SupportTicket:
+    await db.refresh(ticket, with_for_update=True)
     if ticket.status in CLOSED_TICKET_STATUSES:
-        raise ConflictError("Ticket đã kết luận, không nhận lại được")
+        raise ConflictError("Phiếu đã đóng, không nhận lại được")
     if ticket.assigned_agent_id == staff.id:
         return ticket
     if ticket.assigned_agent_id is not None:
-        raise ConflictError("Ticket đã có người nhận")
+        raise ConflictError("Phiếu đã có người nhận")
     await _assign(db, ticket, staff, actor=staff)
     await db.commit()
     await db.refresh(ticket)
@@ -287,10 +442,11 @@ async def transfer(
     to_team: TicketTeam | None = None,
     reason: str,
 ) -> SupportTicket:
+    await db.refresh(ticket, with_for_update=True)
     if ticket.status in CLOSED_TICKET_STATUSES:
-        raise ConflictError("Ticket đã kết luận, không chuyển được")
+        raise ConflictError("Phiếu đã đóng, không chuyển được")
     if to_agent is None and to_team is None:
-        raise ConflictError("Phải chỉ định agent hoặc đội nhận")
+        raise ConflictError("Chọn người hoặc bộ phận nhận phiếu")
 
     doi_cu = ticket.team
     if to_team is not None and to_team != ticket.team:
@@ -323,23 +479,12 @@ async def transfer(
     return ticket
 
 
-async def record_first_response(
-    db: AsyncSession, ticket: SupportTicket, staff: StaffUser
-) -> SupportTicket:
-    if ticket.first_response_at is not None:
-        return ticket
-    ticket.first_response_at = datetime.now(timezone.utc)
-    record_event(db, ticket, TicketEventType.FIRST_RESPONSE, actor=staff)
-    await db.commit()
-    await db.refresh(ticket)
-    return ticket
-
-
 async def resolve(
     db: AsyncSession, ticket: SupportTicket, *, actor: StaffUser, note: str
 ) -> SupportTicket:
+    await db.refresh(ticket, with_for_update=True)
     if ticket.status in CLOSED_TICKET_STATUSES:
-        raise ConflictError("Ticket đã kết luận")
+        raise ConflictError("Phiếu đã đóng")
     ticket.status = TicketStatus.RESOLVED
     ticket.resolved_at = datetime.now(timezone.utc)
     ticket.resolution_note = note
@@ -354,9 +499,12 @@ async def resolve(
     return ticket
 
 
-async def reopen(db: AsyncSession, ticket: SupportTicket, *, reason: str) -> SupportTicket:
+async def reopen(
+    db: AsyncSession, ticket: SupportTicket, *, reason: str, actor: StaffUser | None = None
+) -> SupportTicket:
+    await db.refresh(ticket, with_for_update=True)
     if ticket.status not in CLOSED_TICKET_STATUSES:
-        raise ConflictError("Ticket chưa kết luận thì không mở lại")
+        raise ConflictError("Phiếu đang mở")
     ticket.status = TicketStatus.ASSIGNED if ticket.assigned_agent_id else TicketStatus.NEW
     ticket.resolved_at = None
     ticket.reopened_count += 1
@@ -366,7 +514,7 @@ async def reopen(db: AsyncSession, ticket: SupportTicket, *, reason: str) -> Sup
         presence = await _presence_of(db, ticket.assigned_agent_id)
         if presence is not None:
             presence.active_chats += 1
-    record_event(db, ticket, TicketEventType.REOPENED, reason=reason)
+    record_event(db, ticket, TicketEventType.REOPENED, actor=actor, reason=reason)
     await db.commit()
     await db.refresh(ticket)
     return ticket
@@ -376,8 +524,28 @@ async def on_customer_message(db: AsyncSession, conversation_id: uuid.UUID) -> N
     ticket = await db.scalar(
         select(SupportTicket).where(SupportTicket.conversation_id == conversation_id)
     )
-    if ticket is not None and ticket.status in CLOSED_TICKET_STATUSES:
-        await reopen(db, ticket, reason="Khách nhắn tiếp sau khi kết luận")
+    if ticket is None:
+        return
+    if ticket.status in CLOSED_TICKET_STATUSES:
+        with contextlib.suppress(ConflictError):
+            await reopen(db, ticket, reason="Khách nhắn tiếp sau khi kết luận")
+    elif ticket.status is TicketStatus.WAITING_CUSTOMER:
+        ticket.status = TicketStatus.ASSIGNED if ticket.assigned_agent_id else TicketStatus.NEW
+        await db.commit()
+
+
+async def on_staff_reply(db: AsyncSession, ticket: SupportTicket, staff: StaffUser) -> None:
+    if ticket.first_response_at is None:
+        ticket.first_response_at = datetime.now(timezone.utc)
+        record_event(db, ticket, TicketEventType.FIRST_RESPONSE, actor=staff)
+    ticket.status = TicketStatus.WAITING_CUSTOMER
+    await db.commit()
+    await db.refresh(ticket)
+
+
+async def add_note(db: AsyncSession, ticket: SupportTicket, staff: StaffUser, body: str) -> None:
+    record_event(db, ticket, TicketEventType.NOTE, actor=staff, note=body.strip())
+    await db.commit()
 
 
 async def escalate_overdue(db: AsyncSession, *, now: datetime | None = None) -> int:
@@ -437,7 +605,8 @@ async def release_offline_agents(db: AsyncSession, *, now: datetime | None = Non
         )
         for ticket in tickets:
             ticket.assigned_agent_id = None
-            ticket.status = TicketStatus.NEW
+            if ticket.status is not TicketStatus.WAITING_CUSTOMER:
+                ticket.status = TicketStatus.NEW
             record_event(
                 db,
                 ticket,
@@ -492,10 +661,24 @@ async def upsert_canned(
     return mau
 
 
-def assert_can_read(ticket: SupportTicket, staff: StaffUser, *, read_all: bool) -> None:
-    if read_all or ticket.assigned_agent_id == staff.id:
+def assert_can_read(ticket: SupportTicket, staff: StaffUser) -> None:
+    teams = _visible_teams(staff)
+    if teams is None or ticket.assigned_agent_id == staff.id or ticket.team in teams:
         return
-    raise PermissionDeniedError("Bạn không được phân công ticket này")
+    raise PermissionDeniedError("Phiếu này do bộ phận khác xử lý")
+
+
+async def assert_can_read_conversation(
+    db: AsyncSession, conversation_id: uuid.UUID, staff: StaffUser
+) -> None:
+    if _visible_teams(staff) is None:
+        return
+    ticket = await db.scalar(
+        select(SupportTicket).where(SupportTicket.conversation_id == conversation_id)
+    )
+    if ticket is None:
+        raise PermissionDeniedError("Bạn không được xem hội thoại này")
+    assert_can_read(ticket, staff)
 
 
 async def performance(
@@ -602,6 +785,12 @@ async def performance(
                 ),
             }
         )
+    names = await iam_service.names(
+        db, [uuid.UUID(a["agent_id"]) for a in agents if a["agent_id"] != "chua_phan_cong"]
+    )
+    for a in agents:
+        if a["agent_id"] != "chua_phan_cong":
+            a["agent_name"] = names.get(uuid.UUID(a["agent_id"]))
     agents.sort(key=lambda a: (-a["tickets"], a["agent_id"]))
 
     return {

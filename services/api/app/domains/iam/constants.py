@@ -6,11 +6,13 @@ PERMISSIONS: dict[str, str] = {
     "iam:staff:read": "Xem danh sách nhân sự nội bộ",
     "iam:staff:write": "Tạo, sửa, vô hiệu hoá nhân sự nội bộ",
     "iam:role:read": "Xem vai trò và ma trận quyền",
-    "iam:role:write": "Sửa quyền của vai trò",
     "audit:log:read": "Đọc nhật ký thao tác",
     "user:profile:read": "Xem hồ sơ khách/tài xế (dữ liệu đã che)",
     "user:account:erase": "Xoá tài khoản theo yêu cầu của khách hoặc tài xế (không khôi phục được)",
-    "pii:full:read": "Xem số điện thoại và CCCD đầy đủ (bắt buộc nhập lý do, bị ghi log)",
+    "pii:phone:read": "Xem số điện thoại đầy đủ để gọi lại (có lý do, bị ghi log)",
+    "pii:full:read": "Xem số điện thoại và CCCD đầy đủ (có lý do, bị ghi log)",
+    "auth:otp:read": "Đọc mã đăng nhập khi hệ thống chưa tự gửi được",
+    "safety:alert:handle": "Nhận và đóng cảnh báo SOS",
     "ops:fleet:read": "Xem bản đồ đội xe thời gian thực",
     "trip:trip:read_all": "Xem mọi chuyến",
     "trip:trip:assign": "Gán tài xế thủ công cho chuyến",
@@ -39,113 +41,45 @@ PERMISSIONS: dict[str, str] = {
     "analytics:report:read": "Xem báo cáo KPI và unit economics",
 }
 
-READ_ONLY_PERMISSIONS = tuple(
-    code
-    for code in PERMISSIONS
-    if code.endswith((":read", ":read_all")) and code != "pii:full:read"
-)
+BOSS = "super_admin"
+CALL_CENTER = "call_center"
+HR = "hr"
 
 ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
-    "super_admin": ("Quản trị hệ thống", (WILDCARD,)),
-    "ops_manager": (
-        "Trưởng vận hành",
+    BOSS: ("Boss", (WILDCARD,)),
+    CALL_CENTER: (
+        "Tổng đài",
         (
+            "support:conversation:read_all",
+            "support:ticket:write",
+            "safety:alert:handle",
             "ops:fleet:read",
             "trip:trip:read_all",
             "trip:trip:assign",
             "trip:trip:cancel",
             "user:profile:read",
-            "pii:full:read",
-            "driver:profile:read",
-            "driver:account:lock",
-            "risk:queue:read",
-            "risk:penalty:approve",
-            "support:conversation:read_all",
-            "analytics:report:read",
-            "audit:log:read",
+            "pii:phone:read",
+            "auth:otp:read",
         ),
     ),
-    "dispatcher": (
-        "Điều phối",
-        (
-            "ops:fleet:read",
-            "user:profile:read",
-            "trip:trip:read_all",
-            "trip:trip:assign",
-            "trip:trip:cancel",
-        ),
-    ),
-    "cs_agent": (
-        "Nhân viên CSKH",
-        (
-            "support:conversation:read_own",
-            "support:ticket:write",
-            "trip:trip:read_all",
-            "user:profile:read",
-        ),
-    ),
-    "cs_lead": (
-        "Trưởng nhóm CSKH",
-        (
-            "support:conversation:read_all",
-            "support:ticket:write",
-            "support:refund:approve",
-            "trip:trip:read_all",
-            "user:profile:read",
-            "pii:full:read",
-            "driver:profile:read",
-        ),
-    ),
-    "driver_ops": (
-        "Vận hành tài xế",
+    HR: (
+        "Nhân sự",
         (
             "driver:profile:read",
             "driver:profile:approve",
             "driver:account:lock",
-            "trip:trip:read_all",
+            "support:ticket:write",
             "user:profile:read",
+            "pii:phone:read",
             "pii:full:read",
         ),
     ),
-    "risk_analyst": (
-        "Chuyên viên kiểm soát rủi ro",
-        (
-            "risk:queue:read",
-            "risk:penalty:propose",
-            "trip:trip:read_all",
-            "driver:profile:read",
-            "user:profile:read",
-            "pii:full:read",
-            "finance:wallet:read",
-        ),
-    ),
-    "finance_accountant": (
-        "Kế toán",
-        (
-            "finance:reconciliation:read",
-            "finance:wallet:read",
-            "finance:payout:create",
-            "analytics:report:read",
-        ),
-    ),
-    "finance_manager": (
-        "Trưởng phòng tài chính",
-        (
-            "finance:reconciliation:read",
-            "finance:wallet:read",
-            "finance:payout:approve",
-            "finance:escrow_refund:approve",
-            "analytics:report:read",
-        ),
-    ),
-    "partner_manager": (
-        "Quản lý đối tác",
-        ("partner:partner:read", "partner:partner:write", "partner:commission:read"),
-    ),
-    "marketing": ("Marketing", ("pricing:promo:write",)),
-    "pricing_manager": (
-        "Quản lý giá",
-        ("pricing:rule:write", "analytics:report:read", "audit:log:read"),
-    ),
-    "auditor": ("Kiểm toán nội bộ", READ_ONLY_PERMISSIONS),
+}
+
+LEGACY_ROLES = {
+    "ops_manager": CALL_CENTER,
+    "dispatcher": CALL_CENTER,
+    "cs_agent": CALL_CENTER,
+    "cs_lead": CALL_CENTER,
+    "driver_ops": HR,
 }

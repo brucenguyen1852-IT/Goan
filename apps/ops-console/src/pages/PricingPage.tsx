@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { api } from "@/api/client";
+import { useAsk } from "@/components/Ask";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 
 interface FareTable {
@@ -46,7 +47,7 @@ function TableCard({ t, me, onAction }: { t: FareTable; me: Me | null; onAction:
     <tr>
       <td>
         <strong>{t.name}</strong>
-        <div className="small muted">{t.kind === "promo" ? "Giá 1" : "Giá 2"}{t.note ? ` · ${t.note}` : ""}</div>
+        <div className="small muted">{t.kind === "promo" ? "Giá 1" : "Giá 2"}{t.note ? `, ${t.note}` : ""}</div>
       </td>
       <td>{num(t.a_km)} km đầu: <strong>{vnd(t.a_price)}</strong></td>
       <td>
@@ -70,6 +71,7 @@ function TableCard({ t, me, onAction }: { t: FareTable; me: Me | null; onAction:
 }
 
 export function PricingPage() {
+  const ask = useAsk();
   const [tables, setTables] = useState<FareTable[] | null>(null);
   const [me, setMe] = useState<Me | null>(null);
   const [editors, setEditors] = useState<Editor[]>([]);
@@ -132,10 +134,10 @@ export function PricingPage() {
       window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
       return;
     }
-    const ask = a === "publish"
+    const question = a === "publish"
       ? (t.kind === "standard" ? `Xuất bản "${t.name}" làm Giá 2? Giá 2 hiện tại sẽ dừng ngay; chuyến đã đặt vẫn giữ giá cũ.` : `Xuất bản Giá 1 "${t.name}"? Trong thời gian này mọi chuyến tính theo bảng này và được áp voucher.`)
       : a === "retire" ? `Dừng sớm Giá 1 "${t.name}"? Hệ thống quay về Giá 2 ngay, voucher ngừng áp dụng.` : `Xoá bản nháp "${t.name}"?`;
-    if (!window.confirm(ask)) return;
+    if ((await ask({ title: a === "publish" ? "Xuất bản bảng giá" : a === "retire" ? "Dừng bảng giá" : "Xoá bản nháp", body: question, confirm: a === "publish" ? "Xuất bản" : a === "retire" ? "Dừng" : "Xoá", danger: a !== "publish" })) === null) return;
     try {
       if (a === "delete") await api.delete(`/ops/pricing/tables/${t.id}`);
       else await api.post(`/ops/pricing/tables/${t.id}/${a}`, {});
@@ -157,7 +159,7 @@ export function PricingPage() {
   }
 
   async function removeEditor(ed: Editor) {
-    if (!window.confirm(`Bỏ quyền sửa giá của ${ed.email}?`)) return;
+    if ((await ask({ title: `Bỏ quyền sửa giá của ${ed.email}?`, confirm: "Bỏ quyền", danger: true })) === null) return;
     try {
       await api.delete(`/ops/pricing/editors/${ed.staff_id}`);
       await load();
@@ -171,14 +173,14 @@ export function PricingPage() {
     <div className="page" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       {error && <ErrorText>{error}</ErrorText>}
       {me && !me.is_editor && (
-        <div className="notice">Bạn đang xem. Muốn soạn và xuất bản bảng giá, cần quản trị hệ thống thêm tên bạn vào danh sách người được sửa giá.</div>
+        <div className="notice">Bạn đang xem. Muốn soạn và xuất bản bảng giá, cần Boss thêm tên bạn vào danh sách người được sửa giá.</div>
       )}
 
       <div className="stat-row">
         <div className="stat">
           <span className="stat-label">Đang áp dụng</span>
           <span className="stat-value">{tables === null ? "…" : running ? running.name : "Biểu giá cũ"}</span>
-          <span className="stat-sub">{running ? (running.kind === "promo" ? `Giá 1 · được áp voucher · tới ${vnDate(running.ends_at)}` : "Giá 2 · không áp voucher") : "Chưa xuất bản bảng giá hai phần nào"}</span>
+          <span className="stat-sub">{running ? (running.kind === "promo" ? `Giá 1, được áp voucher, tới ${vnDate(running.ends_at)}` : "Giá 2, không áp voucher") : "Chưa xuất bản bảng giá hai phần nào"}</span>
         </div>
         <div className="stat">
           <span className="stat-label">Giá 1 sắp tới</span>

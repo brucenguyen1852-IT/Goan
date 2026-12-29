@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { App } from "@/App";
+import { AskProvider } from "@/components/Ask";
 import { CrashBoundary } from "@/CrashBoundary";
 import { AuthProvider } from "@/auth/useAuth";
 import "leaflet/dist/leaflet.css";
@@ -12,7 +13,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <CrashBoundary>
       <BrowserRouter>
         <AuthProvider>
-          <App />
+          <AskProvider>
+            <App />
+          </AskProvider>
         </AuthProvider>
       </BrowserRouter>
     </CrashBoundary>

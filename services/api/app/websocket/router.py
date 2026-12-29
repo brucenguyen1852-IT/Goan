@@ -153,6 +153,7 @@ async def ops_fleet_socket(websocket: WebSocket, token: str = Query(...)) -> Non
         if (
             staff is None
             or not staff.is_active
+            or payload.get("stamp") != iam_service.session_stamp(staff)
             or not iam_service.has_permission(staff, "ops:fleet:read")
         ):
             await websocket.close(code=4403)

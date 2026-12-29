@@ -33,6 +33,7 @@ PROTECTED_SUFFIXES: tuple[str, ...] = (
 PROTECTED_EXACT: tuple[str, ...] = (
     "/api/v1/trips",
     "/api/v1/support/tickets",
+    "/api/v1/ops/support/tickets",
     "/api/v1/membership/orders",
     "/api/v1/drivers/me/qr-points",
 )

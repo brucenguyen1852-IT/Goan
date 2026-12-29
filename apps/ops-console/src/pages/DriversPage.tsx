@@ -1,156 +1,100 @@
-import { Link } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
+import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
-import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
+import { useAsk } from "@/components/Ask";
+import { PhoneButton } from "@/components/PhoneButton";
+import { message } from "@/lib";
 
-function asList<T>(value: unknown): T[] {
-  return Array.isArray(value) ? (value as T[]) : [];
-}
-
-interface OpsDriver {
+interface Driver {
   driver_id: string;
   full_name: string;
   phone_masked: string | null;
-  national_id_masked: string | null;
   license_number: string;
-  approval_status: "pending" | "approved" | "rejected";
-  approval_note: string | null;
-  account_status: string;
+  account_status: "active" | "suspended" | "banned";
   online_status: string;
   rating_avg: string;
   total_trips: number;
   fraud_strikes: number;
-  escrow_balance: string;
 }
 
-const NHAN_TRANG_THAI: Record<string, string> = {
-  pending: "Chờ duyệt",
-  approved: "Đã duyệt",
-  rejected: "Từ chối",
-};
+const ACCOUNT = { active: { text: "Hoạt động", kind: "ok" }, suspended: { text: "Tạm khoá", kind: "warn" }, banned: { text: "Khoá vĩnh viễn", kind: "bad" } } as const;
+const ONLINE: Record<string, string> = { online: "Đang nhận chuyến", on_trip: "Đang chở khách", offline: "Ngoài ca" };
+const FILTERS = [["active", "Hoạt động"], ["suspended", "Tạm khoá"], ["banned", "Khoá vĩnh viễn"]] as const;
 
 export function DriversPage() {
   const { can } = useAuth();
-  const [filter, setFilter] = useState<string>("pending");
-  const [rows, setRows] = useState<OpsDriver[]>([]);
+  const ask = useAsk();
+  const [filter, setFilter] = useState<string>("active");
+  const [text, setText] = useState("");
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState<Driver[] | null>(null);
   const [error, setError] = useState("");
-  const [busyId, setBusyId] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const query = filter ? `?approval_status=${filter}` : "";
-      setRows(asList<OpsDriver>(await api.get(`/ops/drivers${query}`)));
+      const p = new URLSearchParams({ approval_status: "approved", limit: "200" });
+      if (q) p.set("q", q);
+      else p.set("account_status", filter);
+      setRows(await api.get<Driver[]>(`/ops/drivers?${p}`));
       setError("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Không tải được danh sách");
+    } catch (e) {
+      setError(message(e, "Không tải được danh sách"));
     }
-  }, [filter]);
-
+  }, [filter, q]);
+  useEffect(() => void load(), [load]);
   useEffect(() => {
-    void load();
-  }, [load]);
+    const t = setTimeout(() => setQ(text.trim()), 300);
+    return () => clearTimeout(t);
+  }, [text]);
 
-  async function act(driverId: string, action: "approve" | "reject" | "lock" | "unlock") {
-    let body: Record<string, string> = {};
-    if (action !== "approve") {
-      const reason = window.prompt("Lý do (ít nhất 10 ký tự, sẽ được ghi vào nhật ký):");
-      if (!reason) return;
-      body = { reason };
-    }
-    setBusyId(driverId);
-    try {
-      await api.post(`/ops/drivers/${driverId}/${action}`, body);
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Thao tác thất bại");
-    } finally {
-      setBusyId("");
-    }
-  }
-
-  async function revealPii(driverId: string) {
-    const reason = window.prompt("Vì sao cần xem số điện thoại đầy đủ? (ghi vào nhật ký)");
+  async function toggle(d: Driver) {
+    const lock = d.account_status === "active";
+    const reason = await ask({
+      title: lock ? `Tạm khoá ${d.full_name}?` : `Mở khoá cho ${d.full_name}?`,
+      body: lock ? "Tài xế bị ngắt khỏi ca ngay và nhận thông báo kèm lý do." : "Tài xế nhận chuyến lại được ngay.",
+      confirm: lock ? "Tạm khoá" : "Mở khoá",
+      danger: lock,
+      field: { label: "Lý do", min: 10, quick: lock ? ["Khách khiếu nại, đang xác minh", "Tài xế xin nghỉ dài ngày", "Giấy tờ hết hạn, chờ cập nhật"] : ["Đã xác minh xong, không vi phạm", "Tài xế quay lại làm việc", "Đã cập nhật giấy tờ"] },
+    });
     if (!reason) return;
     try {
-      const data = await api.post<{ phone: string; national_id_number: string | null }>(
-        `/ops/users/${driverId}/reveal-pii`,
-        { reason },
-      );
-      window.alert(`Số điện thoại: ${data.phone}\nCCCD: ${data.national_id_number ?? "chưa có"}`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Không xem được");
+      await api.post(`/ops/drivers/${d.driver_id}/${lock ? "lock" : "unlock"}`, { reason });
+      await load();
+    } catch (e) {
+      setError(message(e));
     }
   }
 
   return (
-    <Card
-      title="Hồ sơ tài xế"
-      action={
-        <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="pending">Chờ duyệt</option>
-          <option value="approved">Đã duyệt</option>
-          <option value="rejected">Đã từ chối</option>
-          <option value="">Tất cả</option>
-        </select>
-      }
-    >
-      <ErrorText>{error}</ErrorText>
-      {rows.length === 0 ? (
-        <Empty>Không có hồ sơ nào ở trạng thái này.</Empty>
-      ) : (
-        <Table head={["Tài xế", "SĐT", "CCCD", "GPLX", "Duyệt", "Tài khoản", "Cảnh báo", "Thao tác"]}>
-          {rows.map((d) => (
-            <tr key={d.driver_id}>
-              <td>
-                {d.full_name}
-                {d.approval_note && <div className="muted small">{d.approval_note}</div>}
-              </td>
-              <td className="mono">{d.phone_masked ?? "—"}</td>
-              <td className="mono">{d.national_id_masked ?? "—"}</td>
-              <td className="mono">{d.license_number}</td>
-              <td>
-                <Badge
-                  kind={
-                    d.approval_status === "approved"
-                      ? "ok"
-                      : d.approval_status === "rejected"
-                        ? "bad"
-                        : "warn"
-                  }
-                >
-                  {NHAN_TRANG_THAI[d.approval_status]}
-                </Badge>
-              </td>
-              <td>
-                <Badge kind={d.account_status === "active" ? "ok" : "bad"}>{d.account_status}</Badge>
-              </td>
-              <td>{d.fraud_strikes > 0 ? <Badge kind="bad">{d.fraud_strikes}</Badge> : "—"}</td>
-              <td className="actions">
-                {can("pii:full:read") && (
-                  <Button onClick={() => void revealPii(d.driver_id)}>Xem PII</Button>
-                )}
-                {can("driver:profile:read") && d.approval_status !== "approved" && (
-                  <Link className="small" to="/registrations">Xem hồ sơ đăng ký</Link>
-                )}
-                {can("driver:profile:approve") && d.approval_status !== "rejected" && (
-                  <Button disabled={busyId === d.driver_id} onClick={() => void act(d.driver_id, "reject")}>
-                    Từ chối
-                  </Button>
-                )}
-                {can("driver:account:lock") &&
-                  (d.account_status === "active" ? (
-                    <Button kind="danger" onClick={() => void act(d.driver_id, "lock")}>
-                      Khoá
-                    </Button>
-                  ) : (
-                    <Button onClick={() => void act(d.driver_id, "unlock")}>Mở khoá</Button>
-                  ))}
-              </td>
-            </tr>
-          ))}
-        </Table>
-      )}
-    </Card>
+    <>
+      <div className="bar">
+        <input type="search" className="search" aria-label="Tìm tài xế" placeholder="Tên hoặc số điện thoại" value={text} onChange={(e) => setText(e.target.value)} />
+        {q ? null : (
+          <div className="tabs" role="group" aria-label="Lọc tài khoản">
+            {FILTERS.map(([k, label]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => { setFilter(k); setRows(null); }}>{label}</button>)}
+          </div>
+        )}
+      </div>
+      <Card>
+        <ErrorText>{error}</ErrorText>
+        {!rows ? <Empty>Đang tải…</Empty> : !rows.length ? <Empty>{q ? "Không có tài xế nào khớp." : "Không có tài xế nào ở mục này."}</Empty> : (
+          <Table head={["Tài xế", "Điện thoại", "Số GPLX", "Đang", "Chuyến", "Đánh giá", "Tài khoản", ""]}>
+            {rows.map((d) => (
+              <tr key={d.driver_id}>
+                <td><b>{d.full_name}</b>{d.fraud_strikes > 0 ? <div><Badge kind="bad">{d.fraud_strikes} vi phạm</Badge></div> : null}</td>
+                <td><PhoneButton userId={d.driver_id} masked={d.phone_masked} /></td>
+                <td className="mono">{d.license_number}</td>
+                <td>{ONLINE[d.online_status] ?? d.online_status}</td>
+                <td>{d.total_trips}</td>
+                <td>{d.total_trips ? Number(d.rating_avg).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) : "—"}</td>
+                <td><Badge kind={ACCOUNT[d.account_status].kind}>{ACCOUNT[d.account_status].text}</Badge></td>
+                <td>{can("driver:account:lock") ? <Button kind={d.account_status === "active" ? "danger" : "default"} onClick={() => void toggle(d)}>{d.account_status === "active" ? "Tạm khoá" : "Mở khoá"}</Button> : null}</td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+    </>
   );
 }

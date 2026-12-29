@@ -1,13 +1,26 @@
-# Một địa chỉ phục vụ cả hai:
-#   /api/*, /ws*, /health, /ready, /t/* (link theo dõi chuyến) -> backend
-#   /gioi-thieu, /xoa-tai-khoan, /dieu-khoan, /bao-mat (trang công khai) -> backend
+# Tên miền website (GOAN_WEB_HOST, ví dụ goan.dpdns.org): mọi đường dẫn vào backend. Ở đây không có Console, API của Console cũng đóng.
+# Địa chỉ khác (console.goan.dpdns.org, hoặc IP khi chưa có tên miền):
+#   /api/*, /ws*, /health, /ready, /t/* (link theo dõi chuyến), trang công khai -> backend
 #   mọi đường dẫn khác             -> Console quản trị (trang tĩnh, build sẵn)
+# GOAN_WEB_HOST trống thì tên miền nào cũng như "địa chỉ khác". Đổi bằng deploy/set-domain.sh.
 # GOAN_SITE là tên miền (Caddy tự xin chứng chỉ HTTPS Let's Encrypt) hoặc ":80" khi chưa có
 # tên miền (chạy HTTP theo IP — chỉ để thử, không dùng cho khách thật).
 {
 	# nginx của máy chủ đứng trước khi có tên miền. Tin địa chỉ nó báo, không thì mọi khách bị tính chung một IP khi giới hạn số lần gọi.
 	servers {
 		trusted_proxies static private_ranges
+	}
+}
+
+(backend) {
+	# Ảnh lớn nhất app gửi là 8 MB. Không chặn ở đây thì một request vài GB đủ làm hết bộ nhớ.
+	request_body {
+		max_size 12MB
+	}
+	# Lúc cập nhật, API khởi động lại mất vài chục giây: giữ request lại chờ thay vì trả lỗi cho app.
+	reverse_proxy api:8000 {
+		lb_try_duration 45s
+		lb_try_interval 500ms
 	}
 }
 
@@ -26,6 +39,29 @@
 		respond 404
 	}
 
+	@web host {$GOAN_WEB_HOST:website.invalid}
+	handle @web {
+		@staff path /api/v1/ops/* /ws/ops/*
+		handle @staff {
+			respond 404
+		}
+		# Link về trang chủ dùng /gioi-thieu để chạy được cả khi chưa tách tên miền.
+		handle /gioi-thieu {
+			redir * / 302
+		}
+		handle /robots.txt {
+			header Content-Type "text/plain; charset=utf-8"
+			respond "User-agent: *
+Disallow: /api/
+Disallow: /t/
+Sitemap: https://{$GOAN_WEB_HOST:website.invalid}/sitemap.xml
+"
+		}
+		handle {
+			import backend
+		}
+	}
+
 	# Chỉ trang giới thiệu và trang pháp lý được lên công cụ tìm kiếm; Console nội bộ và link theo dõi chuyến thì không.
 	handle /robots.txt {
 		header Content-Type "text/plain; charset=utf-8"
@@ -38,17 +74,9 @@ Disallow: /
 "
 	}
 
-	@backend path /api/* /ws /ws/* /health /ready /t/* /gioi-thieu /xoa-tai-khoan /dieu-khoan /bao-mat
+	@backend path /api/* /ws /ws/* /health /ready /t/* /static/* /gioi-thieu /tai-xe /doi-tac /ho-tro /xoa-tai-khoan /dieu-khoan /bao-mat
 	handle @backend {
-		# Ảnh lớn nhất app gửi là 8 MB. Không chặn ở đây thì một request vài GB đủ làm hết bộ nhớ.
-		request_body {
-			max_size 12MB
-		}
-		# Lúc cập nhật, API khởi động lại mất vài chục giây: giữ request lại chờ thay vì trả lỗi cho app.
-		reverse_proxy api:8000 {
-			lb_try_duration 45s
-			lb_try_interval 500ms
-		}
+		import backend
 	}
 
 	handle {

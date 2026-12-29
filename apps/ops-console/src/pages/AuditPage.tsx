@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
+import { when } from "@/lib";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 
 function asList<T>(value: unknown): T[] {
@@ -9,6 +10,7 @@ function asList<T>(value: unknown): T[] {
 interface AuditRow {
   id: string;
   actor_role: string | null;
+  actor_name: string | null;
   action: string;
   status_code: number;
   resource_type: string | null;
@@ -18,16 +20,29 @@ interface AuditRow {
   created_at: string;
 }
 
+const WHAT: [RegExp, string][] = [
+  [/auth\/login/, "Đăng nhập"], [/auth\/logout/, "Đăng xuất"], [/auth\/password/, "Đổi mật khẩu"],
+  [/tickets\/[^/]+\/claim/, "Nhận phiếu"], [/tickets\/[^/]+\/reply/, "Trả lời phiếu"], [/tickets\/[^/]+\/note/, "Ghi chú phiếu"], [/tickets\/[^/]+\/transfer/, "Chuyển phiếu"], [/tickets\/[^/]+\/resolve/, "Đóng phiếu"], [/tickets\/[^/]+\/reopen/, "Mở lại phiếu"], [/support\/tickets$/, "Mở phiếu cho người gọi"], [/support\/presence/, "Bật tắt trực"], [/canned/, "Sửa mẫu trả lời"],
+  [/video-call/, "Gọi video tài xế"], [/video-verified/, "Xác nhận giấy tờ khớp"], [/\/appointment/, "Hẹn lên văn phòng"], [/checklist/, "Đánh dấu thủ tục"], [/portrait/, "Ảnh chân dung văn phòng"], [/\/vneid/, "Đối chiếu VNeID"], [/issue-code/, "Cấp mã kích hoạt"], [/request-changes/, "Yêu cầu bổ sung hồ sơ"], [/driver-applications\/[^/]+\/reject/, "Từ chối hồ sơ"],
+  [/drivers\/[^/]+\/lock/, "Khoá tài xế"], [/drivers\/[^/]+\/unlock/, "Mở khoá tài xế"], [/reveal-pii/, "Xem số điện thoại đầy đủ"], [/\/erase/, "Xoá tài khoản khách"],
+  [/desk-assign/, "Gán tài xế cho chuyến"], [/desk-cancel/, "Huỷ chuyến hộ khách"], [/alerts\/[^/]+\/acknowledge/, "Nhận SOS"], [/alerts\/[^/]+\/resolve/, "Đóng SOS"], [/risk\/queue/, "Xử lý nghi gian lận"],
+  [/staff\/[^/]+\/roles/, "Đổi vai trò nhân viên"], [/reset-access/, "Cấp lại đăng nhập"], [/staff\/[^/]+\/deactivate/, "Cho nhân viên nghỉ"], [/staff\/[^/]+\/reactivate/, "Cho nhân viên làm lại"], [/ops\/staff$/, "Thêm nhân viên"],
+  [/pricing/, "Sửa bảng giá"], [/promotions/, "Sửa voucher"], [/qr-points/, "Sửa mã QR quán"], [/finance/, "Sửa công nợ"], [/app-links/, "Đổi link tải app"],
+];
+const what = (action: string) => WHAT.find(([re]) => re.test(action))?.[1] ?? action;
+
 export function AuditPage() {
   const [rows, setRows] = useState<AuditRow[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [resourceType, setResourceType] = useState("");
+  const [staffId, setStaffId] = useState("");
+  const [staff, setStaff] = useState<{ id: string; full_name: string }[]>([]);
+  useEffect(() => { api.get<{ id: string; full_name: string }[]>("/ops/staff?include_inactive=true").then(setStaff).catch(() => setStaff([])); }, []);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const query = new URLSearchParams({ limit: "50" });
-      if (resourceType) query.set("resource_type", resourceType);
+      const query = new URLSearchParams({ limit: "50", staff_only: "true" });
+      if (staffId) query.set("actor_staff_id", staffId);
       const page = await api.get<{ items: AuditRow[]; next_cursor: string | null }>(
         `/ops/audit-logs?${query}`,
       );
@@ -37,7 +52,7 @@ export function AuditPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không đọc được nhật ký");
     }
-  }, [resourceType]);
+  }, [staffId]);
 
   useEffect(() => {
     void load();
@@ -45,8 +60,8 @@ export function AuditPage() {
 
   async function loadMore() {
     if (!cursor) return;
-    const query = new URLSearchParams({ limit: "50", cursor });
-    if (resourceType) query.set("resource_type", resourceType);
+    const query = new URLSearchParams({ limit: "50", staff_only: "true", cursor });
+    if (staffId) query.set("actor_staff_id", staffId);
     const page = await api.get<{ items: AuditRow[]; next_cursor: string | null }>(
       `/ops/audit-logs?${query}`,
     );
@@ -56,14 +71,11 @@ export function AuditPage() {
 
   return (
     <Card
-      title="Nhật ký thao tác"
+      title="Việc nhân viên đã làm"
       action={
-        <select value={resourceType} onChange={(e) => setResourceType(e.target.value)}>
-          <option value="">Mọi đối tượng</option>
-          <option value="trip">Chuyến</option>
-          <option value="driver">Tài xế</option>
-          <option value="user">Người dùng</option>
-          <option value="staff">Nhân sự</option>
+        <select aria-label="Nhân viên" value={staffId} onChange={(e) => setStaffId(e.target.value)}>
+          <option value="">Mọi nhân viên</option>
+          {staff.map((x) => <option key={x.id} value={x.id}>{x.full_name}</option>)}
         </select>
       }
     >
@@ -72,18 +84,13 @@ export function AuditPage() {
         <Empty>Chưa có bản ghi nào.</Empty>
       ) : (
         <>
-          <Table head={["Thời điểm", "Ai", "Thao tác", "Kết quả", "Đối tượng", "Lý do", "IP"]}>
+          <Table head={["Lúc", "Ai", "Làm gì", "Kết quả", "Lý do", "Từ máy"]}>
             {rows.map((r) => (
               <tr key={r.id}>
-                <td className="muted small">{new Date(r.created_at).toLocaleString("vi-VN")}</td>
-                <td>{r.actor_role ?? "khách vãng lai"}</td>
-                <td className="mono small">{r.action}</td>
-                <td>
-                  <Badge kind={r.status_code < 400 ? "ok" : "bad"}>{r.status_code}</Badge>
-                </td>
-                <td className="mono small">
-                  {r.resource_type ? `${r.resource_type}/${r.resource_id?.slice(0, 8)}` : "—"}
-                </td>
+                <td className="nowrap">{when(r.created_at)}</td>
+                <td>{r.actor_name ?? "Không rõ"}</td>
+                <td title={r.action}>{what(r.action)}</td>
+                <td><Badge kind={r.status_code < 400 ? "ok" : "bad"}>{r.status_code < 400 ? "Xong" : r.status_code === 403 ? "Không có quyền" : "Không thành"}</Badge></td>
                 <td>{r.reason ?? "—"}</td>
                 <td className="mono small">{r.ip_address ?? "—"}</td>
               </tr>

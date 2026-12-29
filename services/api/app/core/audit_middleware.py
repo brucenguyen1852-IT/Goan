@@ -71,6 +71,9 @@ class AuditMiddleware(BaseHTTPMiddleware):
                     actor_id = uuid.UUID(payload["sub"])
             except Exception:
                 pass
+        if actor_staff_id is None and hasattr(request.state, "login_staff_id"):
+            actor_staff_id = request.state.login_staff_id
+            actor_role = STAFF_ROLE
 
         body: dict | None = None
         if raw_body and len(raw_body) <= MAX_BODY_BYTES:

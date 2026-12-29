@@ -102,7 +102,9 @@ grep -q '^PAYMENT_MODE=' "$ENVF" || echo 'PAYMENT_MODE=cash_to_driver' >> "$ENVF
 grep -q '^TURN_SECRET=.' "$ENVF" || echo "TURN_SECRET=$(openssl rand -hex 32)" >> "$ENVF"
 
 say "Địa chỉ phục vụ: $SITE (cổng ngoài $HTTP_BIND)"
+WEB_HOST="$(grep -s '^GOAN_WEB_HOST=.' .env | cut -d= -f2 || true)"
 printf 'GOAN_SITE=%s\nGOAN_HTTP_BIND=%s\nGOAN_HTTPS_BIND=%s\n' "$SITE" "$HTTP_BIND" "$HTTPS_BIND" > .env
+[ -z "$WEB_HOST" ] || echo "GOAN_WEB_HOST=$WEB_HOST" >> .env
 
 say "Build và khởi động (lần đầu mất 3–6 phút)"
 docker compose -f docker-compose.prod.yml up -d --build --remove-orphans
@@ -171,6 +173,7 @@ if [ ! -s "$ACC" ]; then
   cat "$ACC"
 else
   say "Tài khoản quản trị đã tạo từ lần trước (xem $ACC trên máy chủ)"
+  docker compose -f docker-compose.prod.yml exec -T api python -m scripts.seed_iam </dev/null || echo "CẢNH BÁO: chưa cập nhật được vai trò Console"
 fi
 
 # Mỗi lần triển khai để lại một image cũ. Chỉ dọn image của GoAn, không đụng website khác.

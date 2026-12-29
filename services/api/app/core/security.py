@@ -33,6 +33,7 @@ def _create_token(
     *,
     jti: str | None = None,
     family: str | None = None,
+    stamp: str | None = None,
 ) -> str:
     now = datetime.now(timezone.utc)
     payload: dict[str, Any] = {
@@ -45,6 +46,8 @@ def _create_token(
     }
     if family:
         payload["fam"] = family
+    if stamp:
+        payload["stamp"] = stamp
     return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
 
 
@@ -56,13 +59,16 @@ def new_token_family() -> str:
     return secrets.token_urlsafe(16)
 
 
-def create_access_token(subject: str, role: str, *, family: str | None = None) -> str:
+def create_access_token(
+    subject: str, role: str, *, family: str | None = None, stamp: str | None = None
+) -> str:
     return _create_token(
         subject,
         role,
         ACCESS_TOKEN,
         timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
         family=family,
+        stamp=stamp,
     )
 
 
@@ -73,6 +79,7 @@ def create_refresh_token(
     jti: str | None = None,
     family: str | None = None,
     expires_delta: timedelta | None = None,
+    stamp: str | None = None,
 ) -> str:
     return _create_token(
         subject,
@@ -81,6 +88,7 @@ def create_refresh_token(
         expires_delta or timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
         jti=jti,
         family=family,
+        stamp=stamp,
     )
 
 

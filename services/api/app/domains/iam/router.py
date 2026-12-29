@@ -1,18 +1,20 @@
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy import select
+import segno
+from fastapi import APIRouter, Depends, Query, Request, status
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.core.exceptions import UnauthorizedError
+from app.core.exceptions import AppError, ConflictError, UnauthorizedError
 from app.core.security import (
     create_access_token,
     create_refresh_token,
     decode_token,
     new_jti,
     new_token_family,
+    verify_password,
 )
 from app.database import get_db
 from app.deps import STAFF_ROLE, get_current_staff, get_redis, require_permission
@@ -25,13 +27,14 @@ from app.domains.iam.schemas import (
     AuditLogPage,
     PermissionOut,
     RoleOut,
-    RolePermissionsRequest,
     StaffCreateRequest,
     StaffCreateResponse,
     StaffDeactivateRequest,
     StaffLoginRequest,
     StaffOut,
+    StaffPasswordRequest,
     StaffRefreshRequest,
+    StaffResetRequest,
     StaffRolesRequest,
     StaffTokens,
     TrustedDeviceOut,
@@ -59,11 +62,12 @@ def _to_out(staff: StaffUser) -> StaffOut:
 def _issue_tokens(staff: StaffUser, *, family: str | None = None) -> tuple[StaffTokens, str, str]:
     fam = family or new_token_family()
     jti = new_jti()
+    stamp = service.session_stamp(staff)
     session = timedelta(hours=settings.STAFF_SESSION_HOURS)
     payload = StaffTokens(
-        access_token=create_access_token(str(staff.id), STAFF_ROLE, family=fam),
+        access_token=create_access_token(str(staff.id), STAFF_ROLE, family=fam, stamp=stamp),
         refresh_token=create_refresh_token(
-            str(staff.id), STAFF_ROLE, jti=jti, family=fam, expires_delta=session
+            str(staff.id), STAFF_ROLE, jti=jti, family=fam, expires_delta=session, stamp=stamp
         ),
         expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         session_expires_in=int(session.total_seconds()),
@@ -71,9 +75,20 @@ def _issue_tokens(staff: StaffUser, *, family: str | None = None) -> tuple[Staff
     return payload, jti, fam
 
 
+def _created(staff: StaffUser, uri: str) -> StaffCreateResponse:
+    return StaffCreateResponse(
+        staff=_to_out(staff),
+        totp_provisioning_uri=uri,
+        totp_qr=segno.make(uri, error="m", micro=False).png_data_uri(scale=6, border=3),
+    )
+
+
 @router.post("/auth/login", response_model=StaffTokens)
 async def login(
-    body: StaffLoginRequest, db: AsyncSession = Depends(get_db), redis=Depends(get_redis)
+    request: Request,
+    body: StaffLoginRequest,
+    db: AsyncSession = Depends(get_db),
+    redis=Depends(get_redis),
 ) -> StaffTokens:
     """Email + mật khẩu + TOTP. Sai 5 lần thì khoá tạm thời."""
     staff = await service.authenticate(
@@ -83,6 +98,7 @@ async def login(
         totp_code=body.totp_code,
         device_token=body.device_token,
     )
+    request.state.login_staff_id = staff.id
     payload, jti, family = _issue_tokens(staff)
     await token_store.register(redis, jti=jti, family=family)
     if body.remember_device:
@@ -105,6 +121,7 @@ async def refresh(
     staff = await service.get_by_id(db, uuid.UUID(payload["sub"]))
     if not staff.is_active:
         raise UnauthorizedError("Tài khoản đã bị vô hiệu hoá")
+    service.assert_session(payload, staff)
     try:
         await token_store.consume(redis, jti=payload["jti"], family=family, user_id=payload["sub"])
     except token_store.TokenReuseDetected as exc:
@@ -126,6 +143,18 @@ async def logout(body: StaffRefreshRequest, redis=Depends(get_redis)) -> None:
 async def me(staff: StaffUser = Depends(get_current_staff)) -> StaffOut:
     """Console gọi ngay sau khi đăng nhập để biết được hiện những menu nào."""
     return _to_out(staff)
+
+
+@router.post("/auth/password", status_code=status.HTTP_204_NO_CONTENT)
+async def change_my_password(
+    body: StaffPasswordRequest,
+    db: AsyncSession = Depends(get_db),
+    staff: StaffUser = Depends(get_current_staff),
+) -> None:
+    """Tự đổi mật khẩu, phải nhập đúng mật khẩu đang dùng. Mọi phiên đang mở đều phải đăng nhập lại."""
+    if not verify_password(body.current_password, staff.password_hash):
+        raise AppError("Mật khẩu đang dùng không đúng")
+    await service.change_password(db, staff, body.new_password)
 
 
 @router.get("/auth/devices", response_model=list[TrustedDeviceOut])
@@ -182,7 +211,7 @@ async def create_staff(
         password=body.password,
         role_codes=body.roles,
     )
-    return StaffCreateResponse(staff=_to_out(staff), totp_provisioning_uri=uri)
+    return _created(staff, uri)
 
 
 @router.get("/staff/{staff_id}", response_model=StaffOut)
@@ -210,11 +239,25 @@ async def deactivate_staff(
     staff_id: uuid.UUID,
     body: StaffDeactivateRequest,
     db: AsyncSession = Depends(get_db),
-    _: StaffUser = Depends(require_permission("iam:staff:write")),
+    me: StaffUser = Depends(require_permission("iam:staff:write")),
 ) -> StaffOut:
     """Vô hiệu hoá chứ không xoá — xoá là mất dấu vết mọi thao tác người đó từng làm."""
+    if staff_id == me.id:
+        raise ConflictError("Không tự vô hiệu hoá tài khoản của chính mình được")
     staff = await service.get_by_id(db, staff_id)
     return _to_out(await service.deactivate(db, staff, body.reason))
+
+
+@router.post("/staff/{staff_id}/reset-access", response_model=StaffCreateResponse)
+async def reset_staff_access(
+    staff_id: uuid.UUID,
+    body: StaffResetRequest,
+    db: AsyncSession = Depends(get_db),
+    _: StaffUser = Depends(require_permission("iam:staff:write")),
+) -> StaffCreateResponse:
+    """Cấp lại mật khẩu và mã QR xác thực khi nhân sự quên mật khẩu hoặc mất điện thoại."""
+    staff = await service.get_by_id(db, staff_id)
+    return _created(staff, await service.reset_access(db, staff, body.password))
 
 
 @router.post("/staff/{staff_id}/reactivate", response_model=StaffOut)
@@ -258,27 +301,11 @@ async def list_permissions(
     return [PermissionOut.model_validate(p) for p in await service.list_permissions(db)]
 
 
-@router.put("/roles/{code}/permissions", response_model=RoleOut)
-async def set_role_permissions(
-    code: str,
-    body: RolePermissionsRequest,
-    db: AsyncSession = Depends(get_db),
-    _: StaffUser = Depends(require_permission("iam:role:write")),
-) -> RoleOut:
-    """Sửa quyền của vai trò mà không cần deploy — đúng lý do vai trò nằm ở DB."""
-    role = await service.get_role(db, code)
-    updated = await service.set_role_permissions(db, role, body.permissions)
-    return RoleOut(
-        code=updated.code,
-        name=updated.name,
-        permissions=sorted(p.code for p in updated.permissions),
-    )
-
-
 @router.get("/audit-logs", response_model=AuditLogPage)
 async def read_audit_logs(
     actor_id: uuid.UUID | None = Query(default=None, description="Lọc theo người dùng app"),
     actor_staff_id: uuid.UUID | None = Query(default=None, description="Lọc theo nhân sự nội bộ"),
+    staff_only: bool = Query(default=False, description="Chỉ việc làm trên Console"),
     resource_type: str | None = Query(default=None),
     resource_id: str | None = Query(default=None),
     since: datetime | None = Query(default=None),
@@ -294,6 +321,10 @@ async def read_audit_logs(
         stmt = stmt.where(AuditLog.actor_id == actor_id)
     if actor_staff_id:
         stmt = stmt.where(AuditLog.actor_staff_id == actor_staff_id)
+    if staff_only:
+        stmt = stmt.where(
+            or_(AuditLog.actor_staff_id.is_not(None), AuditLog.path.like("%/ops/auth/login"))
+        )
     if resource_type:
         stmt = stmt.where(AuditLog.resource_type == resource_type)
     if resource_id:
@@ -315,6 +346,16 @@ async def read_audit_logs(
             .isoformat()
             .replace("+00:00", "Z")
         )
-    return AuditLogPage(
-        items=[AuditLogOut.model_validate(r) for r in rows], next_cursor=next_cursor
-    )
+    names = {
+        s.id: s.full_name
+        for s in await db.scalars(
+            select(StaffUser).where(
+                StaffUser.id.in_({r.actor_staff_id for r in rows if r.actor_staff_id})
+            )
+        )
+    }
+    items = [AuditLogOut.model_validate(r) for r in rows]
+    for item in items:
+        if item.actor_staff_id:
+            item.actor_name = names.get(item.actor_staff_id)
+    return AuditLogPage(items=items, next_cursor=next_cursor)

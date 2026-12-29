@@ -37,6 +37,7 @@ from app.domains.ops.schemas import (
 from app.domains.trips import service as trips_service
 from app.domains.trips.models import Trip, TripGpsLog
 from app.domains.users.models import DriverProfile, User
+from app.domains.users.search import user_matches
 from app.websocket.events import ServerEvent
 
 router = APIRouter(prefix="/ops", tags=["ops-fleet"])
@@ -127,6 +128,7 @@ def _driver_out(profile: DriverProfile) -> OpsDriverOut:
 async def list_drivers(
     approval_status: DriverApprovalStatus | None = Query(default=None),
     account_status: UserStatus | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=60, description="Tên hoặc số điện thoại"),
     limit: int = Query(default=50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
     _: StaffUser = Depends(require_permission("driver:profile:read")),
@@ -134,10 +136,12 @@ async def list_drivers(
     stmt = select(DriverProfile).order_by(DriverProfile.created_at.desc()).limit(limit)
     if approval_status:
         stmt = stmt.where(DriverProfile.approval_status == approval_status)
+    if account_status or (q and q.strip()):
+        stmt = stmt.join(User, User.id == DriverProfile.user_id)
     if account_status:
-        stmt = stmt.join(User, User.id == DriverProfile.user_id).where(
-            User.status == account_status
-        )
+        stmt = stmt.where(User.status == account_status)
+    if q and q.strip():
+        stmt = stmt.where(user_matches(q))
     return [_driver_out(p) for p in (await db.execute(stmt)).scalars().all()]
 
 
@@ -271,8 +275,7 @@ async def _trips_out(db: AsyncSession, trips: list[Trip]) -> list[OpsTripOut]:
 async def _trip_search(db: AsyncSession, q: str) -> ColumnElement[bool]:
     digits = "".join(c for c in q if c.isdigit())
     if len(digits) >= 9 and len(digits) >= len(q.replace(" ", "").replace(".", "")) - 1:
-        phone = "0" + digits.removeprefix("84").removeprefix("0")
-        user_ids = select(User.id).where(User.phone == phone)
+        user_ids = select(User.id).where(user_matches(q))
         return or_(Trip.rider_id.in_(user_ids), Trip.driver_id.in_(user_ids))
     like = f"%{q.replace('%', '').replace('_', '')}%"
     conds = [
@@ -416,29 +419,3 @@ async def trip_gps(
         .order_by(TripGpsLog.recorded_at.asc())
     )
     return [GpsPointOut.model_validate(p) for p in (await db.execute(stmt)).scalars().all()]
-
-
-@router.get("/stats/today")
-async def stats_today(
-    db: AsyncSession = Depends(get_db),
-    _: StaffUser = Depends(require_permission("trip:trip:read_all")),
-) -> dict:
-    """Vài con số cho đầu trang Console. Không thay thế báo cáo phân tích (P5)."""
-    total = await db.scalar(select(func.count()).select_from(Trip))
-    settled = await db.scalar(
-        select(func.count()).select_from(Trip).where(Trip.status.in_(SETTLED_TRIP_STATUSES))
-    )
-    active = await db.scalar(
-        select(func.count()).select_from(Trip).where(Trip.status.in_(ACTIVE_TRIP_STATUSES))
-    )
-    revenue = await db.scalar(
-        select(func.coalesce(func.sum(Trip.platform_commission), 0)).where(
-            Trip.status.in_(SETTLED_TRIP_STATUSES)
-        )
-    )
-    return {
-        "trips_total": total or 0,
-        "trips_settled": settled or 0,
-        "trips_active": active or 0,
-        "platform_commission_total": str(revenue or 0),
-    }

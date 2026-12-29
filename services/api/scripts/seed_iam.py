@@ -11,7 +11,7 @@ async def main() -> None:
         added = await service.sync_catalog(db)
         print(
             f"Danh mục: +{added['permissions']} quyền, +{added['roles']} vai trò, "
-            f"+{added['role_permissions']} liên kết vai trò-quyền"
+            f"-{added['retired_roles']} vai trò cũ"
         )
 
         if len(sys.argv) < 3:

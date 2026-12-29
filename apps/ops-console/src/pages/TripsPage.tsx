@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
+import { useSearchParams } from "react-router-dom";
+import { useAsk } from "@/components/Ask";
+import { Messages, type ChatMessage } from "@/components/Messages";
+import { TRIP_STATUS as TEN_TRANG_THAI } from "@/lib";
 import { RouteMap } from "@/components/RouteMap";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 
@@ -65,20 +69,6 @@ function vnd(value: string | null): string {
   return `${Number(value).toLocaleString("vi-VN")}đ`;
 }
 
-const TEN_TRANG_THAI: Record<string, string> = {
-  requested: "Mới đặt",
-  matching: "Đang tìm tài xế",
-  matched: "Đã có tài xế",
-  driver_arriving: "Tài xế đang tới",
-  qr_verified: "Đã quét mã",
-  in_progress: "Đang chở",
-  completed: "Hoàn thành",
-  rated: "Đã đánh giá",
-  cancelled_by_rider: "Khách huỷ",
-  cancelled_by_driver: "Tài xế huỷ",
-  no_driver_found: "Không có tài xế",
-};
-
 interface Handover {
   phase: "pickup" | "dropoff";
   photo_urls: string[];
@@ -102,8 +92,10 @@ const gio = (iso: string | null) =>
 export function TripsPage() {
   const { can } = useAuth();
   const [status, setStatus] = useState("");
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+  const [url] = useSearchParams();
+  const linked = url.get("q") ?? "";
+  const [search, setSearch] = useState(linked);
+  const [query, setQuery] = useState(linked);
   const [rows, setRows] = useState<OpsTrip[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -122,11 +114,12 @@ export function TripsPage() {
       const page = await api.get<{ items: OpsTrip[]; next_cursor: string | null }>(`/ops/trips?${params()}`);
       setRows(asList<OpsTrip>(page.items));
       setCursor(page.next_cursor);
+      if (linked.length > 30 && query === linked) setOpen((cur) => cur ?? page.items[0] ?? null);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không tải được danh sách chuyến");
     }
-  }, [params]);
+  }, [params, linked, query]);
 
   useEffect(() => {
     void load();
@@ -202,7 +195,10 @@ function Who({ name, phone }: { name?: string | null; phone?: string | null }) {
 }
 
 function TripPanel({ trip, canAssign, canCancel, onClose, onChanged }: { trip: OpsTrip; canAssign: boolean; canCancel: boolean; onClose: () => void; onChanged: (t: OpsTrip) => void }) {
+  const ask = useAsk();
+  const { can } = useAuth();
   const [gps, setGps] = useState<GpsPoint[]>([]);
+  const [talk, setTalk] = useState<ChatMessage[] | null | undefined>(undefined);
   const [handover, setHandover] = useState<Handover[]>([]);
   const [drivers, setDrivers] = useState<NearbyDriver[] | null>(null);
   const [picked, setPicked] = useState("");
@@ -230,6 +226,18 @@ function TripPanel({ trip, canAssign, canCancel, onClose, onChanged }: { trip: O
       setError(err instanceof Error ? err.message : "Không thực hiện được");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function readTalk() {
+    setTalk(null);
+    try {
+      const found = await api.get<{ id: string; kind: string }[]>(`/ops/chat/search?trip_id=${trip.id}`);
+      const c = found.find((x) => x.kind === "trip") ?? found[0];
+      setTalk(c ? await api.get<ChatMessage[]>(`/ops/chat/conversations/${c.id}/messages`) : []);
+    } catch (err) {
+      setTalk(undefined);
+      setError(err instanceof Error ? err.message : "Không đọc được tin nhắn");
     }
   }
 
@@ -267,7 +275,7 @@ function TripPanel({ trip, canAssign, canCancel, onClose, onChanged }: { trip: O
               <input aria-label="Lý do" placeholder="Lý do, ví dụ: khách gọi tổng đài" value={reason} onChange={(e) => setReason(e.target.value)} />
               <div className="actions">
                 {assignable && <Button kind="primary" disabled={busy || !ready || !picked} onClick={() => void act("desk-assign", { driver_id: picked, reason: reason.trim() })}>Gán tài xế</Button>}
-                {cancellable && <Button kind="danger" disabled={busy || !ready} onClick={() => { if (window.confirm("Huỷ chuyến này thay khách?")) void act("desk-cancel", { reason: reason.trim() }); }}>Huỷ hộ khách</Button>}
+                {cancellable && <Button kind="danger" disabled={busy || !ready} onClick={async () => { if ((await ask({ title: "Huỷ chuyến này thay khách?", body: "Khách và tài xế nhận thông báo ngay.", confirm: "Huỷ chuyến", danger: true })) !== null) void act("desk-cancel", { reason: reason.trim() }); }}>Huỷ hộ khách</Button>}
               </div>
               <ErrorText>{error}</ErrorText>
             </div>
@@ -278,6 +286,9 @@ function TripPanel({ trip, canAssign, canCancel, onClose, onChanged }: { trip: O
           <p className="muted small">{gps.length ? `${gps.length} điểm GPS, từ ${gio(gps[0]!.recorded_at)} tới ${gio(gps[gps.length - 1]!.recorded_at)}` : "Chưa có điểm GPS nào."}</p>
         </div>
       </div>
+      {can("support:conversation:read_all") ? (
+        talk === undefined ? <div className="actions"><Button onClick={() => void readTalk()}>Xem tin nhắn khách và tài xế</Button></div> : <Messages items={talk} right={(m) => m.sender_user_id === trip.driver_id} />
+      ) : null}
       {handover.map((h) => (
         <div key={h.phase}>
           <h3 style={{ fontSize: 14, margin: "4px 0" }}>

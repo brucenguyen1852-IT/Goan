@@ -55,6 +55,7 @@ class TicketEventType(str, Enum):
     RESOLVED = "resolved"
     REOPENED = "reopened"
     RELEASED = "released"
+    NOTE = "note"
 
 
 OPEN_TICKET_STATUSES = (
@@ -63,6 +64,8 @@ OPEN_TICKET_STATUSES = (
     TicketStatus.WAITING_CUSTOMER,
     TicketStatus.ESCALATED,
 )
+
+NEEDS_REPLY = (TicketStatus.NEW, TicketStatus.ASSIGNED, TicketStatus.ESCALATED)
 
 CLOSED_TICKET_STATUSES = (TicketStatus.RESOLVED, TicketStatus.CLOSED)
 

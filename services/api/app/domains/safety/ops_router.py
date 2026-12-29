@@ -109,7 +109,7 @@ async def list_alerts(
     q = select(SafetyAlert).order_by(SafetyAlert.created_at.desc()).limit(limit)
     if state == "active":
         q = q.where(SafetyAlert.status != "resolved")
-    full = iam_service.has_permission(staff, "pii:full:read")
+    full = iam_service.has_permission(staff, "pii:phone:read")
     return [await _out(db, a, full) for a in await db.scalars(q)]
 
 
@@ -124,7 +124,7 @@ async def _get(db: AsyncSession, alert_id: uuid.UUID) -> SafetyAlert:
 async def acknowledge_alert(
     alert_id: uuid.UUID,
     payload: HandleRequest,
-    staff: StaffUser = Depends(require_permission("support:ticket:write")),
+    staff: StaffUser = Depends(require_permission("safety:alert:handle")),
     db: AsyncSession = Depends(get_db),
 ) -> AlertOut:
     a = await _get(db, alert_id)
@@ -136,14 +136,14 @@ async def acknowledge_alert(
     if payload.note:
         a.handled_note = payload.note.strip()
     await db.commit()
-    return await _out(db, a, iam_service.has_permission(staff, "pii:full:read"))
+    return await _out(db, a, iam_service.has_permission(staff, "pii:phone:read"))
 
 
 @router.post("/alerts/{alert_id}/resolve", response_model=AlertOut)
 async def resolve_alert(
     alert_id: uuid.UUID,
     payload: HandleRequest,
-    staff: StaffUser = Depends(require_permission("support:ticket:write")),
+    staff: StaffUser = Depends(require_permission("safety:alert:handle")),
     db: AsyncSession = Depends(get_db),
 ) -> AlertOut:
     a = await _get(db, alert_id)
@@ -159,7 +159,7 @@ async def resolve_alert(
     a.handled_by = staff.id
     a.handled_note = note
     await db.commit()
-    return await _out(db, a, iam_service.has_permission(staff, "pii:full:read"))
+    return await _out(db, a, iam_service.has_permission(staff, "pii:phone:read"))
 
 
 @router.get("/trips/{trip_id}/handover", response_model=list[HandoverOut])

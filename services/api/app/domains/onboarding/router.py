@@ -7,7 +7,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, File, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, EmailStr, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -19,8 +19,9 @@ from app.domains.iam import service as iam_service
 from app.domains.iam.models import StaffUser
 from app.domains.notifications import service as notifications
 from app.domains.onboarding import service
-from app.domains.onboarding.models import DriverApplication
+from app.domains.onboarding.models import DriverActivationCode, DriverApplication
 from app.domains.users.models import User
+from app.domains.users.search import like_text, user_matches
 from app.websocket.events import ServerEvent
 
 router = APIRouter(prefix="/drivers/me", tags=["onboarding"])
@@ -215,12 +216,30 @@ class OpsApplicationOut(BaseModel):
     checklist_items: dict[str, str]
     checklist_required: list[str]
     activated_at: datetime | None
+    code_expires_at: datetime | None
+    done_by: dict[str, str]
     created_at: datetime
 
 
 async def _ops_out(db: AsyncSession, app: DriverApplication, staff: StaffUser) -> OpsApplicationOut:
     user = await db.get(User, app.user_id)
     full = iam_service.has_permission(staff, "pii:full:read")
+    code = await db.scalar(
+        select(DriverActivationCode)
+        .where(
+            DriverActivationCode.application_id == app.id, DriverActivationCode.revoked_at.is_(None)
+        )
+        .order_by(DriverActivationCode.created_at.desc())
+        .limit(1)
+    )
+    who = {
+        "video": app.video_verified_by,
+        "checklist": app.checklist_by,
+        "portrait": app.office_portrait_confirmed_by,
+        "vneid": app.vneid_verified_by,
+        "code": code.issued_by if code else None,
+    }
+    names = await iam_service.names(db, who.values())
     return OpsApplicationOut(
         id=app.id,
         status=app.status,
@@ -251,6 +270,8 @@ async def _ops_out(db: AsyncSession, app: DriverApplication, staff: StaffUser) -
         checklist_items=service.CHECKLIST,
         checklist_required=list(service.CHECKLIST_REQUIRED),
         activated_at=app.activated_at,
+        code_expires_at=code.expires_at if code and code.used_at is None else None,
+        done_by={k: names[v] for k, v in who.items() if v in names},
         created_at=app.created_at,
     )
 
@@ -269,16 +290,66 @@ async def _notify(
     await notifications.send_push(db, app.user_id, title=title, body=body, data={"type": kind})
 
 
-@ops_router.get("", response_model=list[OpsApplicationOut])
+class ApplicationRow(BaseModel):
+    id: uuid.UUID
+    status: str
+    full_name: str
+    phone_masked: str | None
+    area: str
+    license_class: str
+    docs_source: str
+    appointment_at: datetime | None
+    missing: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class ApplicationPage(BaseModel):
+    counts: dict[str, int]
+    items: list[ApplicationRow]
+
+
+@ops_router.get("", response_model=ApplicationPage)
 async def list_applications(
     status: str | None = Query(None, max_length=20),
-    staff: StaffUser = Depends(require_permission("driver:profile:read")),
+    q: str | None = Query(None, max_length=60, description="Tên hoặc số điện thoại"),
+    _: StaffUser = Depends(require_permission("driver:profile:read")),
     db: AsyncSession = Depends(get_db),
-) -> list[OpsApplicationOut]:
-    q = select(DriverApplication).order_by(DriverApplication.created_at.desc()).limit(200)
-    if status:
-        q = q.where(DriverApplication.status == status)
-    return [await _ops_out(db, a, staff) for a in await db.scalars(q)]
+) -> ApplicationPage:
+    """Hồ sơ theo từng bước, người chờ lâu nhất lên đầu. Có `q` thì tìm trong mọi bước."""
+    stmt = select(DriverApplication, User).join(User, User.id == DriverApplication.user_id)
+    if q and q.strip():
+        stmt = stmt.where(or_(user_matches(q), DriverApplication.full_name.ilike(like_text(q))))
+    elif status:
+        stmt = stmt.where(DriverApplication.status == status)
+    if status == "appointment":
+        stmt = stmt.order_by(DriverApplication.appointment_at.asc())
+    elif status in ("activated", "rejected") or not status:
+        stmt = stmt.order_by(DriverApplication.updated_at.desc())
+    else:
+        stmt = stmt.order_by(DriverApplication.updated_at.asc())
+    by_status = await db.execute(
+        select(DriverApplication.status, func.count()).group_by(DriverApplication.status)
+    )
+    return ApplicationPage(
+        counts=dict.fromkeys(service.STATUS_LABEL, 0) | {row[0]: row[1] for row in by_status},
+        items=[
+            ApplicationRow(
+                id=a.id,
+                status=a.status,
+                full_name=a.full_name,
+                phone_masked=mask_phone(u.phone),
+                area=a.area,
+                license_class=a.license_class,
+                docs_source=a.docs_source,
+                appointment_at=a.appointment_at,
+                missing=len(service.missing_steps(a)),
+                created_at=a.created_at,
+                updated_at=a.updated_at,
+            )
+            for a, u in (await db.execute(stmt.limit(200))).all()
+        ],
+    )
 
 
 @ops_router.get("/{app_id}", response_model=OpsApplicationOut)
@@ -492,8 +563,8 @@ async def request_changes(
     db: AsyncSession = Depends(get_db),
 ) -> OpsApplicationOut:
     app = await _get(db, app_id)
-    if app.status in ("activated", "rejected"):
-        raise ConflictError("Hồ sơ đã kết thúc")
+    if app.status == "activated":
+        raise ConflictError("Tài xế đã kích hoạt")
     app.status = "needs_changes"
     app.staff_note = payload.reason
     await db.commit()

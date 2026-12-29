@@ -14,6 +14,10 @@ logger = logging.getLogger("goan.audit")
 SENSITIVE_FIELDS = frozenset(
     {
         "password",
+        "current_password",
+        "new_password",
+        "totp_code",
+        "device_token",
         "otp",
         "phone_otp",
         "ticket",

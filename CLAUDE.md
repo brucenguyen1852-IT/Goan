@@ -129,7 +129,11 @@ Vì vậy **không bao giờ đưa ảnh chân dung gốc cho khách**: thẻ t�
 
 **Xoá tài khoản là gỡ danh tính, không xoá dòng** (`users/erasure.py`): bảng mới chứa thông tin nhận ra được người thì phải thêm vào `erase()`.
 Trang `/xoa-tai-khoan` và app chỉ mở ticket tiêu đề "Yêu cầu xoá tài khoản"; Console nhận ra ticket bằng đúng tiêu đề đó.
-Trang công khai mới ngoài `/t/` phải thêm đường dẫn vào `deploy/Caddyfile`, không thì Caddy trả về Console.
+Trang công khai mới ngoài `/t/` phải thêm đường dẫn vào `deploy/Caddyfile`, không thì địa chỉ không phải website trả về Console.
+
+**Website và Console ở hai tên miền, chung một máy chủ.** `goan.dpdns.org` là website (`domains/site`, ảnh ở `app/static/site`), link gửi khách và API của hai app;
+`console.goan.dpdns.org` là Console. Caddy chia theo `GOAN_WEB_HOST`, `/api/v1/ops/*` đóng ở tên miền website. Bật hoặc đổi bằng
+`deploy/set-domain.sh <website> <console>`; chưa chạy lệnh này thì mọi địa chỉ vẫn mở Console như trước. Cảnh Cầu Rồng khổ rộng vẽ từ `docs/brand/nguon/canh-cau-rong.js`.
 
 **Tiền về không tự khớp nằm ở Console, mục Công nợ tài xế** (`/ops/finance/loose-transfers`): gắn lại đúng mã hoặc ghi đã trả khách.
 
@@ -204,8 +208,13 @@ nhắn tin cho nhau không".
 nhân sự nội bộ ở `staff_users` (email + mật khẩu + TOTP). Token nội bộ mang `role="staff"` và
 `sub` trỏ vào `staff_users`, nên không token nào dùng lẫn được. Endpoint Console dùng
 `Depends(require_permission("domain:action:scope"))` — **đừng** kiểm tra tên vai trò trong code
-nghiệp vụ, vai trò chỉ là tập hợp quyền lưu ở DB và sửa được từ Console. Audit của nhân sự ghi
-vào `actor_staff_id` (khác khoá ngoại với `actor_id`).
+nghiệp vụ. Chỉ có ba vai trò: Boss (`super_admin`, `*`), Tổng đài (`call_center`), Nhân sự (`hr`), khai ở
+`iam/constants.py`; mỗi lần triển khai `scripts.seed_iam` làm DB khớp với file đó, nên sửa quyền là sửa file. Audit của nhân sự ghi
+vào `actor_staff_id` (khác khoá ngoại với `actor_id`); trường mật khẩu hay mã mới phải thêm vào `SENSITIVE_FIELDS`.
+
+**Hỗ trợ chia theo bộ phận** (`support/service.py`): `cs` là Tổng đài, `driver_ops` là Nhân sự, `finance` và `risk` là Boss. Nhân sự chỉ thấy phiếu
+`driver_ops` và phiếu giao cho mình, `_visible()` áp cho cả tin nhắn và ảnh. Ghi chú nội bộ là `TicketEvent` loại `note`, không phải tin nhắn. Đóng phiếu thì
+nhân viên rời cuộc trò chuyện, khách nhắn tiếp thì phiếu tự mở lại.
 
 **Báo lỗi** (`core/alerts.py`): lỗi không lường trước ở API, job nền và vòng quét gửi email về `ALERT_EMAIL` (trống thì về `SMTP_USER`).
 Thư chỉ có loại lỗi, chỗ lỗi, mã tra cứu; không được thêm nội dung lỗi vì hay chứa số điện thoại.

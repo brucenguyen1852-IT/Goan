@@ -1,11 +1,11 @@
-import { useEffect, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactElement } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Icon } from "@/components/Icon";
-import { ApprovalsPage } from "@/pages/ApprovalsPage";
+import { Modal } from "@/components/Ask";
+import { ROLE_LABEL, message } from "@/lib";
 import { AuditPage } from "@/pages/AuditPage";
-import { ChatHistoryPage } from "@/pages/ChatHistoryPage";
 import { DriversPage } from "@/pages/DriversPage";
 import { FinancePage } from "@/pages/FinancePage";
 import { FleetPage } from "@/pages/FleetPage";
@@ -15,131 +15,86 @@ import { PilotOtpPage } from "@/pages/PilotOtpPage";
 import { PricingPage } from "@/pages/PricingPage";
 import { PromotionsPage } from "@/pages/PromotionsPage";
 import { QrPointsPage } from "@/pages/QrPointsPage";
-import { RiskPage } from "@/pages/RiskPage";
-import { RolesPage } from "@/pages/RolesPage";
-import { SafetyPage } from "@/pages/SafetyPage";
 import { RegistrationsPage } from "@/pages/RegistrationsPage";
+import { RiskPage } from "@/pages/RiskPage";
+import { SafetyPage } from "@/pages/SafetyPage";
 import { StaffPage } from "@/pages/StaffPage";
 import { SupportPage } from "@/pages/SupportPage";
-import { SupportStatsPage } from "@/pages/SupportStatsPage";
 import { SystemPage } from "@/pages/SystemPage";
 import { TripsPage } from "@/pages/TripsPage";
-import { TriagePage } from "@/pages/TriagePage";
 
 interface Item {
   to: string;
   label: string;
-  title?: string;
   icon: string;
-  permission: string | string[] | null;
+  permission: string | string[];
   element: ReactElement;
 }
 
 const GROUPS: { name: string; items: Item[] }[] = [
   {
-    name: "Vận hành",
+    name: "Trực ca",
     items: [
-      { to: "/overview", label: "Tổng quan", title: "Tổng quan hôm nay", icon: "overview", permission: "ops:fleet:read", element: <OverviewPage /> },
-      { to: "/fleet", label: "Bản đồ đội xe", icon: "fleet", permission: "ops:fleet:read", element: <FleetPage /> },
+      { to: "/overview", label: "Hôm nay", icon: "overview", permission: "analytics:report:read", element: <OverviewPage /> },
+      { to: "/support", label: "Hỗ trợ", icon: "support", permission: "support:ticket:write", element: <SupportPage /> },
+      { to: "/safety", label: "Cảnh báo SOS", icon: "sos", permission: "safety:alert:handle", element: <SafetyPage /> },
       { to: "/trips", label: "Chuyến đi", icon: "trips", permission: "trip:trip:read_all", element: <TripsPage /> },
-      { to: "/registrations", label: "Hồ sơ đăng ký", title: "Hồ sơ đăng ký tài xế", icon: "drivers", permission: "driver:profile:read", element: <RegistrationsPage /> },
-      { to: "/drivers", label: "Tài xế", title: "Hồ sơ tài xế", icon: "drivers", permission: "driver:profile:read", element: <DriversPage /> },
+      { to: "/fleet", label: "Bản đồ tài xế", icon: "fleet", permission: "ops:fleet:read", element: <FleetPage /> },
+      { to: "/pilot-otp", label: "Mã đăng nhập", icon: "key", permission: "auth:otp:read", element: <PilotOtpPage /> },
     ],
   },
   {
-    name: "Kiểm soát",
+    name: "Tài xế",
     items: [
-      { to: "/safety", label: "Cảnh báo SOS", title: "Cảnh báo SOS", icon: "sos", permission: "ops:fleet:read", element: <SafetyPage /> },
-      { to: "/risk", label: "Gian lận", title: "Kiểm soát gian lận", icon: "risk", permission: "risk:queue:read", element: <RiskPage /> },
-      { to: "/approvals", label: "Chờ duyệt", title: "Đề xuất chờ duyệt", icon: "approvals", permission: null, element: <ApprovalsPage /> },
-    ],
-  },
-  {
-    name: "Chăm sóc khách hàng",
-    items: [
-      { to: "/pilot-otp", label: "Mã đăng nhập", title: "Mã đăng nhập (chạy thử, chưa gửi thật)", icon: "key", permission: "pii:full:read", element: <PilotOtpPage /> },
-      { to: "/triage", label: "Hộp thư điều phối", icon: "triage", permission: "support:ticket:write", element: <TriagePage /> },
-      { to: "/support", label: "Phiếu hỗ trợ", icon: "support", permission: "support:ticket:write", element: <SupportPage /> },
-      { to: "/chat-history", label: "Lịch sử chat", icon: "chat", permission: "support:conversation:read_all", element: <ChatHistoryPage /> },
-      { to: "/support-stats", label: "Chất lượng phản hồi", icon: "sla", permission: "support:conversation:read_all", element: <SupportStatsPage /> },
-    ],
-  },
-  {
-    name: "Tài chính",
-    items: [
-      { to: "/finance", label: "Công nợ tài xế", title: "Công nợ tài xế (khách trả tiền mặt)", icon: "wallet", permission: "finance:wallet:read", element: <FinancePage /> },
+      { to: "/registrations", label: "Duyệt tài xế", icon: "approvals", permission: "driver:profile:read", element: <RegistrationsPage /> },
+      { to: "/drivers", label: "Danh sách tài xế", icon: "drivers", permission: "driver:profile:read", element: <DriversPage /> },
+      { to: "/finance", label: "Công nợ tài xế", icon: "wallet", permission: "finance:wallet:read", element: <FinancePage /> },
+      { to: "/risk", label: "Nghi gian lận", icon: "risk", permission: "risk:queue:read", element: <RiskPage /> },
     ],
   },
   {
     name: "Kinh doanh",
     items: [
-      { to: "/pricing", label: "Bảng giá", title: "Bảng giá (Giá 1 / Giá 2)", icon: "tag", permission: "pricing:rule:write", element: <PricingPage /> },
-      { to: "/promotions", label: "Voucher", title: "Voucher và khuyến mãi", icon: "promo", permission: ["pricing:promo:write", "pricing:rule:write"], element: <PromotionsPage /> },
-      { to: "/qr-points", label: "Mã QR quán, gara", title: "Mã QR ở quán và gara", icon: "qr", permission: "partner:partner:read", element: <QrPointsPage /> },
+      { to: "/pricing", label: "Bảng giá", icon: "tag", permission: "pricing:rule:write", element: <PricingPage /> },
+      { to: "/promotions", label: "Voucher", icon: "promo", permission: ["pricing:promo:write", "pricing:rule:write"], element: <PromotionsPage /> },
+      { to: "/qr-points", label: "Mã QR quán, gara", icon: "qr", permission: "partner:partner:read", element: <QrPointsPage /> },
     ],
   },
   {
     name: "Quản trị",
     items: [
-      { to: "/staff", label: "Nhân sự", title: "Nhân sự nội bộ", icon: "staff", permission: "iam:staff:read", element: <StaffPage /> },
-      { to: "/roles", label: "Vai trò & quyền", icon: "roles", permission: "iam:role:read", element: <RolesPage /> },
-      { to: "/system", label: "Hệ thống", title: "Hệ thống & tải app", icon: "server", permission: "ops:fleet:read", element: <SystemPage /> },
+      { to: "/staff", label: "Nhân viên và quyền", icon: "staff", permission: "iam:staff:read", element: <StaffPage /> },
       { to: "/audit", label: "Nhật ký thao tác", icon: "audit", permission: "audit:log:read", element: <AuditPage /> },
+      { to: "/system", label: "Hệ thống", icon: "server", permission: "iam:staff:read", element: <SystemPage /> },
     ],
   },
 ];
 
-const ROLE_LABEL: Record<string, string> = {
-  super_admin: "Quản trị hệ thống",
-  ops_manager: "Trưởng vận hành",
-  dispatcher: "Điều phối",
-  cs_agent: "Nhân viên CSKH",
-  cs_lead: "Trưởng nhóm CSKH",
-  driver_ops: "Vận hành tài xế",
-  risk_analyst: "Kiểm soát rủi ro",
-  finance_accountant: "Kế toán",
-  finance_manager: "Trưởng phòng tài chính",
-};
-
 const IS_PROD = !["localhost", "127.0.0.1"].includes(window.location.hostname) && !/^192\.168\.|^10\./.test(window.location.hostname);
 
-function useRiskCount(enabled: boolean) {
+function useCount(path: string | null, read: (r: never) => number, every: number, onRise?: () => void) {
   const [n, setN] = useState(0);
+  const cb = useRef({ read, onRise });
+  cb.current = { read, onRise };
   useEffect(() => {
-    if (!enabled) return;
-    let alive = true;
-    const load = () =>
-      api.get<unknown[]>("/ops/risk/queue?limit=300").then((r) => alive && setN(r.length)).catch(() => undefined);
-    void load();
-    const t = setInterval(load, 60_000);
-    return () => {
-      alive = false;
-      clearInterval(t);
-    };
-  }, [enabled]);
-  return n;
-}
-
-function useSosCount(enabled: boolean) {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (!enabled) return;
+    if (!path) return;
     let alive = true;
     let last = 0;
     const load = () =>
-      api.get<{ open: number }>("/ops/safety/summary").then((r) => {
+      api.get<never>(path).then((r) => {
         if (!alive) return;
-        if (r.open > last) beep();
-        last = r.open;
-        setN(r.open);
+        const next = cb.current.read(r);
+        if (next > last) cb.current.onRise?.();
+        last = next;
+        setN(next);
       }).catch(() => undefined);
     void load();
-    const t = setInterval(load, 10_000);
+    const t = setInterval(load, every);
     return () => {
       alive = false;
       clearInterval(t);
     };
-  }, [enabled]);
+  }, [path, every]);
   return n;
 }
 
@@ -170,18 +125,30 @@ function useClock() {
 export function App() {
   const { me, loading, logout, can } = useAuth();
   const location = useLocation();
-  const riskCount = useRiskCount(Boolean(me) && can("risk:queue:read"));
-  const sosCount = useSosCount(Boolean(me) && can("ops:fleet:read"));
+  const on = (permission: string, path: string) => (me && can(permission) ? path : null);
+  const sosCount = useCount(on("safety:alert:handle", "/ops/safety/summary"), (r: { open: number }) => r.open, 10_000, beep);
+  const counts: Record<string, number> = {
+    "/safety": sosCount,
+    "/support": useCount(on("support:ticket:write", `/ops/support/queue?limit=1${can("*") || !can("support:conversation:read_all") ? "" : "&team=cs"}`), (r: { counts: { todo: number } }) => r.counts.todo, 20_000),
+    "/registrations": useCount(on("driver:profile:approve", "/ops/driver-applications?status=submitted"), (r: { counts: Record<string, number> }) => (r.counts.submitted ?? 0) + (r.counts.video_verified ?? 0), 60_000),
+    "/risk": useCount(on("risk:queue:read", "/ops/risk/queue?limit=300"), (r: unknown[]) => r.length, 60_000),
+  };
+  const manualOtp = useCount(on("auth:otp:read", "/ops/pilot/otps"), (r: { enabled: boolean }) => (r.enabled ? 1 : 0), 600_000) > 0;
+  const [password, setPassword] = useState(false);
+  const waiting = (counts["/support"] ?? 0) + sosCount;
+  useEffect(() => {
+    document.title = `${waiting ? `(${waiting}) ` : ""}GoAn Console`;
+  }, [waiting]);
   const clock = useClock();
 
   if (loading) return <div className="loading">Đang tải…</div>;
   if (!me) return <LoginPage />;
 
-  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.permission === null || (Array.isArray(i.permission) ? i.permission.some(can) : can(i.permission))) })).filter((g) => g.items.length);
+  const allowed = (i: Item) => (Array.isArray(i.permission) ? i.permission.some(can) : can(i.permission)) && (i.to !== "/pilot-otp" || manualOtp);
+  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter(allowed) })).filter((g) => g.items.length);
   const visible = groups.flatMap((g) => g.items);
-  const home = visible[0]?.to ?? "/approvals";
+  const home = visible[0]?.to;
   const current = visible.find((i) => location.pathname.startsWith(i.to));
-  const currentGroup = groups.find((g) => g.items.includes(current as Item));
 
   return (
     <div className="shell">
@@ -198,8 +165,7 @@ export function App() {
                 <NavLink key={item.to} to={item.to} className={({ isActive }) => (isActive ? "on" : "")}>
                   <Icon name={item.icon} />
                   {item.label}
-                  {item.to === "/risk" && riskCount > 0 ? <span className="count">{riskCount}</span> : null}
-                  {item.to === "/safety" && sosCount > 0 ? <span className="count count-sos">{sosCount}</span> : null}
+                  {counts[item.to] ? <span className={item.to === "/safety" ? "count count-sos" : "count"}>{counts[item.to]}</span> : null}
                 </NavLink>
               ))}
             </div>
@@ -208,19 +174,19 @@ export function App() {
         <div className="who">
           <span className="name">{me.full_name}</span>
           <span className="role">{me.roles.map((r) => ROLE_LABEL[r] ?? r).join(", ") || "Chưa gán vai trò"}</span>
-          <button className="btn" onClick={() => void logout()}>Đăng xuất</button>
+          <div className="who-do">
+            <button type="button" className="link" onClick={() => setPassword(true)}>Đổi mật khẩu</button>
+            <button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button>
+          </div>
         </div>
       </aside>
 
       <div className="main-col">
         <header className="topbar">
-          <div>
-            <div className="crumb">{currentGroup?.name ?? "GoAn"}</div>
-            <h1>{current?.title ?? current?.label ?? "Console"}</h1>
-          </div>
+          <h1>{current?.label ?? "Console"}</h1>
           <div className="spacer" />
           <span className="clock">{clock}</span>
-          <span className={`env ${IS_PROD ? "env-prod" : "env-dev"}`}>{IS_PROD ? "Đang chạy thật" : "Máy thử nghiệm"}</span>
+          {IS_PROD ? null : <span className="env env-dev">Máy thử nghiệm</span>}
         </header>
         {sosCount > 0 && !location.pathname.startsWith("/safety") ? (
           <Link to="/safety" className="sos-banner" role="alert">
@@ -232,10 +198,40 @@ export function App() {
             {visible.map((item) => (
               <Route key={item.to} path={item.to} element={item.element} />
             ))}
-            <Route path="*" element={<Navigate to={home} replace />} />
+            <Route path="*" element={home ? <Navigate to={home} replace /> : <p className="empty">Tài khoản của bạn chưa được giao vai trò. Nhờ Boss mở mục Nhân viên và quyền để giao.</p>} />
           </Routes>
         </main>
       </div>
+      {password ? <PasswordBox onClose={() => setPassword(false)} onDone={() => void logout()} /> : null}
     </div>
+  );
+}
+
+function PasswordBox({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const [f, setF] = useState({ current_password: "", new_password: "", again: "" });
+  const [state, setState] = useState<{ error?: string; done?: boolean }>({});
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (f.new_password !== f.again) return setState({ error: "Hai lần nhập mật khẩu mới chưa giống nhau" });
+    try {
+      await api.post("/ops/auth/password", { current_password: f.current_password, new_password: f.new_password });
+      setState({ done: true });
+    } catch (err) {
+      setState({ error: message(err) });
+    }
+  }
+  return (
+    <Modal title="Đổi mật khẩu" onClose={state.done ? onDone : onClose}>
+      {state.done ? <><p>Đã đổi. Mọi máy đang mở Console bằng tài khoản này phải đăng nhập lại.</p><footer><button className="btn btn-primary" onClick={onDone}>Đăng nhập lại</button></footer></> : (
+        <form onSubmit={submit}>
+          <label>Mật khẩu đang dùng<input type="password" autoComplete="current-password" value={f.current_password} onChange={set("current_password")} required /></label>
+          <label>Mật khẩu mới, ít nhất 12 ký tự<input type="password" autoComplete="new-password" minLength={12} value={f.new_password} onChange={set("new_password")} required /></label>
+          <label>Nhập lại mật khẩu mới<input type="password" autoComplete="new-password" value={f.again} onChange={set("again")} required /></label>
+          {state.error ? <p className="error">{state.error}</p> : null}
+          <footer><button type="button" className="btn" onClick={onClose}>Quay lại</button><button type="submit" className="btn btn-primary">Đổi mật khẩu</button></footer>
+        </form>
+      )}
+    </Modal>
   );
 }

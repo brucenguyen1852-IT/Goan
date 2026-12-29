@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.routing import APIRoute
 from sqlalchemy import text
+from starlette.exceptions import HTTPException
 
 from app.api import AUDIENCES, build_audience_routers
 from app.config import settings
@@ -63,6 +64,8 @@ from app.domains.safety.ops_router import router as ops_safety_router
 from app.domains.safety.public_router import page_router as track_page_router
 from app.domains.safety.public_router import router as public_safety_router
 from app.domains.safety.router import router as safety_router
+from app.domains.site.layout import STATIC_DIR, SiteFiles
+from app.domains.site.router import not_found_page
 from app.domains.site.router import page_router as site_router
 from app.domains.support.ops_router import chat_router as ops_chat_router
 from app.domains.support.ops_router import router as ops_support_router
@@ -123,6 +126,7 @@ app.add_middleware(RequestIdMiddleware)
 if settings.METRICS_ENABLED:
     app.add_middleware(MetricsMiddleware)
 register_exception_handlers(app)
+app.add_exception_handler(HTTPException, not_found_page)
 
 api = APIRouter(prefix=settings.API_V1_PREFIX)
 for r in (
@@ -230,6 +234,7 @@ app.include_router(track_page_router)
 app.include_router(qr_point_page_router)
 app.include_router(partner_portal_router)
 app.include_router(site_router)
+app.mount("/static", SiteFiles(directory=STATIC_DIR), name="static")
 
 
 @app.get("/health", tags=["ops"])

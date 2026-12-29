@@ -1,20 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Badge, Button, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
-import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
+import { Modal, useAsk } from "@/components/Ask";
+import { Messages, type ChatMessage } from "@/components/Messages";
+import { PhoneButton } from "@/components/PhoneButton";
+import { ROLE_LABEL, TEAM_LABEL, TRIP_STATUS, ago, message, utc, vnd, when } from "@/lib";
 import { ERASE_SUBJECT, EraseBox } from "./EraseBox";
+import { SupportStats } from "./SupportStats";
 
-function asList<T>(value: unknown): T[] {
-  return Array.isArray(value) ? (value as T[]) : [];
-}
-
-interface Ticket {
+interface Row {
   id: string;
   code: string;
   subject: string;
   subject_id: string;
-  subject_type: string;
-  trip_id: string | null;
+  subject_type: "rider" | "driver";
   conversation_id: string | null;
   category: string;
   priority: string;
@@ -23,327 +24,463 @@ interface Ticket {
   assigned_agent_id: string | null;
   first_response_at: string | null;
   sla_due_at: string;
-  reopened_count: number;
+  resolution_note: string | null;
   created_at: string;
+  person_name: string | null;
+  person_phone_masked: string | null;
+  agent_name: string | null;
+  last_message: string | null;
+  last_message_at: string | null;
+  last_from_staff: boolean;
+  overdue: boolean;
 }
 
-interface Message {
-  id: string;
-  kind: string;
-  body: string;
-  sender_user_id: string | null;
-  sender_staff_id: string | null;
-  attachment_id?: string | null;
-  created_at: string;
+interface Event { id: string; event_type: string; actor_name: string | null; note: string | null; to_name: string | null; to_team: string | null; created_at: string }
+
+interface Detail extends Row {
+  trip: { id: string; status: string; pickup_address: string | null; dropoff_address: string | null; requested_at: string | null; fare: string | null; rider_name: string | null; driver_name: string | null } | null;
+  events: Event[];
+  past: { id: string; code: string; subject: string; status: string; created_at: string }[];
+  suggested_reply: string | null;
 }
 
-interface CannedResponse {
-  id: string;
-  title: string;
-  body: string;
-  shortcut: string;
+interface Page { counts: { todo: number; mine: number; waiting: number; overdue: number }; items: Row[] }
+interface Canned { id: string; team: string; title: string; body: string; shortcut: string; is_active: boolean }
+interface Colleague { id: string; full_name: string; roles: string[]; on_duty: boolean }
+
+type View = "todo" | "mine" | "waiting" | "done";
+const VIEWS: { key: View; label: string }[] = [
+  { key: "todo", label: "Cần trả lời" },
+  { key: "mine", label: "Của tôi" },
+  { key: "waiting", label: "Chờ khách" },
+  { key: "done", label: "Đã đóng" },
+];
+const WHO = { rider: "Khách", driver: "Tài xế" } as const;
+const CATEGORY: Record<string, string> = { payment: "Tiền, cước phí", fraud: "Gian lận", safety: "An toàn", app_issue: "Lỗi app", driver_conduct: "Thái độ tài xế", rider_conduct: "Thái độ khách", other: "Khác" };
+const isClosed = (t: { status: string }) => t.status === "resolved" || t.status === "closed";
+
+function stateOf(t: Row): { text: string; kind: "ok" | "warn" | "bad" | "muted" } {
+  if (isClosed(t)) return { text: "Đã đóng", kind: "muted" };
+  if (t.overdue) return { text: `Quá hạn ${ago(t.sla_due_at)}`, kind: "bad" };
+  if (t.status === "waiting_customer") return { text: "Chờ khách", kind: "ok" };
+  if (!t.first_response_at) return { text: `Trả lời trong ${Math.max(1, Math.round((utc(t.sla_due_at).getTime() - Date.now()) / 60_000))} phút`, kind: "warn" };
+  return { text: "Khách vừa nhắn", kind: "warn" };
 }
 
-const TEN_UU_TIEN: Record<string, string> = { urgent: "Khẩn", high: "Cao", normal: "Thường", low: "Thấp" };
-const PRIORITY_KIND: Record<string, "ok" | "warn" | "bad" | "muted"> = {
-  urgent: "bad",
-  high: "warn",
-  normal: "muted",
-  low: "muted",
-};
-
-function slaLabel(ticket: Ticket): { text: string; kind: "ok" | "warn" | "bad" } {
-  if (ticket.first_response_at) return { text: "đã phản hồi", kind: "ok" };
-  const phut = Math.round((new Date(ticket.sla_due_at).getTime() - Date.now()) / 60000);
-  if (phut < 0) return { text: `quá hạn ${-phut} phút`, kind: "bad" };
-  if (phut <= 5) return { text: `còn ${phut} phút`, kind: "warn" };
-  return { text: `còn ${phut} phút`, kind: "ok" };
-}
-
-function AnhChat({ id }: { id: string }) {
-  const [loi, setLoi] = useState("");
-  async function xem() {
-    try {
-      const a = await api.get<{ download_url: string | null }>(`/ops/chat/attachments/${id}`);
-      if (a.download_url) window.open(a.download_url, "_blank", "noopener");
-    } catch (err) {
-      setLoi(err instanceof Error ? err.message : "Không mở được ảnh");
-    }
+function eventText(e: Event): string {
+  const by = e.actor_name ?? "Hệ thống";
+  switch (e.event_type) {
+    case "created": return "Phiếu được mở";
+    case "assigned": return e.actor_name && e.actor_name === e.to_name ? `${by} nhận phiếu` : `Giao cho ${e.to_name ?? "nhân viên"}`;
+    case "first_response": return `${by} trả lời lần đầu`;
+    case "transferred": return `${by} chuyển cho ${e.to_name ?? TEAM_LABEL[e.to_team ?? ""] ?? "bộ phận khác"}`;
+    case "escalated": return "Quá hạn trả lời, hệ thống báo lên";
+    case "resolved": return `${by} đóng phiếu`;
+    case "reopened": return `${e.actor_name ?? "Người gửi nhắn tiếp"}${e.actor_name ? " mở lại phiếu" : ", phiếu mở lại"}`;
+    case "released": return "Trả phiếu về hàng chung vì người nhận đã nghỉ ca";
+    default: return `${by} ghi chú`;
   }
-  return (
-    <span className="body">
-      <Button onClick={() => void xem()}>Xem ảnh</Button> {loi}
-    </span>
-  );
 }
 
 export function SupportPage() {
-  const { me, can } = useAuth();
-  const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [chon, setChon] = useState<Ticket | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [canned, setCanned] = useState<CannedResponse[]>([]);
-  const [soan, setSoan] = useState("");
+  const { can } = useAuth();
+  const ask = useAsk();
+  const seeAll = can("support:conversation:read_all");
+  const [team, setTeam] = useState(seeAll && !can("*") ? "cs" : "");
+  const [params, setParams] = useSearchParams();
+  const openId = params.get("phieu");
+  const [view, setView] = useState<View>("todo");
+  const [text, setText] = useState("");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState<Page | null>(null);
+  const [ticket, setTicket] = useState<Detail | null>(null);
+  const [talk, setTalk] = useState<ChatMessage[] | null>(null);
+  const [canned, setCanned] = useState<Canned[]>([]);
+  const [draft, setDraft] = useState("");
+  const [asNote, setAsNote] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const cuoiRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<"new" | "transfer" | "canned" | null>(null);
+  const [stats, setStats] = useState(false);
+  const wanted = useRef<string | null>(openId);
+  wanted.current = openId;
+
+  const open = useCallback((id: string | null) => setParams(id ? { phieu: id } : {}, { replace: true }), [setParams]);
 
   const loadQueue = useCallback(async () => {
     try {
-      setTickets(asList<Ticket>(await api.get("/ops/support/queue")));
+      const p = new URLSearchParams({ view });
+      if (team) p.set("team", team);
+      if (q) p.set("q", q);
+      setPage(await api.get<Page>(`/ops/support/queue?${p}`));
       setError("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Không tải được hàng đợi");
+    } catch (e) {
+      setError(message(e, "Không tải được hàng đợi"));
+    }
+  }, [view, team, q]);
+
+  const loadTicket = useCallback(async (id: string) => {
+    try {
+      const t = await api.get<Detail>(`/ops/support/tickets/${id}`);
+      const m = t.conversation_id ? await api.get<ChatMessage[]>(`/ops/chat/conversations/${t.conversation_id}/messages`) : [];
+      if (wanted.current !== id) return;
+      setTicket(t);
+      setTalk(m);
+    } catch (e) {
+      if (wanted.current === id) setError(message(e, "Không mở được phiếu"));
     }
   }, []);
 
-  const loadMessages = useCallback(async (ticket: Ticket) => {
-    if (!ticket.conversation_id) {
-      setMessages([]);
-      return;
-    }
-    try {
-      setMessages(
-        asList<Message>(
-          await api.get(`/ops/chat/conversations/${ticket.conversation_id}/messages`),
-        ),
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Không đọc được hội thoại");
-    }
+  const loadCanned = useCallback(() => {
+    api.get<Canned[]>("/ops/support/canned-responses").then(setCanned).catch(() => setCanned([]));
   }, []);
 
   useEffect(() => {
     void loadQueue();
-    void api
-      .get("/ops/support/canned-responses")
-      .then((rows) => setCanned(asList<CannedResponse>(rows)))
-      .catch(() => setCanned([]));
+    const t = setInterval(() => void loadQueue(), 10_000);
+    return () => clearInterval(t);
   }, [loadQueue]);
-
   useEffect(() => {
-    const id = window.setInterval(() => void loadQueue(), 15_000);
-    return () => window.clearInterval(id);
-  }, [loadQueue]);
-
+    setTicket(null);
+    setTalk(null);
+    setDraft("");
+    setAsNote(false);
+    if (!openId) return;
+    void loadTicket(openId);
+    const t = setInterval(() => void loadTicket(openId), 5_000);
+    return () => clearInterval(t);
+  }, [openId, loadTicket]);
   useEffect(() => {
-    if (!chon) return;
-    const id = window.setInterval(() => void loadMessages(chon), 5_000);
-    return () => window.clearInterval(id);
-  }, [chon, loadMessages]);
+    const t = setTimeout(() => setQ(text.trim()), 300);
+    return () => clearTimeout(t);
+  }, [text]);
+  useEffect(loadCanned, [loadCanned]);
 
-  const tinCuoi = messages[messages.length - 1]?.id;
-  useEffect(() => {
-    cuoiRef.current?.scrollIntoView?.({ block: "end" });
-  }, [tinCuoi]);
-
-  async function mo(ticket: Ticket) {
-    setChon(ticket);
-    setSoan("");
-    await loadMessages(ticket);
-  }
-
-  async function thaoTac(duong_dan: string, body?: unknown) {
-    if (!chon) return;
+  async function act(path: string, body?: unknown): Promise<boolean> {
+    if (!ticket) return false;
+    setBusy(true);
     try {
-      const moi = await api.post<Ticket>(`/ops/support/tickets/${chon.id}${duong_dan}`, body);
-      setChon(moi);
-      await loadQueue();
+      await api.post(`/ops/support/tickets/${ticket.id}/${path}`, body);
       setError("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Thao tác thất bại");
+      await Promise.all([loadTicket(ticket.id), loadQueue()]);
+      return true;
+    } catch (e) {
+      setError(message(e));
+      return false;
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function guiTraLoi() {
-    if (!chon || !soan.trim()) return;
-    try {
-      await api.post(`/ops/support/tickets/${chon.id}/reply`, {
-        body: soan.trim(),
-        client_msg_id: crypto.randomUUID(),
-      });
-      setSoan("");
-      const moi = await api.get<Ticket>(`/ops/support/tickets/${chon.id}`);
-      setChon(moi);
-      await loadMessages(moi);
-      await loadQueue();
-      setError("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Không gửi được trả lời");
-    }
+  async function send() {
+    const body = draft.trim();
+    if (!body || busy) return;
+    const ok = asNote ? body.length >= 3 && (await act("note", { note: body })) : await act("reply", { body, client_msg_id: crypto.randomUUID() });
+    if (ok) setDraft("");
   }
 
-  async function thamGia(vao: boolean) {
-    if (!chon?.conversation_id) return;
-    try {
-      await api.post(
-        `/ops/chat/conversations/${chon.conversation_id}/${vao ? "join" : "leave"}`,
-      );
-      await loadMessages(chon);
-      setError("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thay đổi được trạng thái tham gia");
-    }
+  async function resolve() {
+    const note = await ask({ title: "Đóng phiếu", body: "Ghi ngắn gọn đã xử lý thế nào. Khách không thấy ghi chú này. Khách nhắn tiếp thì phiếu tự mở lại.", confirm: "Đóng phiếu", field: { label: "Đã xử lý thế nào", min: 3, quick: ["Đã trả lời xong", "Đã hoàn tiền", "Khách không phản hồi", "Đã gọi điện giải quyết"] } });
+    if (note) await act("resolve", { note });
   }
 
-  function apDungGoTat(value: string) {
-    const khop = value.match(/^\/(\S+)\s$/);
-    if (!khop) {
-      setSoan(value);
-      return;
-    }
-    const mau = canned.find((c) => c.shortcut === khop[1].toLowerCase());
-    setSoan(mau ? mau.body : value);
+  async function reopen() {
+    const reason = await ask({ title: "Mở lại phiếu", confirm: "Mở lại", field: { label: "Vì sao mở lại", min: 3 } });
+    if (reason) await act("reopen", { reason });
   }
 
-  const quaHan = tickets.filter((t) => !t.first_response_at && new Date(t.sla_due_at) < new Date());
-
+  const counts = page?.counts;
+  if (stats) {
+    return (
+      <>
+        <div className="actions"><Button onClick={() => setStats(false)}>Về hàng đợi</Button></div>
+        <SupportStats />
+      </>
+    );
+  }
   return (
-    <div className="desk">
-      <Card
-        title={`Hàng đợi (${tickets.length})`}
-        action={<Button onClick={() => void loadQueue()}>Làm mới</Button>}
-      >
-        <ErrorText>{error}</ErrorText>
-        {quaHan.length > 0 && (
-          <p className="error">
-            {quaHan.length} phiếu quá hạn phản hồi đầu tiên, đã báo trưởng nhóm.
-          </p>
-        )}
-        {tickets.length === 0 ? (
-          <Empty>Hàng đợi trống.</Empty>
-        ) : (
-          <Table head={["Phiếu", "Hạn trả lời", ""]}>
-            {tickets.map((t) => {
-              const sla = slaLabel(t);
+    <>
+      <div className="bar">
+        <Duty seeAll={seeAll} />
+        <span className="spacer" />
+        {can("analytics:report:read") ? <Button onClick={() => setStats(true)}>Số liệu</Button> : null}
+        {seeAll ? <Button onClick={() => setBox("canned")}>Mẫu trả lời</Button> : null}
+        <Button kind="primary" onClick={() => setBox("new")}>Mở phiếu cho người gọi tới</Button>
+      </div>
+      <ErrorText>{error}</ErrorText>
+      <div className={openId ? "inbox has-open" : "inbox"}>
+        <section className="inbox-list" aria-label="Hàng đợi">
+          <div className="inbox-tools">
+            <input type="search" aria-label="Tìm phiếu" placeholder="Tên, số điện thoại, mã phiếu" value={text} onChange={(e) => setText(e.target.value)} />
+            {seeAll ? (
+              <select aria-label="Bộ phận" value={team} onChange={(e) => setTeam(e.target.value)}>
+                <option value="">Mọi bộ phận</option>
+                <option value="cs">Tổng đài</option>
+                <option value="driver_ops">Nhân sự</option>
+                <option value="finance">Boss: tiền</option>
+                <option value="risk">Boss: gian lận</option>
+              </select>
+            ) : null}
+          </div>
+          {q ? null : (
+            <div className="tabs" role="group" aria-label="Lọc phiếu">
+              {VIEWS.map((v) => (
+                <button key={v.key} type="button" aria-pressed={view === v.key} onClick={() => setView(v.key)}>
+                  {v.label}{counts && v.key !== "done" ? <b>{counts[v.key]}</b> : null}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="inbox-rows">
+            {!page ? <Empty>Đang tải…</Empty> : !page.items.length ? <Empty>{q ? "Không có phiếu nào khớp." : view === "todo" ? "Đã trả lời hết. Phiếu mới sẽ tự hiện ở đây." : "Không có phiếu nào ở mục này."}</Empty> : page.items.map((t) => {
+              const s = stateOf(t);
               return (
-                <tr key={t.id} className={chon?.id === t.id ? "on" : ""}>
-                  <td>{t.subject}<div className="small muted">{t.code}</div></td>
-                  <td>
-                    <Badge kind={PRIORITY_KIND[t.priority] ?? "muted"}>{TEN_UU_TIEN[t.priority] ?? t.priority}</Badge>
-                    <div><Badge kind={sla.kind}>{sla.text}</Badge></div>
-                  </td>
-                  <td>
-                    <Button onClick={() => void mo(t)}>Mở</Button>
-                  </td>
-                </tr>
+                <button key={t.id} type="button" className="ticket" aria-current={openId === t.id} onClick={() => open(t.id)}>
+                  <span className="ticket-top">
+                    <b>{t.person_name ?? "Đã xoá tài khoản"}</b>
+                    <span className="small muted">{ago(t.last_message_at ?? t.created_at)}</span>
+                  </span>
+                  <span className="ticket-sub">{t.subject}</span>
+                  {t.last_message ? <span className="ticket-last">{t.last_from_staff ? "GoAn: " : ""}{t.last_message}</span> : null}
+                  <span className="ticket-foot">
+                    {t.priority === "urgent" ? <Badge kind="bad">Khẩn</Badge> : null}
+                    <Badge kind={s.kind}>{s.text}</Badge>
+                    <span className="small muted">{WHO[t.subject_type]}{t.agent_name ? `, ${t.agent_name} nhận` : `, chờ ${TEAM_LABEL[t.team]}`}</span>
+                  </span>
+                </button>
               );
             })}
-          </Table>
-        )}
-      </Card>
+          </div>
+        </section>
 
-      {chon && (
-        <Card
-          title={`${chon.code} — ${chon.subject}`}
-          action={
-            <>
-              {!chon.assigned_agent_id && (
-                <Button kind="primary" onClick={() => void thaoTac("/claim")}>
-                  Nhận việc
-                </Button>
-              )}
-              <Button onClick={() => void thamGia(true)}>Tham gia chat</Button>
-              <Button onClick={() => void thamGia(false)}>Rời chat</Button>
-            </>
-          }
-        >
-          <dl className="meta">
-            <div>
-              <dt>Trạng thái</dt>
-              <dd>{chon.status}</dd>
-            </div>
-            <div>
-              <dt>Đội</dt>
-              <dd>{chon.team}</dd>
-            </div>
-            <div>
-              <dt>Loại</dt>
-              <dd>{chon.category}</dd>
-            </div>
-            <div>
-              <dt>Người mở</dt>
-              <dd>{chon.subject_type}</dd>
-            </div>
-            <div>
-              <dt>Chuyến</dt>
-              <dd>{chon.trip_id ? chon.trip_id.slice(0, 8) : "—"}</dd>
-            </div>
-            <div>
-              <dt>Mở lại</dt>
-              <dd>{chon.reopened_count} lần</dd>
-            </div>
-          </dl>
-          {chon.subject === ERASE_SUBJECT ? <EraseBox userId={chon.subject_id} /> : null}
-
-          <div className="chat">
-            {messages.length === 0 ? (
-              <Empty>Chưa có tin nhắn nào.</Empty>
-            ) : (
-              messages.map((m) => (
-                <div key={m.id} className={m.kind === "system" ? "msg sys" : "msg"}>
-                  <span className="who">
-                    {m.kind === "system"
-                      ? "Hệ thống"
-                      : m.sender_staff_id
-                        ? "CSKH"
-                        : "Khách/Tài xế"}
-                  </span>
-                  {m.attachment_id ? <AnhChat id={m.attachment_id} /> : <span className="body">{m.body}</span>}
+        {!openId ? (
+          <section className="inbox-empty"><Empty>Chọn một phiếu ở bên trái để xem và trả lời.</Empty></section>
+        ) : !ticket ? (
+          <section className="inbox-empty"><Empty>Đang mở phiếu…</Empty></section>
+        ) : (
+          <>
+            <section className="inbox-talk" aria-label="Hội thoại">
+              <header>
+                <button type="button" className="link back" onClick={() => open(null)}>Về hàng đợi</button>
+                <div>
+                  <h2>{ticket.subject}</h2>
+                  <span className="small muted">{ticket.code}, {CATEGORY[ticket.category] ?? ticket.category}, {ticket.agent_name ? `${ticket.agent_name} đang xử lý` : `chờ ${TEAM_LABEL[ticket.team]} nhận`}</span>
                 </div>
-              ))
-            )}
-            <div ref={cuoiRef} />
-          </div>
+                <div className="actions">
+                  {isClosed(ticket) ? <Button disabled={busy} onClick={() => void reopen()}>Mở lại</Button> : (
+                    <>
+                      {!ticket.assigned_agent_id ? <Button disabled={busy} onClick={() => void act("claim")}>Nhận phiếu</Button> : null}
+                      <Button disabled={busy} onClick={() => setBox("transfer")}>Chuyển</Button>
+                      <Button disabled={busy} onClick={() => void resolve()}>Đóng phiếu</Button>
+                    </>
+                  )}
+                </div>
+              </header>
+              <Messages items={talk} />
+              {isClosed(ticket) ? (
+                <p className="closed-note">Đã đóng{ticket.resolution_note ? `: ${ticket.resolution_note}` : "."}</p>
+              ) : (
+                <div className={asNote ? "composer note" : "composer"}>
+                  <div className="composer-top">
+                    <div className="segmented" role="group" aria-label="Loại nội dung">
+                      <button type="button" aria-pressed={!asNote} onClick={() => setAsNote(false)}>Trả lời {WHO[ticket.subject_type].toLowerCase()}</button>
+                      <button type="button" aria-pressed={asNote} onClick={() => setAsNote(true)}>Ghi chú nội bộ</button>
+                    </div>
+                    {!asNote && ticket.suggested_reply && !draft ? <button type="button" className="link" onClick={() => setDraft(ticket.suggested_reply ?? "")}>Dùng câu gợi ý</button> : null}
+                    {!asNote && canned.length ? (
+                      <select aria-label="Chèn mẫu trả lời" value="" onChange={(e) => setDraft(canned.find((c) => c.id === e.target.value)?.body ?? draft)}>
+                        <option value="">Chèn mẫu</option>
+                        {canned.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+                      </select>
+                    ) : null}
+                  </div>
+                  <textarea
+                    rows={3}
+                    aria-label={asNote ? "Ghi chú nội bộ" : "Nội dung trả lời"}
+                    placeholder={asNote ? "Chỉ người trong GoAn thấy ghi chú này" : "Viết câu trả lời. Ctrl hoặc ⌘ + Enter để gửi"}
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={(e: KeyboardEvent) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void send(); }}
+                  />
+                  <Button kind="primary" disabled={busy || draft.trim().length < (asNote ? 3 : 1)} onClick={() => void send()}>{asNote ? "Lưu ghi chú" : "Gửi trả lời"}</Button>
+                </div>
+              )}
+            </section>
+            <aside className="inbox-info" aria-label="Thông tin phiếu">
+              <section>
+                <h3>{WHO[ticket.subject_type]}</h3>
+                <p><b>{ticket.person_name ?? "Đã xoá tài khoản"}</b></p>
+                <PhoneButton key={ticket.id} userId={ticket.subject_id} masked={ticket.person_phone_masked} reason={`Gọi lại cho người gửi phiếu ${ticket.code}`} />
+              </section>
+              {ticket.subject === ERASE_SUBJECT ? <EraseBox userId={ticket.subject_id} /> : null}
+              {ticket.trip ? (
+                <section>
+                  <h3>Chuyến liên quan</h3>
+                  <p>{TRIP_STATUS[ticket.trip.status] ?? ticket.trip.status}, {when(ticket.trip.requested_at)}</p>
+                  <p className="small">{ticket.trip.pickup_address ?? "—"}<br />đến {ticket.trip.dropoff_address ?? "—"}</p>
+                  <p className="small muted">Khách {ticket.trip.rider_name ?? "—"}, tài xế {ticket.trip.driver_name ?? "chưa có"}, cước {vnd(ticket.trip.fare)}</p>
+                  {can("trip:trip:read_all") ? <Link to={`/trips?q=${ticket.trip.id}`}>Mở chuyến</Link> : null}
+                </section>
+              ) : null}
+              <section>
+                <h3>Đã xử lý</h3>
+                <ol className="timeline">
+                  {ticket.events.filter((e, i, all) => !(e.event_type === "assigned" && all.some((x, j) => j > i && x.event_type === "transferred" && Math.abs(utc(x.created_at).getTime() - utc(e.created_at).getTime()) < 2000))).map((e) => (
+                    <li key={e.id} className={e.event_type === "note" ? "is-note" : ""}>
+                      {eventText(e)}{e.note ? <q>{e.note}</q> : null}
+                      <span className="small muted">{when(e.created_at)}</span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+              {ticket.past.length ? (
+                <section>
+                  <h3>Phiếu khác của người này</h3>
+                  <ul className="plain">
+                    {ticket.past.map((p) => (
+                      <li key={p.id}><button type="button" className="link" onClick={() => open(p.id)}>{p.subject}</button> <span className="small muted">{isClosed(p) ? "đã đóng" : "đang mở"}, {when(p.created_at)}</span></li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+            </aside>
+          </>
+        )}
+      </div>
+      {box === "new" ? <NewTicket onClose={() => setBox(null)} onDone={(id) => { setBox(null); open(id); void loadQueue(); }} /> : null}
+      {box === "transfer" && ticket ? <Transfer ticket={ticket} onClose={() => setBox(null)} onSend={async (body) => { if (await act("transfer", body)) setBox(null); }} /> : null}
+      {box === "canned" ? <CannedBox rows={canned} onClose={() => setBox(null)} onSaved={loadCanned} /> : null}
+    </>
+  );
+}
 
-          <div className="soan">
-            <textarea
-              value={soan}
-              placeholder="Gõ /hoantien rồi dấu cách để chèn mẫu trả lời…"
-              onChange={(e) => apDungGoTat(e.target.value)}
-              aria-label="Nội dung trả lời"
-            />
-            <div className="hang">
-              <Button kind="primary" disabled={!soan.trim()} onClick={() => void guiTraLoi()}>
-                Gửi trả lời
-              </Button>
-              <Button
-                onClick={() => {
-                  const note = window.prompt("Kết luận phiếu, ghi rõ đã xử lý gì:");
-                  if (note) void thaoTac("/resolve", { note });
-                }}
-              >
-                Kết luận
-              </Button>
-              <Button
-                onClick={() => {
-                  const reason = window.prompt("Chuyển cho đội nào, vì sao? (cs/risk/finance/driver_ops)");
-                  if (reason) {
-                    const [to_team, ...ly_do] = reason.split(" ");
-                    void thaoTac("/transfer", {
-                      to_team,
-                      reason: ly_do.join(" ") || "chuyển đội",
-                    });
-                  }
-                }}
-              >
-                Chuyển đội
-              </Button>
-            </div>
-          </div>
-        </Card>
-      )}
+function Duty({ seeAll }: { seeAll: boolean }) {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [error, setError] = useState("");
+  const team = seeAll ? "cs" : "driver_ops";
+  useEffect(() => {
+    api.get<{ status: string } | null>("/ops/support/presence").then((p) => setOn(p?.status === "available")).catch(() => setOn(false));
+  }, []);
+  const tell = useCallback((next: boolean) => api.post("/ops/support/presence", { status: next ? "available" : "offline", team }), [team]);
+  useEffect(() => {
+    if (!on) return;
+    void tell(true).catch((err) => { setOn(false); setError(message(err)); });
+    const t = setInterval(() => void tell(true).catch(() => undefined), 120_000);
+    return () => clearInterval(t);
+  }, [on, tell]);
+  if (on === null) return null;
+  return (
+    <label className="inline switch">
+      <input type="checkbox" role="switch" checked={on} onChange={(e) => {
+        const next = e.target.checked;
+        setOn(next);
+        setError("");
+        if (!next) tell(false).catch((err) => { setOn(!next); setError(message(err)); });
+      }} />
+      <span>{on ? "Đang trực, phiếu mới tự chia cho bạn" : "Chưa trực, bật để phiếu mới tự chia cho bạn"}{error ? `. ${error}` : ""}</span>
+    </label>
+  );
+}
 
-      {!chon && (
-        <Card title="Chi tiết">
-          <Empty>Chọn một phiếu ở hàng đợi để bắt đầu.</Empty>
-          {can("support:conversation:read_all") && me && (
-            <p className="muted small">
-              Bạn có quyền xem mọi hội thoại. Mỗi lần mở lịch sử chat của khách đều được ghi
-              vào nhật ký thao tác.
-            </p>
-          )}
-        </Card>
-      )}
-    </div>
+function NewTicket({ onClose, onDone }: { onClose: () => void; onDone: (id: string) => void }) {
+  const [f, setF] = useState({ phone: "", role: "rider", category: "other", subject: "", note: "" });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      onDone((await api.post<Detail>("/ops/support/tickets", f)).id);
+    } catch (err) {
+      setError(message(err));
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal title="Mở phiếu cho người gọi tới" onClose={onClose}>
+      <form onSubmit={submit}>
+        <div className="form-2">
+          <label>Số điện thoại<input autoFocus inputMode="tel" value={f.phone} onChange={set("phone")} required minLength={9} /></label>
+          <label>Người gọi là<select value={f.role} onChange={set("role")}><option value="rider">Khách</option><option value="driver">Tài xế</option></select></label>
+        </div>
+        <label>Việc gì<input value={f.subject} onChange={set("subject")} required minLength={3} maxLength={200} placeholder="Ví dụ: Quên điện thoại trên xe" /></label>
+        <label>Loại<select value={f.category} onChange={set("category")}>{Object.entries(CATEGORY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        <label>Người gọi nói gì<textarea rows={4} value={f.note} onChange={set("note")} required minLength={3} /></label>
+        <p className="hint">Phiếu được giao cho bạn. Người gọi thấy phiếu này trong mục Hỗ trợ của app, trừ phần ghi chú.</p>
+        <ErrorText>{error}</ErrorText>
+        <footer><Button onClick={onClose}>Quay lại</Button><Button type="submit" kind="primary" disabled={busy}>Mở phiếu</Button></footer>
+      </form>
+    </Modal>
+  );
+}
+
+function Transfer({ ticket, onClose, onSend }: { ticket: Detail; onClose: () => void; onSend: (body: unknown) => Promise<void> }) {
+  const { me } = useAuth();
+  const [people, setPeople] = useState<Colleague[]>([]);
+  const [to, setTo] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api.get<Colleague[]>("/ops/support/colleagues").then(setPeople).catch(() => setPeople([])); }, []);
+  const teams = [["cs", "Tổng đài"], ["driver_ops", "Nhân sự"], ["finance", "Boss: tiền"], ["risk", "Boss: gian lận"]].filter(([k]) => k !== ticket.team);
+  return (
+    <Modal title="Chuyển phiếu" onClose={onClose}>
+      <form onSubmit={(e) => {
+        e.preventDefault();
+        const [kind, id] = to.split(":");
+        setBusy(true);
+        void onSend({ reason: reason.trim(), ...(kind === "team" ? { to_team: id } : { to_agent_id: id }) }).finally(() => setBusy(false));
+      }}>
+        <label>Chuyển cho
+          <select value={to} onChange={(e) => setTo(e.target.value)} required>
+            <option value="">Chọn bộ phận hoặc người</option>
+            <optgroup label="Bộ phận, ai rảnh thì nhận">{teams.map(([k, v]) => <option key={k} value={`team:${k}`}>{v}</option>)}</optgroup>
+            <optgroup label="Đích danh">{people.filter((p) => p.id !== ticket.assigned_agent_id).map((p) => <option key={p.id} value={`agent:${p.id}`}>{`${p.full_name}${p.id === me?.id ? " (bạn)" : ""}, ${p.roles.map((r) => ROLE_LABEL[r] ?? r).join(", ")}${p.on_duty ? ", đang trực" : ""}`}</option>)}</optgroup>
+          </select>
+        </label>
+        <label>Người nhận cần làm gì<textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} required minLength={3} placeholder="Ví dụ: cần tài xế giải trình chuyến tối qua" /></label>
+        <footer><Button onClick={onClose}>Quay lại</Button><Button type="submit" kind="primary" disabled={busy || !to || reason.trim().length < 3}>Chuyển phiếu</Button></footer>
+      </form>
+    </Modal>
+  );
+}
+
+const BLANK = { title: "", body: "", shortcut: "" };
+
+function CannedBox({ rows, onClose, onSaved }: { rows: Canned[]; onClose: () => void; onSaved: () => void }) {
+  const [f, setF] = useState(BLANK);
+  const [error, setError] = useState("");
+  async function save(body: Partial<Canned>) {
+    try {
+      await api.put("/ops/support/canned-responses", { team: "cs", ...body });
+      setF(BLANK);
+      setError("");
+      onSaved();
+    } catch (e) {
+      setError(message(e));
+    }
+  }
+  return (
+    <Modal title="Mẫu trả lời" onClose={onClose} wide>
+      {rows.length ? (
+        <ul className="plain canned">
+          {rows.map((c) => (
+            <li key={c.id}>
+              <div><b>{c.title}</b><p>{c.body}</p></div>
+              <div className="actions">
+                <Button onClick={() => setF({ title: c.title, body: c.body, shortcut: c.shortcut })}>Sửa</Button>
+                <Button onClick={() => void save({ team: c.team, title: c.title, body: c.body, shortcut: c.shortcut, is_active: false })}>Bỏ</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="muted">Chưa có mẫu nào. Thêm những câu hay phải viết đi viết lại.</p>}
+      <form onSubmit={(e) => { e.preventDefault(); void save({ ...f, shortcut: f.shortcut || crypto.randomUUID().slice(0, 8), is_active: true }); }}>
+        <label>Tên mẫu<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} required maxLength={120} placeholder="Ví dụ: Hẹn trả đồ thất lạc" /></label>
+        <label>Nội dung<textarea rows={4} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} required /></label>
+        <ErrorText>{error}</ErrorText>
+        <footer>{f.shortcut ? <Button onClick={() => setF(BLANK)}>Thôi sửa</Button> : null}<Button type="submit" kind="primary">{f.shortcut ? "Lưu mẫu" : "Thêm mẫu"}</Button></footer>
+      </form>
+    </Modal>
   );
 }

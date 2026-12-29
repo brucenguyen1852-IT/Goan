@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/api/client";
+import { useAsk } from "@/components/Ask";
 import { useAuth } from "@/auth/useAuth";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 
@@ -33,6 +34,7 @@ const day = (iso: string) =>
   new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
 export function QrPointsPage() {
+  const ask = useAsk();
   const { can } = useAuth();
   const canEdit = can("partner:partner:write");
   const canPay = can("finance:payout:create");
@@ -77,7 +79,7 @@ export function QrPointsPage() {
   }
 
   async function portal(p: QrPoint) {
-    if (p.has_portal && !window.confirm(`"${p.name}" đã có link xem số liệu. Cấp link mới thì link cũ hết dùng được. Tiếp tục?`)) return;
+    if (p.has_portal && (await ask({ title: "Cấp link mới?", body: `"${p.name}" đã có link xem số liệu. Cấp link mới thì link cũ hết dùng được.`, confirm: "Cấp link mới" })) === null) return;
     setBusy(true);
     try {
       const r = await api.post<{ url: string }>(`/ops/qr-points/${p.id}/portal`, {});
@@ -91,7 +93,7 @@ export function QrPointsPage() {
   }
 
   async function paid(p: QrPoint) {
-    if (!window.confirm(`Bạn đã chuyển ${vnd(p.commission_owed)} cho "${p.name}"? Trang của quán sẽ ghi là đã trả.`)) return;
+    if ((await ask({ title: `Đã chuyển ${vnd(p.commission_owed)} cho "${p.name}"?`, body: "Trang của quán sẽ ghi là đã trả.", confirm: "Đã chuyển" })) === null) return;
     setBusy(true);
     try {
       await api.post(`/ops/finance/partners/${p.id}/commission-paid`, { amount: p.commission_owed });
@@ -103,8 +105,8 @@ export function QrPointsPage() {
     }
   }
 
-  function stop(p: QrPoint) {
-    if (window.confirm(`Ngừng mã ở "${p.name}"? Khách quét tờ đã dán sẽ thấy mã đã ngừng dùng.${p.driver_id ? " Tài xế nhận được thông báo." : ""}`)) void save(p, { active: false });
+  async function stop(p: QrPoint) {
+    if ((await ask({ title: `Ngừng mã ở "${p.name}"?`, body: `Khách quét tờ đã dán sẽ thấy mã đã ngừng dùng.${p.driver_id ? " Tài xế nhận được thông báo." : ""}`, confirm: "Ngừng mã", danger: true })) !== null) await save(p, { active: false });
   }
 
   return (

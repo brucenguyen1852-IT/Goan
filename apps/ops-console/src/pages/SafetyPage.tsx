@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
@@ -49,7 +50,7 @@ export function SafetyPage() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const canHandle = can("support:ticket:write");
+  const canHandle = can("safety:alert:handle");
 
   const load = useCallback(async () => {
     try {
@@ -104,14 +105,14 @@ export function SafetyPage() {
                 <button key={i.id} aria-current={i.id === selected} onClick={() => setSelected(i.id)}>
                   <span className="k">{ROLE[i.raised_by_role]} {i.raised_by_name ?? ""}</span>
                   <span className="s"><Badge kind={KIND[i.status]}>{STATE[i.status]}</Badge></span>
-                  <span className="d">{ago(i.created_at)}{i.pickup_address ? ` · ${i.pickup_address}` : ""}</span>
+                  <span className="d">{ago(i.created_at)}{i.pickup_address ? `, ${i.pickup_address}` : ""}</span>
                 </button>
               ))}
             </div>
           )}
         </Card>
 
-        <Card title={item ? `SOS từ ${ROLE[item.raised_by_role].toLowerCase()} · ${when(item.created_at)}` : "Chi tiết"}>
+        <Card title={item ? `SOS từ ${ROLE[item.raised_by_role].toLowerCase()}, ${when(item.created_at)}` : "Chi tiết"}>
           {!item ? (
             <Empty>Chọn một cảnh báo ở danh sách bên trái.</Empty>
           ) : (
@@ -119,9 +120,9 @@ export function SafetyPage() {
               {item.note ? <p style={{ marginTop: 0 }}>{item.note}</p> : null}
               <dl className="facts">
                 <dt>Người bấm</dt>
-                <dd>{item.raised_by_name ?? "—"} · <Phone v={item.raised_by_phone} /></dd>
+                <dd>{item.raised_by_name ?? "—"} <Phone v={item.raised_by_phone} /></dd>
                 <dt>{item.raised_by_role === "rider" ? "Tài xế" : "Khách"}</dt>
-                <dd>{item.other_party_name ?? "—"} · <Phone v={item.other_party_phone} /></dd>
+                <dd>{item.other_party_name ?? "—"} <Phone v={item.other_party_phone} /></dd>
                 <dt>Người liên hệ khẩn cấp</dt>
                 <dd><Phone v={item.emergency_phone} /></dd>
                 <dt>Vị trí lúc bấm</dt>
@@ -129,12 +130,12 @@ export function SafetyPage() {
                 <dt>Theo dõi trực tiếp</dt>
                 <dd>{item.share_url ? <a href={item.share_url} target="_blank" rel="noreferrer">Mở bản đồ chuyến</a> : "—"}</dd>
                 <dt>Chuyến</dt>
-                <dd><span className="mono">{item.trip_id?.slice(0, 8) ?? "—"}</span> {item.pickup_address ?? ""}{item.dropoff_address ? ` → ${item.dropoff_address}` : ""}</dd>
+                <dd>{item.trip_id ? <Link to={`/trips?q=${item.trip_id}`}>Mở chuyến</Link> : "—"} {item.pickup_address ?? ""}{item.dropoff_address ? ` đến ${item.dropoff_address}` : ""}</dd>
                 <dt>Trạng thái</dt>
                 <dd><Badge kind={KIND[item.status]}>{STATE[item.status]}</Badge></dd>
                 {item.handled_note ? (<><dt>Ghi chú xử lý</dt><dd>{item.handled_note}</dd></>) : null}
               </dl>
-              {item.raised_by_phone?.includes("*") ? <p className="hint">Số điện thoại bị che vì tài khoản của bạn không có quyền xem dữ liệu cá nhân. Nhờ trưởng ca gọi lại.</p> : null}
+              {item.raised_by_phone?.includes("*") ? <p className="hint">Số điện thoại bị che vì tài khoản của bạn không có quyền xem số điện thoại. Nhờ Boss gọi lại.</p> : null}
 
               {item.status !== "resolved" && canHandle ? (
                 <div className="decide">
@@ -146,7 +147,7 @@ export function SafetyPage() {
                     {item.status === "open" ? <Button kind="primary" disabled={busy} onClick={() => void act("acknowledge")}>Tôi nhận xử lý</Button> : null}
                     <Button disabled={busy || note.trim().length < 5} onClick={() => void act("resolve")}>Đóng cảnh báo</Button>
                   </div>
-                  <p className="hint">Đóng cần ghi rõ đã xử lý thế nào. Phiếu hỗ trợ khẩn đi kèm vẫn nằm ở mục Phiếu hỗ trợ.</p>
+                  <p className="hint">Đóng cần ghi rõ đã xử lý thế nào. Phiếu hỗ trợ khẩn đi kèm vẫn nằm ở mục Hỗ trợ.</p>
                 </div>
               ) : null}
             </>

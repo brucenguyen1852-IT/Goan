@@ -48,7 +48,7 @@ def _ping_workers() -> int:
 async def system_status(
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
-    _: StaffUser = Depends(require_permission("ops:fleet:read")),
+    _: StaffUser = Depends(require_permission("iam:staff:read")),
 ) -> SystemStatus:
     checks: list[Check] = []
     try:
@@ -146,7 +146,7 @@ class PilotOtpList(BaseModel):
 @router.get("/pilot/otps", response_model=PilotOtpList)
 async def pilot_otps(
     redis: Redis = Depends(get_redis),
-    _: StaffUser = Depends(require_permission("pii:full:read")),
+    _: StaffUser = Depends(require_permission("auth:otp:read")),
 ) -> PilotOtpList:
     """Mã OTP vừa cấp (chỉ khi chưa có SMS thật). Mã đã dùng hoặc hết hạn không hiện nữa."""
     if settings.SMS_PROVIDER != "log":

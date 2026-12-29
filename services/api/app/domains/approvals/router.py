@@ -4,17 +4,28 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.exceptions import PermissionDeniedError
 from app.database import get_db
 from app.deps import get_current_staff
 from app.domains.approvals import service
-from app.domains.approvals.constants import ApprovalKind, ApprovalStatus
+from app.domains.approvals.constants import PERMISSION_PAIRS, ApprovalKind, ApprovalStatus
 from app.domains.approvals.models import ApprovalRequest
 from app.domains.approvals.schemas import (
     ApprovalCreateRequest,
     ApprovalDecisionRequest,
     ApprovalOut,
 )
+from app.domains.iam import service as iam_service
 from app.domains.iam.models import StaffUser
+
+
+def _kinds(staff: StaffUser) -> list[ApprovalKind]:
+    return [
+        kind
+        for kind, pair in PERMISSION_PAIRS.items()
+        if any(iam_service.has_permission(staff, code) for code in pair)
+    ]
+
 
 router = APIRouter(prefix="/ops/approvals", tags=["ops-approvals"])
 
@@ -44,9 +55,14 @@ async def list_approvals(
     kind: ApprovalKind | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
-    _: StaffUser = Depends(get_current_staff),
+    staff: StaffUser = Depends(get_current_staff),
 ) -> list[ApprovalOut]:
-    stmt = select(ApprovalRequest).order_by(ApprovalRequest.created_at.desc()).limit(limit)
+    stmt = (
+        select(ApprovalRequest)
+        .where(ApprovalRequest.kind.in_(_kinds(staff)))
+        .order_by(ApprovalRequest.created_at.desc())
+        .limit(limit)
+    )
     if status_filter:
         stmt = stmt.where(ApprovalRequest.status == status_filter)
     if kind:
@@ -59,9 +75,12 @@ async def list_approvals(
 async def get_approval(
     approval_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    _: StaffUser = Depends(get_current_staff),
+    staff: StaffUser = Depends(get_current_staff),
 ) -> ApprovalOut:
-    return ApprovalOut.model_validate(await service.get(db, approval_id))
+    request = await service.get(db, approval_id)
+    if request.kind not in _kinds(staff):
+        raise PermissionDeniedError("Bạn không được xem đề xuất này")
+    return ApprovalOut.model_validate(request)
 
 
 @router.post("/{approval_id}/approve", response_model=ApprovalOut)

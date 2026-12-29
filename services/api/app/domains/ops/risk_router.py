@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import (
     SETTLED_TRIP_STATUSES,
-    DriverApprovalStatus,
     FraudReviewStatus,
     FraudType,
     OnlineStatus,
@@ -26,6 +25,7 @@ from app.domains.fraud import private_deals, selfie
 from app.domains.fraud.driver_router import TYPE_LABEL
 from app.domains.fraud.models import FraudReviewQueue
 from app.domains.iam.models import StaffUser
+from app.domains.onboarding.models import DriverApplication
 from app.domains.onboarding.service import doc_url
 from app.domains.trips.models import Trip
 from app.domains.users.models import DriverProfile, User
@@ -66,7 +66,7 @@ class Overview(BaseModel):
 @router.get("/overview", response_model=Overview)
 async def overview(
     db: AsyncSession = Depends(get_db),
-    _: StaffUser = Depends(require_permission("ops:fleet:read")),
+    _: StaffUser = Depends(require_permission("analytics:report:read")),
 ) -> Overview:
     now = datetime.now(timezone.utc)
     start = _vn_day_start(now)
@@ -117,8 +117,8 @@ async def overview(
         )
     )
     pending_drivers = await scalar(
-        select(func.count(DriverProfile.user_id)).where(
-            DriverProfile.approval_status == DriverApprovalStatus.PENDING
+        select(func.count(DriverApplication.id)).where(
+            DriverApplication.status.in_(("submitted", "video_verified"))
         )
     )
     pending_rows = (

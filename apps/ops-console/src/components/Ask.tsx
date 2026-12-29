@@ -1,0 +1,90 @@
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Button } from "@goan/ui";
+
+interface Question {
+  title: string;
+  body?: ReactNode;
+  confirm?: string;
+  danger?: boolean;
+  field?: { label: string; min?: number; value?: string; placeholder?: string; type?: string; quick?: string[] };
+}
+
+type Answer = string | null;
+const AskContext = createContext<(q: Question) => Promise<Answer>>(async () => null);
+
+export function Modal({ title, onClose, wide, children }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => {
+    const el = ref.current;
+    if (el && !el.open) el.showModal();
+    return () => el?.close();
+  }, []);
+  return (
+    <dialog ref={ref} className={wide ? "modal modal-wide" : "modal"} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }} onMouseDown={(e) => { if (e.target === ref.current) onClose(); }}>
+      <div className="modal-in">
+        <header>
+          <h2 id={id}>{title}</h2>
+          <button type="button" className="x" aria-label="Đóng" onClick={onClose}>×</button>
+        </header>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+export function AskProvider({ children }: { children: ReactNode }) {
+  const [q, setQ] = useState<Question | null>(null);
+  const [text, setText] = useState("");
+  const done = useRef<(a: Answer) => void>(() => undefined);
+
+  const ask = useCallback((next: Question) => new Promise<Answer>((resolve) => {
+    done.current(null);
+    done.current = resolve;
+    setText(next.field?.value ?? "");
+    setQ(next);
+  }), []);
+
+  function finish(answer: Answer) {
+    done.current(answer);
+    done.current = () => undefined;
+    setQ(null);
+  }
+
+  const field = q?.field;
+  const ready = !field || text.trim().length >= (field.min ?? 0);
+  return (
+    <AskContext.Provider value={ask}>
+      {children}
+      {q ? (
+        <Modal title={q.title} onClose={() => finish(null)}>
+          <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (ready) finish(text.trim()); }}>
+            {q.body ? <div className="modal-body">{q.body}</div> : null}
+            {field ? (
+              <label>
+                {field.label}
+                {field.type ? (
+                  <input autoFocus type={field.type} value={text} placeholder={field.placeholder} onChange={(e) => setText(e.target.value)} />
+                ) : (
+                  <textarea autoFocus rows={3} value={text} placeholder={field.placeholder} onChange={(e) => setText(e.target.value)} />
+                )}
+              </label>
+            ) : null}
+            {field?.quick ? (
+              <div className="chips">
+                {field.quick.map((c) => <button key={c} type="button" onClick={() => setText((t) => (t.trim() ? `${t.trim()}. ${c}` : c))}>{c}</button>)}
+              </div>
+            ) : null}
+            {field?.min && !ready ? <p className="hint">Cần ít nhất {field.min} ký tự.</p> : null}
+            <footer>
+              <Button onClick={() => finish(null)}>Quay lại</Button>
+              <Button type="submit" kind={q.danger ? "danger" : "primary"} disabled={!ready}>{q.confirm ?? "Đồng ý"}</Button>
+            </footer>
+          </form>
+        </Modal>
+      ) : null}
+    </AskContext.Provider>
+  );
+}
+
+export const useAsk = () => useContext(AskContext);

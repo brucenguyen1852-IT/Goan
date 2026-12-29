@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "@/api/client";
+import { useAsk } from "@/components/Ask";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 
 interface OpsPromotion {
@@ -59,6 +60,7 @@ function ApprovalBadge({ p }: { p: OpsPromotion }) {
 }
 
 export function PromotionsPage() {
+  const ask = useAsk();
   const [items, setItems] = useState<OpsPromotion[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY);
@@ -123,7 +125,7 @@ export function PromotionsPage() {
     const day = addDay(base, 1);
     const hm = (iso: string | null, d: string) => (iso ? new Date(new Date(iso).getTime() + 7 * 3600_000).toISOString().slice(11, 16) : d);
     const suggested = `${p.code.replace(/\d{4}$/, "")}${day.slice(8, 10)}${day.slice(5, 7)}`;
-    const code = window.prompt(`Mã mới cho ngày ${day.split("-").reverse().join("/")}:`, suggested);
+    const code = await ask({ title: `Chép ${p.code} sang ngày ${day.split("-").reverse().join("/")}`, confirm: "Tạo mã", field: { label: "Mã mới", type: "text", min: 3, value: suggested } });
     if (!code) return;
     try {
       await api.post(`/ops/promotions/${p.code}/copy`, { code, starts_at: at(day, hm(p.starts_at, "00:00")), ends_at: at(day, hm(p.ends_at, "23:59")) });
@@ -134,7 +136,7 @@ export function PromotionsPage() {
   }
 
   async function review(p: OpsPromotion, ok: boolean) {
-    const note = ok ? window.prompt(`Duyệt voucher ${p.code}? Ghi chú (không bắt buộc):`, "") : window.prompt(`Lý do từ chối voucher ${p.code}:`, "");
+    const note = await ask(ok ? { title: `Duyệt voucher ${p.code}?`, confirm: "Duyệt", field: { label: "Ghi chú, không bắt buộc" } } : { title: `Từ chối voucher ${p.code}?`, confirm: "Từ chối", danger: true, field: { label: "Lý do", min: 3 } });
     if (note === null) return;
     try {
       await api.post(`/ops/promotions/${p.code}/${ok ? "approve" : "reject"}`, { note: note || null });
@@ -145,7 +147,7 @@ export function PromotionsPage() {
   }
 
   async function remove(code: string) {
-    if (!window.confirm(`Xoá voucher ${code}?`)) return;
+    if ((await ask({ title: `Xoá voucher ${code}?`, confirm: "Xoá", danger: true })) === null) return;
     try {
       await api.delete(`/ops/promotions/${code}`);
       await load();
@@ -155,7 +157,7 @@ export function PromotionsPage() {
   }
 
   async function deactivate(code: string) {
-    if (!window.confirm(`Ngừng mã ${code}? Khách đã giữ mã cho chuyến đang chạy vẫn được giảm.`)) return;
+    if ((await ask({ title: `Ngừng mã ${code}?`, body: "Khách đã giữ mã cho chuyến đang chạy vẫn được giảm.", confirm: "Ngừng mã", danger: true })) === null) return;
     try {
       await api.post(`/ops/promotions/${code}/deactivate`, {});
       await load();
@@ -206,9 +208,9 @@ export function PromotionsPage() {
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             {items.filter((p) => p.featured && liveNow(p)).map((p) => (
               <div key={p.id} style={{ border: "1px solid var(--line)", borderRadius: 12, padding: "12px 14px", minWidth: 220 }}>
-                <strong>{discountText(p)}</strong> · <span className="mono">{p.code}</span>
+                <strong>{discountText(p)}</strong> <span className="mono">{p.code}</span>
                 <div className="small">{p.title}</div>
-                <div className="small muted">{p.ends_at ? `Tới ${vnDate(p.ends_at)}` : "Không hạn"}{p.total_limit ? ` · còn ${p.total_limit - p.used} lượt` : ""}</div>
+                <div className="small muted">{p.ends_at ? `Tới ${vnDate(p.ends_at)}` : "Không hạn"}{p.total_limit ? `, còn ${p.total_limit - p.used} lượt` : ""}</div>
               </div>
             ))}
           </div>

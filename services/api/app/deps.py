@@ -84,6 +84,9 @@ async def get_current_staff(
         raise UnauthorizedError("Tài khoản nội bộ không tồn tại")
     if not staff.is_active:
         raise PermissionDeniedError("Tài khoản đã bị vô hiệu hoá")
+    from app.domains.iam import service as iam_service
+
+    iam_service.assert_session(payload, staff)
     return staff
 
 

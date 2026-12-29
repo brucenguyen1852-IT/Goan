@@ -1,206 +1,320 @@
 import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import NotFoundError
+from app.core.constants import UserRole
+from app.core.exceptions import AppError, ConflictError, NotFoundError
+from app.core.pii import mask_phone
+from app.core.timeutil import ensure_utc
 from app.database import get_db
 from app.deps import require_permission
 from app.domains.chat import delivery as chat_delivery
 from app.domains.chat import service as chat_service
+from app.domains.chat.constants import MessageKind
 from app.domains.chat.models import Conversation, ConversationMember, Message, MessageAttachment
 from app.domains.chat.schemas import AttachmentOut, ConversationOut, MessageOut
 from app.domains.iam import service as iam_service
 from app.domains.iam.models import StaffUser
 from app.domains.support import service
-from app.domains.support.constants import TicketStatus, TicketTeam
-from app.domains.support.models import TicketEvent
+from app.domains.support.constants import (
+    CLOSED_TICKET_STATUSES,
+    NEEDS_REPLY,
+    OPEN_TICKET_STATUSES,
+    AgentStatus,
+    SubjectType,
+    TicketEventType,
+    TicketTeam,
+)
+from app.domains.support.models import AgentPresence, SupportTicket, TicketEvent
 from app.domains.support.schemas import (
     CannedResponseOut,
     CannedResponseRequest,
+    ColleagueOut,
+    NoteRequest,
+    OpsCreateTicketRequest,
+    OpsMessageOut,
+    PastTicketOut,
     PresenceOut,
     PresenceRequest,
     ReopenRequest,
     ReplyRequest,
     ResolveRequest,
     SupportStatsOut,
+    TicketCounts,
+    TicketDetailOut,
     TicketEventOut,
-    TicketOut,
+    TicketPage,
+    TicketRowOut,
+    TicketTripOut,
     TransferRequest,
-    TriageItemOut,
-    TriageOut,
 )
-from app.domains.support.triage import TriageInput, TriageTier, triage_inbox
+from app.domains.support.triage import TriageInput, triage
+from app.domains.trips.models import Trip
+from app.domains.users.models import User
+from app.domains.users.search import user_matches
 
 router = APIRouter(prefix="/ops/support", tags=["ops-support"])
 chat_router = APIRouter(prefix="/ops/chat", tags=["ops-support"])
 
-READ_ALL = "support:conversation:read_all"
+
+async def _rows(db: AsyncSession, tickets: list[SupportTicket]) -> list[TicketRowOut]:
+    people = {
+        u.id: u
+        for u in await db.scalars(select(User).where(User.id.in_({t.subject_id for t in tickets})))
+    }
+    agents = await iam_service.names(db, (t.assigned_agent_id for t in tickets))
+    last = await service.last_messages(db, (t.conversation_id for t in tickets))
+    now = datetime.now(timezone.utc)
+    out = []
+    for t in tickets:
+        row = TicketRowOut.model_validate(t)
+        if (user := people.get(t.subject_id)) is not None:
+            row.person_name = user.full_name
+            row.person_phone_masked = mask_phone(user.phone)
+        if t.assigned_agent_id is not None:
+            row.agent_name = agents.get(t.assigned_agent_id)
+        if t.conversation_id is not None and (m := last.get(t.conversation_id)) is not None:
+            row.last_message = "Đã gửi ảnh" if m.kind is MessageKind.IMAGE else m.body[:160]
+            row.last_message_at = m.created_at
+            row.last_from_staff = m.sender_staff_id is not None
+        row.overdue = (
+            t.first_response_at is None
+            and t.status in OPEN_TICKET_STATUSES
+            and ensure_utc(t.sla_due_at) <= now
+        )
+        out.append(row)
+    return out
 
 
-def _read_all(staff: StaffUser) -> bool:
-    return iam_service.has_permission(staff, READ_ALL)
+async def _trip_of(db: AsyncSession, trip_id: uuid.UUID | None) -> TicketTripOut | None:
+    trip = await db.get(Trip, trip_id) if trip_id else None
+    if trip is None:
+        return None
+    rider = await db.get(User, trip.rider_id)
+    driver = await db.get(User, trip.driver_id) if trip.driver_id else None
+    return TicketTripOut(
+        id=trip.id,
+        status=trip.status.value,
+        pickup_address=trip.pickup_address,
+        dropoff_address=trip.stop_address or trip.dropoff_address,
+        requested_at=trip.requested_at,
+        fare=trip.final_fare or trip.estimated_fare,
+        rider_name=rider.full_name if rider else None,
+        driver_name=driver.full_name if driver else None,
+    )
 
 
-@router.get("/queue", response_model=list[TicketOut])
+def _uuid(value: object) -> uuid.UUID | None:
+    return uuid.UUID(str(value)) if value else None
+
+
+async def _detail(db: AsyncSession, ticket: SupportTicket, staff: StaffUser) -> TicketDetailOut:
+    row = (await _rows(db, [ticket]))[0]
+    events = list(
+        await db.scalars(
+            select(TicketEvent)
+            .where(TicketEvent.ticket_id == ticket.id)
+            .order_by(TicketEvent.created_at.asc(), TicketEvent.id.asc())
+        )
+    )
+    given = {
+        e.id: _uuid(p.get("to_agent_id") or p.get("agent_id")) for e in events if (p := e.payload)
+    }
+    names = await iam_service.names(db, [*(e.actor_staff_id for e in events), *given.values()])
+    past = await db.scalars(
+        select(SupportTicket)
+        .where(
+            SupportTicket.subject_id == ticket.subject_id,
+            SupportTicket.id != ticket.id,
+            service.visible(staff),
+        )
+        .order_by(SupportTicket.created_at.desc())
+        .limit(5)
+    )
+    suggested = None
+    if ticket.status in NEEDS_REPLY and not row.last_from_staff:
+        suggested = triage(
+            TriageInput(
+                ref=ticket.code,
+                sender_type=ticket.subject_type.value,
+                body=row.last_message or ticket.subject,
+                received_at=row.last_message_at or ticket.created_at,
+                category=ticket.category.value,
+                priority=ticket.priority.value,
+                customer_name=row.person_name,
+            )
+        ).draft_reply
+    return TicketDetailOut(
+        **row.model_dump(),
+        trip=await _trip_of(db, ticket.trip_id),
+        events=[
+            TicketEventOut(
+                id=e.id,
+                event_type=e.event_type,
+                actor_name=names.get(e.actor_staff_id) if e.actor_staff_id else None,
+                note=(e.payload or {}).get("note")
+                or (
+                    (e.payload or {}).get("reason")
+                    if e.event_type in (TicketEventType.TRANSFERRED, TicketEventType.REOPENED)
+                    else None
+                ),
+                to_name=names.get(to) if (to := given.get(e.id)) else None,
+                to_team=(e.payload or {}).get("to_team"),
+                created_at=e.created_at,
+            )
+            for e in events
+        ],
+        past=[PastTicketOut.model_validate(t) for t in past],
+        suggested_reply=suggested,
+    )
+
+
+async def _open(db: AsyncSession, ticket_id: uuid.UUID, staff: StaffUser) -> SupportTicket:
+    ticket = await service.get_ticket(db, ticket_id)
+    service.assert_can_read(ticket, staff)
+    return ticket
+
+
+@router.get("/queue", response_model=TicketPage)
 async def support_queue(
+    view: Literal["todo", "mine", "waiting", "done"] = Query(default="todo"),
     team: TicketTeam | None = Query(default=None),
-    status: TicketStatus | None = Query(default=None),
-    mine: bool = Query(default=False, description="Chỉ ticket được phân công cho tôi"),
-    limit: int = Query(default=50, ge=1, le=200),
-    db: AsyncSession = Depends(get_db),
-    staff: StaffUser = Depends(require_permission("support:ticket:write")),
-) -> list[TicketOut]:
-    """Hàng đợi CSKH, sắp theo hạn SLA gấp nhất.
-
-    Agent chỉ có quyền `read_own` thì luôn nhận về đúng việc của mình, kể cả khi họ tự gọi API
-    với `mine=false` — ẩn nút trên giao diện không phải là phân quyền.
-    """
-    agent_id = staff.id if (mine or not _read_all(staff)) else None
-    rows = await service.queue(db, team=team, status=status, agent_id=agent_id, limit=limit)
-    return [TicketOut.model_validate(t) for t in rows]
-
-
-@router.get("/triage", response_model=TriageOut)
-async def support_triage(
-    team: TicketTeam | None = Query(default=None),
-    mine: bool = Query(default=False),
+    q: str | None = Query(
+        default=None, max_length=60, description="Mã phiếu, tên, số điện thoại hoặc nội dung"
+    ),
     limit: int = Query(default=100, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
     staff: StaffUser = Depends(require_permission("support:ticket:write")),
-) -> TriageOut:
-    """Hộp thư điều phối: hàng đợi đã chia 4 mức, kèm bản nháp trả lời cho việc cần làm.
+) -> TicketPage:
+    """Hàng đợi hỗ trợ, việc khẩn và sắp quá hạn lên đầu.
 
-    Cùng ranh giới quyền với `/queue`. Mức `skip` chỉ trả số đếm. Mọi bản nháp vẫn phải gửi
-    qua `/tickets/{id}/reply` để hệ thống tự ghi phản hồi đầu tiên và nhận việc.
+    Nhân sự không có quyền xem mọi hội thoại thì chỉ thấy phiếu của bộ phận mình và phiếu được
+    giao cho mình. Lọc theo bộ phận thì phiếu giao cho mình vẫn hiện. Có `q` thì tìm trong mọi
+    trạng thái và mọi bộ phận.
     """
-    agent_id = staff.id if (mine or not _read_all(staff)) else None
-    tickets = await service.queue(db, team=team, status=None, agent_id=agent_id, limit=limit)
-    by_ref = {t.code: t for t in tickets}
-    inputs: list[TriageInput] = []
-    for t in tickets:
-        last_customer: Message | None = None
-        last_agent_at = None
-        if t.conversation_id is not None:
-            rows = (
-                (
-                    await db.execute(
-                        select(Message)
-                        .where(Message.conversation_id == t.conversation_id)
-                        .order_by(Message.created_at.desc())
-                        .limit(20)
-                    )
-                )
-                .scalars()
-                .all()
-            )
-            last_customer = next((m for m in rows if m.sender_user_id is not None), None)
-            last_agent_at = next(
-                (m.created_at for m in rows if m.sender_staff_id is not None), None
-            )
-        inputs.append(
-            TriageInput(
-                ref=t.code,
-                sender_type=t.subject_type.value,
-                body=last_customer.body if last_customer else t.subject,
-                received_at=last_customer.created_at if last_customer else t.created_at,
-                category=t.category.value,
-                priority=t.priority.value,
-                sla_due_at=t.sla_due_at,
-                first_response_at=t.first_response_at,
-                last_agent_reply_at=last_agent_at,
-                has_attachment=bool(last_customer and last_customer.attachment_id),
-            )
+    rows = await service.queue(db, staff, view=view, team=team, q=q, limit=limit)
+    return TicketPage(
+        counts=TicketCounts(**await service.counts(db, staff, team)), items=await _rows(db, rows)
+    )
+
+
+@router.post("/tickets", response_model=TicketDetailOut, status_code=201)
+async def open_ticket_for_caller(
+    body: OpsCreateTicketRequest,
+    db: AsyncSession = Depends(get_db),
+    staff: StaffUser = Depends(require_permission("support:ticket:write")),
+) -> TicketDetailOut:
+    """Mở phiếu thay người vừa gọi tới tổng đài. Người mở nhận phiếu luôn."""
+    digits = "".join(c for c in body.phone if c.isdigit())
+    if len(digits) < 9:
+        raise AppError("Số điện thoại chưa đủ")
+    user = await db.scalar(
+        select(User).where(user_matches(digits), User.role == UserRole(body.role.value))
+    )
+    if user is None:
+        raise NotFoundError(
+            "Số này chưa có tài khoản ở app tài xế"
+            if body.role is SubjectType.DRIVER
+            else "Số này chưa có tài khoản ở app khách"
         )
-    results = triage_inbox(inputs)
-    items = [
-        TriageItemOut(
-            ticket_id=by_ref[r.ref].id,
-            code=r.ref,
-            tier=r.tier.value,
-            topic=r.topic,
-            reasons=r.reasons,
-            summary=r.summary,
-            subject_type=by_ref[r.ref].subject_type,
-            priority=by_ref[r.ref].priority,
-            status=by_ref[r.ref].status,
-            trip_id=by_ref[r.ref].trip_id,
-            trip_code=r.trip_code,
-            draft_reply=r.draft_reply,
-            stale=r.stale,
-            overdue=r.overdue,
-            minutes_to_sla=r.minutes_to_sla,
-            follow_through=r.follow_through,
+    if body.trip_id is not None:
+        trip = await db.get(Trip, body.trip_id)
+        if trip is None or user.id not in (trip.rider_id, trip.driver_id):
+            raise NotFoundError("Người này không có chuyến đó")
+    ticket = await service.open_for_caller(
+        db,
+        staff,
+        user=user,
+        subject=body.subject,
+        category=body.category,
+        trip_id=body.trip_id,
+        note=body.note,
+    )
+    return await _detail(db, ticket, staff)
+
+
+@router.get("/colleagues", response_model=list[ColleagueOut])
+async def colleagues(
+    db: AsyncSession = Depends(get_db),
+    _: StaffUser = Depends(require_permission("support:ticket:write")),
+) -> list[ColleagueOut]:
+    """Những người có thể nhận phiếu, để chuyển đúng người."""
+    duty = {
+        p.agent_id
+        for p in await db.scalars(
+            select(AgentPresence).where(AgentPresence.status == AgentStatus.AVAILABLE)
         )
-        for r in results
-        if r.tier is not TriageTier.SKIP
+    }
+    people = await db.scalars(
+        select(StaffUser).where(StaffUser.is_active.is_(True)).order_by(StaffUser.full_name)
+    )
+    return [
+        ColleagueOut(
+            id=p.id, full_name=p.full_name, roles=[r.code for r in p.roles], on_duty=p.id in duty
+        )
+        for p in people
+        if iam_service.has_permission(p, "support:ticket:write")
     ]
-    return TriageOut(skipped=len(results) - len(items), items=items)
 
 
-@router.get("/tickets/{ticket_id}", response_model=TicketOut)
+@router.get("/tickets/{ticket_id}", response_model=TicketDetailOut)
 async def get_ticket(
     ticket_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
     staff: StaffUser = Depends(require_permission("support:ticket:write")),
-) -> TicketOut:
-    ticket = await service.get_ticket(db, ticket_id)
-    service.assert_can_read(ticket, staff, read_all=_read_all(staff))
-    return TicketOut.model_validate(ticket)
+) -> TicketDetailOut:
+    """Phiếu kèm người gửi, chuyến liên quan, dấu vết xử lý và các phiếu trước đó."""
+    return await _detail(db, await _open(db, ticket_id, staff), staff)
 
 
-@router.get("/tickets/{ticket_id}/events", response_model=list[TicketEventOut])
-async def ticket_events(
+@router.post("/tickets/{ticket_id}/note", response_model=TicketDetailOut)
+async def note_ticket(
     ticket_id: uuid.UUID,
+    body: NoteRequest,
     db: AsyncSession = Depends(get_db),
     staff: StaffUser = Depends(require_permission("support:ticket:write")),
-) -> list[TicketEventOut]:
-    """Dấu vết từng bước xử lý — câu trả lời cho "vì sao ticket này nằm ba ngày"."""
-    ticket = await service.get_ticket(db, ticket_id)
-    service.assert_can_read(ticket, staff, read_all=_read_all(staff))
-    rows = (
-        (
-            await db.execute(
-                select(TicketEvent)
-                .where(TicketEvent.ticket_id == ticket.id)
-                .order_by(TicketEvent.created_at.asc(), TicketEvent.id.asc())
-            )
-        )
-        .scalars()
-        .all()
-    )
-    return [TicketEventOut.model_validate(e) for e in rows]
+) -> TicketDetailOut:
+    """Ghi chú nội bộ. Khách và tài xế không thấy."""
+    ticket = await _open(db, ticket_id, staff)
+    await service.add_note(db, ticket, staff, body.note)
+    return await _detail(db, ticket, staff)
 
 
-@router.post("/tickets/{ticket_id}/claim", response_model=TicketOut)
+@router.post("/tickets/{ticket_id}/claim", response_model=TicketDetailOut)
 async def claim_ticket(
     ticket_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
     staff: StaffUser = Depends(require_permission("support:ticket:write")),
-) -> TicketOut:
-    ticket = await service.get_ticket(db, ticket_id)
-    return TicketOut.model_validate(await service.claim(db, ticket, staff))
+) -> TicketDetailOut:
+    ticket = await _open(db, ticket_id, staff)
+    return await _detail(db, await service.claim(db, ticket, staff), staff)
 
 
-@router.post("/tickets/{ticket_id}/transfer", response_model=TicketOut)
+@router.post("/tickets/{ticket_id}/transfer", response_model=TicketDetailOut)
 async def transfer_ticket(
     ticket_id: uuid.UUID,
     body: TransferRequest,
     db: AsyncSession = Depends(get_db),
     staff: StaffUser = Depends(require_permission("support:ticket:write")),
-) -> TicketOut:
-    ticket = await service.get_ticket(db, ticket_id)
-    service.assert_can_read(ticket, staff, read_all=_read_all(staff))
+) -> TicketDetailOut:
+    ticket = await _open(db, ticket_id, staff)
     to_agent = None
     if body.to_agent_id is not None:
         to_agent = await db.get(StaffUser, body.to_agent_id)
-        if to_agent is None or not to_agent.is_active:
+        if (
+            to_agent is None
+            or not to_agent.is_active
+            or not iam_service.has_permission(to_agent, "support:ticket:write")
+        ):
             raise NotFoundError("Không tìm thấy nhân sự nhận việc")
     ticket = await service.transfer(
         db, ticket, actor=staff, to_agent=to_agent, to_team=body.to_team, reason=body.reason
     )
-    return TicketOut.model_validate(ticket)
+    return await _detail(db, ticket, staff)
 
 
 @router.post("/tickets/{ticket_id}/reply", response_model=MessageOut)
@@ -215,10 +329,11 @@ async def reply_ticket(
     Tách hai việc này ra hai thao tác là mời người ta quên thao tác thứ hai — rồi báo cáo SLA
     hiển thị "chưa phản hồi" cho những ticket đã được trả lời từ lâu.
     """
-    ticket = await service.get_ticket(db, ticket_id)
-    service.assert_can_read(ticket, staff, read_all=_read_all(staff))
+    ticket = await _open(db, ticket_id, staff)
     if ticket.conversation_id is None:
-        raise NotFoundError("Ticket này không có hội thoại đi kèm")
+        raise NotFoundError("Phiếu này không có hội thoại đi kèm")
+    if ticket.status in CLOSED_TICKET_STATUSES:
+        raise ConflictError("Phiếu đã đóng. Mở lại trước khi trả lời")
 
     conversation = await chat_service.get_conversation(db, ticket.conversation_id)
     await chat_service.agent_join(db, conversation, staff)
@@ -229,32 +344,47 @@ async def reply_ticket(
         await chat_delivery.deliver(db, message)
     if ticket.assigned_agent_id is None:
         await service.claim(db, ticket, staff)
-    await service.record_first_response(db, ticket, staff)
+    await service.on_staff_reply(db, ticket, staff)
     return MessageOut.model_validate(message)
 
 
-@router.post("/tickets/{ticket_id}/resolve", response_model=TicketOut)
+@router.post("/tickets/{ticket_id}/resolve", response_model=TicketDetailOut)
 async def resolve_ticket(
     ticket_id: uuid.UUID,
     body: ResolveRequest,
     db: AsyncSession = Depends(get_db),
     staff: StaffUser = Depends(require_permission("support:ticket:write")),
-) -> TicketOut:
-    ticket = await service.get_ticket(db, ticket_id)
-    service.assert_can_read(ticket, staff, read_all=_read_all(staff))
-    return TicketOut.model_validate(await service.resolve(db, ticket, actor=staff, note=body.note))
+) -> TicketDetailOut:
+    ticket = await _open(db, ticket_id, staff)
+    ticket = await service.resolve(db, ticket, actor=staff, note=body.note)
+    if ticket.conversation_id is not None:
+        conversation = await chat_service.get_conversation(db, ticket.conversation_id)
+        if chat_service.active_member(conversation, staff=staff) is not None:
+            await chat_service.agent_leave(db, conversation, staff)
+            await chat_delivery.announce_latest(db, conversation)
+    return await _detail(db, ticket, staff)
 
 
-@router.post("/tickets/{ticket_id}/reopen", response_model=TicketOut)
+@router.post("/tickets/{ticket_id}/reopen", response_model=TicketDetailOut)
 async def reopen_ticket(
     ticket_id: uuid.UUID,
     body: ReopenRequest,
     db: AsyncSession = Depends(get_db),
     staff: StaffUser = Depends(require_permission("support:ticket:write")),
-) -> TicketOut:
-    ticket = await service.get_ticket(db, ticket_id)
-    service.assert_can_read(ticket, staff, read_all=_read_all(staff))
-    return TicketOut.model_validate(await service.reopen(db, ticket, reason=body.reason))
+) -> TicketDetailOut:
+    ticket = await _open(db, ticket_id, staff)
+    return await _detail(
+        db, await service.reopen(db, ticket, actor=staff, reason=body.reason), staff
+    )
+
+
+@router.get("/presence", response_model=PresenceOut | None)
+async def my_presence(
+    db: AsyncSession = Depends(get_db),
+    staff: StaffUser = Depends(require_permission("support:ticket:write")),
+) -> PresenceOut | None:
+    presence = await db.scalar(select(AgentPresence).where(AgentPresence.agent_id == staff.id))
+    return PresenceOut.model_validate(presence) if presence else None
 
 
 @router.post("/presence", response_model=PresenceOut)
@@ -274,15 +404,9 @@ async def set_presence(
 async def support_stats(
     days: int = Query(default=30, ge=1, le=180),
     db: AsyncSession = Depends(get_db),
-    _: StaffUser = Depends(require_permission(READ_ALL)),
+    _: StaffUser = Depends(require_permission("analytics:report:read")),
 ) -> SupportStatsOut:
-    """Bảng chất lượng CSKH: phản hồi đầu, thời gian xử lý, tỷ lệ reopen, tỷ lệ đạt SLA.
-
-    Đòi `read_all` vì đây là số liệu về hiệu suất của người khác — trưởng nhóm xem, không
-    phải mọi agent.
-    """
-    from datetime import datetime, timedelta, timezone
-
+    """Chất lượng hỗ trợ theo từng người: phản hồi đầu, thời gian xử lý, tỷ lệ mở lại, đúng hạn."""
     since = datetime.now(timezone.utc) - timedelta(days=days)
     return SupportStatsOut.model_validate(await service.performance(db, since=since))
 
@@ -301,7 +425,7 @@ async def list_canned(
 async def upsert_canned(
     body: CannedResponseRequest,
     db: AsyncSession = Depends(get_db),
-    _: StaffUser = Depends(require_permission(READ_ALL)),
+    _: StaffUser = Depends(require_permission(service.READ_ALL)),
 ) -> CannedResponseOut:
     """Sửa mẫu là việc của trưởng nhóm: một câu trả lời sai gửi cho hàng nghìn khách."""
     mau = await service.upsert_canned(
@@ -315,38 +439,13 @@ async def upsert_canned(
     return CannedResponseOut.model_validate(mau)
 
 
-@chat_router.post("/conversations/{conversation_id}/join", response_model=ConversationOut)
-async def join_conversation(
-    conversation_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
-    staff: StaffUser = Depends(require_permission("support:ticket:write")),
-) -> ConversationOut:
-    """Tham gia hội thoại 3 bên. Cả khách và tài xế đều thấy tin hệ thống báo có CSKH vào."""
-    conversation = await chat_service.get_conversation(db, conversation_id)
-    await chat_service.agent_join(db, conversation, staff)
-    await chat_delivery.announce_latest(db, conversation)
-    return ConversationOut.model_validate(conversation)
-
-
-@chat_router.post("/conversations/{conversation_id}/leave", response_model=ConversationOut)
-async def leave_conversation(
-    conversation_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
-    staff: StaffUser = Depends(require_permission("support:ticket:write")),
-) -> ConversationOut:
-    conversation = await chat_service.get_conversation(db, conversation_id)
-    await chat_service.agent_leave(db, conversation, staff)
-    await chat_delivery.announce_latest(db, conversation)
-    return ConversationOut.model_validate(conversation)
-
-
 @chat_router.get("/search", response_model=list[ConversationOut])
 async def search_conversations(
     user_id: uuid.UUID | None = Query(default=None),
     trip_id: uuid.UUID | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
-    _: StaffUser = Depends(require_permission(READ_ALL)),
+    _: StaffUser = Depends(require_permission(service.READ_ALL)),
 ) -> list[ConversationOut]:
     """Tra lịch sử chat phục vụ khiếu nại (P2-18).
 
@@ -369,21 +468,16 @@ async def search_conversations(
     return [ConversationOut.model_validate(c) for c in rows]
 
 
-@chat_router.get("/conversations/{conversation_id}/messages", response_model=list[MessageOut])
+@chat_router.get("/conversations/{conversation_id}/messages", response_model=list[OpsMessageOut])
 async def read_conversation(
     conversation_id: uuid.UUID,
     limit: int = Query(default=100, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
     staff: StaffUser = Depends(require_permission("support:ticket:write")),
-) -> list[MessageOut]:
-    """Đọc nội dung một hội thoại từ Console.
-
-    Agent chỉ có `read_own` vẫn đọc được hội thoại mình đang tham gia — nhưng không đọc được
-    hội thoại của người khác, đó là ranh giới giữa "làm việc" và "tò mò".
-    """
+) -> list[OpsMessageOut]:
+    """Đọc nội dung một hội thoại từ Console, cùng ranh giới quyền với phiếu chứa hội thoại đó."""
     conversation = await chat_service.get_conversation(db, conversation_id)
-    if not _read_all(staff):
-        chat_service.assert_member(conversation, staff=staff)
+    await service.assert_can_read_conversation(db, conversation.id, staff)
     rows = (
         (
             await db.execute(
@@ -396,7 +490,18 @@ async def read_conversation(
         .scalars()
         .all()
     )
-    return [MessageOut.model_validate(m) for m in reversed(rows)]
+    staff_by_id = await iam_service.names(db, (m.sender_staff_id for m in rows))
+    user_ids = {m.sender_user_id for m in rows if m.sender_user_id}
+    users = {u.id: u.full_name for u in await db.scalars(select(User).where(User.id.in_(user_ids)))}
+    out = []
+    for m in reversed(rows):
+        item = OpsMessageOut.model_validate(m)
+        if m.sender_staff_id:
+            item.sender_name = staff_by_id.get(m.sender_staff_id)
+        elif m.sender_user_id:
+            item.sender_name = users.get(m.sender_user_id)
+        out.append(item)
+    return out
 
 
 @chat_router.get("/attachments/{attachment_id}", response_model=AttachmentOut)
@@ -409,9 +514,7 @@ async def read_attachment(
     attachment = await db.get(MessageAttachment, attachment_id)
     if attachment is None:
         raise NotFoundError("Không tìm thấy tệp đính kèm")
-    if not _read_all(staff):
-        conversation = await chat_service.get_conversation(db, attachment.conversation_id)
-        chat_service.assert_member(conversation, staff=staff)
+    await service.assert_can_read_conversation(db, attachment.conversation_id, staff)
     out = AttachmentOut.model_validate(attachment)
     out.download_url = await chat_service.attachment_download_url(db, attachment)
     return out

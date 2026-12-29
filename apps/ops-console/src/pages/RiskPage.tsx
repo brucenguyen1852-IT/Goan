@@ -132,9 +132,9 @@ export function RiskPage() {
                   <span className="k">{i.kind_label}</span>
                   <span className="s"><Score v={i.score} /></span>
                   <span className="d">
-                    {i.driver_name ?? "Tài xế"} · {when(i.created_at)}
-                    {i.occurrences > 1 ? ` · lặp ${i.occurrences} lần` : ""}
-                    {i.hold_payout ? " · đang giữ tiền" : ""}
+                    {i.driver_name ?? "Tài xế"}, {when(i.created_at)}
+                    {i.occurrences > 1 ? `, lặp ${i.occurrences} lần` : ""}
+                    {i.hold_payout ? ", đang giữ tiền" : ""}
                   </span>
                 </button>
               ))}

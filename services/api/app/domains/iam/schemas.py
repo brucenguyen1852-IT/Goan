@@ -54,10 +54,6 @@ class PermissionOut(BaseModel):
     description: str
 
 
-class RolePermissionsRequest(BaseModel):
-    permissions: list[str]
-
-
 class StaffOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -82,6 +78,16 @@ class StaffCreateRequest(BaseModel):
 class StaffCreateResponse(BaseModel):
     staff: StaffOut
     totp_provisioning_uri: str
+    totp_qr: str = Field(description="Ảnh PNG dạng data URI để quét bằng app xác thực")
+
+
+class StaffResetRequest(BaseModel):
+    password: str = Field(min_length=12, max_length=128, description="Mật khẩu tạm")
+
+
+class StaffPasswordRequest(BaseModel):
+    current_password: str = Field(max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)
 
 
 class StaffRolesRequest(BaseModel):
@@ -109,6 +115,7 @@ class AuditLogOut(BaseModel):
     actor_id: uuid.UUID | None = None
     actor_staff_id: uuid.UUID | None = None
     actor_role: str | None = None
+    actor_name: str | None = None
     action: str
     method: str
     path: str

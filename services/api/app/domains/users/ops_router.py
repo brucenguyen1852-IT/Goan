@@ -9,6 +9,7 @@ from app.core.pii import mask_phone
 from app.core.security import decrypt_national_id, mask_national_id
 from app.database import get_db
 from app.deps import require_permission
+from app.domains.iam import service as iam_service
 from app.domains.iam.models import StaffUser
 from app.domains.users import erasure
 from app.domains.users.models import User
@@ -76,9 +77,9 @@ async def reveal_pii(
     user_id: uuid.UUID,
     body: RevealPiiRequest,
     db: AsyncSession = Depends(get_db),
-    _: StaffUser = Depends(require_permission("pii:full:read")),
+    staff: StaffUser = Depends(require_permission("pii:phone:read")),
 ) -> RevealPiiResponse:
-    """Xem số điện thoại và CCCD đầy đủ. Mỗi lần gọi là một dòng audit kèm lý do.
+    """Xem số điện thoại đầy đủ; số CCCD chỉ kèm theo khi có quyền `pii:full:read`. Mỗi lần gọi là một dòng audit kèm lý do.
 
     `AuditMiddleware` lấy `reason` từ body và ghi vào `audit_logs.reason` — không cần ghi thêm
     ở đây, ghi hai lần chỉ làm nhật ký khó đọc.
@@ -88,7 +89,9 @@ async def reveal_pii(
         id=user.id,
         phone=user.phone,
         national_id_number=(
-            decrypt_national_id(user.national_id_number) if user.national_id_number else None
+            decrypt_national_id(user.national_id_number)
+            if user.national_id_number and iam_service.has_permission(staff, "pii:full:read")
+            else None
         ),
     )
 
