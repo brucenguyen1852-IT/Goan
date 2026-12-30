@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { message } from "@/lib";
@@ -37,6 +37,11 @@ export function useData<T>(path: string) {
   }, [path]);
   useEffect(() => void reload(), [reload]);
   return { data: state?.path === path ? state.data : null, error, setError, reload };
+}
+
+export function useOnceKey(content: unknown) {
+  const text = JSON.stringify(content);
+  return useMemo(() => text && Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16)).join("-"), [text]);
 }
 
 export function useSend(onDone: () => unknown) {

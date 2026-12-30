@@ -3,7 +3,7 @@ import logging
 import uuid
 from collections.abc import Sequence
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,11 +12,13 @@ from app.core.logging import log_event
 from app.domains.notifications.constants import DevicePlatform
 from app.domains.notifications.models import PushToken
 from app.domains.users.models import User
-from app.integrations.push import get_push
+from app.integrations.push import PushNotReady, get_push
 from app.websocket.connection_manager import manager
 from app.websocket.events import ServerEvent, server_message
 
 logger = logging.getLogger("goan.notifications")
+
+PushOutcome = Literal["sent", "gone", "down", "refused", "unsure"]
 
 
 async def notify_user(user_id: uuid.UUID | str, event: ServerEvent, **payload: Any) -> None:
@@ -114,14 +116,25 @@ async def send_push(
     body: str,
     data: dict[str, str] | None = None,
 ) -> int:
+    return (await push_outcome(db, user_id, title=title, body=body, data=data))[1]
+
+
+async def push_outcome(
+    db: AsyncSession,
+    user_id: uuid.UUID | str,
+    *,
+    title: str,
+    body: str,
+    data: dict[str, str] | None = None,
+) -> tuple[PushOutcome, int]:
     rows = await active_tokens(db, uuid.UUID(str(user_id)))
     if not rows:
-        return 0
+        return "gone", 0
     try:
         ket_qua = await get_push().send([r.token for r in rows], title=title, body=body, data=data)
-    except Exception:
+    except Exception as exc:
         logger.warning("push failed user=%s", user_id, exc_info=True)
-        return 0
+        return "down" if isinstance(exc, PushNotReady) else "unsure", 0
     if ket_qua.invalid_tokens:
         hong = set(ket_qua.invalid_tokens)
         for row in rows:
@@ -134,4 +147,8 @@ async def send_push(
             row.last_used_at = datetime.now(timezone.utc)
     await db.commit()
     log_event(logger, "push_delivered", user_id=str(user_id), count=ket_qua.delivered)
-    return ket_qua.delivered
+    if ket_qua.delivered:
+        return "sent", ket_qua.delivered
+    if ket_qua.unsure:
+        return "unsure", 0
+    return "refused" if any(row.is_active for row in rows) else "gone", 0

@@ -23,7 +23,12 @@ def _blank(v: object) -> object:
     return _trim(v) or None if isinstance(v, str) else v
 
 
+def _one_line(v: object) -> object:
+    return " ".join(v.replace("\x00", "").split()) if isinstance(v, str) else v
+
+
 Text = Annotated[str, BeforeValidator(_trim)]
+Line = Annotated[str, BeforeValidator(_one_line)]
 Optional = Annotated[str | None, BeforeValidator(_blank)]
 Vnd = Annotated[Decimal, Field(ge=0, le=MAX_VND, max_digits=12, decimal_places=0)]
 Dong = Annotated[Decimal, AfterValidator(vnd)]
@@ -31,6 +36,8 @@ Days = Annotated[Decimal, Field(ge=0, le=31, multiple_of=Decimal("0.5"))]
 Department = Literal[
     "management", "accounting", "people", "legal", "sales", "marketing", "call_center", "tech"
 ]
+
+Channel = Literal["facebook", "zalo", "tiktok", "google", "print", "partner", "other"]
 
 
 class _Row(BaseModel):
@@ -47,6 +54,13 @@ class EntryIn(BaseModel):
     description: Text = Field(min_length=3, max_length=300)
     counterparty: Optional = Field(default=None, max_length=160)
     invoice_no: Optional = Field(default=None, max_length=60)
+    channel: Channel | None = Field(default=None, description="Chỉ dùng cho loại Quảng cáo")
+
+    @model_validator(mode="after")
+    def _channel_of_ads(self) -> EntryIn:
+        if self.channel and self.category != "marketing":
+            raise ValueError("Chỉ khoản quảng cáo mới chọn kênh")
+        return self
 
 
 class EntryOut(_Row):
@@ -57,6 +71,7 @@ class EntryOut(_Row):
     description: str
     counterparty: str | None
     invoice_no: str | None
+    channel: str | None
     created_by: uuid.UUID | None
     created_by_name: str | None = None
     voided_at: datetime | None

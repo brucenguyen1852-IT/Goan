@@ -1,7 +1,6 @@
 import secrets
 from datetime import datetime, timezone
 from decimal import Decimal
-from html import escape
 from typing import cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -100,7 +99,7 @@ def _filled(rows: tuple[tuple[str, str], ...]) -> list[tuple[str, str]]:
 
 def _faq_section(rows: tuple[tuple[str, str], ...], title: str = "Hay được hỏi") -> str:
     return f"""<section class="part qa"><div><h2 class="big">{title}</h2><p class="quiet">Còn thắc mắc thì xem <a href="/ho-tro">trang hỗ trợ</a>.</p></div>
-<div class="faq">{parts.questions(rows)}</div></section>"""
+<div class="faq">{parts.questions(rows)}</div></section>{parts.questions_for_google(rows)}"""
 
 
 @page_router.get("/", response_class=HTMLResponse, include_in_schema=False)
@@ -130,7 +129,7 @@ async def home_page() -> HTMLResponse:
 <a href="/tai-xe"><div><h2>Có bằng lái ô tô?</h2><p>Nhận {_share()}% cước, tự chọn giờ chạy và khoảng cách đón khách.</p><span class="more-link">Tính thử thu nhập</span></div><img src="{asset("hinh-steering.webp")}" alt="" width="112" height="112"></a>
 <a href="/doi-tac"><div><h2>Có quán, có gara?</h2><p>Dán một mã QR, khách quét là gọi được tài xế tới đúng chỗ.</p><span class="more-link">Để lại số, GoAn gọi lại</span></div><img src="{parts.qr(home_url())}" alt="" width="112" height="112"></a></section>
 {_faq_section(tuple(_filled(_FAQ[0][1]))[:4])}</div>
-{parts.apps()}"""
+{parts.apps()}{parts.business()}"""
     return page(
         "GoAn, lái hộ đưa bạn và xe về nhà",
         body,
@@ -388,7 +387,7 @@ async def safety_page() -> HTMLResponse:
 @page_router.get("/tai-xe", response_class=HTMLResponse, include_in_schema=False)
 async def driver_page(db: AsyncSession = Depends(get_db)) -> HTMLResponse:
     share = _share()
-    app = escape(settings.APP_DRIVER_ANDROID_URL, quote=True)
+    app = "/t/a/driver"
     rule = await pricing.get_fare_rule(db, TimeBand.NIGHT, at=datetime.now(timezone.utc))
     options = "".join(
         f'<option value="{int(pay)}"{" selected" if km == 5 else ""}>Khoảng {km} km</option>'
@@ -553,9 +552,9 @@ async def partner_page() -> HTMLResponse:
 @page_router.get("/ho-tro", response_class=HTMLResponse, include_in_schema=False)
 async def help_page() -> HTMLResponse:
     groups = "".join(
-        f'<section class="part qa"><div><h2 class="big">{name}</h2></div><div class="faq">{parts.questions(tuple(_filled(rows)))}</div></section>'
+        f'<section class="part qa"><div><h2 class="big">{name}</h2></div><div class="faq">{parts.questions(_filled(rows))}</div></section>'
         for name, rows in _FAQ
-    )
+    ) + parts.questions_for_google(q for _, rows in _FAQ for q in _filled(rows))
     call = contacts()
     reach = f'<div class="go">{call}</div>' if call else ""
     body = f"""<section class="lead slim"><div class="wrap"><div><h1>Cần giúp gì?</h1>

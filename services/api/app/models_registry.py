@@ -13,6 +13,12 @@ from app.domains.company.models import (
     CompanyLead,
     CompanyTask,
     Employee,
+    MarketingCampaign,
+    MarketingChannel,
+    MarketingConsent,
+    MarketingHit,
+    MarketingPost,
+    MarketingSend,
     Payslip,
 )
 from app.domains.contracts.models import DriverContractSignature
@@ -125,5 +131,11 @@ __all__ = [
     "CompanyLead",
     "CompanyTask",
     "Employee",
+    "MarketingCampaign",
+    "MarketingChannel",
+    "MarketingConsent",
+    "MarketingHit",
+    "MarketingPost",
+    "MarketingSend",
     "Payslip",
 ]

@@ -1,58 +1,42 @@
-import re
 import secrets
 import uuid
 from datetime import date, datetime, timezone
-from decimal import Decimal
 from typing import Literal
 from urllib.parse import quote
 
 import segno
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import Depends, Query, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.core.constants import SETTLED_TRIP_STATUSES, UserRole
 from app.core.exceptions import AppError, NotFoundError
-from app.core.money import vnd
 from app.database import get_db
 from app.deps import require_permission
 from app.domains.company import service
-from app.domains.company.models import CompanyEntry, CompanyLead, CompanyNotice, MarketingLink
-from app.domains.company.schemas import PERIOD, Dong, Optional, Text
-from app.domains.iam.models import StaffUser
-from app.domains.partners.models import Partner
-from app.domains.promotions import service as promotions
-from app.domains.promotions.models import ReferralReward
-from app.domains.trips.models import Trip
-from app.domains.users.models import User
-
-router = APIRouter(prefix="/ops/company/marketing", tags=["ops-company"])
-public_router = APIRouter(prefix="/public/site", tags=["public"], include_in_schema=False)
-page_router = APIRouter(tags=["public"], include_in_schema=False)
-
-WRITE = "company:marketing:write"
-Page = Literal[
-    "/gioi-thieu",
-    "/bang-gia",
-    "/dich-vu/lai-ho",
-    "/dich-vu/hen-gio",
-    "/dich-vu/dat-ho",
-    "/dich-vu/dua-xe-di-viec",
-    "/an-toan",
-    "/tai-xe",
-    "/doi-tac",
-]
-ROBOTS = re.compile(
-    r"(?<!cu)bot|crawl|spider|preview|facebookexternalhit|whatsapp|curl|wget|python", re.I
+from app.domains.company.marketing.base import (
+    ROBOTS,
+    WRITE,
+    Channel,
+    Page,
+    link_url,
+    page_router,
+    public_router,
+    public_voucher,
+    router,
 )
+from app.domains.company.models import CompanyNotice, MarketingHit, MarketingLink, MarketingPost
+from app.domains.company.schemas import Optional, Text
+from app.domains.iam.models import StaffUser
 
 
 class LinkIn(BaseModel):
     name: Text = Field(min_length=3, max_length=120)
-    channel: Literal["facebook", "zalo", "tiktok", "google", "print", "partner", "other"]
+    channel: Channel
     page: Page = "/gioi-thieu"
     promo_code: Optional = Field(default=None, max_length=32)
 
@@ -67,6 +51,7 @@ class LinkOut(BaseModel):
     page: str
     promo_code: str | None
     visits: int
+    downloads: int = Field(default=0, description="Lượt bấm tải app sau khi mở link này")
     created_at: datetime
     closed_at: datetime | None
     url: str = ""
@@ -111,130 +96,26 @@ class PublicNotice(BaseModel):
     page: str | None
 
 
-class VoucherResult(BaseModel):
-    code: str
-    trips: int
-    fares: Dong
-    discount: Dong
-    commission: Dong
-
-
-class PlaceResult(BaseModel):
-    name: str
-    trips: int
-    scans: int = Field(description="Tổng lượt quét từ trước tới nay")
-
-
-class MarketingReport(BaseModel):
-    period: str
-    new_accounts: int
-    first_trips: int = Field(description="Khách đi chuyến đầu tiên trong tháng")
-    returning: int = Field(description="Khách đã đi từ trước và đi lại trong tháng")
-    referred: int
-    site_leads: int
-    spend: Dong = Field(description="Khoản chi loại Quảng cáo trong sổ thu chi")
-    discount: Dong
-    cost_per_customer: Dong | None = Field(
-        description="(Quảng cáo + voucher) chia cho số khách đi chuyến đầu"
+async def count(db: AsyncSession, code: str, *, visits: int = 0, downloads: int = 0) -> None:
+    insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+    row = insert(MarketingHit).values(
+        day=service.today(), code=code, visits=visits, downloads=downloads
     )
-    vouchers: list[VoucherResult]
-    places: list[PlaceResult]
-
-
-@router.get("/report", response_model=MarketingReport)
-async def marketing_report(
-    period: str = Query(pattern=PERIOD),
-    db: AsyncSession = Depends(get_db),
-    _: StaffUser = Depends(require_permission(WRITE)),
-) -> MarketingReport:
-    """Hiệu quả marketing một tháng, ghép từ app, website và sổ thu chi."""
-    start, end = service.month_instants(period)
-    first_day, after = service.month_days(period)
-    settled = Trip.status.in_(SETTLED_TRIP_STATUSES)
-    in_month = (settled, Trip.completed_at >= start, Trip.completed_at < end)
-
-    async def count(model: type, *where: object) -> int:
-        return await db.scalar(select(func.count()).select_from(model).where(*where)) or 0  # type: ignore[arg-type]
-
-    debut = (
-        select(Trip.rider_id, func.min(Trip.completed_at).label("at"))
-        .where(settled)
-        .group_by(Trip.rider_id)
-        .subquery()
-    )
-    first_trips = (
-        await db.scalar(
-            select(func.count()).select_from(debut).where(debut.c.at >= start, debut.c.at < end)
+    await db.execute(
+        row.on_conflict_do_update(
+            index_elements=["day", "code"],
+            set_={
+                "visits": MarketingHit.visits + visits,
+                "downloads": MarketingHit.downloads + downloads,
+            },
         )
-        or 0
-    )
-    riders = await db.scalar(select(func.count(func.distinct(Trip.rider_id))).where(*in_month)) or 0
-    spend = vnd(
-        await db.scalar(
-            select(func.coalesce(func.sum(CompanyEntry.amount), 0)).where(
-                CompanyEntry.category == "marketing",
-                CompanyEntry.voided_at.is_(None),
-                CompanyEntry.occurred_on >= first_day,
-                CompanyEntry.occurred_on < after,
-            )
-        )
-        or 0
-    )
-    discount = vnd(
-        await db.scalar(select(func.coalesce(func.sum(Trip.discount_amount), 0)).where(*in_month))
-        or 0
-    )
-    used = await db.execute(
-        select(
-            Trip.promo_code,
-            func.count(),
-            func.coalesce(func.sum(Trip.final_fare), 0),
-            func.coalesce(func.sum(Trip.discount_amount), 0),
-            func.coalesce(func.sum(Trip.platform_commission), 0),
-        )
-        .where(*in_month, Trip.promo_code.is_not(None))
-        .group_by(Trip.promo_code)
-        .order_by(func.count().desc())
-        .limit(20)
-    )
-    places = await db.execute(
-        select(Partner.name, func.count(Trip.id), Partner.scan_count)
-        .join(Trip, Trip.restaurant_partner_id == Partner.id)
-        .where(*in_month)
-        .group_by(Partner.id)
-        .order_by(func.count(Trip.id).desc())
-        .limit(10)
-    )
-    return MarketingReport(
-        period=period,
-        new_accounts=await count(
-            User, User.role == UserRole.RIDER, User.created_at >= start, User.created_at < end
-        ),
-        first_trips=first_trips,
-        returning=riders - first_trips,
-        referred=await count(
-            ReferralReward, ReferralReward.created_at >= start, ReferralReward.created_at < end
-        ),
-        site_leads=await count(
-            CompanyLead,
-            CompanyLead.source == "site",
-            CompanyLead.created_at >= start,
-            CompanyLead.created_at < end,
-        ),
-        spend=spend,
-        discount=discount,
-        cost_per_customer=(spend + discount) / Decimal(first_trips) if first_trips else None,
-        vouchers=[
-            VoucherResult(code=c or "", trips=n, fares=f, discount=d, commission=k)
-            for c, n, f, d, k in used.tuples()
-        ],
-        places=[PlaceResult(name=n, trips=t, scans=s) for n, t, s in places.tuples()],
     )
 
 
-def _link_out(row: MarketingLink) -> LinkOut:
+def _link_out(row: MarketingLink, downloads: int = 0) -> LinkOut:
     out = LinkOut.model_validate(row)
-    out.url = f"{settings.PUBLIC_BASE_URL.rstrip('/')}/t/l/{row.code}"
+    out.downloads = downloads
+    out.url = link_url(row.code)
     out.qr = segno.make(out.url, error="m", micro=False).svg_data_uri(
         scale=6, border=2, dark="#10243A"
     )
@@ -245,12 +126,18 @@ def _link_out(row: MarketingLink) -> LinkOut:
 async def list_links(
     db: AsyncSession = Depends(get_db), _: StaffUser = Depends(require_permission(WRITE))
 ) -> list[LinkOut]:
-    rows = await db.scalars(
-        select(MarketingLink)
+    taps = (
+        select(func.coalesce(func.sum(MarketingHit.downloads), 0))
+        .where(MarketingHit.code == MarketingLink.code)
+        .scalar_subquery()
+    )
+    rows = await db.execute(
+        select(MarketingLink, taps)
+        .where(MarketingLink.id.not_in(select(MarketingPost.link_id)))
         .order_by(MarketingLink.closed_at.is_not(None), MarketingLink.created_at.desc())
         .limit(200)
     )
-    return [_link_out(r) for r in rows]
+    return [_link_out(row, n) for row, n in rows.tuples()]
 
 
 @router.post("/links", response_model=LinkOut, status_code=201)
@@ -260,12 +147,7 @@ async def add_link(
     staff: StaffUser = Depends(require_permission(WRITE)),
 ) -> LinkOut:
     """Link riêng cho từng bài đăng, tờ rơi để biết chỗ nào có người xem."""
-    data = body.model_dump()
-    if body.promo_code:
-        promo = await promotions.find(db, promotions.normalize(body.promo_code))
-        if promo is None or promo.kind != "public":
-            raise AppError("Không có voucher công khai nào mang mã này. Tạo ở mục Voucher trước")
-        data["promo_code"] = promo.code
+    data = body.model_dump() | {"promo_code": await public_voucher(db, body.promo_code)}
     row = MarketingLink(**data, code=secrets.token_hex(4), visits=0, created_by=staff.id)
     db.add(row)
     await db.commit()
@@ -289,6 +171,10 @@ async def close_link(
     return _link_out(row)
 
 
+def robot(request: Request) -> bool:
+    return bool(ROBOTS.search(request.headers.get("user-agent", "bot")))
+
+
 @page_router.get("/t/l/{code}")
 async def follow_link(
     code: str, request: Request, db: AsyncSession = Depends(get_db)
@@ -301,8 +187,10 @@ async def follow_link(
     )
     to = "/gioi-thieu"
     if row is not None:
-        to = f"{row.page}?ma={quote(row.promo_code, safe='')}" if row.promo_code else row.page
-        if not ROBOTS.search(request.headers.get("user-agent", "bot")):
+        voucher = f"&ma={quote(row.promo_code, safe='')}" if row.promo_code else ""
+        to = f"{row.page}?l={row.code}{voucher}"
+        if not robot(request):
+            await count(db, row.code, visits=1)
             await db.execute(
                 update(MarketingLink)
                 .where(MarketingLink.id == row.id)
@@ -310,6 +198,31 @@ async def follow_link(
                 .execution_options(synchronize_session=False)
             )
             await db.commit()
+    return RedirectResponse(
+        to, status_code=302, headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"}
+    )
+
+
+@page_router.get("/t/a/{app}")
+async def download_app(
+    app: Literal["rider", "driver"],
+    request: Request,
+    code: str = Query(default="", alias="l", max_length=12),
+    db: AsyncSession = Depends(get_db),
+) -> RedirectResponse:
+    to = settings.APP_RIDER_ANDROID_URL if app == "rider" else settings.APP_DRIVER_ANDROID_URL
+    if not robot(request):
+        known = (
+            await db.scalar(
+                select(MarketingLink.code).where(
+                    MarketingLink.code == code.replace("\x00", "").lower()
+                )
+            )
+            if code
+            else None
+        )
+        await count(db, known or "", downloads=1)
+        await db.commit()
     return RedirectResponse(
         to, status_code=302, headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"}
     )

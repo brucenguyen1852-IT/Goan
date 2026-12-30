@@ -28,6 +28,7 @@ from app.domains.chat.router import router as chat_router
 from app.domains.company.files import router as company_files_router
 from app.domains.company.marketing import page_router as marketing_page_router
 from app.domains.company.marketing import public_router as marketing_public_router
+from app.domains.company.marketing import rider_router as offers_router
 from app.domains.company.marketing import router as marketing_router
 from app.domains.company.router import router as company_router
 from app.domains.contracts.router import router as contracts_router
@@ -168,6 +169,7 @@ for r in (
     company_files_router,
     marketing_router,
     marketing_public_router,
+    offers_router,
     customers_router,
     contracts_router,
     incentives_router,
@@ -245,6 +247,7 @@ for audience_router in build_audience_routers(
         info_router,
         bank_router,
         onboarding_router,
+        offers_router,
     ]
 ).values():
     api_v2.include_router(audience_router)

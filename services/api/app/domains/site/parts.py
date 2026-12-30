@@ -1,3 +1,5 @@
+import json
+from collections.abc import Iterable
 from html import escape
 
 import segno
@@ -44,8 +46,45 @@ def facts(items: tuple[tuple[str, str], ...]) -> str:
     )
 
 
-def questions(rows: tuple[tuple[str, str], ...]) -> str:
+def for_google(kind: str, **data: object) -> str:
+    text = json.dumps({"@context": "https://schema.org", "@type": kind, **data}, ensure_ascii=False)
+    safe = text.replace("<", "\\u003c")
+    return f'<script type="application/ld+json">{safe}</script>'
+
+
+def questions(rows: Iterable[tuple[str, str]]) -> str:
     return "".join(f"<details><summary>{q}</summary><p>{a}</p></details>" for q, a in rows)
+
+
+def questions_for_google(rows: Iterable[tuple[str, str]]) -> str:
+    return for_google(
+        "FAQPage",
+        mainEntity=[
+            {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}}
+            for q, a in rows
+        ],
+    )
+
+
+def business() -> str:
+    base = settings.PUBLIC_BASE_URL.rstrip("/")
+    known = {
+        "legalName": settings.COMPANY_NAME,
+        "telephone": settings.COMPANY_HOTLINE,
+        "email": settings.COMPANY_EMAIL,
+        "address": settings.COMPANY_ADDRESS,
+    }
+    return for_google(
+        "LocalBusiness",
+        name="GoAn",
+        description="Dịch vụ lái hộ ở Đà Nẵng: tài xế lái chính xe của bạn, đưa cả bạn lẫn xe về nhà.",
+        url=f"{base}/",
+        logo=f"{base}{asset('bieu-tuong.png')}",
+        image=f"{base}{asset('chia-se.jpg')}",
+        areaServed={"@type": "City", "name": "Đà Nẵng"},
+        currenciesAccepted="VND",
+        **{k: v for k, v in known.items() if v},
+    )
 
 
 def ride_note() -> str:
@@ -86,14 +125,10 @@ def booker(kind: str = "ride") -> str:
 
 def apps() -> str:
     rows = "".join(
-        f"""<div class="app"><img src="{qr(url)}" alt="Mã QR tải {name}" width="148" height="148"><div><h3>{name}</h3><p>{text}</p><a class="button" href="{escape(url, quote=True)}">Tải cho Android</a></div></div>"""
+        f"""<div class="app"><img src="{qr(settings.PUBLIC_BASE_URL.rstrip("/") + url)}" alt="Mã QR tải {name}" width="148" height="148"><div><h3>{name}</h3><p>{text}</p><a class="button" href="{url}">Tải cho Android</a></div></div>"""
         for name, text, url in (
-            (
-                "App khách",
-                "Đặt tài xế, theo dõi chuyến, gọi và nhắn tin.",
-                settings.APP_RIDER_ANDROID_URL,
-            ),
-            ("App tài xế", "Đăng ký, nhận chuyến, xem thu nhập.", settings.APP_DRIVER_ANDROID_URL),
+            ("App khách", "Đặt tài xế, theo dõi chuyến, gọi và nhắn tin.", "/t/a/rider"),
+            ("App tài xế", "Đăng ký, nhận chuyến, xem thu nhập.", "/t/a/driver"),
         )
     )
     return f"""<section class="apps" id="tai-app"><div class="wrap"><h2 class="big">Tải app GoAn</h2>

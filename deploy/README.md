@@ -142,6 +142,29 @@ SMTP_PASSWORD=mat-khau-ung-dung-16-ky-tu
 Khởi động lại `api`. Trống hai biến này thì hai app tự ẩn nút Gmail. Gmail miễn phí giới hạn khoảng 500 thư
 một ngày nên `EMAIL_MAX_PER_DAY` đặt 450.
 
+## Nối trang Facebook
+
+Nối xong thì Console tự đăng bài đúng giờ hẹn và lấy lượt xem, lượt thích về. Chưa nối thì vẫn soạn, chép và đăng tay được.
+Làm bằng tài khoản Facebook đang là quản trị viên của trang.
+
+1. Mở `developers.facebook.com`, đăng ký nhà phát triển, bấm **Tạo ứng dụng**, chọn việc cần làm là quản lý mọi thứ trên Trang.
+2. Trong **Cài đặt ứng dụng, Thông tin cơ bản**: thêm biểu tượng (`docs/brand`), địa chỉ chính sách quyền riêng tư
+   `https://<website>/bao-mat`, địa chỉ hướng dẫn xoá dữ liệu `https://<website>/xoa-tai-khoan`. Chép **App ID** và **App Secret**.
+3. Chuyển ứng dụng sang **Hoạt động (Live)**. Còn ở chế độ phát triển thì bài đăng lên chỉ người có vai trò trong ứng dụng thấy.
+4. Mở **Công cụ, Trình khám phá API Đồ thị**, chọn đúng ứng dụng, thêm các quyền `pages_show_list`, `pages_manage_posts`,
+   `pages_read_engagement`, `pages_manage_metadata`, `read_insights`, bấm **Tạo mã truy cập** và cho phép ở đúng trang GoAn.
+5. Chạy lệnh dưới trên máy chủ rồi dán ba thứ vào. Mã ở bước 4 chỉ sống khoảng một giờ nên làm liền tay.
+
+```
+ssh -t root@MAY_CHU bash /opt/goan/deploy/set-facebook.sh
+```
+
+App Secret chỉ dùng để đổi khoá, không lưu lại. Khoá của trang nằm trong DB, đã mã hoá, không hiện ở Console.
+Đổi mật khẩu Facebook hoặc mất quyền quản trị trang thì khoá chết; mục Kênh báo và bài hẹn chuyển sang đăng tay cho tới khi chạy lại lệnh.
+
+Đăng một bài thử, rồi xem trang bằng tài khoản **không** có vai trò gì trong ứng dụng. Không thấy bài thì ứng dụng chưa ở chế độ Live,
+hoặc Meta đòi duyệt quyền `pages_manage_posts` cho ứng dụng này; khi đó cứ đăng tay cho tới khi duyệt xong.
+
 ## Cuộc gọi trong app (coturn)
 
 Tiếng và hình (gọi video từ Console tới app tài xế) đi thẳng giữa hai máy; khi nhà mạng chặn nối thẳng (thường gặp ở 4G) thì đi vòng qua

@@ -13,6 +13,7 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Uuid,
+    false,
     true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -56,6 +57,13 @@ class User(Base, TimestampMixin):
     vehicle_gearbox: Mapped[str | None] = mapped_column(String(10), nullable=True)
     inspection_due: Mapped[date | None] = mapped_column(Date, nullable=True)
     inspection_reminded: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    heard_from: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    offers_push: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+    offers_email: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
     emergency_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
     emergency_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
     status: Mapped[UserStatus] = mapped_column(

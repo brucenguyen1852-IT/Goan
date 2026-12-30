@@ -100,6 +100,11 @@ async def erase(db: AsyncSession, user: User) -> None:
         "emergency_phone",
     ):
         setattr(user, field, None)
+    from app.domains.company.marketing import consent
+
+    for via in ("push", "email"):
+        if getattr(user, f"offers_{via}"):
+            consent.record(db, user, via, False, "erase", "Xoá tài khoản")
 
     profile = await _profile(db, user)
     if profile is not None:

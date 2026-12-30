@@ -38,6 +38,10 @@ READ = {
     "marketing/report": {"super_admin", "sales"},
     "marketing/links": {"super_admin", "sales"},
     "marketing/notices": {"super_admin", "sales"},
+    "marketing/campaigns": {"super_admin", "sales"},
+    "marketing/campaigns/rules": {"super_admin", "sales"},
+    "marketing/channels": {"super_admin", "sales"},
+    "marketing/templates": {"super_admin", "sales"},
     "../customers": {"super_admin", "call_center", "hr"},
 }
 results: list[bool] = []
@@ -258,7 +262,7 @@ def main() -> int:
     now = next(x for x in sales.get("/marketing/links").json() if x["id"] == link["id"])
     check(
         "Link quảng bá đưa về đúng trang, chỉ đếm người thật",
-        (hop.headers.get("location"), now["visits"]) == ("/bang-gia", 1),
+        (hop.headers.get("location"), now["visits"]) == (f"/bang-gia?l={link['code']}", 1),
         now["visits"],
     )
     bad = {"name": label, "channel": "print", "page": "https://example.com"}

@@ -81,7 +81,7 @@ class LockRequest(BaseModel):
     reason: Text = Field(min_length=10, max_length=500)
 
 
-_done = (
+done_trips = (
     select(
         Trip.rider_id,
         func.count().label("trips"),
@@ -92,7 +92,12 @@ _done = (
     .group_by(Trip.rider_id)
     .subquery()
 )
-_columns = (User, func.coalesce(_done.c.trips, 0), func.coalesce(_done.c.spent, 0), _done.c.last)
+_columns = (
+    User,
+    func.coalesce(done_trips.c.trips, 0),
+    func.coalesce(done_trips.c.spent, 0),
+    done_trips.c.last,
+)
 
 
 def _summary(user: User, trips: int, spent: object, last: datetime | None) -> dict:
@@ -126,20 +131,20 @@ async def list_customers(
     ]
     segments: dict[str, list[ColumnElement[bool]]] = {
         "all": [],
-        "active": [_done.c.last >= edge],
-        "sleeping": [_done.c.last < edge],
-        "never": [_done.c.last.is_(None)],
+        "active": [done_trips.c.last >= edge],
+        "sleeping": [done_trips.c.last < edge],
+        "never": [done_trips.c.last.is_(None)],
         "locked": [User.status != UserStatus.ACTIVE],
     }
     where += segments[segment]
     if q.strip():
         where.append(user_matches(q))
     order = {
-        "recent": func.coalesce(_done.c.last, User.created_at).desc(),
-        "spent": func.coalesce(_done.c.spent, 0).desc(),
-        "trips": func.coalesce(_done.c.trips, 0).desc(),
+        "recent": func.coalesce(done_trips.c.last, User.created_at).desc(),
+        "spent": func.coalesce(done_trips.c.spent, 0).desc(),
+        "trips": func.coalesce(done_trips.c.trips, 0).desc(),
     }[sort]
-    base = select(*_columns).outerjoin(_done, _done.c.rider_id == User.id).where(*where)
+    base = select(*_columns).outerjoin(done_trips, done_trips.c.rider_id == User.id).where(*where)
     total = await db.scalar(select(func.count()).select_from(base.subquery()))
     rows = await db.execute(base.order_by(order, User.id).limit(limit).offset(offset))
     return CustomerPage(
@@ -164,7 +169,7 @@ async def read_customer(
     row = (
         await db.execute(
             select(*_columns)
-            .outerjoin(_done, _done.c.rider_id == User.id)
+            .outerjoin(done_trips, done_trips.c.rider_id == User.id)
             .where(User.id == user_id)
         )
     ).one()

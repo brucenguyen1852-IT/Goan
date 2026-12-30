@@ -4,6 +4,7 @@ import { AppState, FlatList, Pressable, ScrollView, Text, View, useWindowDimensi
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HELLO, mine, IlloCard, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, type DriversAround, type HotVenue, type VenuePhoto, formatKm, type FareEstimate, haversineKm, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, addressAt, API_BASE } from "@goan/mobile";
 import { api } from "@/api";
+import { AskCard } from "@/offers";
 import { PhotoBanner, onPhoto } from "@/PhotoBanner";
 import { useRider, type Place } from "@/store";
 
@@ -137,6 +138,7 @@ export default function Home() {
   const { pickup, home, work, favorites, inspectionDue, setDraft, syncPlaces } = useRider();
   const [name, setName] = useState<string | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
+  const [tripsKnown, setTripsKnown] = useState(false);
   const [promos, setPromos] = useState<Promotion[]>([]);
   const [around, setAround] = useState<DriversAround | null>(null);
   const [venues, setVenues] = useState<HotVenue[]>([]);
@@ -173,7 +175,7 @@ export default function Home() {
   }, [locate]));
 
   useFocusEffect(useCallback(() => {
-    api.get<Trip[]>("/trips").then(setTrips).catch(() => undefined);
+    api.get<Trip[]>("/trips").then((t) => { setTrips(t); setTripsKnown(true); }).catch(() => undefined);
     api.get<HotVenue[]>("/places/hot").then(setVenues).catch(() => undefined);
     fetch(`${API_BASE}/api/v1/public/site/notice?place=app`).then((r) => (r.ok ? r.json() : null)).then(setNotice).catch(() => undefined);
     api.get<Promotion[]>("/promotions/today").then(setToday).catch(() => undefined);
@@ -314,6 +316,8 @@ export default function Home() {
             </Pressable>
           </Appear>
         ) : null}
+
+        {tripsKnown && !active ? <AskCard /> : null}
 
         {inspectionDue && !active ? <InspectionCard due={inspectionDue} onBook={() => { tap(); setDraft({ errandType: "inspection" }); router.push("/errand"); }} onUpdate={() => { tap(); router.push("/vehicle"); }} /> : null}
 

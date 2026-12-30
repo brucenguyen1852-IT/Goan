@@ -49,7 +49,8 @@ PERMISSIONS: dict[str, str] = {
     "company:document:read": "Xem giấy tờ, hợp đồng của công ty",
     "company:document:write": "Thêm, sửa giấy tờ, hợp đồng của công ty",
     "user:account:lock": "Khoá hoặc mở khoá tài khoản khách",
-    "company:marketing:write": "Tạo link quảng bá, đăng tin lên website và app, xem hiệu quả marketing",
+    "company:marketing:write": "Tạo link quảng bá, hẹn giờ đăng bài, soạn tin gửi khách, xem hiệu quả marketing",
+    "company:marketing:send": "Duyệt tin ưu đãi trước khi gửi tới khách (checker)",
     "company:lead:write": "Quản lý danh sách quán, gara, công ty đang chào mời",
 }
 

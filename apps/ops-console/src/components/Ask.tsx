@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@goan/ui";
 
 interface Question {
@@ -12,22 +12,40 @@ interface Question {
 type Answer = string | null;
 const AskContext = createContext<(q: Question) => Promise<Answer>>(async () => null);
 
+const opened: HTMLDialogElement[] = [];
+
 export function Modal({ title, onClose, wide, children }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  useEffect(() => {
+  const [open, setOpen] = useState(false);
+  useLayoutEffect(() => {
     const el = ref.current;
-    if (el && !el.open) el.showModal();
-    return () => el?.close();
+    if (!el) return;
+    if (!el.open) el.showModal();
+    opened.push(el);
+    setOpen(true);
+    return () => {
+      opened.splice(opened.indexOf(el), 1);
+      el.close();
+    };
   }, []);
+  useEffect(() => {
+    function escape(e: KeyboardEvent) {
+      if (e.key !== "Escape" || e.isComposing || e.defaultPrevented || opened[opened.length - 1] !== ref.current) return;
+      e.preventDefault();
+      onClose();
+    }
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [onClose]);
   return (
-    <dialog ref={ref} className={wide ? "modal modal-wide" : "modal"} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }} onMouseDown={(e) => { if (e.target === ref.current) onClose(); }}>
+    <dialog ref={ref} className={wide ? "modal modal-wide" : "modal"} aria-labelledby={id} onCancel={(e) => { if (e.target !== ref.current) return; e.preventDefault(); onClose(); }} onMouseDown={(e) => { if (e.target === ref.current) onClose(); }}>
       <div className="modal-in">
         <header>
           <h2 id={id}>{title}</h2>
           <button type="button" className="x" aria-label="Đóng" onClick={onClose}>×</button>
         </header>
-        {children}
+        {open ? children : null}
       </div>
     </dialog>
   );

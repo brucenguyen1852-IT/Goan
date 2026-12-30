@@ -198,3 +198,24 @@ def check_server_health() -> int:
         logger.error("server_health problems=%d", len(problems))
         alerts.notice("[GoAn] Máy chủ cần được xem", problems)
     return len(problems)
+
+
+@celery_app.task(name="app.workers.tasks.publish_posts")
+def publish_posts() -> int:
+    from app.domains.company.marketing import posts
+
+    return _run(posts.publish_due)
+
+
+@celery_app.task(name="app.workers.tasks.send_offers")
+def send_offers() -> int:
+    from app.domains.company.marketing import campaigns
+
+    return _run(campaigns.send_due)
+
+
+@celery_app.task(name="app.workers.tasks.refresh_post_stats")
+def refresh_post_stats() -> int:
+    from app.domains.company.marketing import posts
+
+    return _run(posts.refresh_stats)

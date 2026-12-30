@@ -27,6 +27,9 @@ ignore = [
   "UP017",  # giữ timezone.utc thay vì datetime.UTC: chỉ là cú pháp, nhưng datetime.UTC cần Python >= 3.11
 ]
 
+[tool.ruff.lint.per-file-ignores]
+"scripts/marketing_e2e.py" = ["ASYNC210", "ASYNC212"]  # kịch bản chạy tuần tự, không phục vụ ai cùng lúc
+
 [tool.mypy]
 python_version = "3.11"
 plugins = ["pydantic.mypy"]

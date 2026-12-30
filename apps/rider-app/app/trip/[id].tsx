@@ -9,6 +9,7 @@ import { THANKS, mine,
 } from "@goan/mobile";
 import { api } from "@/api";
 import { bookAgain } from "@/again";
+import { ReviewCard } from "@/offers";
 import { useRider } from "@/store";
 
 const CANCEL_REASONS = lz(() => ([tr("Tài xế đến quá lâu"), tr("Tài xế rủ đi riêng ngoài app"), tr("Tôi đổi kế hoạch"), tr("Đặt nhầm điểm đón"), tr("Lý do khác")]));
@@ -305,6 +306,7 @@ export default function TripScreen() {
             <Button variant="secondary" title={tr("Hẹn chuyến tới")} onPress={() => router.push(bookAgain(trip, driver.name!, true))} />
           </SheetCard>
         ) : null}
+        {st === "rated" ? <ReviewCard /> : null}
         {!done ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /></SheetCard> : null}
         {!done && !settling && trip.estimated_fare ? (
           <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 4 }}>

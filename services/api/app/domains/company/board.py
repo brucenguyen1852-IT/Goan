@@ -5,6 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domains.company import service
 from app.domains.company.constants import CATEGORIES, EXPENSE, SALARY
+from app.domains.company.marketing import base as marketing
+from app.domains.company.marketing import posts
 from app.domains.company.models import (
     CompanyDocument,
     CompanyEntry,
@@ -12,6 +14,8 @@ from app.domains.company.models import (
     CompanyLead,
     CompanyTask,
     Employee,
+    MarketingCampaign,
+    MarketingPost,
     Payslip,
 )
 from app.domains.company.schemas import TodayItem
@@ -57,6 +61,22 @@ async def waiting(db: AsyncSession, staff: StaffUser) -> list[TodayItem]:
             CompanyLead,
             CompanyLead.stage.not_in(("won", "lost")),
             CompanyLead.next_on <= now,
+        )
+    if can(marketing.WRITE):
+        await add(
+            "posts",
+            "Bài đăng cần tự tay xử lý",
+            "/marketing?tab=posts",
+            MarketingPost,
+            posts.needs_hand(),
+        )
+    if can(marketing.SEND):
+        await add(
+            "campaigns",
+            "Tin gửi khách chờ duyệt",
+            "/marketing?tab=campaigns",
+            MarketingCampaign,
+            MarketingCampaign.state == "pending",
         )
     if can("pricing:rule:write"):
         await add(

@@ -1,7 +1,7 @@
 import { tr } from "@goan/mobile";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { useEffect } from "react";
 import { Alert, Linking, Platform } from "react-native";
 import { api } from "@/api";
@@ -20,6 +20,7 @@ async function register(): Promise<void> {
       sound: "default",
       vibrationPattern: [0, 300, 200, 300],
     });
+    await Notifications.setNotificationChannelAsync("offers", { name: tr("Ưu đãi"), importance: Notifications.AndroidImportance.DEFAULT });
   }
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== "granted") status = (await Notifications.requestPermissionsAsync()).status;
@@ -34,6 +35,15 @@ async function register(): Promise<void> {
   await api.post("/notifications/devices", { token, platform: Platform.OS });
 }
 
+export async function pushBlocked(): Promise<boolean> {
+  if (Platform.OS === "web") return false;
+  if ((await Notifications.getPermissionsAsync()).status !== "granted") return true;
+  if (Platform.OS !== "android") return false;
+  return (await Notifications.getNotificationChannelAsync("offers"))?.importance === Notifications.AndroidImportance.NONE;
+}
+
+const OFFER_SCREENS = new Map<string | undefined, Href>([["promotions", "/promotions"], ["referral", "/referral"], ["errand", "/errand"], ["home", "/(tabs)"]]);
+
 const opened = new Set<string>();
 
 export function usePushRegistration(signedIn: boolean): void {
@@ -44,9 +54,13 @@ export function usePushRegistration(signedIn: boolean): void {
     const open = (r: Notifications.NotificationResponse) => {
       if (opened.has(r.notification.request.identifier)) return;
       opened.add(r.notification.request.identifier);
-      const data = r.notification.request.content.data as { type?: string; trip_id?: string; conversation_id?: string; url?: string };
+      const data = r.notification.request.content.data as { type?: string; trip_id?: string; conversation_id?: string; url?: string; send?: string; screen?: string; code?: string };
       if (data?.type === "trip_offer") router.navigate("/(tabs)");
-      else if (data?.type === "inspection_due") {
+      else if (data?.type === "offer") {
+        if (data.send) api.post(`/offers/${encodeURIComponent(data.send)}/opened`).catch(() => undefined);
+        if (data.screen === "promotions" && data.code) useRider.getState().setDraft({ promoCode: data.code });
+        router.navigate(OFFER_SCREENS.get(data.screen) ?? "/(tabs)");
+      } else if (data?.type === "inspection_due") {
         useRider.getState().setDraft({ errandType: "inspection" });
         router.navigate("/errand");
       } else if (data?.type === "passenger_pin") {

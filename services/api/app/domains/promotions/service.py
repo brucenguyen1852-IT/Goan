@@ -499,7 +499,7 @@ class Lookup:
     transferable: bool
 
 
-def _status(p: Promotion, now: datetime) -> str:
+def status_of(p: Promotion, now: datetime) -> str:
     if p.approval_status != "approved":
         return "pending" if p.approval_status == "pending" else "inactive"
     if not p.is_active:
@@ -516,7 +516,7 @@ async def transfer_error(db: AsyncSession, p: Promotion, user: User, now: dateti
         return "Chỉ chuyển được voucher cá nhân"
     if p.owner_user_id != user.id:
         return "Voucher này không thuộc tài khoản của bạn"
-    if _status(p, now) not in ("active", "upcoming"):
+    if status_of(p, now) not in ("active", "upcoming"):
         return "Voucher đã hết hạn hoặc ngừng áp dụng"
     if await used_count(db, p.id) > 0:
         return "Voucher đã được dùng, không chuyển được"
@@ -530,7 +530,7 @@ async def lookup(db: AsyncSession, code: str, user: User | None) -> Lookup:
     if p is None or p.approval_status != "approved" or p.kind == "referral" and user is None:
         raise NotFoundError("Không tìm thấy mã")
     now = datetime.now(timezone.utc)
-    status = _status(p, now)
+    status = status_of(p, now)
     personal = p.kind in OWNED_KINDS
     if user is None:
         reason = None if status == "active" else "Mã chưa hoặc không còn áp dụng"

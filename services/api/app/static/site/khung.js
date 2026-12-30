@@ -33,8 +33,34 @@
     }
     document.querySelector(".top").before(box);
   };
-  const code = new URLSearchParams(location.search).get("ma");
+  const query = new URLSearchParams(location.search);
+  const code = query.get("ma");
   if (code && /^[^\s<>]{3,32}$/.test(code)) bar(`Mã voucher: ${code.toUpperCase()}`, "Nhập mã này khi đặt chuyến trong app GoAn.");
+
+  let from = query.get("l") || "";
+  try {
+    if (/^[0-9a-f]{8}$/.test(from)) sessionStorage.setItem("goan-link", from);
+    from = sessionStorage.getItem("goan-link") || "";
+  } catch {
+    from = /^[0-9a-f]{8}$/.test(from) ? from : "";
+  }
+  if (from) document.querySelectorAll('a[href^="/t/a/"]').forEach((a) => (a.search = `?l=${from}`));
+
+  const names = { facebook: "Facebook", google: "Google", tiktok: "TikTok" };
+  fetch("/api/v1/public/site/links")
+    .then((r) => (r.ok ? r.json() : []))
+    .then((links) => {
+      const at = document.querySelector(".foot .about");
+      links.forEach((l) => {
+        const a = document.createElement("a");
+        a.href = l.url;
+        a.rel = "me noopener";
+        a.textContent = `GoAn trên ${names[l.key]}`;
+        at.append(a);
+      });
+    })
+    .catch(() => undefined);
+
   fetch("/api/v1/public/site/notice")
     .then((r) => (r.ok ? r.json() : null))
     .then((n) => n && bar(n.title, n.body, n.page))

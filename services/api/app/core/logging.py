@@ -21,7 +21,7 @@ SENSITIVE_KEYS = {
 
 
 _PRIVATE_IN_URL = re.compile(r"([?&](?:token|access_token|q|lat|lng|s)=)[^&\s\"]+")
-_PRIVATE_PATH = re.compile(r"(/t/(?:doi-tac/|q/)?)[^/?\s\"]+")
+_PRIVATE_PATH = re.compile(r"(/t/(?:doi-tac/|q/|m/|ngung/)?)[^/?\s\"]+")
 
 
 def hide_path(value: str) -> str:

@@ -225,6 +225,12 @@ class Settings(BaseSettings):
     EMAIL_MAX_PER_DAY: int = 450
     INSPECTION_REMIND_DAYS: tuple[int, ...] = (30, 7, 1)
     INSPECTION_EMAILS_PER_DAY: int = 100
+    MARKETING_EMAILS_PER_DAY: int = 100
+    MARKETING_GAP_DAYS: int = 7
+    MARKETING_START_HOUR: int = 8
+    MARKETING_END_HOUR: int = 21
+    MARKETING_CAMPAIGN_DAYS: int = 3
+    FACEBOOK_GRAPH_URL: str = "https://graph.facebook.com/v27.0"
     EMAIL_MAX_PER_IP_HOUR: int = 20
 
     DRIVER_QR_POINTS_MAX: int = 20

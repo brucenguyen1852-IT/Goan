@@ -76,6 +76,7 @@ export default function Account() {
         <MenuGroup title={tr("Cài đặt chung")}>
           <MenuRow icon="globe" title={tr("Ngôn ngữ")} value={value(langName(lang))} onPress={() => router.push({ pathname: "/display", params: { k: "lang" } })} />
           <MenuRow icon="moon" title={tr("Chế độ sáng, tối")} value={value(themeName(theme))} onPress={() => router.push({ pathname: "/display", params: { k: "theme" } })} />
+          <MenuRow icon="bell" title={tr("Nhận ưu đãi")} onPress={() => router.push("/offers")} />
           <MenuRow icon="shield" title={tr("Đăng nhập và bảo mật")} onPress={() => router.push("/security")} />
           <MenuRow icon="map-pin" title={tr("Địa chỉ đã lưu")} onPress={() => router.push("/places")} />
           <MenuRow icon="list" title={tr("Hoá đơn")} onPress={() => router.push("/invoices")} last />

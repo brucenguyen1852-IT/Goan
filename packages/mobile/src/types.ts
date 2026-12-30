@@ -189,5 +189,11 @@ export interface RiderOrder {
 export interface PaymentMethods { zalopay: { available: boolean; status: "none" | "pending" | "linked"; masked_phone: string | null } }
 export interface LegalDoc { title: string; updated: string; sections: { title: string; body: string }[] }
 export interface Company { name: string; tax_code: string; address: string; email: string; hotline: string; driver_app_android_url: string }
+export type OfferVia = "push" | "email";
+export type HeardFrom = "facebook" | "zalo" | "tiktok" | "google" | "print" | "partner" | "other" | "friend";
+export interface Offers {
+  push: boolean; email: boolean; email_ready: boolean; wording: Record<OfferVia, string>;
+  invite: boolean; ask_source: boolean; review_url: string | null;
+}
 export interface PromotionCheck { promotion: Promotion; discount: string; fare_after: string }
 export interface Referral { code: string; friend_discount: string; reward: string; reward_valid_days: number; friends_rewarded: number }

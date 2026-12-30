@@ -33,6 +33,7 @@ Backend chạy trong `services/api` với venv đã kích hoạt (`source .venv/
 | Smoke E2E (server thật) | `make -C services/api smoke` — 33 bước, một luồng nghiệp vụ |
 | Nối chuyến, đăng kiểm, thưởng mã | `make -C services/api chain` — cần server đang chạy; chia phần: `python -m scripts.chain_e2e moi tron bo dua` |
 | Tài xế gửi hồ sơ, hẹn văn phòng | `make -C services/api signup` — cần server đang chạy và đã chạy `scripts.seed_iam` một lần |
+| Marketing: đo kênh, đăng bài, gửi khách | `make -C services/api marketing` — cần server đang chạy, dùng Facebook giả trên máy |
 | Rà soát ngang API | `make -C services/api audit` — mọi endpoint, mọi vai trò, cả trường hợp phải bị từ chối |
 | Frontend | `pnpm build` · `pnpm typecheck` (turbo, từ thư mục gốc). `src/generated/` không commit nên clone mới phải chạy `pnpm --filter @goan/api-client generate` trước |
 | Một app | `pnpm --filter @goan/ops-console dev` (tương tự `rider-app`, `driver-app`) |
@@ -193,7 +194,7 @@ Beat chỉ được chạy **một** bản, tách khỏi worker: hai bản là t
 **Google Maps là lớp trên, kho riêng và OSRM là dự phòng** (`integrations/google_maps.py`, bật bằng `deploy/set-google.sh`). Dùng API trên `maps.googleapis.com` (khoá của dự án không mở được bản New).
 `/geo/suggest` trả gợi ý có `place_id` nhưng **không có toạ độ**; chọn rồi mới gọi `/geo/place` với cùng `session` (tách ra là Google tính tiền từng chữ gõ). Mỗi loại lượt gọi có trần theo ngày ở
 `GOOGLE_DAILY_CAPS`, website được một phần tư; hết trần hoặc Google lỗi thì tự về nguồn cũ. Khoá nằm trong địa chỉ gọi, nên `httpx` không được ghi log mức INFO. Website chỉ dùng Google khi có `GOOGLE_MAPS_WEB_KEY`
-(bản đồ `ban-do-google.js`, CSP nới ở `layout.py`). APK dùng Google khi secret GitHub `GOOGLE_MAPS_ANDROID_KEY` có lúc build (`app.config.js` nâng `versionCode` lên 10, `maps.native.tsx` so số này vì APK cũ không có khoá mở bản đồ Google là sập).
+(bản đồ `ban-do-google.js`, CSP nới ở `layout.py`). APK dùng Google khi secret GitHub `GOOGLE_MAPS_ANDROID_KEY` có lúc build (`app.config.js` cộng thêm 10 vào `versionCode`, `maps.native.tsx` so số này với 10 vì APK cũ không có khoá mở bản đồ Google là sập).
 
 **Quán nhậu hot ở đầu trang chủ app khách** (`places/venues.py`, bảng `venue_banners`) sửa ở Console, mục Banner quán, tối đa `VENUE_BANNERS_MAX` quán. `app/data/hot_venues.json` chỉ là danh sách ban đầu do migration
 nạp một lần. Ảnh GoAn tải lên (`var/venue-photos`) được dùng trước; chưa có thì hỏi ảnh Google theo `google_place_id`, phải hiện tên người chụp, không lưu ảnh lẫn link ảnh (Google trả `no-cache`), và có trần `photo` trong `GOOGLE_DAILY_CAPS` vì mỗi ảnh là hai lượt
@@ -243,8 +244,18 @@ Số phiếu (`PT26-0001`, `PC26-0001`) cấp trong `next_voucher_no()` dưới 
 **Kho tệp công ty** (`company/files.py`): PDF, ảnh gắn vào khoản thu chi, giấy tờ, nhân viên, tài xế hoặc nơi chào mời; quyền theo loại ở `ACCESS`, hồ sơ nhân viên đòi quyền xem lương
 vì hợp đồng ghi lương. Tệp nằm ở `var/private/company`, không có trong bản dump DB, chỉ `deploy/pull-backup.sh` mới chép. Loại hồ sơ mới của người dùng thì thêm vào `erase()`.
 
-**Marketing** (`company/marketing.py`): link `/t/l/{code}` đếm lượt mở rồi chuyển tới một trang trong danh sách `Page` (không bao giờ ra ngoài), tin `CompanyNotice` hiện ở đầu website (`khung.js`) và
-trang chủ app khách. Phiếu quán, gara trên website thành `CompanyLead` nguồn `site`. Chưa có cơ chế khách đồng ý hay từ chối nhận quảng cáo, nên chưa được gửi tin hàng loạt.
+**Marketing** (gói `company/marketing/`, Console chia năm thẻ ở `pages/marketing/`): link `/t/l/{code}` và nút tải `/t/a/{rider|driver}` đếm theo ngày vào `marketing_hits` rồi chuyển tới một trang trong
+danh sách `Page` hoặc tệp APK (không bao giờ ra ngoài). Mã link nằm ở `sessionStorage` của website (`khung.js`), không gắn với người nào, không cài mã theo dõi của bên ngoài. Kênh có khách là do khách tự nói (`users.heard_from`,
+chỉ hỏi tài khoản mới 14 ngày), tiền là khoản sổ loại `marketing` có `channel`. Tin `CompanyNotice` hiện ở đầu website và trang chủ app khách. Phiếu quán, gara trên website thành `CompanyLead` nguồn `site`.
+
+**Bài đăng** (`marketing/posts.py`, `integrations/facebook.py`): chỉ Facebook là máy tự đăng; TikTok và Google phải đăng tay vì hai bên đó đòi duyệt ứng dụng. Mỗi bài có link đếm riêng, ô `{gia_…}` chỉ điền lúc xem và lúc đăng
+nên giá luôn đúng. Bài chuyển `publishing` và commit **trước** khi gọi Facebook; không rõ kết quả thì thành `unsure` chờ người xem, **không bao giờ tự đăng lại**; chỉ lỗi 4xx có mã rõ ràng mới là `failed`. Khoá đi trong header `Authorization`, không nằm ở địa chỉ gọi. Khoá trang nằm mã hoá ở `marketing_channels`, nối bằng `deploy/set-facebook.sh`.
+
+**Gửi khách** (`marketing/campaigns.py`, `consent.py`): chỉ gửi người đã tự bật (`users.offers_push`, `offers_email`), mặc định tắt. Mỗi lần bật, tắt ghi một dòng `marketing_consents` với **đúng câu chữ máy chủ đã trả cho app**,
+nên app không được viết lại câu đó và đổi câu ở `WORDING` phải nhờ luật sư xem. Kinh doanh soạn và trình (`company:marketing:write`), chỉ Boss duyệt (`company:marketing:send`), duyệt kèm `seen` để không duyệt nhầm bản đã sửa.
+Dòng `marketing_sends` ghi trước khi gửi (UNIQUE chiến dịch và khách): mất một tin còn hơn gửi hai lần. Chỉ gỡ dòng đó khi chắc chắn tin chưa đi (`EmailError.unsent` là lỗi trước lúc gửi, `push_outcome()` trả `down`); còn lại coi như có thể đã tới. Thư hỏng, hoặc ba khách liền không nhận được thông báo, thì phần đó nghỉ 30 phút để không đốt lượt của người sau; địa chỉ sai (`bad_address`) hay một máy lỗi riêng thì không. Đừng gỡ máy khách khi Firebase báo sai dự án: đó là khoá của mình sai. Xem lại đồng ý ngay trước mỗi thư. Trần: một tin mỗi khách trong `MARKETING_GAP_DAYS`, 8 tới 21 giờ, email `[QC]` kèm link ngừng nhận và dừng ở nửa `EMAIL_MAX_PER_DAY` để mã đăng nhập không hết lượt.
+Thông báo ưu đãi đi kênh Android `offers`, không dùng chung kênh `trip`. Link đánh giá Google mời **mọi khách** như nhau, không lọc theo số sao, không tặng quà. Mẫu câu không nhắc uống rượu bia. Việc nền chạy mỗi phút, mỗi lượt tối đa 20 giây vì worker chỉ có một luồng.
+Đổi phần này thì chạy `make marketing` (Facebook giả, không gửi thư thật).
 Danh sách khách và khoá khách ở `users/customers.py`.
 
 **Hỗ trợ chia theo bộ phận** (`support/service.py`): `cs` là Tổng đài, `driver_ops` là Nhân sự, `finance` và `risk` là Boss. Nhân sự chỉ thấy phiếu

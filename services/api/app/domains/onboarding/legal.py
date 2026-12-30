@@ -77,6 +77,14 @@ _DOCS = {
                 "Tài xế và khách chỉ thấy tên và số điện thoại được che một phần của nhau trong chuyến. Để gửi mã xác minh, GoAn chuyển số điện thoại của bạn và mã đó cho Zalo hoặc nhà cung cấp tin nhắn SMS. GoAn không bán dữ liệu cá nhân.",
             ),
             (
+                "Tin ưu đãi",
+                "GoAn chỉ gửi tin ưu đãi qua thông báo hoặc email khi bạn tự bật ở mục Nhận ưu đãi trong app, nhiều nhất một tin mỗi tuần. Tắt được bất cứ lúc nào trong app hoặc bằng link cuối mỗi email. GoAn lưu thời điểm và câu chữ bạn đã đồng ý, và biết bạn có mở tin hay không.",
+            ),
+            (
+                "Đo lượt xem",
+                "GoAn đếm số lần một link quảng bá được mở và số lần bấm tải app, không gắn với người nào. Website không dùng mã theo dõi của Facebook, Google hay bên quảng cáo khác.",
+            ),
+            (
                 "Liên kết ví điện tử",
                 "Khi bạn liên kết ZaloPay, GoAn lưu mã uỷ quyền đã mã hoá và số điện thoại ví đã che. GoAn không biết mật khẩu hay số dư ví. Bạn huỷ liên kết được bất cứ lúc nào trong mục Thanh toán.",
             ),

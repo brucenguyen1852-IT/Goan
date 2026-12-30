@@ -1,6 +1,6 @@
 from celery import Celery
 from celery.schedules import crontab
-from celery.signals import task_failure
+from celery.signals import setup_logging, task_failure
 
 from app.config import settings
 
@@ -86,6 +86,18 @@ celery_app.conf.beat_schedule = {
         "task": "app.workers.tasks.remind_inspections",
         "schedule": crontab(hour=2, minute=10),
     },
+    "publish-posts": {
+        "task": "app.workers.tasks.publish_posts",
+        "schedule": 60.0,
+    },
+    "send-offers": {
+        "task": "app.workers.tasks.send_offers",
+        "schedule": 60.0,
+    },
+    "refresh-post-stats": {
+        "task": "app.workers.tasks.refresh_post_stats",
+        "schedule": crontab(hour="*/6", minute=40),
+    },
     "check-server-health": {
         "task": "app.workers.tasks.check_server_health",
         "schedule": crontab(hour=1, minute=0),
@@ -95,6 +107,13 @@ celery_app.conf.beat_schedule = {
         "schedule": crontab(hour=3, minute=0),
     },
 }
+
+
+@setup_logging.connect
+def _logging(**_: object) -> None:
+    from app.core import logging as core_logging
+
+    core_logging.setup_logging()
 
 
 @task_failure.connect

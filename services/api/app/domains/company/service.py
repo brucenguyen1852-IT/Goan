@@ -73,9 +73,13 @@ def month_instants(period: str) -> tuple[datetime, datetime]:
     )
 
 
-async def next_voucher_no(db: AsyncSession, category: str, day: date) -> str:
+async def one_at_a_time(db: AsyncSession, key: int) -> None:
     if db.get_bind().dialect.name == "postgresql":
-        await db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": VOUCHER_LOCK})
+        await db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": key})
+
+
+async def next_voucher_no(db: AsyncSession, category: str, day: date) -> str:
+    await one_at_a_time(db, VOUCHER_LOCK)
     prefix = f"{'PT' if CATEGORIES[category][0] == INCOME else 'PC'}{day:%y}-"
     last = await db.scalar(
         select(CompanyEntry.voucher_no)

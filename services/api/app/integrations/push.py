@@ -3,16 +3,39 @@ from __future__ import annotations
 import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from typing import Any
+
+import httpx
 
 from app.core.logging import log_event
 
 logger = logging.getLogger("goan.push")
 
 
+class PushNotReady(Exception):
+    pass
+
+
+async def _post(
+    client: httpx.AsyncClient, url: str, *, first: bool, json: Any, headers: dict[str, str]
+) -> httpx.Response:
+    try:
+        return await client.post(url, json=json, headers=headers)
+    except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+        if first:
+            raise PushNotReady("Chưa nối được dịch vụ gửi thông báo") from exc
+        raise
+
+
 @dataclass
 class PushResult:
     delivered: int
     invalid_tokens: list[str] = field(default_factory=list)
+    unsure: bool = False
+
+
+def _channel(data: dict[str, str] | None) -> str:
+    return "offers" if (data or {}).get("type") == "offer" else "trip"
 
 
 class PushProvider(ABC):
@@ -42,8 +65,6 @@ class ExpoPushProvider(PushProvider):
     async def send(
         self, tokens: list[str], *, title: str, body: str, data: dict[str, str] | None = None
     ) -> PushResult:
-        import httpx
-
         from app.config import settings
 
         valid = [
@@ -65,7 +86,7 @@ class ExpoPushProvider(PushProvider):
                 "data": data or {},
                 "sound": "default",
                 "priority": "high",
-                "channelId": "trip",
+                "channelId": _channel(data),
             }
             for t in valid
         ]
@@ -73,7 +94,7 @@ class ExpoPushProvider(PushProvider):
         async with httpx.AsyncClient(timeout=8) as client:
             for i in range(0, len(messages), 100):
                 chunk = messages[i : i + 100]
-                resp = await client.post(self.URL, json=chunk, headers=headers)
+                resp = await _post(client, self.URL, first=i == 0, json=chunk, headers=headers)
                 tickets = (resp.json() or {}).get("data", []) if resp.status_code == 200 else []
                 for msg, ticket in zip(chunk, tickets, strict=False):
                     if ticket.get("status") == "ok":
@@ -129,11 +150,9 @@ class FcmPushProvider(PushProvider):
     async def send(
         self, tokens: list[str], *, title: str, body: str, data: dict[str, str] | None = None
     ) -> PushResult:
-        import httpx
-
         expo_tokens = [t for t in tokens if t.startswith(("ExponentPushToken[", "ExpoPushToken["))]
         fcm_tokens = [t for t in tokens if t not in expo_tokens]
-        delivered, bad = 0, []
+        delivered, bad, unsure = 0, [], False
         if expo_tokens:
             r = await self._expo.send(expo_tokens, title=title, body=body, data=data)
             delivered += r.delivered
@@ -141,8 +160,13 @@ class FcmPushProvider(PushProvider):
         if fcm_tokens:
             url = f"https://fcm.googleapis.com/v1/projects/{self.project}/messages:send"
             async with httpx.AsyncClient(timeout=8) as client:
-                access = await self._access_token(client)
-                for t in fcm_tokens:
+                try:
+                    access = await self._access_token(client)
+                except Exception as exc:
+                    if expo_tokens:
+                        raise
+                    raise PushNotReady("Chưa lấy được khoá gửi thông báo") from exc
+                for i, t in enumerate(fcm_tokens):
                     msg = {
                         "message": {
                             "token": t,
@@ -150,12 +174,19 @@ class FcmPushProvider(PushProvider):
                             "data": {k: str(v) for k, v in (data or {}).items()},
                             "android": {
                                 "priority": "high",
-                                "notification": {"channel_id": "trip", "sound": "default"},
+                                "notification": {
+                                    "channel_id": _channel(data),
+                                    "sound": "default",
+                                },
                             },
                         }
                     }
-                    resp = await client.post(
-                        url, json=msg, headers={"Authorization": f"Bearer {access}"}
+                    resp = await _post(
+                        client,
+                        url,
+                        first=i == 0 and not expo_tokens,
+                        json=msg,
+                        headers={"Authorization": f"Bearer {access}"},
                     )
                     if resp.status_code == 200:
                         delivered += 1
@@ -164,11 +195,12 @@ class FcmPushProvider(PushProvider):
                     ):
                         bad.append(t)
                     else:
+                        unsure = unsure or resp.status_code in (500, 502, 504)
                         logger.warning(
                             "fcm_failed status=%s body=%s", resp.status_code, resp.text[:200]
                         )
         log_event(logger, "push_sent", count=delivered, title=title, provider="fcm")
-        return PushResult(delivered=delivered, invalid_tokens=bad)
+        return PushResult(delivered=delivered, invalid_tokens=bad, unsure=unsure)
 
 
 def _default_provider() -> PushProvider:

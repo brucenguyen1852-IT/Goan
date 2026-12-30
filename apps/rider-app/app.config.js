@@ -8,7 +8,7 @@ module.exports = ({ config }) => {
   }
   return {
     ...config,
-    android: { ...config.android, versionCode: Math.max(config.android.versionCode, FIRST_GOOGLE_BUILD), config: { ...config.android.config, googleMaps: { apiKey } } },
+    android: { ...config.android, versionCode: config.android.versionCode + FIRST_GOOGLE_BUILD, config: { ...config.android.config, googleMaps: { apiKey } } },
     extra: { ...config.extra, googleMaps: true },
   };
 };

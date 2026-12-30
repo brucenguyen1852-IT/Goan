@@ -6,7 +6,8 @@ import { Modal, useAsk } from "@/components/Ask";
 import { FilesBox, FilesButton } from "@/components/Files";
 import { PrintBox, Signs, inWords, longDay } from "@/components/Print";
 import { vnd } from "@/lib";
-import { FormEnd, Money, MonthPick, Pick, day, orNull, today, useData, useSend } from "./company";
+import { FormEnd, Money, MonthPick, Pick, day, orNull, today, useData, useOnceKey, useSend } from "./company";
+import { CHANNEL } from "./marketing/shared";
 
 interface Line { code: string; label: string; amount: string }
 interface Report {
@@ -31,6 +32,7 @@ interface Entry {
   description: string;
   counterparty: string | null;
   invoice_no: string | null;
+  channel: string | null;
   created_by_name: string | null;
   voided_at: string | null;
   void_reason: string | null;
@@ -55,9 +57,9 @@ const LABEL: Record<string, string> = { ...IN, ...OUT, salary: "Lương thực t
 const cell = (s: string) => `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
 
 function download(period: string, rows: Entry[]) {
-  const lines = [["Số phiếu", "Ngày", "Thu hay chi", "Loại", "Số tiền", "Nội dung", "Người nhận hoặc trả", "Số hoá đơn", "Người ghi", "Đã huỷ vì"].map(cell).join(",")];
+  const lines = [["Số phiếu", "Ngày", "Thu hay chi", "Loại", "Số tiền", "Nội dung", "Người nhận hoặc trả", "Số hoá đơn", "Người ghi", "Đã huỷ vì", "Kênh quảng cáo"].map(cell).join(",")];
   for (const r of [...rows].reverse()) {
-    lines.push([cell(r.voucher_no), cell(day(r.occurred_on)), cell(r.category in IN ? "Thu" : "Chi"), cell(LABEL[r.category] ?? r.category), Math.round(Number(r.amount)), cell(r.description), cell(r.counterparty ?? ""), cell(r.invoice_no ?? ""), cell(r.created_by_name ?? ""), cell(r.void_reason ?? "")].join(","));
+    lines.push([cell(r.voucher_no), cell(day(r.occurred_on)), cell(r.category in IN ? "Thu" : "Chi"), cell(LABEL[r.category] ?? r.category), Math.round(Number(r.amount)), cell(r.description), cell(r.counterparty ?? ""), cell(r.invoice_no ?? ""), cell(r.created_by_name ?? ""), cell(r.void_reason ?? ""), cell(r.channel ? (CHANNEL[r.channel] ?? r.channel) : "")].join(","));
   }
   const url = URL.createObjectURL(new Blob([`\uFEFF${lines.join("\r\n")}`], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
@@ -134,7 +136,7 @@ export function LedgerPage() {
                 <td className="nowrap mono">{e.voucher_no}</td>
                 <td className="nowrap">{day(e.occurred_on)}</td>
                 <td>{e.voided_at ? <s>{e.description}</s> : <b>{e.description}</b>}<div className="small muted">{[e.counterparty, e.invoice_no ? `Hoá đơn ${e.invoice_no}` : null, e.created_by_name ? `${e.created_by_name} ghi` : null].filter(Boolean).join(", ")}</div>{e.void_reason ? <div className="small">Đã huỷ: {e.void_reason}</div> : null}</td>
-                <td>{LABEL[e.category] ?? e.category}</td>
+                <td>{LABEL[e.category] ?? e.category}{e.channel ? <div className="small muted">{CHANNEL[e.channel] ?? e.channel}</div> : null}</td>
                 <td className="nowrap">{e.voided_at ? <s>{vnd(e.amount)}</s> : <>{e.category in IN ? "+" : "−"}{vnd(e.amount)}</>}</td>
                 <td><FilesButton count={e.files} onClick={() => setFiles(e)} /></td>
                 <td><div className="actions one-line"><Button onClick={() => setPrinting(e)}>In</Button>{e.voided_at ? <Badge>Đã huỷ</Badge> : write && (e.category !== "salary" || can("company:payroll:pay")) ? <Button disabled={busy} onClick={() => void undo(e)}>Huỷ</Button> : null}</div></td>
@@ -184,7 +186,7 @@ function VoucherPrint({ e, onClose }: { e: Entry; onClose: () => void }) {
       <dl>
         <dt>{income ? "Người nộp tiền" : "Người nhận tiền"}</dt><dd>{e.counterparty ?? <span className="dots" />}</dd>
         <dt>Lý do</dt><dd>{e.description}</dd>
-        <dt>Loại</dt><dd>{LABEL[e.category] ?? e.category}</dd>
+        <dt>Loại</dt><dd>{LABEL[e.category] ?? e.category}{e.channel ? `, kênh ${CHANNEL[e.channel] ?? e.channel}` : ""}</dd>
         <dt>Số tiền</dt><dd><b>{vnd(e.amount)}</b></dd>
         <dt>Bằng chữ</dt><dd><i>{inWords(e.amount)}</i></dd>
         <dt>Chứng từ kèm theo</dt><dd>{[e.invoice_no ? `Hoá đơn số ${e.invoice_no}` : null, e.files ? `${e.files} tệp lưu trên hệ thống` : null].filter(Boolean).join(", ") || "Không có"}</dd>
@@ -219,13 +221,14 @@ function ReportPrint({ r, period, onClose }: { r: Report; period: string; onClos
 
 function EntryForm({ way, onClose, onDone }: { way: "in" | "out"; onClose: () => void; onDone: (e: Entry) => void }) {
   const options = way === "in" ? IN : OUT;
-  const [key] = useState(() => Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16)).join("-"));
-  const [f, setF] = useState({ occurred_on: today(), category: Object.keys(options)[0] ?? "", amount: "", description: "", counterparty: "", invoice_no: "" });
+  const [f, setF] = useState({ occurred_on: today(), category: Object.keys(options)[0] ?? "", amount: "", description: "", counterparty: "", invoice_no: "", channel: "" });
+  const key = useOnceKey(f);
   const { busy, error, send } = useSend(() => undefined);
   return (
     <Modal title={way === "in" ? "Ghi khoản thu" : "Ghi khoản chi"} onClose={onClose}>
-      <form onSubmit={(e) => { e.preventDefault(); void send(async () => onDone(await api.post<Entry>("/ops/company/entries", { ...f, counterparty: orNull(f.counterparty), invoice_no: orNull(f.invoice_no) }, key))); }}>
+      <form onSubmit={(e) => { e.preventDefault(); void send(async () => onDone(await api.post<Entry>("/ops/company/entries", { ...f, channel: f.category === "marketing" && f.channel ? f.channel : undefined, counterparty: orNull(f.counterparty), invoice_no: orNull(f.invoice_no) }, key))); }}>
         <Pick label="Loại" value={f.category} options={options} onChange={(category) => setF({ ...f, category })} />
+        {f.category === "marketing" ? <Pick label="Kênh quảng cáo, nếu biết" value={f.channel} options={{ "": "Chưa rõ kênh", ...CHANNEL }} onChange={(channel) => setF({ ...f, channel })} /> : null}
         <div className="form-2">
           <Money label="Số tiền" required value={f.amount} onChange={(amount) => setF({ ...f, amount })} />
           <label>Ngày<input type="date" required max={today()} value={f.occurred_on} onChange={(e) => setF({ ...f, occurred_on: e.target.value })} /></label>

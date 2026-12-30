@@ -22,7 +22,7 @@ Mỗi sáng cả ba mở **Hôm nay**: trang này gom việc đang chờ của �
 | Pháp chế, hành chính | Hợp đồng, giấy phép, bảo hiểm và hạn của từng giấy | Giấy tờ công ty | Nhân sự |
 | Kế toán | Thu chi, lãi lỗ, bảng lương, công nợ tài xế | Thu chi, Nhân viên và lương, Công nợ tài xế | Kế toán |
 | Kinh doanh | Chào mời quán, gara, công ty | Đang chào mời, Mã QR quán, gara | Kinh doanh |
-| Marketing | Voucher, link quảng bá, tin trên website và app | Marketing, Voucher (Boss duyệt mới chạy) | Kinh doanh |
+| Marketing | Lịch đăng bài, voucher, link quảng bá, tin gửi khách, tin trên website và app | Marketing, Voucher (tin gửi khách và voucher phải Boss duyệt) | Kinh doanh |
 | Kỹ thuật | Máy chủ, app, khoá kết nối | Hệ thống, Nhật ký thao tác | Boss |
 
 Cấp tài khoản: **Quản trị → Nhân viên và quyền → Thêm nhân viên**. Hồ sơ nhân viên và tài khoản đăng nhập là hai việc riêng: người nghỉ việc thì đổi hồ sơ sang đã nghỉ **và** bấm "Cho nghỉ" ở tài khoản.
@@ -47,7 +47,10 @@ Cấp tài khoản: **Quản trị → Nhân viên và quyền → Thêm nhân v
 - Mỗi bài đăng, mỗi loại tờ rơi tạo một link riêng ở **Marketing** để biết chỗ nào có người xem. Tải mã QR về để in.
 - Quán, gara điền phiếu trên website thì tự vào **Đang chào mời**, hẹn gọi ngay trong ngày.
 - "Tiền để có một khách mới" chỉ đúng khi bạn ghi đủ tiền quảng cáo vào sổ thu chi.
-- Chưa gửi tin quảng cáo hàng loạt tới khách được: app chưa hỏi khách có đồng ý nhận quảng cáo không.
+- Khoản quảng cáo ghi sổ thì chọn **kênh**, bảng Hiệu quả mới ra được tiền cho một khách theo từng kênh.
+- **Lịch đăng bài**: bấm "Nạp lịch mẫu 4 tuần" lấy 12 bản nháp, sửa lại cho hợp rồi hẹn giờ. Facebook nối rồi thì tự đăng; TikTok, Google thì chép lời, đăng tay, dán link bài lại.
+- **Gửi khách**: Kinh doanh soạn, Boss đọc và duyệt. Chỉ tới người đã tự bật nhận ưu đãi trong app, mỗi người một tin một tuần.
+- Trả lời mọi đánh giá trên Google trong ngày. Không tặng quà để xin đánh giá, không chỉ mời người chấm cao: Google phạt cả hai.
 
 ## 3. Nhịp làm việc
 
@@ -56,7 +59,7 @@ Cấp tài khoản: **Quản trị → Nhân viên và quyền → Thêm nhân v
 | Mỗi ngày | Tổng đài | Trả lời hết phiếu hỗ trợ, xem SOS, bản đồ tài xế |
 | Mỗi ngày | Kế toán | Ghi khoản thu chi phát sinh, xem Công nợ tài xế |
 | Mỗi tuần | Kinh doanh | Gọi lại các nơi tới hẹn ở Đang chào mời |
-| Mỗi tuần | Kinh doanh | Xem Marketing: link nào có người mở, voucher nào ra chuyến |
+| Mỗi tuần | Kinh doanh | Hẹn ba bài cho tuần sau. Xem Hiệu quả: kênh nào ra chuyến đầu, tốn bao nhiêu một khách; dồn sức cho kênh rẻ nhất |
 | Mỗi tuần | Boss | Xem Việc theo phòng ban: việc nào quá hạn, vì sao |
 | Cuối tháng | Kế toán | Lập phiếu lương, gõ số bảo hiểm và thuế theo kế toán dịch vụ |
 | Cuối tháng | Boss | Chuyển khoản lương, rồi bấm đã trả. Xem lãi lỗ tháng |

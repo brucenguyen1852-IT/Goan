@@ -11,6 +11,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
     Uuid,
     text,
@@ -35,6 +36,7 @@ class CompanyEntry(Base, TimestampMixin):
     amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
     description: Mapped[str] = mapped_column(String(300), nullable=False)
     counterparty: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    channel: Mapped[str | None] = mapped_column(String(16), nullable=True)
     invoice_no: Mapped[str | None] = mapped_column(String(60), nullable=True)
     created_by: Mapped[uuid.UUID | None] = _staff_fk()
     voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -180,3 +182,106 @@ class CompanyNotice(Base, TimestampMixin):
     ends_on: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[uuid.UUID | None] = _staff_fk()
+
+
+class MarketingHit(Base):
+    __tablename__ = "marketing_hits"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    code: Mapped[str] = mapped_column(String(12), primary_key=True)
+    visits: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    downloads: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class MarketingChannel(Base, TimestampMixin):
+    __tablename__ = "marketing_channels"
+
+    key: Mapped[str] = mapped_column(String(16), primary_key=True)
+    url: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    review_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    page_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    page_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    token_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+
+class MarketingPost(Base, TimestampMixin):
+    __tablename__ = "marketing_posts"
+    __table_args__ = (Index("ix_marketing_posts_due", "state", "publish_at"),)
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    channel: Mapped[str] = mapped_column(String(16), nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    note: Mapped[str | None] = mapped_column(String(600), nullable=True)
+    photo: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    link_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("marketing_links.id"), nullable=False
+    )
+    publish_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    state: Mapped[str] = mapped_column(String(16), default="draft", nullable=False)
+    posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    external_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    external_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    views: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    likes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_by: Mapped[uuid.UUID | None] = _staff_fk()
+
+
+class MarketingCampaign(Base, TimestampMixin):
+    __tablename__ = "marketing_campaigns"
+    __table_args__ = (
+        Index(
+            "uq_marketing_campaigns_auto",
+            "audience",
+            unique=True,
+            postgresql_where=text("auto AND state = 'approved'"),
+            sqlite_where=text("auto AND state = 'approved'"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    audience: Mapped[str] = mapped_column(String(16), nullable=False)
+    auto: Mapped[bool] = mapped_column(nullable=False)
+    title: Mapped[str] = mapped_column(String(60), nullable=False)
+    body: Mapped[str] = mapped_column(String(300), nullable=False)
+    promo_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    send_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    state: Mapped[str] = mapped_column(String(16), default="draft", nullable=False, index=True)
+    review_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_by: Mapped[uuid.UUID | None] = _staff_fk()
+    approved_by: Mapped[uuid.UUID | None] = _staff_fk()
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class MarketingSend(Base):
+    __tablename__ = "marketing_sends"
+    __table_args__ = (
+        UniqueConstraint("campaign_id", "user_id", name="uq_marketing_send_once"),
+        Index("ix_marketing_sends_user", "user_id", "sent_at"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    campaign_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("marketing_campaigns.id"), nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
+    via: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class MarketingConsent(Base):
+    __tablename__ = "marketing_consents"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id"), nullable=False, index=True
+    )
+    via: Mapped[str] = mapped_column(String(8), nullable=False)
+    granted: Mapped[bool] = mapped_column(nullable=False)
+    source: Mapped[str] = mapped_column(String(16), nullable=False)
+    wording: Mapped[str] = mapped_column(String(500), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

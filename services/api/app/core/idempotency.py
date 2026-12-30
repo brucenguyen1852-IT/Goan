@@ -40,6 +40,9 @@ PROTECTED_EXACT: tuple[str, ...] = (
     "/api/v1/membership/orders",
     "/api/v1/drivers/me/qr-points",
     "/api/v1/company/entries",
+    "/api/v1/company/marketing/posts",
+    "/api/v1/company/marketing/posts/starter",
+    "/api/v1/company/marketing/campaigns",
 )
 MAX_CACHED_BODY = 64_000
 

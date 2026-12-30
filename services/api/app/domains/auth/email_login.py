@@ -86,6 +86,11 @@ async def _consume_ip_quota(redis: Redis, client_ip: str) -> None:
         raise RateLimitedError("Đang có quá nhiều yêu cầu gửi mã. Bạn thử lại sau một giờ.")
 
 
+async def sent_today(redis: Redis) -> int:
+    day = datetime.now(timezone.utc).strftime("%Y%m%d")
+    return int(await redis.get(f"email:sent:{day}") or 0)
+
+
 async def consume_daily_budget(redis: Redis) -> None:
     day = datetime.now(timezone.utc).strftime("%Y%m%d")
     key = f"email:sent:{day}"
@@ -254,6 +259,10 @@ async def unlink(db: AsyncSession, user: User) -> User:
             "Xác minh số điện thoại trước đã. Huỷ Gmail lúc này thì bạn không còn cách nào đăng nhập."
         )
     if user.login_email is not None:
+        if user.offers_email:
+            from app.domains.company.marketing import consent
+
+            consent.record(db, user, "email", False, "unlink", "Huỷ liên kết Gmail")
         user.login_email = None
         await db.commit()
         log_event(logger, "login_email_unlinked", user_id=str(user.id))
