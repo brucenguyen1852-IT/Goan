@@ -14,18 +14,19 @@ from app.core.constants import (
     UserStatus,
 )
 from app.core.exceptions import ConflictError, NotFoundError
-from app.core.pii import mask_name, mask_phone
+from app.core.pii import mask_phone
 from app.core.security import decrypt_national_id, mask_national_id
 from app.database import get_db
 from app.deps import get_redis, require_permission
 from app.domains.iam.models import StaffUser
 from app.domains.matching import service as matching_service
 from app.domains.notifications import service as notifications
+from app.domains.ops import fleet
 from app.domains.ops.schemas import (
     ApproveRequest,
     DecisionRequest,
-    FleetDriverOut,
     FleetSnapshot,
+    FleetTrack,
     GpsPointOut,
     OpsAssignRequest,
     OpsDriverOut,
@@ -43,54 +44,30 @@ from app.websocket.events import ServerEvent
 
 router = APIRouter(prefix="/ops", tags=["ops-fleet"])
 
-ACTIVE_TRIP_STATUSES = (
-    TripStatus.MATCHED,
-    TripStatus.DRIVER_ARRIVING,
-    TripStatus.QR_VERIFIED,
-    TripStatus.IN_PROGRESS,
-)
-
 
 @router.get("/fleet", response_model=FleetSnapshot)
 async def fleet_snapshot(
     db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
     _: StaffUser = Depends(require_permission("ops:fleet:read")),
 ) -> FleetSnapshot:
-    """Ảnh chụp toàn đội tại một thời điểm: ai đang online, ai đang chạy chuyến nào.
+    """Ảnh chụp toàn đội tại một thời điểm: ai đang online, ai đang chạy chuyến nào, khách nào đang chờ.
 
-    Console gọi lại mỗi vài giây. Không kèm PII — bản đồ không cần số điện thoại; muốn liên hệ
-    thì đi qua /ops/users/{id}/reveal-pii và để lại lý do.
+    Vị trí đổi giữa hai ảnh chụp đi qua /ws/ops/fleet. Không kèm PII: bản đồ không cần số điện
+    thoại; muốn liên hệ thì đi qua /ops/users/{id}/reveal-pii và để lại lý do.
     """
-    stmt = select(DriverProfile).where(DriverProfile.online_status != OnlineStatus.OFFLINE)
-    profiles = list((await db.execute(stmt)).scalars().all())
+    return await fleet.snapshot(db, redis)
 
-    active_trips = list(
-        (await db.execute(select(Trip).where(Trip.status.in_(ACTIVE_TRIP_STATUSES))))
-        .scalars()
-        .all()
-    )
-    trip_by_driver = {t.driver_id: t.id for t in active_trips if t.driver_id and not t.queued}
 
-    drivers = [
-        FleetDriverOut(
-            driver_id=p.user_id,
-            full_name_masked=mask_name(p.user.full_name if p.user else None),
-            online_status=p.online_status,
-            lat=p.current_lat,
-            lng=p.current_lng,
-            rating_avg=p.rating_avg,
-            total_trips=p.total_trips,
-            current_trip_id=trip_by_driver.get(p.user_id),
-        )
-        for p in profiles
-    ]
-    return FleetSnapshot(
-        taken_at=datetime.now(timezone.utc),
-        drivers_online=sum(1 for p in profiles if p.online_status is OnlineStatus.ONLINE),
-        drivers_on_trip=sum(1 for p in profiles if p.online_status is OnlineStatus.ON_TRIP),
-        trips_active=len(active_trips),
-        drivers=drivers,
-    )
+@router.get("/fleet/{driver_id}/track", response_model=FleetTrack)
+async def fleet_track(
+    driver_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    _: StaffUser = Depends(require_permission("ops:fleet:read")),
+) -> FleetTrack:
+    """Vệt vừa đi và đoạn đường còn lại của một tài xế. Không gọi Google Maps."""
+    return await fleet.track(db, redis, driver_id)
 
 
 async def _get_profile(db: AsyncSession, driver_user_id: uuid.UUID) -> DriverProfile:
@@ -392,6 +369,20 @@ async def desk_assign_driver(
     trip = await matching_service.assign_driver_manually(
         db, redis, trip, payload.driver_id, staff.id, payload.reason
     )
+    return (await _trips_out(db, [trip]))[0]
+
+
+@router.post("/trips/{trip_id}/desk-release", response_model=OpsTripOut)
+async def desk_release_driver(
+    trip_id: uuid.UUID,
+    payload: OpsTripReason,
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    staff: StaffUser = Depends(require_permission("trip:trip:assign")),
+) -> OpsTripOut:
+    """Gỡ tài xế chưa gặp khách để tìm người khác. Không tính là tài xế huỷ chuyến."""
+    trip = await _get_trip(db, trip_id)
+    trip = await matching_service.release_by_ops(db, redis, trip, staff.id, payload.reason)
     return (await _trips_out(db, [trip]))[0]
 
 

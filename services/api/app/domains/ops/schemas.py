@@ -1,10 +1,48 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.constants import DriverApprovalStatus, OnlineStatus, TripStatus, UserStatus
+
+
+class FleetTripOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    status: TripStatus
+    service: str
+    rider_name_masked: str | None = None
+    pickup_address: str | None
+    pickup_lat: float
+    pickup_lng: float
+    stop_address: str | None
+    stop_lat: float | None
+    stop_lng: float | None
+    dropoff_address: str | None
+    dropoff_lat: float | None
+    dropoff_lng: float | None
+    distance_km: Decimal | None
+    matched_at: datetime | None
+    driver_arrived_at: datetime | None
+    started_at: datetime | None
+    parked: bool = Field(
+        default=False,
+        description="Xe đang đỗ chờ khách hoặc chờ xong việc, app ít gửi vị trí nên đừng báo mất tín hiệu",
+    )
+
+
+class FleetWaitingOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    rider_name_masked: str | None = None
+    pickup_address: str | None
+    pickup_lat: float
+    pickup_lng: float
+    requested_at: datetime | None
 
 
 class FleetDriverOut(BaseModel):
@@ -18,6 +56,9 @@ class FleetDriverOut(BaseModel):
     rating_avg: Decimal
     total_trips: int
     current_trip_id: uuid.UUID | None = None
+    signal_at: datetime | None = None
+    position_at: datetime | None = None
+    trip: FleetTripOut | None = None
 
 
 class FleetSnapshot(BaseModel):
@@ -26,6 +67,22 @@ class FleetSnapshot(BaseModel):
     drivers_on_trip: int
     trips_active: int
     drivers: list[FleetDriverOut]
+    waiting: list[FleetWaitingOut]
+    signal_lost_after: int
+
+
+class FleetPoint(BaseModel):
+    lat: float
+    lng: float
+    at: datetime
+
+
+class FleetTrack(BaseModel):
+    trail: list[FleetPoint]
+    route: list[tuple[float, float]]
+    target: Literal["pickup", "stop", "dropoff"] | None = None
+    remaining_km: Decimal | None = None
+    eta_minutes: int | None = None
 
 
 class OpsDriverOut(BaseModel):

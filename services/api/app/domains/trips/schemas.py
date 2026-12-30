@@ -200,6 +200,9 @@ class GpsPing(BaseModel):
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
     recorded_at: datetime | None = None
+    sent_at: datetime | None = Field(
+        default=None, description="Giờ trên máy lúc gửi, để bù khi đồng hồ máy chạy lệch"
+    )
 
 
 class GpsPointOut(BaseModel):

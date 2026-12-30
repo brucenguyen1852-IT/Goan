@@ -1,4 +1,4 @@
-.PHONY: install dev lint fmt type check migrate seed openapi smoke audit chain signup marketing \
+.PHONY: install dev lint fmt type check migrate seed openapi smoke audit chain signup marketing fleet \
 	secrets-init secrets-new secrets-edit secrets-decrypt secrets-add-key secrets-check
 
 install:
@@ -44,6 +44,10 @@ signup:
 # Marketing: đo theo kênh, đăng Facebook (máy chủ giả), xin đồng ý, gửi khách. Cần server đang chạy.
 marketing:
 	python -m scripts.marketing_e2e
+
+# Bản đồ trực tiếp, đổi tài xế, chuyển phòng Console. Cần server đang chạy với CONSOLE_HOSTS; tự mở tiến trình thứ hai.
+fleet:
+	python -m scripts.fleet_e2e
 
 # Quét ngang toàn bộ bề mặt API: mọi endpoint, mọi vai trò, cả trường hợp phải bị từ chối.
 audit:

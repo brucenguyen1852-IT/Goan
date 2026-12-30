@@ -5692,13 +5692,47 @@
           "online_status": {
             "$ref": "#/components/schemas/OnlineStatus"
           },
+          "position_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position At"
+          },
           "rating_avg": {
             "title": "Rating Avg",
             "type": "string"
           },
+          "signal_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signal At"
+          },
           "total_trips": {
             "title": "Total Trips",
             "type": "integer"
+          },
+          "trip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FleetTripOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -5711,6 +5745,30 @@
           "total_trips"
         ],
         "title": "FleetDriverOut",
+        "type": "object"
+      },
+      "FleetPoint": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lng",
+          "at"
+        ],
+        "title": "FleetPoint",
         "type": "object"
       },
       "FleetSnapshot": {
@@ -5730,6 +5788,10 @@
             "title": "Drivers Online",
             "type": "integer"
           },
+          "signal_lost_after": {
+            "title": "Signal Lost After",
+            "type": "integer"
+          },
           "taken_at": {
             "format": "date-time",
             "title": "Taken At",
@@ -5738,6 +5800,13 @@
           "trips_active": {
             "title": "Trips Active",
             "type": "integer"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/FleetWaitingOut"
+            },
+            "title": "Waiting",
+            "type": "array"
           }
         },
         "required": [
@@ -5745,9 +5814,328 @@
           "drivers_online",
           "drivers_on_trip",
           "trips_active",
-          "drivers"
+          "drivers",
+          "waiting",
+          "signal_lost_after"
         ],
         "title": "FleetSnapshot",
+        "type": "object"
+      },
+      "FleetTrack": {
+        "properties": {
+          "eta_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Minutes"
+          },
+          "remaining_km": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Km"
+          },
+          "route": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Route",
+            "type": "array"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pickup",
+                  "stop",
+                  "dropoff"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "trail": {
+            "items": {
+              "$ref": "#/components/schemas/FleetPoint"
+            },
+            "title": "Trail",
+            "type": "array"
+          }
+        },
+        "required": [
+          "trail",
+          "route"
+        ],
+        "title": "FleetTrack",
+        "type": "object"
+      },
+      "FleetTripOut": {
+        "properties": {
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
+          "driver_arrived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Arrived At"
+          },
+          "dropoff_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dropoff Address"
+          },
+          "dropoff_lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dropoff Lat"
+          },
+          "dropoff_lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dropoff Lng"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "matched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched At"
+          },
+          "parked": {
+            "default": false,
+            "description": "Xe đang đỗ chờ khách hoặc chờ xong việc, app ít gửi vị trí nên đừng báo mất tín hiệu",
+            "title": "Parked",
+            "type": "boolean"
+          },
+          "pickup_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Address"
+          },
+          "pickup_lat": {
+            "title": "Pickup Lat",
+            "type": "number"
+          },
+          "pickup_lng": {
+            "title": "Pickup Lng",
+            "type": "number"
+          },
+          "rider_name_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rider Name Masked"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TripStatus"
+          },
+          "stop_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Address"
+          },
+          "stop_lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Lat"
+          },
+          "stop_lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Lng"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "service",
+          "pickup_address",
+          "pickup_lat",
+          "pickup_lng",
+          "stop_address",
+          "stop_lat",
+          "stop_lng",
+          "dropoff_address",
+          "dropoff_lat",
+          "dropoff_lng",
+          "distance_km",
+          "matched_at",
+          "driver_arrived_at",
+          "started_at"
+        ],
+        "title": "FleetTripOut",
+        "type": "object"
+      },
+      "FleetWaitingOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pickup_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Address"
+          },
+          "pickup_lat": {
+            "title": "Pickup Lat",
+            "type": "number"
+          },
+          "pickup_lng": {
+            "title": "Pickup Lng",
+            "type": "number"
+          },
+          "requested_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested At"
+          },
+          "rider_name_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rider Name Masked"
+          }
+        },
+        "required": [
+          "id",
+          "pickup_address",
+          "pickup_lat",
+          "pickup_lng",
+          "requested_at"
+        ],
+        "title": "FleetWaitingOut",
         "type": "object"
       },
       "FraudDetectedBy": {
@@ -5937,6 +6325,19 @@
               }
             ],
             "title": "Recorded At"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Giờ trên máy lúc gửi, để bù khi đồng hồ máy chạy lệch",
+            "title": "Sent At"
           }
         },
         "required": [
@@ -5999,6 +6400,60 @@
           }
         },
         "title": "HandleRequest",
+        "type": "object"
+      },
+      "HandoffOut": {
+        "properties": {
+          "expires_in": {
+            "description": "Số giây mã còn dùng được, chỉ dùng một lần",
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "handoff_code": {
+            "title": "Handoff Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handoff_code",
+          "expires_in"
+        ],
+        "title": "HandoffOut",
+        "type": "object"
+      },
+      "HandoffRedeemRequest": {
+        "properties": {
+          "handoff_code": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Handoff Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handoff_code"
+        ],
+        "title": "HandoffRedeemRequest",
+        "type": "object"
+      },
+      "HandoffRequest": {
+        "properties": {
+          "host": {
+            "maxLength": 253,
+            "title": "Host",
+            "type": "string"
+          },
+          "refresh_token": {
+            "description": "Refresh token còn dùng được của phiên đang mở",
+            "title": "Refresh Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "host",
+          "refresh_token"
+        ],
+        "title": "HandoffRequest",
         "type": "object"
       },
       "HandoverOut": {
@@ -12584,6 +13039,22 @@
           "name"
         ],
         "title": "RoleOut",
+        "type": "object"
+      },
+      "RoomsOut": {
+        "properties": {
+          "hosts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hosts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "hosts"
+        ],
+        "title": "RoomsOut",
         "type": "object"
       },
       "RouteLine": {
@@ -25603,6 +26074,53 @@
         ]
       }
     },
+    "/api/v1/ops/auth/handoff": {
+      "post": {
+        "description": "Xin mã dùng một lần để mang phiên đang đăng nhập sang địa chỉ phòng ban khác.",
+        "operationId": "handoff_api_v1_ops_auth_handoff_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoffRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Handoff",
+        "tags": [
+          "ops-iam"
+        ]
+      }
+    },
     "/api/v1/ops/auth/login": {
       "post": {
         "description": "Email + mật khẩu + TOTP. Sai 5 lần thì khoá tạm thời.",
@@ -25749,6 +26267,48 @@
         ]
       }
     },
+    "/api/v1/ops/auth/redeem": {
+      "post": {
+        "description": "Đổi mã chuyển phòng lấy phiên. Phải gọi đúng tên miền đã xin, đăng xuất một nơi là hết cả.",
+        "operationId": "redeem_api_v1_ops_auth_redeem_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoffRedeemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTokens"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Redeem",
+        "tags": [
+          "ops-iam"
+        ]
+      }
+    },
     "/api/v1/ops/auth/refresh": {
       "post": {
         "deprecated": true,
@@ -25787,6 +26347,33 @@
           }
         },
         "summary": "Refresh",
+        "tags": [
+          "ops-iam"
+        ]
+      }
+    },
+    "/api/v1/ops/auth/rooms": {
+      "get": {
+        "description": "Các tên miền của Console, mỗi phòng ban một địa chỉ.",
+        "operationId": "rooms_api_v1_ops_auth_rooms_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rooms",
         "tags": [
           "ops-iam"
         ]
@@ -30450,7 +31037,7 @@
     },
     "/api/v1/ops/fleet": {
       "get": {
-        "description": "Ảnh chụp toàn đội tại một thời điểm: ai đang online, ai đang chạy chuyến nào.\n\nConsole gọi lại mỗi vài giây. Không kèm PII — bản đồ không cần số điện thoại; muốn liên hệ\nthì đi qua /ops/users/{id}/reveal-pii và để lại lý do.",
+        "description": "Ảnh chụp toàn đội tại một thời điểm: ai đang online, ai đang chạy chuyến nào, khách nào đang chờ.\n\nVị trí đổi giữa hai ảnh chụp đi qua /ws/ops/fleet. Không kèm PII: bản đồ không cần số điện\nthoại; muốn liên hệ thì đi qua /ops/users/{id}/reveal-pii và để lại lý do.",
         "operationId": "fleet_snapshot_api_v1_ops_fleet_get",
         "responses": {
           "200": {
@@ -30470,6 +31057,55 @@
           }
         ],
         "summary": "Fleet Snapshot",
+        "tags": [
+          "ops-fleet"
+        ]
+      }
+    },
+    "/api/v1/ops/fleet/{driver_id}/track": {
+      "get": {
+        "description": "Vệt vừa đi và đoạn đường còn lại của một tài xế. Không gọi Google Maps.",
+        "operationId": "fleet_track_api_v1_ops_fleet__driver_id__track_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "driver_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Driver Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetTrack"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Fleet Track",
         "tags": [
           "ops-fleet"
         ]
@@ -34090,6 +34726,65 @@
           }
         ],
         "summary": "Desk Cancel Trip",
+        "tags": [
+          "ops-fleet"
+        ]
+      }
+    },
+    "/api/v1/ops/trips/{trip_id}/desk-release": {
+      "post": {
+        "description": "Gỡ tài xế chưa gặp khách để tìm người khác. Không tính là tài xế huỷ chuyến.",
+        "operationId": "desk_release_driver_api_v1_ops_trips__trip_id__desk_release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsTripReason"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsTripOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Desk Release Driver",
         "tags": [
           "ops-fleet"
         ]

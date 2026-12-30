@@ -34,6 +34,7 @@ Backend chạy trong `services/api` với venv đã kích hoạt (`source .venv/
 | Nối chuyến, đăng kiểm, thưởng mã | `make -C services/api chain` — cần server đang chạy; chia phần: `python -m scripts.chain_e2e moi tron bo dua` |
 | Tài xế gửi hồ sơ, hẹn văn phòng | `make -C services/api signup` — cần server đang chạy và đã chạy `scripts.seed_iam` một lần |
 | Marketing: đo kênh, đăng bài, gửi khách | `make -C services/api marketing` — cần server đang chạy, dùng Facebook giả trên máy |
+| Bản đồ trực tiếp, đổi tài xế, chuyển phòng | `make -C services/api fleet` — cần server chạy với `CONSOLE_HOSTS=a.goan.test,b.goan.test`, tự mở tiến trình thứ hai |
 | Rà soát ngang API | `make -C services/api audit` — mọi endpoint, mọi vai trò, cả trường hợp phải bị từ chối |
 | Frontend | `pnpm build` · `pnpm typecheck` (turbo, từ thư mục gốc). `src/generated/` không commit nên clone mới phải chạy `pnpm --filter @goan/api-client generate` trước |
 | Một app | `pnpm --filter @goan/ops-console dev` (tương tự `rider-app`, `driver-app`) |
@@ -142,10 +143,19 @@ Trang công khai mới ngoài `/t/` phải thêm đường dẫn vào `deploy/Ca
 
 **Website và Console ở hai tên miền, chung một máy chủ.** `goan.dpdns.org` là website (`domains/site`, ảnh ở `app/static/site`), link gửi khách và API của hai app;
 `console.goan.dpdns.org` là Console. Caddy chia theo `GOAN_WEB_HOST`, `/api/v1/ops/*` đóng ở tên miền website. Bật hoặc đổi bằng
-`deploy/set-domain.sh <website> <console>`; chưa chạy lệnh này thì mọi địa chỉ vẫn mở Console như trước. Cảnh Cầu Rồng khổ rộng vẽ từ `docs/brand/nguon/canh-cau-rong.js`.
+`deploy/set-domain.sh <website> <console> [tên các phòng…]`; chưa chạy lệnh này thì mọi địa chỉ vẫn mở Console như trước. Chạy lại phải gõ đủ mọi tên. Cảnh Cầu Rồng khổ rộng vẽ từ `docs/brand/nguon/canh-cau-rong.js`.
 Trang ghép từ `parts.py`, bốn dịch vụ khai ở `services.py`, JS là file tĩnh (`app/static/site/*.js`, CSP chỉ cho `'self'`). Ô xem giá dùng `/public/site/places` (không cần đăng nhập, có giới hạn riêng)
 và `/rider/pricing/*`; mọi con số trên trang lấy từ cấu hình hoặc bảng giá đang chạy, đừng gõ tay. Phiếu quán, gara lưu vào Đang chào mời ở Console và báo qua email. Bản đồ ở ô xem giá (`ban-do.js`) dùng MapLibre để sẵn ở `static/site/maplibre`; kiểu bản đồ `ban-do.json`
 xuất từ `packages/mobile/src/mapBase.ts` bản sáng, đổi bên đó thì xuất lại. Trang nào cần bản đồ mới được nới CSP (`MAP_SCRIPT` ở `layout.py`).
+
+**Console là một bản, sáu phòng** (`apps/ops-console/src/rooms.tsx`: Điều hành, Tổng đài, Kế toán, Nhân sự, Kinh doanh, Marketing). Trang nhìn chữ đầu của tên miền để biết phòng, chưa có tên miền thì đổi phòng ngay trong trang và nhớ
+theo từng mục lịch sử (`history.state.room`). Phòng chỉ đổi giao diện và menu, không mở thêm quyền: trang mới phải khai trong `rooms.tsx` kèm quyền, đúng với `require_permission` ở máy chủ. Danh sách tên miền là `CONSOLE_HOSTS` (không kèm cổng). Sang phòng khác tên miền
+đi bằng mã một lần 30 giây (`/ops/auth/handoff`, `/redeem`): xin mã phải có refresh token còn dùng được, đổi mã phải đúng tên miền, hai phòng chung một họ token nên đăng xuất một nơi là hết cả.
+Mã nằm sau dấu `#` để không vào log. Không chia sẻ cookie với website.
+
+**Bản đồ trực tiếp ở Tổng đài** (`src/live/`, `ops/live.py`, `ops/fleet.py`, `websocket/ops_fleet.py`): MapLibre dùng chung với website, đã bỏ Leaflet. Cả hai đường GPS vào (`update_location`, `record_gps_ping`) đều gọi `live.push_fix()`, qua Redis `ops:fleet` tới mọi tiến trình; ảnh chụp cả đội
+gửi lại mỗi `OPS_FLEET_PUSH_SECONDS`. `position_at` là giờ của điểm GPS, `signal_at` là lần cuối nghe thấy máy. Quá `OPS_FLEET_SIGNAL_LOST_SECONDS` mới coi là mất tín hiệu, và không bao giờ khi `trip.parked` (đang chờ khách hoặc chờ xong việc) vì app nền trên Android im khi xe đứng yên.
+Tài xế rời ca, bị khoá hay xoá tài khoản thì phải gọi `live.forget()`. App gửi `sent_at` cùng `recorded_at` để máy chủ bù đồng hồ lệch, đừng so thẳng giờ trên máy với giờ máy chủ. Nút Đổi tài xế (`release_by_ops`) chỉ dùng trước khi tài xế tới điểm đón và không tính là tài xế huỷ.
 
 **Tiền về không tự khớp nằm ở Console, mục Công nợ tài xế** (`/ops/finance/loose-transfers`): gắn lại đúng mã hoặc ghi đã trả khách.
 

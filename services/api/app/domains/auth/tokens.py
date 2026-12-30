@@ -46,6 +46,10 @@ async def is_family_revoked(redis: Redis, family: str) -> bool:
         return False
 
 
+async def is_used(redis: Redis, jti: str) -> bool:
+    return bool(await redis.exists(USED_KEY.format(jti=jti)))
+
+
 def _cutoff_key(user_id: str) -> str:
     return f"refresh:only:{user_id}"
 

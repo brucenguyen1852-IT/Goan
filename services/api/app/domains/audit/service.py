@@ -24,6 +24,7 @@ SENSITIVE_FIELDS = frozenset(
         "ticket",
         "access_token",
         "refresh_token",
+        "handoff_code",
         "token",
         "qr_token",
         "national_id",

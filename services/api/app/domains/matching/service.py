@@ -459,6 +459,40 @@ async def release_by_driver(
     return await _release(db, redis, trip, driver_user_id, reason or "", by_driver=True)
 
 
+async def release_by_ops(
+    db: AsyncSession, redis: Redis, trip: Trip, staff_id: uuid.UUID, reason: str
+) -> Trip:
+    from app.domains.trips import service as trips_service
+
+    await trips_repo.lock_trip(db, trip)
+    driver_id = trip.driver_id
+    if driver_id is None or not trips_service.driver_not_met(trip):
+        raise ConflictError("Chỉ đổi tài xế khi chuyến đã có tài xế và tài xế chưa tới điểm đón")
+    await _release(db, redis, trip, driver_id, reason, by_driver=False, staff_id=staff_id)
+    await notifications.notify_user(
+        driver_id,
+        ServerEvent.TRIP_STATUS_CHANGED,
+        trip_id=str(trip.id),
+        status=trip.status.value,
+        driver_released=True,
+    )
+    await notifications.push_soon(
+        db,
+        driver_id,
+        title="Tổng đài đã đổi tài xế",
+        body="Chuyến vừa được chuyển cho tài xế khác. Bạn không bị tính là huỷ chuyến.",
+        data={"type": "trip_status", "trip_id": str(trip.id)},
+    )
+    log_event(
+        logger,
+        "trip_released_by_ops",
+        trip_id=str(trip.id),
+        driver_id=str(driver_id),
+        admin_id=str(staff_id),
+    )
+    return trip
+
+
 async def _release(
     db: AsyncSession,
     redis: Redis,
@@ -467,12 +501,13 @@ async def _release(
     reason: str,
     *,
     by_driver: bool,
+    staff_id: uuid.UUID | None = None,
 ) -> Trip:
     from app.domains.trips import service as trips_service
 
     previous = trip.status
     assert_transition(previous, TripStatus.MATCHING)
-    met = await trips_service.driver_made_real_progress(db, trip)
+    met = staff_id is None and await trips_service.driver_made_real_progress(db, trip)
 
     await trips_service.free_driver(db, trip)
     await trip_events.record(
@@ -481,8 +516,12 @@ async def _release(
         TripEventType.MATCHING_RETRIED,
         from_status=previous,
         to_status=TripStatus.MATCHING,
-        actor_type=TripActorType.DRIVER if by_driver else TripActorType.SYSTEM,
-        actor_id=driver_user_id if by_driver else None,
+        actor_type=TripActorType.DRIVER
+        if by_driver
+        else TripActorType.ADMIN
+        if staff_id
+        else TripActorType.SYSTEM,
+        actor_id=driver_user_id if by_driver else staff_id,
         reason=reason,
     )
     if by_driver:
@@ -533,7 +572,8 @@ async def _release(
         body="Tài xế vừa nhận không tới được. GoAn đang tìm người khác, bạn không cần đặt lại.",
         data={"type": "trip_status", "trip_id": str(trip.id)},
     )
-    log_event(logger, "trip_released_by_driver", trip_id=str(trip.id))
+    if by_driver:
+        log_event(logger, "trip_released_by_driver", trip_id=str(trip.id))
     await start_matching(db, redis, trip)
     return trip
 

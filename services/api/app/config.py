@@ -45,7 +45,12 @@ class Settings(BaseSettings):
     STAFF_LOCKOUT_MINUTES: int = 15
     STAFF_TRUSTED_DEVICE_DAYS: int = 30
     APPROVAL_EXPIRE_HOURS: int = 72
-    OPS_FLEET_PUSH_SECONDS: float = 3.0
+    OPS_FLEET_PUSH_SECONDS: float = 5.0
+    OPS_FLEET_SIGNAL_LOST_SECONDS: int = 300
+    OPS_FLEET_TRAIL_POINTS: int = 120
+    OPS_FLEET_TRAIL_SECONDS: int = 3600
+    CONSOLE_HOSTS: str = ""
+    STAFF_HANDOFF_SECONDS: int = 30
 
     SLA_FIRST_RESPONSE_MINUTES: dict[str, int] = {
         "urgent": 2,

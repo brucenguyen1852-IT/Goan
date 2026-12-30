@@ -11,6 +11,7 @@ from app.core.constants import UserRole, UserStatus
 from app.core.exceptions import PermissionDeniedError, UnauthorizedError
 from app.core.security import decode_token
 from app.database import get_db
+from app.domains.auth import tokens as token_store
 from app.domains.iam.models import StaffUser
 from app.domains.users.models import DriverProfile, User
 from app.redis_client import get_redis as _get_redis
@@ -87,6 +88,8 @@ async def get_current_staff(
     from app.domains.iam import service as iam_service
 
     iam_service.assert_session(payload, staff)
+    if await token_store.is_family_revoked(_get_redis(), payload.get("fam", "")):
+        raise UnauthorizedError("Phiên đăng nhập đã bị thu hồi, đăng nhập lại")
     return staff
 
 

@@ -42,6 +42,7 @@ from app.domains.fraud import service as fraud_service
 from app.domains.iam.models import StaffUser
 from app.domains.loyalty import service as loyalty_service
 from app.domains.notifications import service as notifications
+from app.domains.ops import live
 from app.domains.partners import service as partners_service
 from app.domains.partners.invoice import get_invoice_service
 from app.domains.payments import service as payments_service
@@ -53,8 +54,10 @@ from app.domains.trips import repository as trips_repo
 from app.domains.trips.models import Trip, TripRating
 from app.domains.trips.schemas import TripContactOut, TripCreate
 from app.domains.trips.state_machine import assert_transition
+from app.domains.users import service as users_service
 from app.domains.users.models import DriverProfile, User
 from app.integrations.maps import RouteResult, get_maps_provider
+from app.redis_client import get_redis
 from app.websocket.events import ServerEvent
 
 logger = logging.getLogger("goan.trips")
@@ -565,7 +568,13 @@ async def meet_code(db: AsyncSession, trip: Trip, driver: User) -> str:
 
 
 async def record_gps_ping(
-    db: AsyncSession, trip: Trip, driver: User, lat: float, lng: float, recorded_at: datetime | None
+    db: AsyncSession,
+    trip: Trip,
+    driver: User,
+    lat: float,
+    lng: float,
+    recorded_at: datetime | None,
+    sent_at: datetime | None = None,
 ) -> None:
     if trip.driver_id != driver.id:
         raise PermissionDeniedError("Chuyến không thuộc về tài xế này")
@@ -573,9 +582,12 @@ async def record_gps_ping(
         raise ConflictError("Chỉ ghi GPS khi đang đón khách hoặc đang chạy")
     assert_not_queued(trip)
 
+    await users_service.mark_seen(get_redis(), driver.id)
     now = datetime.now(timezone.utc)
     floor = ensure_utc(trip.matched_at) - timedelta(minutes=1) if trip.matched_at else now
     when = ensure_utc(recorded_at) if recorded_at is not None else now
+    if sent_at is not None:
+        when += now - ensure_utc(sent_at)
     if when > now + timedelta(seconds=30) or when < floor:
         when = now
 
@@ -610,6 +622,7 @@ async def record_gps_ping(
         profile = await _get_driver_profile(db, driver.id)
         profile.current_lat, profile.current_lng = lat, lng
     await db.commit()
+    await live.push_fix(get_redis(), driver.id, lat, lng, when)
     await notifications.notify_user(
         trip.rider_id, ServerEvent.DRIVER_LOCATION, trip_id=str(trip.id), lat=lat, lng=lng
     )
@@ -1000,13 +1013,16 @@ async def _rebuild_final_fare(db: AsyncSession, trip: Trip) -> FareBreakdown:
     )
 
 
-def can_rematch_after_driver_cancel(trip: Trip, user: User) -> bool:
+def driver_not_met(trip: Trip) -> bool:
     return (
-        settings.REMATCH_ON_DRIVER_CANCEL
-        and trip.driver_id == user.id
+        trip.driver_id is not None
         and trip.status in {TripStatus.MATCHED, TripStatus.DRIVER_ARRIVING}
         and trip.driver_arrived_at is None
     )
+
+
+def can_rematch_after_driver_cancel(trip: Trip, user: User) -> bool:
+    return settings.REMATCH_ON_DRIVER_CANCEL and trip.driver_id == user.id and driver_not_met(trip)
 
 
 async def contact_card(db: AsyncSession, trip: Trip, viewer: User) -> TripContactOut:

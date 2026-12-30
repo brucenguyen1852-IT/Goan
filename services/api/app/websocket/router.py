@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
+from fastapi.websockets import WebSocketState
 
 from app.core.constants import UserRole, UserStatus
 from app.core.exceptions import AppError
@@ -12,6 +13,7 @@ from app.core.logging import log_event
 from app.core.security import decode_token
 from app.database import SessionFactory
 from app.deps import STAFF_ROLE
+from app.domains.auth import tokens as token_store
 from app.domains.chat.models import Conversation
 from app.domains.iam import service as iam_service
 from app.domains.iam.models import StaffUser
@@ -150,7 +152,7 @@ async def _handle_message(
     log_event(logger, "ws_unknown_message", user_id=str(user_id), msg_type=str(msg_type))
 
 
-async def _may_watch_fleet(staff_id: uuid.UUID, stamp: str | None) -> bool:
+async def _may_watch_fleet(staff_id: uuid.UUID, stamp: str | None, family: str) -> bool:
     async with SessionFactory() as db:
         staff = await db.get(StaffUser, staff_id)
         return (
@@ -158,6 +160,7 @@ async def _may_watch_fleet(staff_id: uuid.UUID, stamp: str | None) -> bool:
             and staff.is_active
             and stamp == iam_service.session_stamp(staff)
             and iam_service.has_permission(staff, "ops:fleet:read")
+            and not await token_store.is_family_revoked(get_redis(), family)
         )
 
 
@@ -174,23 +177,25 @@ async def ops_fleet_socket(websocket: WebSocket, token: str = Query(...)) -> Non
         return
 
     staff_id = uuid.UUID(payload["sub"])
-    if not await _may_watch_fleet(staff_id, payload.get("stamp")):
+    stamp, family = payload.get("stamp"), payload.get("fam", "")
+    if not await _may_watch_fleet(staff_id, stamp, family):
         await websocket.close(code=4403)
         return
 
     await websocket.accept()
     await broadcaster.subscribe(websocket, staff_id)
     try:
-        await broadcaster.broadcast_once()
         while True:
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(websocket.receive_text(), FLEET_RECHECK_SECONDS)
-            if not await _may_watch_fleet(staff_id, payload.get("stamp")):
+            if not await _may_watch_fleet(staff_id, stamp, family):
+                await broadcaster.unsubscribe(websocket)
                 await websocket.close(code=4403)
                 break
     except WebSocketDisconnect:
         pass
     except Exception:
-        logger.exception("ops fleet ws error")
+        if websocket.application_state is WebSocketState.CONNECTED:
+            logger.exception("ops fleet ws error")
     finally:
         await broadcaster.unsubscribe(websocket)

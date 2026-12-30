@@ -17,7 +17,12 @@ from app.core.security import (
     verify_password,
 )
 from app.database import get_db
-from app.deps import STAFF_ROLE, get_current_staff, get_redis, require_permission
+from app.deps import (
+    STAFF_ROLE,
+    get_current_staff,
+    get_redis,
+    require_permission,
+)
 from app.domains.audit.models import AuditLog
 from app.domains.auth import tokens as token_store
 from app.domains.iam import service
@@ -25,8 +30,12 @@ from app.domains.iam.models import Role, StaffUser
 from app.domains.iam.schemas import (
     AuditLogOut,
     AuditLogPage,
+    HandoffOut,
+    HandoffRedeemRequest,
+    HandoffRequest,
     PermissionOut,
     RoleOut,
+    RoomsOut,
     StaffCreateRequest,
     StaffCreateResponse,
     StaffDeactivateRequest,
@@ -137,6 +146,42 @@ async def logout(body: StaffRefreshRequest, redis=Depends(get_redis)) -> None:
     """Thu hồi cả phiên. Chỉ xoá token ở máy thì phiên vẫn sống tới hết 8 giờ."""
     payload = decode_token(body.refresh_token, expected_type="refresh")
     await token_store.revoke_family(redis, payload.get("fam", ""))
+
+
+@router.get("/auth/rooms", response_model=RoomsOut)
+async def rooms(_: StaffUser = Depends(get_current_staff)) -> RoomsOut:
+    """Các tên miền của Console, mỗi phòng ban một địa chỉ."""
+    return RoomsOut(hosts=service.console_hosts())
+
+
+@router.post("/auth/handoff", response_model=HandoffOut)
+async def handoff(
+    body: HandoffRequest,
+    staff: StaffUser = Depends(get_current_staff),
+    redis=Depends(get_redis),
+) -> HandoffOut:
+    """Xin mã dùng một lần để mang phiên đang đăng nhập sang địa chỉ phòng ban khác."""
+    code = await service.create_handoff(
+        redis, staff, refresh_token=body.refresh_token, host=body.host
+    )
+    return HandoffOut(handoff_code=code, expires_in=settings.STAFF_HANDOFF_SECONDS)
+
+
+@router.post("/auth/redeem", response_model=StaffTokens)
+async def redeem(
+    request: Request,
+    body: HandoffRedeemRequest,
+    db: AsyncSession = Depends(get_db),
+    redis=Depends(get_redis),
+) -> StaffTokens:
+    """Đổi mã chuyển phòng lấy phiên. Phải gọi đúng tên miền đã xin, đăng xuất một nơi là hết cả."""
+    staff, family = await service.redeem_handoff(
+        db, redis, code=body.handoff_code, host=(request.url.hostname or "").lower()
+    )
+    request.state.login_staff_id = staff.id
+    payload, jti, family = _issue_tokens(staff, family=family)
+    await token_store.register(redis, jti=jti, family=family)
+    return payload
 
 
 @router.get("/auth/me", response_model=StaffOut)

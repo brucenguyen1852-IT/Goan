@@ -39,6 +39,24 @@ class StaffRefreshRequest(BaseModel):
     refresh_token: str
 
 
+class RoomsOut(BaseModel):
+    hosts: list[str]
+
+
+class HandoffRequest(BaseModel):
+    host: str = Field(max_length=253)
+    refresh_token: str = Field(description="Refresh token còn dùng được của phiên đang mở")
+
+
+class HandoffOut(BaseModel):
+    handoff_code: str
+    expires_in: int = Field(description="Số giây mã còn dùng được, chỉ dùng một lần")
+
+
+class HandoffRedeemRequest(BaseModel):
+    handoff_code: str = Field(min_length=1, max_length=100)
+
+
 class RoleOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

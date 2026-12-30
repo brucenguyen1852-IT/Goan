@@ -330,7 +330,7 @@ async def gps_ping(
 ) -> None:
     trip = await trips_service.get_trip_for_user(db, trip_id, driver)
     await trips_service.record_gps_ping(
-        db, trip, driver, payload.lat, payload.lng, payload.recorded_at
+        db, trip, driver, payload.lat, payload.lng, payload.recorded_at, payload.sent_at
     )
 
 

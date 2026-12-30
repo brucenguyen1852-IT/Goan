@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/auth/useAuth";
 import { Button, ErrorText } from "@goan/ui";
+import { hereRoom, roomById } from "@/rooms";
 
 export function LoginPage() {
   const { login } = useAuth();
+  const room = roomById(hereRoom());
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [totp, setTotp] = useState("");
@@ -27,10 +29,11 @@ export function LoginPage() {
   return (
     <div className="login">
       <div className="login-side">
-        <span className="login-logo"><img src="/logo.svg" alt="GoAn, lái hộ an toàn, về nhà an tâm" /></span>
+        <img className="word" src="/wordmark-white.png" alt="GoAn" />
         <div>
-          <h2>Điều hành cả công ty ở một nơi</h2>
-          <p>Chuyến đi, khách hàng, tài xế, nhân viên, thu chi, giấy tờ và marketing.</p>
+          <img className="big" src={`/rooms/${room?.id ?? "dieuhanh"}.webp`} alt="" />
+          <h2>{room ? room.name : "Cả công ty ở một nơi"}</h2>
+          <p>{room ? room.note : "Mỗi phòng một giao diện, chung một lần đăng nhập."}</p>
         </div>
         <small>Chỉ dành cho nhân sự nội bộ GoAn. Mọi thao tác đều được ghi nhật ký kèm tên người thực hiện.</small>
       </div>
@@ -85,8 +88,7 @@ export function LoginPage() {
           {busy ? "Đang kiểm tra…" : "Đăng nhập"}
         </Button>
         <p className="hint">
-          Sai 5 lần liên tiếp, tài khoản bị khoá tạm thời 15 phút. Nhớ máy chỉ bỏ qua bước
-          nhập mã — mật khẩu thì lần nào cũng phải gõ.
+          Sai 5 lần liên tiếp thì tài khoản bị khoá 15 phút. Nhớ máy chỉ bỏ qua bước nhập mã, mật khẩu vẫn phải gõ mỗi lần.
         </p>
       </form>
       </div>

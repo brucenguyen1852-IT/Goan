@@ -1,4 +1,4 @@
-import { ApiError, DEMO, tr } from "@goan/mobile";
+import { ApiError, DEMO, haversineKm, tr } from "@goan/mobile";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Location from "expo-location";
@@ -24,7 +24,7 @@ async function drain(): Promise<void> {
     queue.push(...waiting.splice(0));
     const p = queue[0]!;
     try {
-      await api.post(`/trips/${p.trip}/gps-ping`, { lat: p.lat, lng: p.lng, recorded_at: p.recorded_at });
+      await api.post(`/trips/${p.trip}/gps-ping`, { lat: p.lat, lng: p.lng, recorded_at: p.recorded_at, sent_at: new Date().toISOString() });
     } catch (e) {
       if (retryable(e)) break;
     }
@@ -40,12 +40,30 @@ function flush(extra: Ping[] = []): Promise<void> {
   return draining;
 }
 
+const STEP_KM = 0.01;
+const BEAT_MS = 30_000;
+let last: Ping | null = null;
+
+function record(trip: string, spots: Location.LocationObject[]): Promise<void> {
+  const fresh: Ping[] = [];
+  const lag = Date.now() - Math.max(...spots.map((l) => l.timestamp));
+  for (const l of spots) {
+    const p: Ping = { trip, lat: l.coords.latitude, lng: l.coords.longitude, recorded_at: new Date(l.timestamp + lag).toISOString() };
+    if (last?.trip === trip && haversineKm(last, p) < STEP_KM) {
+      if (Date.parse(p.recorded_at) - Date.parse(last.recorded_at) < BEAT_MS) continue;
+      last = { ...last, recorded_at: p.recorded_at };
+    } else last = p;
+    fresh.push(last);
+  }
+  return fresh.length ? flush(fresh) : Promise.resolve();
+}
+
 if (Platform.OS !== "web") TaskManager.defineTask(GPS_TASK, async ({ data, error }) => {
   if (error) return;
   const trip = await AsyncStorage.getItem(ACTIVE);
   const { locations } = data as { locations: Location.LocationObject[] };
   if (!trip || !locations?.length) return;
-  await flush(locations.map((l) => ({ trip, lat: l.coords.latitude, lng: l.coords.longitude, recorded_at: new Date(l.timestamp).toISOString() })));
+  await record(trip, locations);
 });
 
 const IN_EXPO_GO = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
@@ -67,8 +85,8 @@ async function startForeground(): Promise<void> {
     recording = null;
     return;
   }
-  const sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 3000, distanceInterval: 10 }, (l) => {
-    if (recording) flush([{ trip: recording, lat: l.coords.latitude, lng: l.coords.longitude, recorded_at: new Date(l.timestamp).toISOString() }]).catch(() => undefined);
+  const sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 3000, distanceInterval: 0 }, (l) => {
+    if (recording) record(recording, [l]).catch(() => undefined);
   });
   if (recording && !fg) fg = sub;
   else sub.remove();
@@ -99,7 +117,7 @@ export async function startTripGps(tripId: string): Promise<boolean> {
     if (!(await Location.hasStartedLocationUpdatesAsync(GPS_TASK))) await Location.startLocationUpdatesAsync(GPS_TASK, {
       accuracy: Location.Accuracy.BestForNavigation,
       timeInterval: 3000,
-      distanceInterval: 10,
+      distanceInterval: 0,
       foregroundService: { notificationTitle: tr("GoAn đang ghi hành trình"), notificationBody: tr("Vị trí dùng để tính cước theo quãng đường thực tế.") },
       pausesUpdatesAutomatically: false,
       showsBackgroundLocationIndicator: true,

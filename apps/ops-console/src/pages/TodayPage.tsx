@@ -2,12 +2,14 @@ import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Card, Empty, ErrorText } from "@goan/ui";
 import { useAuth } from "@/auth/useAuth";
+import { useCounts } from "@/counts";
 import { OverviewPage } from "./OverviewPage";
 import { useData } from "./company";
 
 interface Item { code: string; label: string; count: number; to: string }
 
-export function TodayPage({ counts }: { counts: Record<string, number> }) {
+export function TodayPage() {
+  const counts = useCounts();
   const { me, can } = useAuth();
   const { data, error, reload } = useData<Item[]>("/ops/company/today");
   useEffect(() => {

@@ -42,6 +42,11 @@ class ConflictError(AppError):
     code = "conflict"
 
 
+class UnavailableError(AppError):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "unavailable"
+
+
 class InvalidTransitionError(ConflictError):
     code = "invalid_trip_transition"
 

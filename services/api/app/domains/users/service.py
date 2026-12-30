@@ -14,11 +14,12 @@ from app.core.exceptions import ConflictError, SelfieRequiredError
 from app.core.logging import log_event
 from app.core.security import encrypt_national_id, generate_qr_token, mask_national_id
 from app.domains.fraud.models import DriverOnlineSession
+from app.domains.ops import live
 from app.domains.trips import repository as trips_repo
 from app.domains.users import repository as users_repo
 from app.domains.users.models import DriverProfile, User
 from app.integrations.ekyc import get_ekyc_provider
-from app.redis_client import DRIVER_GEO_KEY, DRIVER_SEEN_KEY
+from app.redis_client import DRIVER_GEO_KEY, DRIVER_SEEN_KEY, get_redis
 
 logger = logging.getLogger("goan.users")
 
@@ -113,6 +114,7 @@ async def go_online(
 
     await redis.geoadd(DRIVER_GEO_KEY, (lng, lat, str(profile.user_id)))
     await mark_seen(redis, profile.user_id)
+    await live.push_fix(redis, profile.user_id, lat, lng, now)
     log_event(logger, "driver_online", driver_id=str(profile.user_id))
     return profile.active_qr_token
 
@@ -130,6 +132,7 @@ async def close_sessions(db: AsyncSession, driver_id: uuid.UUID) -> None:
     now = datetime.now(timezone.utc)
     for session in await _open_sessions(db, driver_id):
         session.ended_at = now
+    await live.forget(get_redis(), driver_id)
 
 
 async def go_offline(db: AsyncSession, redis: Redis, profile: DriverProfile) -> None:
@@ -140,7 +143,7 @@ async def go_offline(db: AsyncSession, redis: Redis, profile: DriverProfile) -> 
     profile.active_qr_token = None
     await close_sessions(db, profile.user_id)
     await db.commit()
-    await redis.zrem(DRIVER_GEO_KEY, str(profile.user_id))
+    await live.forget(redis, profile.user_id)
     log_event(logger, "driver_offline", driver_id=str(profile.user_id))
 
 
@@ -242,7 +245,9 @@ async def update_location(
             return
     with contextlib.suppress(Exception):
         await redis.set(key, json.dumps({"lat": lat, "lng": lng, "t": now}), ex=1800)
-    profile.current_lat, profile.current_lng = lat, lng
+    moved = not last or (last["lat"], last["lng"]) != (lat, lng)
+    if moved:
+        profile.current_lat, profile.current_lng = lat, lng
     await db.commit()
     from app.domains.fraud import private_deals
 
@@ -250,6 +255,10 @@ async def update_location(
         await db.commit()
     if profile.online_status is not OnlineStatus.OFFLINE:
         await redis.geoadd(DRIVER_GEO_KEY, (lng, lat, str(profile.user_id)))
+        if moved:
+            await live.push_fix(
+                redis, profile.user_id, lat, lng, datetime.fromtimestamp(now, timezone.utc)
+            )
 
 
 def masked_national_id(user: User) -> str | None:

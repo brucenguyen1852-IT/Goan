@@ -1,23 +1,33 @@
-import { useEffect, useRef } from "react";
-import L from "leaflet";
+import { useEffect, useRef, useState } from "react";
+import { box, dot, line, many, openMap, type GlMap, type LngLat } from "@/live/gl";
 
 export interface RoutePoint { lat: number; lng: number }
 
-const dot = (color: string) => ({ radius: 8, color: "#fff", weight: 3, fillColor: color, fillOpacity: 1 });
-
 export function RouteMap({ points, pickup, dropoff }: { points: RoutePoint[]; pickup: RoutePoint | null; dropoff: RoutePoint | null }) {
   const holder = useRef<HTMLDivElement | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
+    let alive = true;
+    let map: GlMap | null = null;
     if (!holder.current) return;
-    const map = L.map(holder.current);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap", maxZoom: 19 }).addTo(map);
-    const all: [number, number][] = points.map((p) => [p.lat, p.lng]);
-    if (all.length > 1) L.polyline(all, { color: "#F87121", weight: 5 }).addTo(map);
-    if (pickup) { L.circleMarker([pickup.lat, pickup.lng], dot("#1770B6")).addTo(map).bindTooltip("Điểm đón"); all.push([pickup.lat, pickup.lng]); }
-    if (dropoff) { L.circleMarker([dropoff.lat, dropoff.lng], dot("#F87121")).addTo(map).bindTooltip("Điểm đến"); all.push([dropoff.lat, dropoff.lng]); }
-    if (all.length > 1) map.fitBounds(L.latLngBounds(all), { padding: [32, 32] });
-    else map.setView(all[0] ?? [16.0544, 108.2022], 14);
-    return () => { map.remove(); };
+    openMap(holder.current).then((m) => {
+      if (!alive) return m.map.remove();
+      map = m.map;
+      const run = points.map((p): LngLat => [p.lng, p.lat]);
+      const pins = [["pickup", pickup, "Điểm đón"], ["dropoff", dropoff, "Điểm đến"]] as const;
+      if (run.length > 1) {
+        map.addSource("run", { type: "geojson", data: many([line([...run])]) });
+        map.addLayer({ id: "run", type: "line", source: "run", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#F87121", "line-width": 5 } });
+      }
+      for (const [kind, at, label] of pins) {
+        if (!at) continue;
+        new m.gl.Marker({ element: dot(kind, label) }).setLngLat([at.lng, at.lat]).addTo(map);
+        run.push([at.lng, at.lat]);
+      }
+      const b = box(run);
+      if (b) map.fitBounds(b, { padding: 36, maxZoom: 15.5, duration: 0 });
+    }).catch(() => alive && setFailed(true));
+    return () => { alive = false; map?.remove(); };
   }, [points, pickup?.lat, pickup?.lng, dropoff?.lat, dropoff?.lng]);
-  return <div ref={holder} className="map map-route" />;
+  return failed ? <p className="error">Trình duyệt này không mở được bản đồ.</p> : <div ref={holder} className="map map-route" />;
 }

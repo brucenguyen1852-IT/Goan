@@ -2,127 +2,122 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
 import uuid
-from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import WebSocket
-from sqlalchemy import select
 
 from app.config import settings
-from app.core.constants import OnlineStatus, TripStatus
 from app.core.logging import log_event
-from app.core.pii import mask_name
 from app.database import SessionFactory
-from app.domains.trips.models import Trip
-from app.domains.users.models import DriverProfile
+from app.domains.ops import fleet
+from app.redis_client import FLEET_CHANNEL, get_redis
 from app.websocket.events import ServerEvent
 
 logger = logging.getLogger("goan.ws.ops")
 
-ACTIVE_TRIP_STATUSES = (
-    TripStatus.MATCHED,
-    TripStatus.DRIVER_ARRIVING,
-    TripStatus.QR_VERIFIED,
-    TripStatus.IN_PROGRESS,
-)
+QUEUE_SIZE = 500
+SEND_TIMEOUT_SECONDS = 10
+SUBSCRIBE_WAIT_SECONDS = 2
 
 
-async def build_snapshot() -> dict[str, Any]:
+async def _snapshot_message() -> dict[str, Any]:
     async with SessionFactory() as db:
-        profiles = list(
-            (
-                await db.execute(
-                    select(DriverProfile).where(DriverProfile.online_status != OnlineStatus.OFFLINE)
-                )
-            )
-            .scalars()
-            .all()
-        )
-        active = list(
-            (await db.execute(select(Trip).where(Trip.status.in_(ACTIVE_TRIP_STATUSES))))
-            .scalars()
-            .all()
-        )
-    trip_by_driver = {t.driver_id: str(t.id) for t in active if t.driver_id and not t.queued}
-    return {
-        "taken_at": datetime.now(timezone.utc).isoformat(),
-        "drivers_online": sum(1 for p in profiles if p.online_status is OnlineStatus.ONLINE),
-        "drivers_on_trip": sum(1 for p in profiles if p.online_status is OnlineStatus.ON_TRIP),
-        "trips_active": len(active),
-        "drivers": [
-            {
-                "driver_id": str(p.user_id),
-                "full_name_masked": mask_name(p.user.full_name if p.user else None),
-                "online_status": p.online_status.value,
-                "lat": p.current_lat,
-                "lng": p.current_lng,
-                "current_trip_id": trip_by_driver.get(p.user_id),
-            }
-            for p in profiles
-        ],
-    }
+        data = await fleet.snapshot(db, get_redis())
+    return {"type": ServerEvent.OPS_FLEET_UPDATE.value, "data": data.model_dump(mode="json")}
+
+
+def _offer(queue: asyncio.Queue, message: dict[str, Any]) -> None:
+    if queue.full():
+        queue.get_nowait()
+    queue.put_nowait(message)
 
 
 class OpsFleetBroadcaster:
     def __init__(self) -> None:
-        self._clients: set[WebSocket] = set()
-        self._task: asyncio.Task | None = None
+        self._viewers: dict[WebSocket, tuple[asyncio.Queue, asyncio.Task]] = {}
+        self._feeds: list[asyncio.Task] = []
+        self._ready = asyncio.Event()
         self._lock = asyncio.Lock()
 
-    @property
-    def viewer_count(self) -> int:
-        return len(self._clients)
-
     async def subscribe(self, websocket: WebSocket, staff_id: uuid.UUID | str) -> None:
+        queue: asyncio.Queue = asyncio.Queue(QUEUE_SIZE)
         async with self._lock:
-            self._clients.add(websocket)
-            if self._task is None or self._task.done():
-                self._task = asyncio.create_task(self._run())
+            self._viewers[websocket] = (queue, asyncio.create_task(self._write(websocket, queue)))
+            if not self._feeds:
+                self._ready = asyncio.Event()
+                self._feeds = [
+                    asyncio.create_task(self._listen()),
+                    asyncio.create_task(self._beat()),
+                ]
         log_event(
-            logger, "ops_fleet_subscribed", staff_id=str(staff_id), viewers=len(self._clients)
+            logger, "ops_fleet_subscribed", staff_id=str(staff_id), viewers=len(self._viewers)
         )
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(self._ready.wait(), SUBSCRIBE_WAIT_SECONDS)
+        try:
+            _offer(queue, await _snapshot_message())
+        except Exception:
+            logger.warning("Lỗi khi đẩy trạng thái đội xe", exc_info=True)
 
     async def unsubscribe(self, websocket: WebSocket) -> None:
-        task: asyncio.Task | None = None
+        done: list[asyncio.Task] = []
         async with self._lock:
-            self._clients.discard(websocket)
-            if not self._clients and self._task is not None:
-                task, self._task = self._task, None
+            if viewer := self._viewers.pop(websocket, None):
+                done.append(viewer[1])
+            if not self._viewers:
+                done += self._feeds
+                self._feeds = []
+            for task in done:
                 task.cancel()
-        if task is not None:
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
+        await asyncio.gather(*done, return_exceptions=True)
 
     async def shutdown(self) -> None:
-        if self._task is not None:
-            self._task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._task
-            self._task = None
-        self._clients.clear()
+        for websocket in list(self._viewers):
+            await self.unsubscribe(websocket)
 
-    async def broadcast_once(self) -> int:
-        if not self._clients:
-            return 0
-        message = {"type": ServerEvent.OPS_FLEET_UPDATE.value, "data": await build_snapshot()}
-        sent = 0
-        for websocket in list(self._clients):
-            try:
-                await websocket.send_json(message)
-                sent += 1
-            except Exception:
-                self._clients.discard(websocket)
-        return sent
+    def _fan(self, message: dict[str, Any]) -> None:
+        for queue, _ in self._viewers.values():
+            _offer(queue, message)
 
-    async def _run(self) -> None:
+    async def _write(self, websocket: WebSocket, queue: asyncio.Queue) -> None:
+        try:
+            while True:
+                message = await queue.get()
+                await asyncio.wait_for(websocket.send_json(message), SEND_TIMEOUT_SECONDS)
+        except Exception:
+            self._viewers.pop(websocket, None)
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(websocket.close(code=1011), SEND_TIMEOUT_SECONDS)
+
+    async def _listen(self) -> None:
         while True:
             try:
-                await self.broadcast_once()
+                async with get_redis().pubsub() as pubsub:
+                    await pubsub.subscribe(FLEET_CHANNEL)
+                    async for message in pubsub.listen():
+                        if message["type"] == "subscribe":
+                            self._ready.set()
+                        elif message["type"] == "message":
+                            self._fan(
+                                {
+                                    "type": ServerEvent.OPS_DRIVER_MOVED.value,
+                                    "data": json.loads(message["data"]),
+                                }
+                            )
+            except Exception:
+                logger.warning("ops_fleet_listener_down", exc_info=True)
+            await asyncio.sleep(1)
+
+    async def _beat(self) -> None:
+        while True:
+            await asyncio.sleep(settings.OPS_FLEET_PUSH_SECONDS)
+            try:
+                self._fan(await _snapshot_message())
             except Exception:
                 logger.warning("Lỗi khi đẩy trạng thái đội xe", exc_info=True)
-            await asyncio.sleep(settings.OPS_FLEET_PUSH_SECONDS)
 
 
 broadcaster = OpsFleetBroadcaster()

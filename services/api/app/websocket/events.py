@@ -18,6 +18,7 @@ class ServerEvent(str, Enum):
     SELFIE_CHECK_REQUIRED = "selfie_check_required"
     SYSTEM_NOTICE = "system_notice"
     OPS_FLEET_UPDATE = "ops.fleet_update"
+    OPS_DRIVER_MOVED = "ops.driver_moved"
     CHAT_MESSAGE = "chat.message"
     CHAT_TYPING = "chat.typing"
     CHAT_READ = "chat.read"

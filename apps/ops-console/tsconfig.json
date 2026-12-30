@@ -23,6 +23,9 @@
     "paths": {
       "@/*": [
         "src/*"
+      ],
+      "@goan/map-style": [
+        "../../packages/mobile/src/mapBase.ts"
       ]
     },
     "types": [

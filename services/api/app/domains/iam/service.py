@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import secrets
 import uuid
@@ -9,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import pyotp
+from redis.asyncio import Redis
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,9 +20,11 @@ from app.core.exceptions import (
     NotFoundError,
     PermissionDeniedError,
     UnauthorizedError,
+    UnavailableError,
 )
 from app.core.logging import log_event
-from app.core.security import hash_password, verify_password
+from app.core.security import decode_token, hash_password, verify_password
+from app.domains.auth import tokens as token_store
 from app.domains.iam.constants import BOSS, LEGACY_ROLES, PERMISSIONS, ROLES, WILDCARD
 from app.domains.iam.models import (
     Permission,
@@ -30,6 +34,7 @@ from app.domains.iam.models import (
     StaffUser,
     TrustedDevice,
 )
+from app.redis_client import STAFF_HANDOFF_KEY
 
 logger = logging.getLogger("goan.iam")
 
@@ -356,6 +361,63 @@ def session_stamp(staff: StaffUser) -> str:
 def assert_session(payload: dict[str, Any], staff: StaffUser) -> None:
     if payload.get("stamp") != session_stamp(staff):
         raise UnauthorizedError("Phiên đăng nhập đã bị thu hồi, đăng nhập lại")
+
+
+_CHUYEN_PHIEN_HONG = "Không chuyển phiên được, đăng nhập lại"
+
+
+def console_hosts() -> list[str]:
+    return [h.strip().lower() for h in settings.CONSOLE_HOSTS.split(",") if h.strip()]
+
+
+def _handoff_key(code: str) -> str:
+    return STAFF_HANDOFF_KEY.format(digest=hashlib.sha256(code.encode()).hexdigest())
+
+
+async def create_handoff(redis: Redis, staff: StaffUser, *, refresh_token: str, host: str) -> str:
+    host = host.strip().lower()
+    if host not in console_hosts():
+        raise PermissionDeniedError("Địa chỉ này không thuộc Console GoAn")
+    held = decode_token(refresh_token, expected_type="refresh")
+    family = held.get("fam") or ""
+    if held["sub"] != str(staff.id) or not family:
+        raise UnauthorizedError(_CHUYEN_PHIEN_HONG)
+    assert_session(held, staff)
+    code = secrets.token_urlsafe(32)
+    value = json.dumps([str(staff.id), session_stamp(staff), family, host])
+    try:
+        stale = await token_store.is_used(redis, held["jti"])
+        if stale or await token_store.is_family_revoked(redis, family):
+            raise UnauthorizedError(_CHUYEN_PHIEN_HONG)
+        await redis.set(_handoff_key(code), value, ex=settings.STAFF_HANDOFF_SECONDS)
+    except UnauthorizedError:
+        raise
+    except Exception as exc:
+        raise UnavailableError("Chưa chuyển phòng được, bạn thử lại sau ít phút") from exc
+    return code
+
+
+async def redeem_handoff(
+    db: AsyncSession, redis: Redis, *, code: str, host: str
+) -> tuple[StaffUser, str]:
+    try:
+        raw = await redis.getdel(_handoff_key(code))
+    except Exception as exc:
+        raise UnauthorizedError(_CHUYEN_PHIEN_HONG) from exc
+    if raw is None:
+        raise UnauthorizedError(_CHUYEN_PHIEN_HONG)
+    staff_id, stamp, family, bound = json.loads(raw)
+    staff = await db.get(StaffUser, uuid.UUID(staff_id))
+    if (
+        host != bound
+        or staff is None
+        or not staff.is_active
+        or session_stamp(staff) != stamp
+        or await token_store.is_family_revoked(redis, family)
+    ):
+        raise UnauthorizedError(_CHUYEN_PHIEN_HONG)
+    log_event(logger, "staff_handoff", staff_id=str(staff.id), host=host)
+    return staff, family
 
 
 def _hash_device_token(token: str) -> str:

@@ -31,6 +31,19 @@ docker compose -f docker-compose.prod.yml exec api python -m scripts.seed_iam ad
 
 `api` tự chạy `alembic upgrade head` trước khi phục vụ, nên không có bước migrate riêng để quên.
 
+## Tên miền và địa chỉ phòng ban
+
+Trên máy chủ đang dùng nginx làm cửa, mỗi tên phải có bản ghi A trỏ về máy chủ trước:
+
+```bash
+ssh -t root@MAY_CHU bash /opt/goan/deploy/set-domain.sh goan.dpdns.org console.goan.dpdns.org \
+  tongdai.goan.dpdns.org ketoan.goan.dpdns.org nhansu.goan.dpdns.org kinhdoanh.goan.dpdns.org marketing.goan.dpdns.org
+```
+
+Tên thứ nhất là website. Mọi tên còn lại mở cùng một Console, chung chứng chỉ, và được ghi vào `CONSOLE_HOSTS` trong
+`services/api/.env` để Console chuyển phòng mà không phải đăng nhập lại. Mỗi lần chạy phải gõ đủ mọi tên: tên bỏ bớt sẽ không
+còn trong danh sách. Gọi hai tên như cũ vẫn chạy. Lỗi ở bước bật HTTPS hay chia địa chỉ thì script trả về cấu hình cũ.
+
 ## Kiểm chứng sau khi lên
 
 ```bash
@@ -148,7 +161,7 @@ Nối xong thì Console tự đăng bài đúng giờ hẹn và lấy lượt xe
 Làm bằng tài khoản Facebook đang là quản trị viên của trang.
 
 1. Mở `developers.facebook.com`, đăng ký nhà phát triển, bấm **Tạo ứng dụng**, chọn việc cần làm là quản lý mọi thứ trên Trang.
-2. Trong **Cài đặt ứng dụng, Thông tin cơ bản**: thêm biểu tượng (`docs/brand`), địa chỉ chính sách quyền riêng tư
+2. Trong **Cài đặt ứng dụng, Thông tin cơ bản**: thêm biểu tượng (`apps/rider-app/assets/icon.png`), địa chỉ chính sách quyền riêng tư
    `https://<website>/bao-mat`, địa chỉ hướng dẫn xoá dữ liệu `https://<website>/xoa-tai-khoan`. Chép **App ID** và **App Secret**.
 3. Chuyển ứng dụng sang **Hoạt động (Live)**. Còn ở chế độ phát triển thì bài đăng lên chỉ người có vai trò trong ứng dụng thấy.
 4. Mở **Công cụ, Trình khám phá API Đồ thị**, chọn đúng ứng dụng, thêm các quyền `pages_show_list`, `pages_manage_posts`,

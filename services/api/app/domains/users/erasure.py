@@ -17,12 +17,15 @@ from app.core.logging import log_event
 from app.domains.fraud.models import FraudReviewQueue
 from app.domains.notifications.models import PushToken
 from app.domains.onboarding.models import DriverActivationCode, DriverApplication
+from app.domains.ops import live
 from app.domains.partners.models import Partner
 from app.domains.places.models import SavedPlace
 from app.domains.promotions.models import Promotion
 from app.domains.trips.models import Trip
+from app.domains.users import service as users_service
 from app.domains.users.models import DriverProfile, User
 from app.domains.wallets.models import WalletLink
+from app.redis_client import DRIVER_SEEN_KEY, get_redis
 
 logger = logging.getLogger("goan.users.erasure")
 
@@ -111,6 +114,10 @@ async def erase(db: AsyncSession, user: User) -> None:
         profile.license_number = ""
         profile.online_status = OnlineStatus.OFFLINE
         profile.active_qr_token = None
+        redis = get_redis()
+        await live.forget(redis, user.id)
+        await redis.delete(users_service.LAST_FIX_KEY.format(driver_id=user.id))
+        await redis.hdel(DRIVER_SEEN_KEY, str(user.id))  # type: ignore[misc]
         for field in (
             "ekyc_selfie_reference_url",
             "current_lat",

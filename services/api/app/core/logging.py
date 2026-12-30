@@ -17,6 +17,7 @@ SENSITIVE_KEYS = {
     "qr_token",
     "access_token",
     "refresh_token",
+    "handoff_code",
 }
 
 
