@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Modal, useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
 import { PhoneButton } from "@/components/PhoneButton";
 import { TRIP_STATUS, vnd, when } from "@/lib";
 import { useData, useSend } from "./company";
@@ -44,29 +45,31 @@ export function CustomersPage() {
   const { data, error, reload } = useData<{ total: number; items: Customer[] }>(`/ops/customers?${new URLSearchParams({ segment, sort, q, limit: String(PAGE), offset: String(page * PAGE) })}`);
   return (
     <>
-      <div className="bar">
-        <input type="search" className="search" aria-label="Tìm khách" placeholder="Tên hoặc số điện thoại" value={text} onChange={(e) => setText(e.target.value)} />
-        <div className="tabs" role="group" aria-label="Nhóm khách">
-          {Object.entries(SEGMENT).map(([k, v]) => <button key={k} type="button" aria-pressed={segment === k} onClick={() => { setSegment(k as keyof typeof SEGMENT); setPage(0); }}>{v}</button>)}
+      <Head note={data ? `${data.total.toLocaleString("vi-VN")} khách${q ? " khớp ô tìm" : segment === "all" ? "" : ` ở nhóm ${SEGMENT[segment]}`}` : ""} />
+      <ErrorText>{error}</ErrorText>
+      <Card>
+        <div className="tools">
+          <div className="tabs" role="group" aria-label="Nhóm khách">
+            {Object.entries(SEGMENT).map(([k, v]) => <button key={k} type="button" aria-pressed={segment === k} onClick={() => { setSegment(k as keyof typeof SEGMENT); setPage(0); }}>{v}</button>)}
+          </div>
+          <div className="spacer" />
+          <input type="search" aria-label="Tìm khách" placeholder="Tên hoặc số điện thoại" value={text} onChange={(e) => setText(e.target.value)} />
+          <select aria-label="Xếp theo" value={sort} onChange={(e) => { setSort(e.target.value as keyof typeof SORT); setPage(0); }}>{Object.entries(SORT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         </div>
-        <div className="spacer" />
-        <label className="inline">Xếp theo<select value={sort} onChange={(e) => { setSort(e.target.value as keyof typeof SORT); setPage(0); }}>{Object.entries(SORT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-      </div>
-      <Card title={data ? `${data.total.toLocaleString("vi-VN")} khách` : "Khách hàng"}>
-        <ErrorText>{error}</ErrorText>
         {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.items.length ? <Empty>{q ? "Không có khách nào khớp." : "Chưa có khách nào ở nhóm này."}</Empty> : (
-          <Table head={["Khách", "Điện thoại", "Chuyến", "Đã chi", "Lần đi gần nhất", ""]}>
-            {data.items.map((c) => (
+          <div className="stack"><div className="table-wrap"><table>
+            <thead><tr><th>Khách</th><th>Điện thoại</th><th className="num">Chuyến</th><th className="num">Đã chi</th><th>Lần đi gần nhất</th><th /></tr></thead>
+            <tbody>{data.items.map((c) => (
               <tr key={c.id}>
                 <td><b>{c.full_name}</b>{c.status === "active" ? null : <div><Badge kind="bad">Đang khoá</Badge></div>}<div className="small muted">Tham gia {when(c.created_at)}</div></td>
-                <td><PhoneButton userId={c.id} masked={c.phone_masked} /></td>
-                <td>{c.trips}</td>
-                <td className="nowrap">{vnd(c.spent)}</td>
-                <td className="nowrap">{c.last_trip_at ? when(c.last_trip_at) : <span className="muted">Chưa đi</span>}</td>
-                <td><Button onClick={() => setOpen(c.id)}>Xem hồ sơ</Button></td>
+                <td data-l="Điện thoại"><PhoneButton userId={c.id} masked={c.phone_masked} /></td>
+                <td className="num" data-l="Chuyến">{c.trips}</td>
+                <td className="num nowrap" data-l="Đã chi">{vnd(c.spent)}</td>
+                <td className="nowrap" data-l="Lần đi gần nhất">{c.last_trip_at ? when(c.last_trip_at) : <span className="muted">Chưa đi</span>}</td>
+                <td><div className="actions one-line"><Button onClick={() => setOpen(c.id)}>Xem hồ sơ</Button></div></td>
               </tr>
-            ))}
-          </Table>
+            ))}</tbody>
+          </table></div></div>
         )}
         {data && data.total > PAGE ? (
           <div className="pager">
@@ -114,16 +117,17 @@ function CustomerBox({ id, onClose, onChange }: { id: string; onClose: () => voi
           </dl>
           <h3>Chuyến gần đây</h3>
           {!c.recent_trips.length ? <p className="muted">Chưa đặt chuyến nào.</p> : (
-            <Table head={["Lúc", "Lộ trình", "Trạng thái", "Cước"]}>
-              {c.recent_trips.map((t) => (
+            <div className="table-wrap"><table>
+              <thead><tr><th>Lúc</th><th>Lộ trình</th><th>Trạng thái</th><th className="num">Cước</th></tr></thead>
+              <tbody>{c.recent_trips.map((t) => (
                 <tr key={t.id}>
                   <td className="nowrap">{when(t.requested_at)}</td>
                   <td className="route-cell"><span>{t.pickup_address}</span><span>{t.dropoff_address}</span></td>
                   <td>{TRIP_STATUS[t.status] ?? t.status}</td>
-                  <td className="nowrap">{vnd(t.fare)}{t.promo_code ? <div className="small muted">Mã {t.promo_code}</div> : null}</td>
+                  <td className="num nowrap">{vnd(t.fare)}{t.promo_code ? <div className="small muted">Mã {t.promo_code}</div> : null}</td>
                 </tr>
-              ))}
-            </Table>
+              ))}</tbody>
+            </table></div>
           )}
           <h3>Phiếu hỗ trợ</h3>
           {!c.tickets.length ? <p className="muted">Chưa gửi phiếu nào.</p> : (

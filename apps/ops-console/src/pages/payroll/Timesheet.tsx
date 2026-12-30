@@ -1,9 +1,10 @@
 import { useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import { useSearchParams } from "react-router-dom";
-import { Button, Empty, ErrorText } from "@goan/ui";
+import { Button, Card, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
+import { Head } from "@/components/Head";
 import { PrintBox, Signs } from "@/components/Print";
 import { toast } from "@/components/toast";
 import { DEPARTMENT, day, today, useData, useSend } from "../company";
@@ -62,12 +63,11 @@ export function Timesheet() {
   }
 
   return (
-    <div className="hm">
-      <div className="hm-top">
-        <h1>{!sheet.data ? (sheet.error ? "Chưa tải được bảng công." : "Đang mở bảng công…") : !people.length ? "Tuần này chưa có nhân viên nào." : blanks.length ? `Còn ${blanks.length} ô chưa chấm${start === thisWeek ? " tới hôm nay" : ""}.` : start > now ? "Tuần này chưa tới." : "Tuần này đã chấm đủ."}</h1>
-        {write && blanks.length ? <Button kind="primary" disabled={busy} onClick={() => void send(async () => { const r = await api.put<{ saved: number }>("/ops/company/attendance", { marks: blanks }); toast(`Đã điền ${r.saved} ngày công`); })}>Điền đủ công các ô trống</Button> : null}
-      </div>
-      <div className="bar">
+    <>
+      <Head note={!sheet.data ? (sheet.error ? "Chưa tải được bảng công" : "Đang mở bảng công…") : !people.length ? "Tuần này chưa có nhân viên nào" : blanks.length ? `Còn ${blanks.length} ô chưa chấm${start === thisWeek ? " tới hôm nay" : ""}` : start > now ? "Tuần này chưa tới" : "Tuần này đã chấm đủ"} />
+      <ErrorText>{sheet.error || error}</ErrorText>
+      <Card>
+      <div className="tools">
         <div className="year" role="group" aria-label="Tuần">
           <button type="button" aria-label="Tuần trước" onClick={() => setStart(plus(start, -7))}>‹</button>
           <b>{short(start)} tới {day(days[6]!)}</b>
@@ -76,10 +76,10 @@ export function Timesheet() {
         {start === thisWeek ? null : <Button onClick={() => setStart(thisWeek)}>Tuần này</Button>}
         <div className="spacer" />
         <Button onClick={() => setPrinting(true)}>In bảng công tháng {Number(days[3]!.slice(5, 7))}</Button>
+        {write && blanks.length ? <Button kind="primary" disabled={busy} onClick={() => void send(async () => { const r = await api.put<{ saved: number }>("/ops/company/attendance", { marks: blanks }); toast(`Đã điền ${r.saved} ngày công`); })}>Điền đủ công các ô trống</Button> : null}
       </div>
-      <ErrorText>{sheet.error || error}</ErrorText>
-      {!sheet.data ? (sheet.error ? null : <Empty>Đang tải…</Empty>) : !people.length ? <p className="card hm-none">Thêm hồ sơ nhân viên ở thẻ Hồ sơ trước, rồi quay lại chấm công.</p> : (
-        <div className="card ts" role="table" aria-label="Bảng chấm công">
+      {!sheet.data ? (sheet.error ? null : <Empty>Đang tải…</Empty>) : !people.length ? <Empty>Thêm hồ sơ nhân viên ở thẻ Hồ sơ trước, rồi quay lại chấm công.</Empty> : (
+        <div className="ts" role="table" aria-label="Bảng chấm công">
           <div className="ts-row ts-head" role="row">
             <span role="columnheader">Nhân viên</span>
             {days.map((d, i) => <span key={d} role="columnheader" className={d === now ? "now" : ""}>{WEEK[i]}<small>{short(d)}</small></span>)}
@@ -111,7 +111,8 @@ export function Timesheet() {
         </div>
       )}
       <ul className="ts-key">{CHOICES.map(([sign, name, c]) => <li key={sign}><Stamp mark={{ ...c, worked: c.worked!, day: "", note: null, from_request: false }} />{name}</li>)}</ul>
-      <p className="hint">Nghỉ phép và nghỉ lễ vẫn tính đủ lương. Nghỉ ốm do bảo hiểm xã hội trả nên không cộng vào công. Đơn nghỉ được Boss duyệt thì tự vào bảng này. Tháng đã trả lương thì không sửa được.</p>
+      <p className="foot">Nghỉ phép và nghỉ lễ tính đủ lương, nghỉ ốm do bảo hiểm xã hội trả nên không cộng vào công. Tháng đã trả lương thì không sửa được.</p>
+      </Card>
       <div ref={menu} className="ts-menu" {...{ popover: "auto" }}>
         {at ? <>
           <b>{at.person.full_name}, {WEEK[weekday(at.day)]} {short(at.day)}</b>
@@ -121,7 +122,7 @@ export function Timesheet() {
         </> : null}
       </div>
       {printing ? <MonthPrint period={days[3]!.slice(0, 7)} onClose={() => setPrinting(false)} /> : null}
-    </div>
+    </>
   );
 }
 

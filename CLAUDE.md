@@ -156,6 +156,9 @@ theo từng mục lịch sử (`history.state.room`). Phòng chỉ đổi giao d
 đi bằng mã một lần 30 giây (`/ops/auth/handoff`, `/redeem`): xin mã phải có refresh token còn dùng được, đổi mã phải đúng tên miền, hai phòng chung một họ token nên đăng xuất một nơi là hết cả.
 Mã nằm sau dấu `#` để không vào log. Không chia sẻ cookie với website.
 
+**Khung Console** (`App.tsx`, `components/Head.tsx`, `index.css`): cột trái có logo lớn, tên phòng, menu theo nhóm khai ở `rooms.tsx`; đổi phòng nằm trong bảng tài khoản ở góc dưới trái. Mỗi trang đặt dòng tóm tắt và nút bằng `<Head note>`, tối đa một nút `primary`, đứng cuối;
+nội dung nằm trong `Card`, bộ lọc ở hàng `.tools` đầu thẻ, giải thích ngắn ở `.foot`, chỗ trống dùng `Empty` kèm việc nên làm tiếp. `Table` của `@goan/ui` tự xếp thành thẻ dưới 700 điểm, nhãn từng ô lấy từ `head`; cột chỉ có nút thì để tên trống. Đường API mới ghi dữ liệu thì thêm tên tiếng Việt vào `WHAT` ở `AuditPage.tsx`.
+
 **Bản đồ trực tiếp ở Tổng đài** (`src/live/`, `ops/live.py`, `ops/fleet.py`, `websocket/ops_fleet.py`): MapLibre dùng chung với website, đã bỏ Leaflet. Cả hai đường GPS vào (`update_location`, `record_gps_ping`) đều gọi `live.push_fix()`, qua Redis `ops:fleet` tới mọi tiến trình; ảnh chụp cả đội
 gửi lại mỗi `OPS_FLEET_PUSH_SECONDS`. `position_at` là giờ của điểm GPS, `signal_at` là lần cuối nghe thấy máy. Quá `OPS_FLEET_SIGNAL_LOST_SECONDS` mới coi là mất tín hiệu, và không bao giờ khi `trip.parked` (đang chờ khách hoặc chờ xong việc) vì app nền trên Android im khi xe đứng yên.
 Tài xế rời ca, bị khoá hay xoá tài khoản thì phải gọi `live.forget()`. App gửi `sent_at` cùng `recorded_at` để máy chủ bù đồng hồ lệch, đừng so thẳng giờ trên máy với giờ máy chủ. Nút Đổi tài xế (`release_by_ops`) chỉ dùng trước khi tài xế tới điểm đón và không tính là tài xế huỷ.

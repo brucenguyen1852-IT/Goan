@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Badge, Button, Empty, ErrorText, Table } from "@goan/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Modal, useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
+import { Icon } from "@/components/Icon";
 import { toast } from "@/components/toast";
 import { vnd } from "@/lib";
 import { FormEnd, Money, Pick, day, daysLeft, orNull, today, useData, useOnceKey, useSend } from "./company";
@@ -31,7 +33,7 @@ export function DebtsPage() {
   const view = params.get("xem") ?? "";
   return (
     <>
-      <div className="segmented fit" role="group" aria-label="Xem công nợ">
+      <div className="tabs" role="group" aria-label="Xem công nợ">
         {Object.entries(VIEWS).map(([k, label]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setParams(k ? { xem: k } : {})}>{label}</button>)}
       </div>
       {view === "hoa-don" ? <Bills /> : view === "tai-xe" ? <FinancePage /> : <Everything />}
@@ -43,31 +45,40 @@ function Everything() {
   const { can } = useAuth();
   const { data, error } = useData<Board>("/ops/company/debts");
   if (!data) return error ? <ErrorText>{error}</ErrorText> : <Empty>Đang tải…</Empty>;
-  const side = (title: string, total: string, rows: Debt[], none: string) => (
-    <section>
-      <div className="hm-head"><h2>{title}</h2><strong className="side-sum">{vnd(total)}</strong></div>
-      {!rows.length ? <p className="card hm-none">{none}</p> : (
-        <ul className="card debts">
+  const all = [...data.owed_to_us, ...data.we_owe];
+  const late = all.filter((d) => d.overdue).length;
+  const side = (title: string, rows: Debt[], none: string) => (
+    <Card title={title} action={rows.length ? <span className="muted">{rows.length} khoản</span> : null}>
+      {!rows.length ? <Empty>{none}</Empty> : (
+        <ul className="rows">
           {rows.map((d, i) => {
             const boss = d.kind === "payout" && !can("support:ticket:write");
             const to = boss ? undefined : GO[d.kind]?.(d);
             const body = (
               <>
-                <span><b>{d.name}</b><small>{d.detail}{d.due_on ? `, ${d.overdue ? `quá hạn ${-daysLeft(d.due_on)} ngày` : `hạn ${day(d.due_on)}`}` : ""}{boss ? ". Boss chuyển tiền rồi ghi ở Hỗ trợ" : ""}</small></span>
-                <strong className={d.overdue ? "bad" : ""}>{vnd(d.amount)}</strong>
+                <span>{d.name}<small>{d.detail}{d.due_on ? `, ${d.overdue ? `quá hạn ${-daysLeft(d.due_on)} ngày` : `hạn ${day(d.due_on)}`}` : ""}{boss ? ". Boss chuyển tiền rồi ghi ở Hỗ trợ" : ""}</small></span>
+                <b className={d.overdue ? "bad" : ""}>{vnd(d.amount)}</b>
               </>
             );
             return <li key={d.kind + (d.id ?? i)}>{to ? <Link to={to}>{body}</Link> : <div>{body}</div>}</li>;
           })}
         </ul>
       )}
-    </section>
+    </Card>
   );
   return (
-    <div className="hm halves">
-      {side("Người khác nợ GoAn", data.total_owed_to_us, data.owed_to_us, "Không ai nợ GoAn.")}
-      {side("GoAn đang nợ", data.total_we_owe, data.we_owe, "GoAn không nợ ai.")}
-    </div>
+    <>
+      <Head note={all.length ? `${all.length} khoản chưa xong` : "Không còn khoản nợ nào"} />
+      <div className="stat-row">
+        <div className="stat"><span className="stat-label">Người khác nợ GoAn</span><span className="stat-value">{vnd(data.total_owed_to_us)}</span></div>
+        <div className="stat"><span className="stat-label">GoAn đang nợ</span><span className="stat-value">{vnd(data.total_we_owe)}</span></div>
+        <div className={late ? "stat alert" : "stat"}><span className="stat-label">Quá hạn</span><span className="stat-value">{late} khoản</span></div>
+      </div>
+      <div className="grid-2 even">
+        {side("Người khác nợ GoAn", data.owed_to_us, "Không ai nợ GoAn. Bán chưa thu tiền thì ghi khoản phải thu ở mục Hoá đơn.")}
+        {side("GoAn đang nợ", data.we_owe, "GoAn không nợ ai. Mua chịu hay thuê trả sau thì ghi hoá đơn phải trả ở mục Hoá đơn.")}
+      </div>
+    </>
   );
 }
 
@@ -88,32 +99,40 @@ function Bills() {
     if (reason) await send(async () => { await api.post(`/ops/company/bills/${b.id}/void`, { reason }); toast("Đã huỷ hoá đơn"); });
   }
 
+  const left = data?.filter((b) => !b.voided_at && !fixed.has(b.id) && Number(b.left) > 0).length;
   return (
     <>
-      <div className="bar">
-        <label className="inline"><input type="checkbox" checked={!unpaid} onChange={(e) => setUnpaid(!e.target.checked)} />Hiện cả hoá đơn đã trả xong</label>
-        <div className="spacer" />
-        {write ? <><Button onClick={() => setBox({ add: "receivable" })}>Ghi khoản phải thu</Button><Button kind="primary" onClick={() => setBox({ add: "payable" })}>Ghi hoá đơn phải trả</Button></> : null}
-      </div>
+      <Head note={data ? (left ? `${left} khoản chưa trả xong` : "Không có khoản nào chưa trả") : error ? "Chưa tải được hoá đơn" : "Đang tải…"}>
+        {write ? <><Button onClick={() => setBox({ add: "receivable" })}><Icon name="plus" />Ghi khoản phải thu</Button><Button kind="primary" onClick={() => setBox({ add: "payable" })}><Icon name="plus" />Ghi hoá đơn phải trả</Button></> : null}
+      </Head>
       <ErrorText>{error || failed}</ErrorText>
+      <Card>
+        <div className="tools">
+          <div className="segmented" role="group" aria-label="Lọc hoá đơn">
+            <button type="button" aria-pressed={unpaid} onClick={() => setUnpaid(true)}>Chưa trả xong</button>
+            <button type="button" aria-pressed={!unpaid} onClick={() => setUnpaid(false)}>Tất cả</button>
+          </div>
+        </div>
       {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.length ? (
-        <p className="card hm-none">{unpaid ? "Không có hoá đơn nào chưa trả." : "Chưa ghi hoá đơn nào."} Mua chịu, thuê trả sau hay bán chưa thu tiền thì ghi ở đây, tới hạn GoAn nhắc.</p>
+        <Empty>{unpaid ? "Không có hoá đơn nào chưa trả." : "Chưa ghi hoá đơn nào."} Mua chịu, thuê trả sau hay bán chưa thu tiền thì ghi ở đây, tới hạn GoAn nhắc.</Empty>
       ) : (
-        <div className="card hm-table stack">
-          <Table head={["Bên kia", "Nội dung", "Hạn", "Số tiền", "Còn lại", ""]}>
+        <div className="table-wrap stack"><table>
+          <thead><tr><th>Bên kia</th><th>Nội dung</th><th>Hạn</th><th className="num">Số tiền</th><th className="num">Còn lại</th><th /></tr></thead>
+          <tbody>
             {data.map((b) => (
               <tr key={b.id} className={b.voided_at || b.adjusts_id || fixed.has(b.id) ? "dim" : ""}>
                 <td><b>{b.counterparty}</b><div className="small muted">{b.direction === "payable" ? "GoAn phải trả" : "GoAn phải thu"}</div></td>
                 <td className="wrap">{b.voided_at ? <s>{b.description}</s> : b.description}<div className="small muted">{[b.label, b.invoice_no ? `hoá đơn ${b.invoice_no}` : "", b.vat_rate ? `thuế ${Number(b.vat_rate)}%` : ""].filter(Boolean).join(", ")}</div></td>
                 <td className="nowrap" data-l="Hạn">{b.due_on ? day(b.due_on) : <span className="muted">Không có</span>}{b.overdue ? <div><Badge kind="bad">Quá hạn {-daysLeft(b.due_on!)} ngày</Badge></div> : null}</td>
-                <td className="nowrap" data-l="Số tiền">{vnd(b.amount)}</td>
-                <td className="nowrap" data-l="Còn lại"><b>{vnd(b.left)}</b></td>
+                <td className="num nowrap" data-l="Số tiền">{vnd(b.amount)}</td>
+                <td className="num nowrap" data-l="Còn lại"><b>{vnd(b.left)}</b></td>
                 <td>{b.voided_at ? <span title={b.void_reason ?? ""}><Badge>Đã huỷ</Badge></span> : b.adjusts_id ? <Badge>Điều chỉnh</Badge> : fixed.has(b.id) ? <Badge>Đã điều chỉnh</Badge> : Number(b.left) === 0 ? <Badge kind="ok">Xong</Badge> : write && Number(b.left) > 0 ? <div className="actions one-line"><Button kind="primary" onClick={() => setBox({ pay: b })}>{b.direction === "payable" ? "Trả tiền" : "Đã thu"}</Button>{b.direction !== "receivable" ? null : b.invoice ? <Button onClick={() => go(`/invoices${b.invoice!.invoice_no ? "" : b.invoice!.state === "unsure" ? "?xem=unsure" : "?xem=draft"}`)}>Xem hoá đơn</Button> : b.invoice_no ? null : <Button onClick={() => go(`/invoices?khoan=${b.id}`)}>Lập hoá đơn</Button>}{Number(b.paid) ? null : <Button disabled={busy} onClick={() => void drop(b)}>Huỷ</Button>}</div> : null}</td>
               </tr>
             ))}
-          </Table>
-        </div>
+          </tbody>
+        </table></div>
       )}
+      </Card>
       {box && "add" in box ? <BillForm way={box.add} onClose={() => setBox(null)} onDone={done} /> : null}
       {box && "pay" in box ? (
         <PayBox title={box.pay.direction === "payable" ? `Trả ${box.pay.counterparty}` : `Thu của ${box.pay.counterparty}`} amount={box.pay.left} edit into={box.pay.direction !== "payable"} fundLabel={box.pay.direction === "payable" ? "Trả từ quỹ" : "Vào quỹ"} kinds={["bank", "cash"]} save="Ghi sổ" onClose={() => setBox(null)}

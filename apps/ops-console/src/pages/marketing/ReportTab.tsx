@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Card, Empty, ErrorText, Table } from "@goan/ui";
+import { Card, Empty, ErrorText } from "@goan/ui";
+import { Head } from "@/components/Head";
 import { vnd } from "@/lib";
 import { MonthPick, today, useData } from "../company";
 import { channelName, type ChannelRow } from "./shared";
@@ -23,9 +24,9 @@ export function ReportTab() {
   const { data: r, error } = useData<Report>(`/ops/company/marketing/report?period=${period}`);
   return (
     <>
-      <div className="bar"><MonthPick value={period} onChange={setPeriod} /></div>
+      <Head><MonthPick value={period} onChange={setPeriod} /></Head>
       <ErrorText>{error}</ErrorText>
-      {!r && !error ? <Empty>Đang tải…</Empty> : null}
+      {!r && !error ? <Card><Empty>Đang tải…</Empty></Card> : null}
       {r ? (
         <>
           <div className="stat-row">
@@ -38,25 +39,28 @@ export function ReportTab() {
           <div className="grid-2">
             <Card title="Voucher trong tháng">
               {!r.vouchers.length ? <Empty>Chưa chuyến nào dùng voucher.</Empty> : (
-                <Table head={["Mã", "Chuyến", "Tổng cước", "Đã giảm", "Hoa hồng thu về"]}>
-                  {r.vouchers.map((v) => <tr key={v.code}><td className="mono">{v.code}</td><td>{v.trips}</td><td className="nowrap">{vnd(v.fares)}</td><td className="nowrap">{vnd(v.discount)}</td><td className="nowrap">{vnd(v.commission)}</td></tr>)}
-                </Table>
+                <div className="table-wrap"><table>
+                  <thead><tr><th>Mã</th><th className="num">Chuyến</th><th className="num">Tổng cước</th><th className="num">Đã giảm</th><th className="num">Hoa hồng thu về</th></tr></thead>
+                  <tbody>{r.vouchers.map((v) => <tr key={v.code}><td className="mono">{v.code}</td><td className="num">{v.trips}</td><td className="num nowrap">{vnd(v.fares)}</td><td className="num nowrap">{vnd(v.discount)}</td><td className="num nowrap">{vnd(v.commission)}</td></tr>)}</tbody>
+                </table></div>
               )}
             </Card>
             <Card title="Quán, gara mang khách về">
               {!r.places.length ? <Empty>Chưa có chuyến nào từ mã QR.</Empty> : (
-                <Table head={["Nơi", "Chuyến", "Lượt quét từ đầu"]}>
-                  {r.places.map((p, i) => <tr key={`${p.name}-${i}`}><td>{p.name}</td><td>{p.trips}</td><td>{p.scans}</td></tr>)}
-                </Table>
+                <div className="table-wrap"><table>
+                  <thead><tr><th>Nơi</th><th className="num">Chuyến</th><th className="num">Lượt quét từ đầu</th></tr></thead>
+                  <tbody>{r.places.map((p, i) => <tr key={`${p.name}-${i}`}><td>{p.name}</td><td className="num">{p.trips}</td><td className="num">{p.scans}</td></tr>)}</tbody>
+                </table></div>
               )}
             </Card>
           </div>
-          <p className="hint">Tiền quảng cáo lấy từ sổ thu chi, loại Quảng cáo, in ấn. Tháng nào chưa ghi sổ thì con số trên thấp hơn thật.</p>
         </>
       ) : null}
     </>
   );
 }
+
+const COLUMNS = ["Mở link", "Bấm tải app", "Khách nói biết từ kênh", "Đi chuyến đầu", "Đã chi", "Một khách mới tốn"];
 
 function Channels({ rows }: { rows: ChannelRow[] }) {
   const used = rows
@@ -65,21 +69,24 @@ function Channels({ rows }: { rows: ChannelRow[] }) {
   return (
     <Card title="Từng kênh trong tháng">
       {!used.length ? <Empty>Tháng này chưa có lượt mở link, câu trả lời hay khoản quảng cáo nào.</Empty> : (
-        <Table head={["Kênh", "Lượt mở link", "Bấm tải app", "Khách nói biết từ kênh", "Đi chuyến đầu", "Tiền đã chi", "Tiền cho một khách mới"]}>
+        <div className="table-wrap stack"><table>
+          <thead><tr><th>Kênh</th>{COLUMNS.map((c) => <th key={c} className="num">{c}</th>)}</tr></thead>
+          <tbody>
           {used.map((c) => (
             <tr key={c.channel ?? ""}>
               <td className="nowrap"><b>{channelName(c.channel)}</b></td>
-              <td>{c.visits.toLocaleString("vi-VN")}</td>
-              <td>{c.downloads.toLocaleString("vi-VN")}</td>
-              <td>{c.channel === null ? <span className="muted">{c.heard.toLocaleString("vi-VN")} người chưa trả lời</span> : c.heard.toLocaleString("vi-VN")}</td>
-              <td>{c.first_trips.toLocaleString("vi-VN")}</td>
-              <td className="nowrap">{vnd(c.spend)}</td>
-              <td className="nowrap">{!Number(c.spend) || c.channel === null ? <span className="muted">Không tính</span> : c.cost_per_customer ? vnd(c.cost_per_customer) : <span className="muted">Chưa có khách</span>}</td>
+              <td className="num" data-l={COLUMNS[0]}>{c.visits.toLocaleString("vi-VN")}</td>
+              <td className="num" data-l={COLUMNS[1]}>{c.downloads.toLocaleString("vi-VN")}</td>
+              <td className="num" data-l={COLUMNS[2]}>{c.channel === null ? <span className="muted">{c.heard.toLocaleString("vi-VN")} người chưa trả lời</span> : c.heard.toLocaleString("vi-VN")}</td>
+              <td className="num" data-l={COLUMNS[3]}>{c.first_trips.toLocaleString("vi-VN")}</td>
+              <td className="num nowrap" data-l={COLUMNS[4]}>{vnd(c.spend)}</td>
+              <td className="num nowrap" data-l={COLUMNS[5]}>{!Number(c.spend) || c.channel === null ? <span className="muted">Không tính</span> : c.cost_per_customer ? vnd(c.cost_per_customer) : <span className="muted">Chưa có khách</span>}</td>
             </tr>
           ))}
-        </Table>
+          </tbody>
+        </table></div>
       )}
-      <p className="hint mk-c-after">Mỗi cột đếm riêng, không phải cùng một nhóm người. Bấm tải app là bấm nút tải trên website, chưa chắc đã cài. Khách nói biết từ kênh là câu trả lời cho câu hỏi trong app, và cột đi chuyến đầu tính theo câu trả lời đó. Tiền cho một khách mới chỉ tính tiền quảng cáo đã ghi cho kênh, chưa gồm voucher.</p>
+      <p className="foot">Mỗi cột đếm riêng, không phải cùng một nhóm người. Bấm tải app chưa chắc đã cài. Đi chuyến đầu tính theo kênh khách tự nói. Tiền của từng kênh lấy từ sổ thu chi, chưa gồm voucher; tháng chưa ghi đủ sổ thì số này thấp hơn thật.</p>
     </Card>
   );
 }

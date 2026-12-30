@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
+import { Head } from "@/components/Head";
 import { Card, Empty, ErrorText, Table } from "@goan/ui";
 
 interface Item { phone: string; code: string; issued_at: string; seconds_left: number }
@@ -24,6 +25,7 @@ export function PilotOtpPage() {
 
   return (
     <>
+      <Head note={data?.enabled ? (data.items.length ? `${data.items.length} người đang chờ mã` : "Không có ai đang chờ mã") : ""} />
       <ErrorText>{error}</ErrorText>
       <Card title="Mã đang chờ người dùng nhập">
         {!data ? (
@@ -36,17 +38,14 @@ export function PilotOtpPage() {
           <Table head={["Số điện thoại", "Mã", "Còn hiệu lực"]}>
             {data.items.map((i) => (
               <tr key={i.phone}>
-                <td className="mono">{i.phone}</td>
+                <td className="mono nowrap">{i.phone}</td>
                 <td><span className="otp-code">{i.code}</span></td>
                 <td>{Math.floor(i.seconds_left / 60)} phút {i.seconds_left % 60} giây</td>
               </tr>
             ))}
           </Table>
         )}
-        <p className="hint">
-          Chỉ đọc mã cho đúng chủ số điện thoại (gọi lại vào số đó). Mã đã dùng hoặc hết hạn tự biến mất. Trang tự cập nhật
-          mỗi 4 giây.
-        </p>
+        <p className="foot">Chỉ đọc mã cho đúng chủ số: gọi lại vào số đó rồi mới đọc. Mã đã dùng hoặc hết hạn tự biến mất.</p>
       </Card>
     </>
   );

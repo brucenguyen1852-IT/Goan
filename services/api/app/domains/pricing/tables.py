@@ -43,7 +43,7 @@ async def add_editor(db: AsyncSession, by: StaffUser, email: str) -> StaffUser:
     if staff is None or not staff.is_active:
         raise NotFoundError("Không tìm thấy nhân sự đang hoạt động với email này")
     if not iam_service.has_permission(staff, "pricing:rule:write"):
-        raise AppError("Người này chưa có vai trò Quản lý giá — gán vai trò trước rồi mới thêm")
+        raise AppError("Người này không có quyền sửa bảng giá, đổi vai trò trước rồi mới thêm")
     if await db.get(PricingEditor, staff.id) is None:
         db.add(PricingEditor(staff_id=staff.id, added_by_staff_id=by.id))
         await db.flush()

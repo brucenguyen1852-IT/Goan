@@ -31,10 +31,10 @@ export function Mine({ onClose }: { onClose: () => void }) {
       ) : view === "cong" ? (
         <>
           <div className="bar"><p className="muted">{work}. {CONTRACT[me.contract_type as keyof typeof CONTRACT]}, từ {day(me.start_on)}{me.contract_ends_on ? ` tới ${day(me.contract_ends_on)}` : ""}.</p><div className="spacer" /><MonthPick value={period} onChange={setPeriod} /></div>
-          <dl className="quad me-sum">
-            <div><dt>Công hưởng lương</dt><dd>{num(me.paid_days ?? 0)} trên {num(me.standard_days ?? 0)}</dd></div>
-            <div><dt>Phép còn lại năm {period.slice(0, 4)}</dt><dd>{num(me.leave_left ?? 0)} trên {num(me.leave_total ?? 0)} ngày</dd></div>
-          </dl>
+          <div className="stat-row" style={{ margin: "4px 0 16px" }}>
+            <div className="stat"><span className="stat-label">Công hưởng lương</span><span className="stat-value">{num(me.paid_days ?? 0)} trên {num(me.standard_days ?? 0)}</span></div>
+            <div className="stat"><span className="stat-label">Phép còn lại năm {period.slice(0, 4)}</span><span className="stat-value">{num(me.leave_left ?? 0)} trên {num(me.leave_total ?? 0)} ngày</span></div>
+          </div>
           <ol className="me-cal">
             {WEEK.map((w) => <li key={w} className="wd">{w}</li>)}
             {days.map((d) => { const m = me.marks.find((x) => x.day === d); return <li key={d} style={d === days[0] ? { gridColumnStart: weekday(d) + 1 } : undefined} title={m ? nameOf(m) + (m.note ? `, ${m.note}` : "") : undefined}><span>{Number(d.slice(8))}</span>{m ? <Stamp mark={m} /> : null}</li>; })}

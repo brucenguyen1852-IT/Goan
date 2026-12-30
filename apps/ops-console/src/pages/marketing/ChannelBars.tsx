@@ -1,6 +1,6 @@
 import { type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { ErrorText } from "@goan/ui";
+import { Card, Empty, ErrorText } from "@goan/ui";
 import { vnd } from "@/lib";
 import { today, useData } from "../company";
 import { BASE, channelName, type ChannelRow } from "./shared";
@@ -16,8 +16,7 @@ export function ChannelBars() {
     <span data-name={name}><i className={key} style={{ width: `${(r[key] / top(key)) * 70}%`, "--n": i } as CSSProperties} />{n(r[key])}</span>
   );
   return (
-    <section>
-      <div className="hm-head"><h2>Kênh nào ra khách thật, tháng {Number(period.slice(5))}</h2><Link to="?tab=report">Xem đủ số liệu</Link></div>
+    <Card title={`Kênh nào ra khách thật, tháng ${Number(period.slice(5))}`} action={<Link to="?tab=report">Xem đủ số liệu</Link>}>
       <ErrorText>{error}</ErrorText>
       {rows.length ? (
         <div className="chs">
@@ -30,7 +29,7 @@ export function ChannelBars() {
             </div>
           ))}
         </div>
-      ) : data ? <p className="hint">Tháng này chưa có lượt mở link nào. Tạo link riêng cho từng nơi ở mục Link, QR và tin để đếm được.</p> : null}
-    </section>
+      ) : data ? <Empty>Tháng này chưa có lượt mở link nào. Tạo link riêng cho từng tờ rơi, từng nhóm Facebook thì biết nơi nào ra khách.<Link className="btn" to="?tab=links">Tạo link</Link></Empty> : null}
+    </Card>
   );
 }

@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, request } from "@/api/client";
 import { Modal, useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
+import { Icon } from "@/components/Icon";
 import { message } from "@/lib";
-import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
+import { FormEnd } from "./company";
 
 interface Draft {
   name: string;
@@ -85,34 +88,40 @@ export function VenueBannersPage() {
   }
 
   const full = !!items && items.length >= limit;
+  const add = () => setEditing({ id: null, google: false, draft: { ...BLANK, position: Math.min(99, Math.max(0, ...(items ?? []).map((v) => v.position)) + 1) } });
   return (
-    <div className="page" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <>
+      <Head note={!items ? undefined : full ? `Đã đủ ${limit} quán, xoá bớt một quán rồi thêm lại` : `${items.length} trên ${limit} quán, hiện ở trang chủ app khách`}>
+        <Button kind="primary" disabled={!items || full} onClick={add}><Icon name="plus" />Thêm quán</Button>
+      </Head>
       <ErrorText>{error}</ErrorText>
-      <Card title={items ? `${items.length}/${limit} banner quán` : "Banner quán"} action={<Button kind="primary" disabled={!items || full} onClick={() => setEditing({ id: null, google: false, draft: { ...BLANK, position: Math.min(99, Math.max(0, ...(items ?? []).map((v) => v.position)) + 1) } })}>Thêm quán</Button>}>
-        <p className="hint">Hiện ở trang chủ app khách, mục Quán nhậu hot tháng này. Khách bấm vào là đặt tài xế đón tại quán. Giới thiệu quán và món ăn, đừng quảng cáo rượu bia.{full ? ` Đã đủ ${limit} banner, xoá bớt một quán rồi thêm lại.` : ""}</p>
-        {!items ? (error ? null : <Empty>Đang tải…</Empty>) : !items.length ? <Empty>Chưa có quán nào. App khách đang ẩn mục này.</Empty> : (
-          <Table head={["Thứ tự", "Ảnh", "Quán", "Trạng thái", ""]}>
-            {items.map((v) => (
-              <tr key={v.id}>
-                <td>{v.position}</td>
-                <td>
-                  {v.photo_url ? <img src={v.photo_url} alt={`Ảnh ${v.name}`} width={120} height={80} style={{ objectFit: "cover", borderRadius: 6, display: "block" }} />
-                    : v.google ? <Button disabled={busy} onClick={() => void act(async () => setPreview({ name: v.name, photo: await api.get<GooglePhoto>(`/ops/venue-banners/${v.id}/photo`) }))}>Xem ảnh Google</Button>
-                    : <span className="muted">Chưa có ảnh</span>}
-                </td>
-                <td><strong>{v.name}</strong><div className="small muted">{v.address}</div>{v.dishes ? <div className="small">{v.dishes}</div> : null}
-                  <a className="small" href={`https://www.google.com/maps?q=${v.lat},${v.lng}`} target="_blank" rel="noreferrer">Kiểm tra vị trí</a></td>
-                <td><Badge kind={v.active ? "ok" : "muted"}>{v.active ? "Đang hiện" : "Đang ẩn"}</Badge>{v.sponsored ? <Badge kind="warn">Quảng cáo</Badge> : null}</td>
-                <td><div className="actions">
-                  <label className="btn file">Đổi ảnh<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(v, f); e.target.value = ""; }} /></label>
-                  {v.photo_url ? <Button disabled={busy} onClick={() => void dropPhoto(v)}>Bỏ ảnh</Button> : null}
-                  <Button disabled={busy} onClick={() => { setError(null); setEditing({ id: v.id, google: v.google, draft: draftOf(v) }); }}>Sửa</Button>
-                  <Button disabled={busy} onClick={() => void act(() => api.put(`/ops/venue-banners/${v.id}`, { ...draftOf(v), active: !v.active }))}>{v.active ? "Ẩn" : "Hiện"}</Button>
-                  <Button kind="danger" disabled={busy} onClick={() => void remove(v)}>Xoá</Button>
-                </div></td>
-              </tr>
-            ))}
-          </Table>
+      <Card title="Quán nhậu hot tháng này">
+        {!items ? (error ? null : <Empty>Đang tải…</Empty>) : !items.length ? <Empty>Chưa có quán nào nên app khách đang ẩn mục này. Thêm quán thì mục hiện ở trang chủ, khách bấm vào là đặt tài xế đón tại quán.<Button onClick={add}>Thêm quán đầu tiên</Button></Empty> : (
+          <div className="table-wrap stack"><table>
+            <thead><tr><th>Quán</th><th>Ảnh</th><th className="num">Thứ tự</th><th>Trạng thái</th><th /></tr></thead>
+            <tbody>
+              {items.map((v) => (
+                <tr key={v.id}>
+                  <td><b>{v.name}</b><div className="small muted">{v.address}</div>{v.dishes ? <div className="small">{v.dishes}</div> : null}
+                    <a className="small" href={`https://www.google.com/maps?q=${v.lat},${v.lng}`} target="_blank" rel="noreferrer">Kiểm tra vị trí</a></td>
+                  <td data-l="Ảnh">
+                    {v.photo_url ? <img src={v.photo_url} alt={`Ảnh ${v.name}`} width={96} height={64} style={{ objectFit: "cover", borderRadius: 6, display: "block" }} />
+                      : v.google ? <Button disabled={busy} onClick={() => void act(async () => setPreview({ name: v.name, photo: await api.get<GooglePhoto>(`/ops/venue-banners/${v.id}/photo`) }))}>Xem ảnh Google</Button>
+                      : <span className="muted">Chưa có</span>}
+                  </td>
+                  <td className="num" data-l="Thứ tự">{v.position}</td>
+                  <td data-l="Trạng thái"><Badge kind={v.active ? "ok" : "muted"}>{v.active ? "Đang hiện" : "Đang ẩn"}</Badge>{v.sponsored ? <Badge kind="warn">Quảng cáo</Badge> : null}</td>
+                  <td><div className="actions">
+                    <Button disabled={busy} onClick={() => { setError(null); setEditing({ id: v.id, google: v.google, draft: draftOf(v) }); }}>Sửa</Button>
+                    <label className="btn file">Đổi ảnh<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(v, f); e.target.value = ""; }} /></label>
+                    {v.photo_url ? <Button disabled={busy} onClick={() => void dropPhoto(v)}>Bỏ ảnh</Button> : null}
+                    <Button disabled={busy} onClick={() => void act(() => api.put(`/ops/venue-banners/${v.id}`, { ...draftOf(v), active: !v.active }))}>{v.active ? "Ẩn" : "Hiện"}</Button>
+                    <Button kind="danger" disabled={busy} onClick={() => void remove(v)}>Xoá</Button>
+                  </div></td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
         )}
       </Card>
       {editing ? <VenueForm start={editing.draft} google={editing.google} isNew={!editing.id} busy={busy} onClose={() => setEditing(null)}
@@ -127,7 +136,7 @@ export function VenueBannersPage() {
           <p className="hint">Ảnh: {preview.photo.credit}, Google Maps. Muốn ảnh khác thì bấm Đổi ảnh, hoặc bấm Sửa rồi đổi số ảnh Google.</p>
         </Modal>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -157,7 +166,7 @@ function VenueForm({ start, google, isNew, busy, onSave, onClose }: { start: Dra
 
   return (
     <Modal title={isNew ? "Thêm quán" : `Sửa ${start.name}`} onClose={onClose} wide>
-      <form style={{ display: "flex", flexDirection: "column", gap: 14 }} onSubmit={(e) => void save(e)}>
+      <form onSubmit={(e) => void save(e)}>
         <div className="form-row">
           <label style={{ flex: 1 }}>Tìm quán để điền sẵn địa chỉ và vị trí<input value={q} maxLength={120} placeholder="Tên quán hoặc số nhà, tên đường" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void locate(); } }} /></label>
           <Button onClick={() => void locate()}>Tìm</Button>
@@ -167,18 +176,17 @@ function VenueForm({ start, google, isNew, busy, onSave, onClose }: { start: Dra
             <Button key={`${f.name}${f.lat}`} onClick={() => { set({ name: d.name || f.name.slice(0, 80), address: f.address || f.name }); setSpot(`${f.lat}, ${f.lng}`); setFound(null); }}>{[f.name, f.address].filter(Boolean).join(", ")}</Button>
           ))}</div>
         ) : <p className="hint">Không tìm thấy. Mở Google Maps, bấm chuột phải vào quán rồi chép dòng toạ độ dán xuống ô Toạ độ.</p>) : null}
-        <label>Tên quán<input required minLength={2} maxLength={80} value={d.name} onChange={(e) => set({ name: e.target.value })} /></label>
-        <label>Địa chỉ<input required minLength={3} maxLength={255} value={d.address} onChange={(e) => set({ address: e.target.value })} /></label>
-        <label>Món nổi bật<input maxLength={120} placeholder="Ví dụ: Lẩu cá bớp, mực hấp" value={d.dishes ?? ""} onChange={(e) => set({ dishes: e.target.value })} /></label>
-        <div className="form-row">
-          <label style={{ flex: 1 }}>Toạ độ<input required value={spot} placeholder="16.0544, 108.2022" onChange={(e) => setSpot(e.target.value)} /></label>
-          <label>Thứ tự<input required type="number" min={1} max={99} style={{ width: 90 }} value={d.position || ""} onChange={(e) => set({ position: Number(e.target.value) })} /></label>
-          {google ? <label>Ảnh Google số<input required type="number" min={1} max={10} style={{ width: 110 }} value={d.google_photo || ""} onChange={(e) => set({ google_photo: Number(e.target.value) })} /></label> : null}
+        <div className="form-2">
+          <label>Tên quán<input required minLength={2} maxLength={80} value={d.name} onChange={(e) => set({ name: e.target.value })} /></label>
+          <label>Địa chỉ<input required minLength={3} maxLength={255} value={d.address} onChange={(e) => set({ address: e.target.value })} /></label>
+          <label>Toạ độ<input required value={spot} placeholder="16.0544, 108.2022" onChange={(e) => setSpot(e.target.value)} /></label>
+          <label>Thứ tự<input required type="number" min={1} max={99} value={d.position || ""} onChange={(e) => set({ position: Number(e.target.value) })} /></label>
+          <label>Món nổi bật<input maxLength={120} placeholder="Lẩu cá bớp, mực hấp" value={d.dishes ?? ""} onChange={(e) => set({ dishes: e.target.value })} /><span className="hint">Giới thiệu quán và món ăn, đừng quảng cáo rượu bia.</span></label>
+          {google ? <label>Ảnh Google số<input required type="number" min={1} max={10} value={d.google_photo || ""} onChange={(e) => set({ google_photo: Number(e.target.value) })} /></label> : null}
         </div>
-        <label className="inline"><input type="checkbox" checked={d.sponsored} onChange={(e) => set({ sponsored: e.target.checked })} />Quán trả tiền để hiện ở đây (app ghi chữ Quảng cáo)</label>
+        <label className="inline"><input type="checkbox" checked={d.sponsored} onChange={(e) => set({ sponsored: e.target.checked })} />Quán trả tiền để hiện ở đây, app ghi chữ Quảng cáo</label>
         <label className="inline"><input type="checkbox" checked={d.active} onChange={(e) => set({ active: e.target.checked })} />Đang hiện trong app khách</label>
-        <ErrorText>{error}</ErrorText>
-        <div className="actions"><Button type="submit" kind="primary" disabled={busy}>{isNew ? "Thêm quán" : "Lưu"}</Button><Button onClick={onClose}>Bỏ</Button></div>
+        <FormEnd busy={busy} error={error ?? ""} onClose={onClose} save={isNew ? "Thêm quán" : "Lưu"} />
       </form>
     </Modal>
   );

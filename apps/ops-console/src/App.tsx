@@ -1,21 +1,19 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from "react";
-import { flushSync } from "react-dom";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/client";
 import { moveTo } from "@/auth/handoff";
 import { useAuth } from "@/auth/useAuth";
+import { SlotsProvider } from "@/components/Head";
 import { Icon } from "@/components/Icon";
 import { Modal } from "@/components/Ask";
 import { toast } from "@/components/toast";
 import { CountsProvider, useLiveCounts, type Counts } from "@/counts";
 import { ROLE_LABEL, message } from "@/lib";
-import { calm } from "@/live/gl";
 import { LoginPage } from "@/pages/LoginPage";
 import { Mine } from "@/pages/payroll/Mine";
-import { PAGES, TITLED, hereRoom, hostsByRoom, keepRoom, pathsOf, roomById, roomsFor, tabAt, type Room, type RoomId } from "@/rooms";
+import { PAGES, hereRoom, hostsByRoom, keepRoom, logo, pathsOf, roomById, roomsFor, tabAt, type Room, type RoomId } from "@/rooms";
 
 const IS_PROD = !["localhost", "127.0.0.1"].includes(window.location.hostname) && !/^192\.168\.|^10\.|\.localhost$/.test(window.location.hostname);
-const icon = (id: RoomId) => `/rooms/${id}.webp`;
 const waitingIn = (r: Room, counts: Counts) => r.tabs.reduce((n, t) => n + (counts[t.to] ?? 0), 0);
 
 export function App() {
@@ -25,8 +23,12 @@ export function App() {
   const go = useNavigate();
   const [picked, setPicked] = useState<string | null>(hereRoom);
   const [hosts, setHosts] = useState<Partial<Record<RoomId, string>>>({});
-  const [box, setBox] = useState<"rooms" | "jump" | "password" | "mine" | null>(null);
-  const [door, setDoor] = useState<{ room: Room; host: string; x: number; y: number } | null>(null);
+  const [box, setBox] = useState<"jump" | "password" | "mine" | null>(null);
+  const [door, setDoor] = useState<{ room: Room; host: string } | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [note, setNote] = useState<HTMLElement | null>(null);
+  const [actions, setActions] = useState<HTMLElement | null>(null);
+  const slots = useMemo(() => ({ note, actions }), [note, actions]);
   const leaving = useRef(false);
 
   const rooms = me ? roomsFor(can, manualOtp) : [];
@@ -65,6 +67,25 @@ export function App() {
     }
   }, [go]);
 
+  useEffect(() => setMenu(false), [here.key, Boolean(me)]);
+  useEffect(() => {
+    if (!menu) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    window.addEventListener("keydown", key);
+    const narrow = window.matchMedia("(max-width: 900px)");
+    const widen = () => { if (!narrow.matches) setMenu(false); };
+    narrow.addEventListener("change", widen);
+    const work = document.querySelector<HTMLElement>(".work");
+    if (work) work.inert = true;
+    document.querySelector<HTMLElement>("#side [aria-current]")?.focus();
+    return () => {
+      window.removeEventListener("keydown", key);
+      narrow.removeEventListener("change", widen);
+      if (work) work.inert = false;
+      document.querySelector<HTMLElement>(".head-menu")?.focus({ preventScroll: true });
+    };
+  }, [menu]);
+
   const away = room ? hosts[room.id] : undefined;
   const lost = Boolean(away && away !== location.host && Object.values(hosts).includes(location.host));
   useEffect(() => {
@@ -83,116 +104,92 @@ export function App() {
   if (!me) return <LoginPage />;
   if (!room) return <main><p className="empty">Tài khoản của bạn chưa được giao vai trò. Nhờ Boss mở mục Nhân viên và quyền để giao.</p><div className="actions" style={{ justifyContent: "center" }}><button type="button" className="btn" onClick={() => void logout()}>Đăng xuất</button></div></main>;
 
-  function enter(target: Room, path: string, x = window.innerWidth / 2, y = 60) {
+  function enter(target: Room, path: string) {
     setBox(null);
     const host = hosts[target.id];
     if (host && host !== location.host) {
-      setDoor({ room: target, host, x, y });
+      setDoor({ room: target, host });
       return void cross(target, host, path);
     }
-    const change = () => { setPicked(target.id); go(path); window.scrollTo(0, 0); };
-    if (target.id === room!.id || !document.startViewTransition || calm()) return change();
-    const r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
-    document.startViewTransition(() => { flushSync(change); document.documentElement.dataset.room = target.id; }).ready.then(() => {
-      document.documentElement.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] }, { duration: 560, easing: "cubic-bezier(.3,.7,.2,1)", pseudoElement: "::view-transition-new(root)" });
-    }).catch(() => undefined);
+    setPicked(target.id);
+    go(path);
+    window.scrollTo(0, 0);
   }
 
   const page = tab ? PAGES[tab.to.split("?")[0]!] : undefined;
   const sos = counts["/safety"] ?? 0;
+  const others = rooms.filter((r) => r.id !== room.id);
+  const open = (what: "mine" | "password") => { document.querySelector<HTMLElement>(".side-me")?.focus(); setBox(what); };
   return (
     <CountsProvider value={counts}>
-      <Band room={room} many={rooms.length > 1} current={tab?.to} counts={counts} host={location.host} name={me.full_name} onRooms={() => setBox("rooms")} onJump={() => setBox("jump")}>
-        <b>{me.full_name}</b>
-        <p>{me.roles.map((r) => ROLE_LABEL[r] ?? r).join(", ") || "Chưa gán vai trò"}</p>
-        <button type="button" className="btn" onClick={() => { document.querySelector<HTMLElement>(".band-btn.me")?.focus(); setBox("mine"); }}>Hồ sơ của tôi</button>
-        <button type="button" className="btn" onClick={() => { document.querySelector<HTMLElement>(".band-btn.me")?.focus(); setBox("password"); }}>Đổi mật khẩu</button>
-        <button type="button" className="btn" onClick={() => void logout()}>Đăng xuất</button>
-      </Band>
-      {sos > 0 && !/^\/(safety|fleet)/.test(here.pathname) ? <Link to="/safety" className="sos-banner" role="alert"><strong>{sos} cảnh báo SOS chưa có người nhận.</strong> Mở để xử lý ngay.</Link> : null}
-      <main className={page?.full ? "full" : ""}>
-        {tab && !TITLED.has(tab.to) ? <h1 className={page?.full ? "sr" : "page-name"}>{tab.label}</h1> : null}
-        <Routes>
-          {pathsOf(rooms).map((p) => <Route key={p} path={p} element={PAGES[p]!.element} />)}
-          <Route path="*" element={<Navigate to={room.tabs[0]!.to} replace />} />
-        </Routes>
-      </main>
-      {box === "rooms" ? <Picker rooms={rooms} counts={counts} onPick={enter} onClose={() => setBox(null)} /> : null}
-      {box === "jump" ? <JumpBox rooms={rooms} first={room} onOpen={enter} onClose={() => setBox(null)} /> : null}
-      {box === "mine" ? <Mine onClose={() => setBox(null)} /> : null}
-      {box === "password" ? <PasswordBox onClose={() => setBox(null)} onDone={() => void logout()} /> : null}
-      {door ? <div className="door" data-room={door.room.id} role="status" style={{ "--x": `${door.x}px`, "--y": `${door.y}px` } as CSSProperties}><img src={icon(door.room.id)} alt="" />{door.room.name}<small>{door.host}</small></div> : null}
+      <SlotsProvider value={slots}>
+        <div className={menu ? "app menu-open" : "app"}>
+          <button type="button" className="veil" aria-label="Đóng menu" tabIndex={menu ? 0 : -1} onClick={() => setMenu(false)} />
+          <Side room={room} current={tab?.to} counts={counts} name={me.full_name} job={me.roles.map((r) => ROLE_LABEL[r] ?? r).join(", ") || "Chưa gán vai trò"} onJump={() => setBox("jump")}>
+            {others.length ? (
+              <div className="rooms">
+                <b>Mở phòng khác</b>
+                {others.map((r) => <button key={r.id} type="button" onClick={() => enter(r, r.tabs[0]!.to)}>{r.name}{waitingIn(r, counts) ? <span className="count">{waitingIn(r, counts)}</span> : null}</button>)}
+              </div>
+            ) : null}
+            <button type="button" onClick={() => open("mine")}>Hồ sơ của tôi</button>
+            <button type="button" onClick={() => open("password")}>Đổi mật khẩu</button>
+            <button type="button" onClick={() => void logout()}>Đăng xuất</button>
+          </Side>
+          <div className="work">
+            {sos > 0 && !/^\/(safety|fleet)/.test(here.pathname) ? <Link to="/safety" className="sos-banner" role="alert"><strong>{sos} cảnh báo SOS chưa có người nhận.</strong> Mở để xử lý ngay.</Link> : null}
+            <div className="head-bar">
+              <button type="button" className="head-menu" aria-label="Mở menu" aria-expanded={menu} aria-controls="side" onClick={() => setMenu(true)}><Icon name="menu" /></button>
+              <img src={logo(room.id)} alt="GoAn" />
+              <span>{room.name}</span>
+            </div>
+            <header className="head">
+              <div className="head-title"><h1>{tab?.label ?? room.name}</h1><p ref={setNote} /></div>
+              {IS_PROD ? null : <span className="env">Máy thử</span>}
+              <div className="head-actions" ref={setActions} />
+            </header>
+            <main className={page?.full ? "full" : ""}>
+              <Routes>
+                {pathsOf(rooms).map((p) => <Route key={p} path={p} element={PAGES[p]!.element} />)}
+                <Route path="*" element={<Navigate to={room.tabs[0]!.to} replace />} />
+              </Routes>
+            </main>
+          </div>
+        </div>
+        {box === "jump" ? <JumpBox rooms={rooms} first={room} onOpen={enter} onClose={() => setBox(null)} /> : null}
+        {box === "mine" ? <Mine onClose={() => setBox(null)} /> : null}
+        {box === "password" ? <PasswordBox onClose={() => setBox(null)} onDone={() => void logout()} /> : null}
+        {door ? <div className="door" data-room={door.room.id} role="status"><img src={logo(door.room.id)} alt="GoAn" /><b>{door.room.name}</b><small>Đang mở {door.host}</small></div> : null}
+      </SlotsProvider>
     </CountsProvider>
   );
 }
 
-interface BandProps { room: Room; many: boolean; current?: string; counts: Counts; host: string; name: string; onRooms: () => void; onJump: () => void; children: React.ReactNode }
+interface SideProps { room: Room; current?: string; counts: Counts; name: string; job: string; onJump: () => void; children: ReactNode }
 
-function Band({ room, many, current, counts, host, name, onRooms, onJump, children }: BandProps) {
-  const nav = useRef<HTMLElement>(null);
-  const [ink, setInk] = useState({ left: 0, width: 0 });
-  useLayoutEffect(() => {
-    const el = nav.current;
-    if (!el) return;
-    const measure = () => {
-      const on = el.querySelector<HTMLElement>(".on");
-      setInk(on ? { left: on.offsetLeft + 13, width: on.offsetWidth - 26 } : { left: 0, width: 0 });
-    };
-    measure();
-    const on = el.querySelector<HTMLElement>(".on");
-    if (on) el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: calm() ? "auto" : "smooth" });
-    const watch = new ResizeObserver(measure);
-    for (const a of el.children) watch.observe(a);
-    return () => watch.disconnect();
-  }, [room.id, current, room.tabs.length]);
-  const title = <><img src={icon(room.id)} alt="" /><span><b>{room.name}</b><small>{host}</small></span></>;
+function Side({ room, current, counts, name, job, onJump, children }: SideProps) {
+  const groups = [...new Set(room.tabs.map((t) => t.group))];
   const initials = name.trim().split(/\s+/).slice(-2).map((w) => w[0]).join("").toUpperCase();
   return (
-    <header className="band">
-      <img className="logo" src="/wordmark-white.png" alt="GoAn" />
-      {many ? <button type="button" className="room" aria-haspopup="dialog" aria-label={`Phòng ${room.name}, bấm để đổi phòng`} onClick={onRooms}>{title}<i className="caret" /></button> : <div className="room">{title}</div>}
-      <nav ref={nav} aria-label={`Mục của phòng ${room.name}`}>
-        {room.tabs.map((t) => (
-          <Link key={t.to} to={t.to} className={t.to === current ? "on" : ""} aria-current={t.to === current ? "page" : undefined}>
-            {t.label}{counts[t.to] ? <span className={t.to === "/safety" ? "count count-sos" : "count"}>{counts[t.to]}</span> : null}
-          </Link>
+    <aside className="side" id="side">
+      <Link className="side-logo" to={room.tabs[0]!.to} aria-label={`GoAn ${room.name}, về trang đầu`}><img src={logo(room.id)} width={647} height={245} alt="" /></Link>
+      <p className="side-room">{room.name}</p>
+      <button type="button" className="side-find" onClick={onJump}><Icon name="search" />Tìm mục<kbd>{/Mac/.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd></button>
+      <nav aria-label={`Mục của phòng ${room.name}`}>
+        {groups.map((g) => (
+          <div key={g} role={g ? "group" : undefined} aria-label={g || undefined}>
+            {g ? <span aria-hidden="true">{g}</span> : null}
+            {room.tabs.filter((t) => t.group === g).map((t) => (
+              <Link key={t.to} to={t.to} aria-current={t.to === current ? "page" : undefined}>
+                <Icon name={t.icon} />{t.label}{counts[t.to] ? <i className={t.to === "/safety" ? "count count-sos" : "count"}>{counts[t.to]}</i> : null}
+              </Link>
+            ))}
+          </div>
         ))}
-        <i style={ink} />
       </nav>
-      {IS_PROD ? null : <span className="env">Máy thử</span>}
-      <button type="button" className="band-btn" aria-label="Tìm mục" title={`Tìm mục, ${/Mac/.test(navigator.platform) ? "⌘K" : "Ctrl K"}`} onClick={onJump}><Icon name="search" /></button>
-      <button type="button" className="band-btn me" aria-label="Tài khoản của bạn" {...{ popovertarget: "me-card" }}>{initials}</button>
+      <button type="button" className="side-me" {...{ popovertarget: "me-card" }}><i aria-hidden="true">{initials}</i><span><b>{name}</b><small>{job}</small></span><Icon name="down" /></button>
       <div id="me-card" className="me-card" {...{ popover: "auto" }}>{children}</div>
-    </header>
-  );
-}
-
-function Picker({ rooms, counts, onPick, onClose }: { rooms: Room[]; counts: Counts; onPick: (r: Room, path: string, x: number, y: number) => void; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (el && !el.open) el.showModal();
-    return () => el?.close();
-  }, []);
-  function choose(e: MouseEvent, r: Room) {
-    const at = e.currentTarget.getBoundingClientRect();
-    onPick(r, r.tabs[0]!.to, at.x + at.width / 2, at.y + at.height / 2);
-  }
-  return (
-    <dialog ref={ref} className="picker" aria-label="Chọn phòng ban" onCancel={(e) => { e.preventDefault(); onClose(); }} onMouseDown={(e) => { if (e.target === ref.current) onClose(); }}>
-      <div style={{ "--cols": rooms.length } as CSSProperties}>
-        {rooms.map((r, n) => {
-          const wait = waitingIn(r, counts);
-          return (
-            <button key={r.id} type="button" data-room={r.id} style={{ "--n": n } as CSSProperties} onClick={(e) => choose(e, r)}>
-              <img src={icon(r.id)} alt="" />
-              {wait ? <i className="count" style={{ fontStyle: "normal" }} aria-label={`${wait} việc đang chờ`}>{wait}</i> : null}
-              <b>{r.name}</b><span>{r.note}</span>
-            </button>
-          );
-        })}
-      </div>
-    </dialog>
+    </aside>
   );
 }
 
@@ -207,7 +204,7 @@ function JumpBox({ rooms, first, onOpen, onClose }: { rooms: Room[]; first: Room
       <form onSubmit={(e) => { e.preventDefault(); const hit = found[0]; if (hit) onOpen(hit.room, hit.tab.to); }}>
         <input type="search" autoFocus aria-label="Tên mục" placeholder="Ví dụ: thu chi, voucher, tài xế" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="jump-list">
-          {found.map(({ room, tab }) => <button key={room.id + tab.to} type="button" onClick={() => onOpen(room, tab.to)}><img src={icon(room.id)} alt="" />{tab.label}<small>{room.name}</small></button>)}
+          {found.map(({ room, tab }) => <button key={room.id + tab.to} type="button" onClick={() => onOpen(room, tab.to)}><Icon name={tab.icon} />{tab.label}<small>{room.name}</small></button>)}
           {found.length ? null : <p className="muted">Không có mục nào khớp.</p>}
         </div>
       </form>

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
-import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 import { LooseTransfers } from "./LooseTransfers";
+import { Head } from "@/components/Head";
 import { toast } from "@/components/toast";
 import { vnd } from "@/lib";
 import { PayBox } from "./money";
@@ -37,6 +38,7 @@ export function FinancePage() {
   const total = (rows ?? []).reduce((s, r) => s + Number(r.owes), 0);
   return (
     <>
+      <Head note={rows ? (rows.length ? `${rows.length} tài xế đang nợ hoa hồng` : "Không tài xế nào đang nợ") : error ? "Chưa tải được công nợ" : "Đang tải…"} />
       <div className="stat-row">
         <div className="stat"><span className="stat-value">{vnd(total)}</span><span className="stat-label">Tổng tài xế đang nợ</span></div>
         <div className="stat"><span className="stat-value">{rows?.length ?? 0}</span><span className="stat-label">Tài xế có công nợ</span></div>
@@ -48,19 +50,22 @@ export function FinancePage() {
         {!rows ? (
           <Empty>Đang tải…</Empty>
         ) : !rows.length ? (
-          <Empty>Không tài xế nào đang nợ.</Empty>
+          <Empty>Không tài xế nào đang nợ. Khách trả tiền mặt cho tài xế thì phần hoa hồng GoAn chưa nhận hiện ở đây.</Empty>
         ) : (
-          <Table head={["Tài xế", "Đang nợ", "Trạng thái", "Lần nộp gần nhất", ""]}>
+          <div className="table-wrap stack"><table>
+            <thead><tr><th>Tài xế</th><th className="num">Đang nợ</th><th>Trạng thái</th><th>Lần nộp gần nhất</th><th /></tr></thead>
+            <tbody>
             {rows.map((r) => (
               <tr key={r.driver_id}>
-                <td>{r.full_name}<div className="small muted">{r.phone}</div></td>
-                <td><b>{vnd(r.owes)}</b><div className="small muted">gồm {vnd(r.pending)} thu nhập chờ 24 giờ</div></td>
-                <td>{r.blocked ? <Badge kind="bad">Chặn nhận chuyến</Badge> : <Badge kind="warn">Còn trong hạn mức</Badge>}</td>
-                <td>{r.last_settled_at ? new Date(r.last_settled_at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "Chưa nộp lần nào"}</td>
-                <td>{can("finance:payout:create") ? <Button onClick={() => setEditing(r)}>Ghi nhận nộp tiền</Button> : null}</td>
+                <td><b>{r.full_name}</b><div className="small muted">{r.phone}</div></td>
+                <td className="num" data-l="Đang nợ"><b>{vnd(r.owes)}</b><div className="small muted">gồm {vnd(r.pending)} thu nhập chờ 24 giờ</div></td>
+                <td data-l="Trạng thái">{r.blocked ? <Badge kind="bad">Chặn nhận chuyến</Badge> : <Badge kind="warn">Còn trong hạn mức</Badge>}</td>
+                <td data-l="Lần nộp gần nhất">{r.last_settled_at ? new Date(r.last_settled_at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "Chưa nộp lần nào"}</td>
+                <td>{can("finance:payout:create") ? <div className="actions one-line"><Button onClick={() => setEditing(r)}>Ghi nhận nộp tiền</Button></div> : null}</td>
               </tr>
             ))}
-          </Table>
+            </tbody>
+          </table></div>
         )}
       </Card>
       {editing ? (

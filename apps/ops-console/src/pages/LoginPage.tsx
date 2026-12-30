@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/auth/useAuth";
 import { Button, ErrorText } from "@goan/ui";
-import { hereRoom, roomById } from "@/rooms";
+import { hereRoom, logo, roomById } from "@/rooms";
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -29,13 +29,12 @@ export function LoginPage() {
   return (
     <div className="login">
       <div className="login-side">
-        <img className="word" src="/wordmark-white.png" alt="GoAn" />
+        <img src={logo(room?.id ?? "dieuhanh")} alt="GoAn" />
         <div>
-          <img className="big" src={`/rooms/${room?.id ?? "dieuhanh"}.webp`} alt="" />
-          <h2>{room ? room.name : "Cả công ty ở một nơi"}</h2>
-          <p>{room ? room.note : "Mỗi phòng một giao diện, chung một lần đăng nhập."}</p>
+          <h2>{room ? `Phòng ${room.name}` : "GoAn"}</h2>
+          <p>{room ? room.note : "Chọn đúng địa chỉ của phòng bạn để vào thẳng."}</p>
         </div>
-        <small>Chỉ dành cho nhân sự nội bộ GoAn. Mọi thao tác đều được ghi nhật ký kèm tên người thực hiện.</small>
+        <small>Chỉ dành cho nhân sự GoAn. Mọi thao tác đều được ghi nhật ký kèm tên người thực hiện.</small>
       </div>
       <div className="login-form">
       <form className="login-box" onSubmit={submit}>

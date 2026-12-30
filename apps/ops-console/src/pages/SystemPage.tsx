@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
-import { Badge, Button, Card, ErrorText } from "@goan/ui";
+import { Modal } from "@/components/Ask";
+import { Head } from "@/components/Head";
+import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 
 interface Status {
   checked_at: string;
@@ -15,22 +17,21 @@ interface Status {
 function AppLink({ title, note, url }: { title: string; note: string; url: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <li>
-      <span className="t">
-        <b>{title}</b>
-        <div className="small muted">{note}</div>
-      </span>
-      <Button
-        onClick={() => {
-          void navigator.clipboard?.writeText(url);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        }}
-      >
-        {copied ? "Đã chép link" : "Chép link"}
-      </Button>
-      <a className="btn btn-primary" href={url} target="_blank" rel="noreferrer">Tải APK</a>
-    </li>
+    <tr>
+      <td><b>{title}</b><div className="small muted">{note}</div></td>
+      <td><div className="actions one-line">
+        <Button
+          onClick={() => {
+            void navigator.clipboard?.writeText(url);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          }}
+        >
+          {copied ? "Đã chép" : "Chép link"}
+        </Button>
+        <a className="btn" href={url} target="_blank" rel="noreferrer">Tải về</a>
+      </div></td>
+    </tr>
   );
 }
 
@@ -39,13 +40,14 @@ function EditLinks({ s, onSaved }: { s: Status; onSaved: (n: Status) => void }) 
   const [rider, setRider] = useState(s.rider_android_url);
   const [driver, setDriver] = useState(s.driver_android_url);
   const [err, setErr] = useState<string | null>(null);
-  if (!open) return <Button onClick={() => setOpen(true)}>Cập nhật link bản mới</Button>;
+  if (!open) return <Button onClick={() => setOpen(true)}>Đổi link bản mới</Button>;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+    <Modal title="Đổi link tải app" onClose={() => setOpen(false)}>
       <label>Link APK app khách<input value={rider} onChange={(e) => setRider(e.target.value.trim())} /></label>
       <label>Link APK app tài xế<input value={driver} onChange={(e) => setDriver(e.target.value.trim())} /></label>
       <ErrorText>{err}</ErrorText>
-      <div className="actions">
+      <footer>
+        <Button onClick={() => setOpen(false)}>Quay lại</Button>
         <Button kind="primary" onClick={async () => {
           try {
             onSaved(await api.put<Status>("/ops/system/app-links", { rider_android_url: rider, driver_android_url: driver }));
@@ -54,9 +56,8 @@ function EditLinks({ s, onSaved }: { s: Status; onSaved: (n: Status) => void }) 
             setErr((e as Error).message);
           }
         }}>Lưu</Button>
-        <Button onClick={() => setOpen(false)}>Huỷ</Button>
-      </div>
-    </div>
+      </footer>
+    </Modal>
   );
 }
 
@@ -84,58 +85,32 @@ export function SystemPage() {
   }, [load]);
 
   const allOk = s?.checks.every((c) => c.ok);
+  const test = s?.sms_mode.startsWith("Chạy thử");
   return (
     <>
+      <Head note={!s ? (error ? "Chưa kiểm tra được" : "Đang kiểm tra…") : `${allOk ? "Mọi thứ hoạt động bình thường" : "Có bộ phận đang lỗi"}, kiểm tra lúc ${new Date(s.checked_at).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}`}>
+        <Button onClick={() => void load()} disabled={busy}>{busy ? "Đang kiểm tra…" : "Kiểm tra lại"}</Button>
+      </Head>
       <ErrorText>{error}</ErrorText>
       <div className="grid-2">
-        <Card
-          title="Tình trạng máy chủ"
-          action={<Button onClick={() => void load()} disabled={busy}>{busy ? "Đang kiểm tra…" : "Kiểm tra lại"}</Button>}
-        >
+        <Card title="Máy chủ">
           {s ? (
-            <>
-              <p style={{ marginTop: 0 }}>
-                {allOk ? <Badge kind="ok">Mọi thứ hoạt động bình thường</Badge> : <Badge kind="bad">Có bộ phận đang lỗi</Badge>}
-              </p>
-              <ul className="todo">
-                {s.checks.map((c) => (
-                  <li key={c.name}>
-                    <span className="t">
-                      {c.name}
-                      <div className="small muted">{c.detail}</div>
-                    </span>
-                    <Badge kind={c.ok ? "ok" : "bad"}>{c.ok ? "Tốt" : "Lỗi"}</Badge>
-                  </li>
-                ))}
-                <li>
-                  <span className="t">
-                    Tin nhắn mã đăng nhập
-                    <div className="small muted">{s.sms_mode}</div>
-                  </span>
-                  <Badge kind={s.sms_mode.startsWith("Chạy thử") ? "warn" : "ok"}>{s.sms_mode.startsWith("Chạy thử") ? "Chạy thử" : "Gửi thật"}</Badge>
-                </li>
-              </ul>
-              <p className="small muted" style={{ marginBottom: 0 }}>
-                Kiểm tra lúc {new Date(s.checked_at).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}, tự làm mới mỗi phút.
-              </p>
-            </>
-          ) : (
-            <p className="muted">Đang kiểm tra…</p>
-          )}
+            <Table head={["Bộ phận", "Chi tiết", "Tình trạng"]}>
+              {s.checks.map((c) => (
+                <tr key={c.name}><td><b>{c.name}</b></td><td className="muted">{c.detail}</td><td><Badge kind={c.ok ? "ok" : "bad"}>{c.ok ? "Tốt" : "Lỗi"}</Badge></td></tr>
+              ))}
+              <tr><td><b>Tin nhắn mã đăng nhập</b></td><td className="muted">{s.sms_mode}</td><td><Badge kind={test ? "warn" : "ok"}>{test ? "Chạy thử" : "Gửi thật"}</Badge></td></tr>
+            </Table>
+          ) : error ? null : <Empty>Đang kiểm tra…</Empty>}
         </Card>
-
-        <Card title="Tải app Android">
+        <Card title="App Android" action={s && can("iam:staff:write") ? <EditLinks s={s} onSaved={setS} /> : null}>
           {s ? (
-            <ul className="todo app-links">
-              <AppLink title="GoAn — app khách hàng" note="Gửi link này cho khách muốn đặt tài xế" url={s.rider_android_url} />
-              <AppLink title="GoAn Driver — app tài xế" note="Gửi cho tài xế đã duyệt hồ sơ" url={s.driver_android_url} />
-            </ul>
+            <div className="table-wrap"><table><tbody>
+              <AppLink title="GoAn" note="Gửi khách muốn đặt tài xế" url={s.rider_android_url} />
+              <AppLink title="GoAn Driver" note="Gửi tài xế đã duyệt hồ sơ" url={s.driver_android_url} />
+            </tbody></table></div>
           ) : null}
-          {s && can("iam:staff:write") ? <EditLinks s={s} onSaved={setS} /> : null}
-          <p className="hint">
-            Mở link trên điện thoại Android, tải file rồi mở để cài. Máy hỏi “cho phép cài từ nguồn không xác định” thì chọn
-            Cho phép. iPhone: tạm thời dùng qua Expo Go.
-          </p>
+          <p className="foot">Mở link trên điện thoại Android rồi mở tệp để cài. Máy hỏi nguồn không xác định thì chọn Cho phép. iPhone tạm thời dùng Expo Go.</p>
         </Card>
       </div>
     </>

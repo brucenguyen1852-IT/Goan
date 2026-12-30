@@ -1,8 +1,11 @@
-import { useState } from "react";
-import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { Modal, useAsk } from "@/components/Ask";
 import { FilesBox, FilesButton } from "@/components/Files";
+import { Head } from "@/components/Head";
+import { Icon } from "@/components/Icon";
 import { FormEnd, Pick, day, daysLeft, orNull, useData, useSend } from "./company";
 
 interface Lead {
@@ -26,33 +29,47 @@ const STAGE: Record<string, string> = { new: "Chưa gọi", contacted: "Đã li�
 export function LeadsPage() {
   const { data, error, reload } = useData<Lead[]>("/ops/company/leads");
   const [stage, setStage] = useState("");
-  const [editing, setEditing] = useState<Lead | "new" | null>(null);
+  const [params, setParams] = useSearchParams();
+  const [editing, setEditing] = useState<Lead | "new" | null>(params.has("them") ? "new" : null);
+  useEffect(() => { if (params.has("them")) setParams({}, { replace: true }); }, []);
   const [files, setFiles] = useState<Lead | null>(null);
-  const rows = (data ?? []).filter((l) => (stage ? l.stage === stage : l.stage !== "won" && l.stage !== "lost"));
-  const active = (data ?? []).filter((l) => l.stage !== "won" && l.stage !== "lost").length;
+  const all = data ?? [];
+  const open = all.filter((l) => l.stage !== "won" && l.stage !== "lost");
+  const late = open.filter((l) => l.next_on && daysLeft(l.next_on) < 0).length;
+  const rows = stage ? all.filter((l) => l.stage === stage) : open;
   return (
     <>
-      <div className="tabs" role="group" aria-label="Lọc theo bước">
-        <button type="button" aria-pressed={!stage} onClick={() => setStage("")}>Đang theo<b>{active}</b></button>
-        {Object.entries(STAGE).map(([k, v]) => <button key={k} type="button" aria-pressed={stage === k} onClick={() => setStage(k)}>{v}<b>{(data ?? []).filter((l) => l.stage === k).length}</b></button>)}
-      </div>
-      <Card title="Quán, gara, công ty" action={<Button kind="primary" onClick={() => setEditing("new")}>Thêm nơi mới</Button>}>
-        <ErrorText>{error}</ErrorText>
-        {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !rows.length ? <Empty>{stage ? "Không có nơi nào ở bước này." : "Chưa có nơi nào đang theo. Thêm 5 gara gần bạn để bắt đầu."}</Empty> : (
-          <Table head={["Nơi", "Người liên hệ", "Bước", "Gọi lại", "Ghi chú", ""]}>
-            {rows.map((l) => (
-              <tr key={l.id}>
-                <td><b>{l.name}</b> <span className="small muted">{KIND[l.kind]}</span>{l.source === "site" ? <div><Badge kind="ok">Tự gửi từ website</Badge></div> : null}<div className="small muted">{l.address}</div></td>
-                <td>{l.contact}{l.phone ? <div><a href={`tel:${l.phone.replace(/[^\d+]/g, "")}`}>{l.phone}</a></div> : null}</td>
-                <td><Badge kind={l.stage === "won" ? "ok" : l.stage === "meeting" ? "warn" : "muted"}>{STAGE[l.stage]}</Badge></td>
-                <td className="nowrap">{l.next_on ? <>{day(l.next_on)}{active && l.stage !== "won" && l.stage !== "lost" && daysLeft(l.next_on) <= 0 ? <div><Badge kind="bad">{daysLeft(l.next_on) ? "Quá hẹn" : "Hôm nay"}</Badge></div> : null}</> : <span className="muted">Chưa hẹn</span>}</td>
-                <td>{l.note}</td>
-                <td><div className="actions one-line"><FilesButton count={l.files} onClick={() => setFiles(l)} /><Button onClick={() => setEditing(l)}>Sửa</Button></div></td>
-              </tr>
-            ))}
-          </Table>
+      <Head note={data ? `${open.length} nơi đang theo${late ? `, ${late} nơi quá hẹn gọi lại` : ""}` : undefined}>
+        <Button kind="primary" onClick={() => setEditing("new")}><Icon name="plus" />Thêm nơi mới</Button>
+      </Head>
+      <ErrorText>{error}</ErrorText>
+      <Card>
+        <div className="tools">
+          <div className="tabs" role="group" aria-label="Lọc theo bước">
+            <button type="button" aria-pressed={!stage} onClick={() => setStage("")}>Đang theo<b>{open.length}</b></button>
+            {Object.entries(STAGE).map(([k, v]) => <button key={k} type="button" aria-pressed={stage === k} onClick={() => setStage(k)}>{v}<b>{all.filter((l) => l.stage === k).length}</b></button>)}
+          </div>
+        </div>
+        {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !rows.length ? (
+          <Empty>{stage ? "Không có nơi nào ở bước này." : <>Chưa có nơi nào đang theo. Thêm 5 gara gần bạn để bắt đầu, ghi ngày gọi lại để không quên ai.<Button onClick={() => setEditing("new")}>Thêm nơi đầu tiên</Button></>}</Empty>
+        ) : (
+          <div className="table-wrap stack"><table>
+            <thead><tr><th>Nơi</th><th>Người liên hệ</th><th>Gọi lại</th><th>Bước</th><th>Ghi chú</th><th /></tr></thead>
+            <tbody>
+              {rows.map((l) => (
+                <tr key={l.id}>
+                  <td><b>{l.name}</b><div className="small muted">{[KIND[l.kind], l.address].filter(Boolean).join(", ")}</div>{l.source === "site" ? <Badge kind="ok">Tự gửi từ website</Badge> : null}</td>
+                  <td data-l="Người liên hệ">{l.contact}{l.phone ? <div><a className="nowrap" href={`tel:${l.phone.replace(/[^\d+]/g, "")}`}>{l.phone}</a></div> : null}</td>
+                  <td className="nowrap" data-l="Gọi lại">{l.next_on ? <>{day(l.next_on)}{open.includes(l) && daysLeft(l.next_on) <= 0 ? <div><Badge kind="bad">{daysLeft(l.next_on) ? "Quá hẹn" : "Hôm nay"}</Badge></div> : null}</> : <span className="muted">Chưa hẹn</span>}</td>
+                  <td data-l="Bước"><Badge kind={l.stage === "won" ? "ok" : l.stage === "meeting" ? "warn" : "muted"}>{STAGE[l.stage]}</Badge></td>
+                  <td className="wrap">{l.note}</td>
+                  <td><div className="actions one-line"><FilesButton count={l.files} onClick={() => setFiles(l)} /><Button onClick={() => setEditing(l)}>Sửa</Button></div></td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
         )}
-        <p className="hint">Nơi đã đồng ý thì tài xế tạo mã QR trong app, rồi theo dõi ở mục Mã QR quán, gara.</p>
+        {stage === "won" ? <p className="foot">Nơi đã đồng ý thì tài xế tạo mã QR trong app, rồi theo dõi ở mục Quán và gara.</p> : null}
       </Card>
       {editing ? <LeadForm lead={editing === "new" ? null : editing} onClose={() => { setEditing(null); void reload(); }} onDone={() => { setEditing(null); void reload(); }} /> : null}
       {files ? <FilesBox kind="lead" id={files.id} title={files.name} hint="Hợp đồng hợp tác, ảnh giấy phép, ảnh quán." onClose={() => { setFiles(null); void reload(); }} /> : null}

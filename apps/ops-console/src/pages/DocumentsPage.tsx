@@ -4,6 +4,8 @@ import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Modal } from "@/components/Ask";
 import { FilesBox, FilesButton } from "@/components/Files";
+import { Head } from "@/components/Head";
+import { Icon } from "@/components/Icon";
 import { FormEnd, Pick, day, daysLeft, orNull, useData, useSend } from "./company";
 
 interface Doc {
@@ -37,14 +39,18 @@ export function DocumentsPage() {
   const [files, setFiles] = useState<Doc | null>(null);
   return (
     <>
-      <Card title={archived ? "Giấy tờ đã cất" : "Giấy tờ đang dùng"} action={
-        <div className="actions">
-          <label className="inline"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />Xem giấy đã cất</label>
-          {write ? <Button kind="primary" onClick={() => setEditing("new")}>Thêm giấy tờ</Button> : null}
+      <Head note="GoAn nhắc qua email trước 30, 14, 7, 3, 1 ngày và đúng ngày hết hạn">
+        {write ? <Button kind="primary" onClick={() => setEditing("new")}><Icon name="plus" />Thêm giấy tờ</Button> : null}
+      </Head>
+      <ErrorText>{error}</ErrorText>
+      <Card>
+        <div className="tools">
+          <div className="segmented" role="group" aria-label="Lọc giấy tờ">
+            <button type="button" aria-pressed={!archived} onClick={() => setArchived(false)}>Đang dùng</button>
+            <button type="button" aria-pressed={archived} onClick={() => setArchived(true)}>Đã cất</button>
+          </div>
         </div>
-      }>
-        <ErrorText>{error}</ErrorText>
-        {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.length ? <Empty>{archived ? "Chưa cất giấy nào." : "Chưa có giấy tờ nào. Bắt đầu với giấy đăng ký doanh nghiệp và hợp đồng bảo hiểm."}</Empty> : (
+        {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.length ? <Empty>{archived ? "Chưa cất giấy nào." : "Chưa có giấy tờ nào. Bắt đầu với giấy đăng ký doanh nghiệp và hợp đồng bảo hiểm."}{write && !archived ? <Button onClick={() => setEditing("new")}>Thêm giấy tờ</Button> : null}</Empty> : (
           <Table head={["Giấy tờ", "Loại", "Ký với, cấp bởi", "Hết hạn", "Bản gốc ở đâu", "Bản PDF", ""]}>
             {data.map((d) => (
               <tr key={d.id}>
@@ -59,7 +65,6 @@ export function DocumentsPage() {
             ))}
           </Table>
         )}
-        <p className="hint">GoAn gửi email nhắc trước 30, 14, 7, 3, 1 ngày và đúng ngày hết hạn. Đừng ghi mật khẩu hay khoá API ở đây.</p>
       </Card>
       {editing ? <DocForm doc={editing === "new" ? null : editing} onClose={() => setEditing(null)} onDone={(d) => { if (editing === "new") setFiles(d); setEditing(null); void reload(); }} /> : null}
       {files ? <FilesBox kind="document" id={files.id} title={files.title} hint="Lưu bản quét PDF để mở lúc cần. Bản gốc vẫn phải cất ở chỗ đã ghi." onClose={() => { setFiles(null); void reload(); }} /> : null}
@@ -86,7 +91,7 @@ function DocForm({ doc, onClose, onDone }: { doc: Doc | null; onClose: () => voi
         </div>
         <label>Ký với ai, cơ quan nào cấp<input maxLength={160} value={f.party} onChange={(e) => setF({ ...f, party: e.target.value })} /></label>
         <label>Bản gốc cất ở đâu<input required minLength={2} maxLength={300} placeholder="Tủ hồ sơ văn phòng, hoặc link thư mục Drive" value={f.kept_at} onChange={(e) => setF({ ...f, kept_at: e.target.value })} /></label>
-        <label>Ghi chú<textarea rows={2} maxLength={500} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
+        <label>Ghi chú<textarea rows={2} maxLength={500} placeholder="Đừng ghi mật khẩu hay khoá API" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
         {doc ? <label className="inline"><input type="checkbox" checked={f.archived} onChange={(e) => setF({ ...f, archived: e.target.checked })} />Không dùng nữa, cất đi và ngừng nhắc hạn</label> : null}
         <FormEnd busy={busy} error={error} onClose={onClose} />
       </form>

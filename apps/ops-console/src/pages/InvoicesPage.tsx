@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Badge, Button, Empty, ErrorText, Table } from "@goan/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 import { ApiError, api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Modal, useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
+import { Icon } from "@/components/Icon";
 import { inWords } from "@/components/Print";
 import { toast } from "@/components/toast";
 import { message, vnd, when } from "@/lib";
@@ -102,6 +104,9 @@ export function InvoicesPage() {
 
   return (
     <>
+      <Head note={data ? [waiting("draft") ? `${waiting("draft")} hoá đơn chưa phát hành` : "Không có hoá đơn nào chờ gửi", waiting("unsure") ? `${waiting("unsure")} chưa rõ kết quả` : ""].filter(Boolean).join(", ") : error ? "Chưa tải được hoá đơn" : "Đang tải…"}>
+        {write ? <><Button onClick={() => setBox({ way: "month" })}>Lập từ hoa hồng tháng</Button><Button kind="primary" onClick={() => setBox({ way: "form", v: null })}><Icon name="plus" />Lập hoá đơn</Button></> : null}
+      </Head>
       {status.data && !ready ? (
         <div className="card unsure">
           <b>{status.data.on ? "Chưa gửi được hoá đơn" : "Chưa nối S-Invoice, mới soạn nháp được"}</b>
@@ -110,27 +115,29 @@ export function InvoicesPage() {
           {status.data.missing.some((m) => m.includes("cách tính thuế năm")) ? <p><Link to={`/books?nam=${today().slice(0, 4)}`}>Mở Sổ sách để chốt cách tính thuế năm nay</Link></p> : null}
         </div>
       ) : null}
-      <div className="bar">
+      <ErrorText>{error || failed || status.error || bills.error}</ErrorText>
+      <Card>
+      <div className="tools">
         <div className="segmented" role="group" aria-label="Lọc hoá đơn">
           {Object.entries(VIEWS).map(([k, label]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => { setPage(0); setParams(k ? { xem: k } : {}); }}>{label}{waiting(k) ? ` ${waiting(k)}` : ""}</button>)}
         </div>
-        <input type="search" className="search" aria-label="Tìm hoá đơn" placeholder="Tên, mã số thuế, số hoá đơn" value={q} onChange={(e) => { setPage(0); setQ(e.target.value); }} />
+        {write && ready && view === "draft" && drafts.length > 1 ? <Button disabled={busy} onClick={() => void send(sendAll)}>{batch || `Gửi ${drafts.length} hoá đơn nháp đang hiện`}</Button> : null}
         <div className="spacer" />
-        {write ? <><Button onClick={() => setBox({ way: "month" })}>Lập từ hoa hồng tháng</Button><Button kind="primary" onClick={() => setBox({ way: "form", v: null })}>Lập hoá đơn</Button></> : null}
+        <input type="search" aria-label="Tìm hoá đơn" placeholder="Tên, mã số thuế, số hoá đơn" value={q} onChange={(e) => { setPage(0); setQ(e.target.value); }} />
       </div>
-      {write && ready && view === "draft" && drafts.length > 1 ? <div className="bar"><Button disabled={busy} onClick={() => void send(sendAll)}>{batch || `Gửi ${drafts.length} hoá đơn nháp đang hiện`}</Button></div> : null}
-      <ErrorText>{error || failed || status.error || bills.error}</ErrorText>
       {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.items.length ? (
-        <p className="card hm-none">{q ? "Không tìm thấy hoá đơn nào." : view === "unsure" ? "Không có hoá đơn nào chưa rõ kết quả." : "Chưa có hoá đơn nào ở đây."} Bán dịch vụ thì lập hoá đơn, xem lại một lượt rồi mới gửi.</p>
+        <Empty>{q ? "Không tìm thấy hoá đơn nào." : view === "unsure" ? "Không có hoá đơn nào chưa rõ kết quả." : "Chưa có hoá đơn nào ở đây."} Bán dịch vụ thì lập hoá đơn, xem lại một lượt rồi mới gửi.</Empty>
       ) : (
-        <div className="card hm-table stack">
-          <Table head={["Người mua", "Nội dung", "Số hoá đơn", "Tổng tiền", ""]}>
+        <div className="table-wrap stack"><table>
+          <thead><tr><th>Người mua</th><th>Nội dung</th><th>Số hoá đơn</th><th>Trạng thái</th><th className="num">Tổng tiền</th><th /></tr></thead>
+          <tbody>
             {data.items.map((v) => (
               <tr key={v.id} className={v.state === "replaced" ? "dim" : ""}>
                 <td><b>{buyerOf(v)}</b><div className="small muted">{v.buyer_tax_code ? `Mã số thuế ${v.buyer_tax_code}` : v.buyer_company || v.buyer_name ? "Cá nhân" : ""}</div></td>
                 <td className="wrap">{nameOf(v)}<div className="small muted">{v.issued_at ? `Phát hành ${when(v.issued_at)}` : `Lập ${when(v.created_at)}`}{v.error ? <span className="bad-text">{`. ${v.error}`}</span> : null}</div></td>
-                <td className="nowrap">{v.invoice_no ?? <span className="muted">Chưa có</span>}<div><Badge kind={badgeOf(v)[1]}>{badgeOf(v)[0]}</Badge></div></td>
-                <td className="nowrap"><b>{v.kind === "adjust" && !v.increase ? "−" : ""}{vnd(v.total)}</b>{Number(v.vat_amount) ? <div className="small muted">Thuế {vnd(v.vat_amount)}</div> : null}</td>
+                <td className="nowrap" data-l="Số hoá đơn">{v.invoice_no ?? <span className="muted">Chưa có</span>}</td>
+                <td data-l="Trạng thái"><Badge kind={badgeOf(v)[1]}>{badgeOf(v)[0]}</Badge></td>
+                <td className="num nowrap" data-l="Tổng tiền"><b>{v.kind === "adjust" && !v.increase ? "−" : ""}{vnd(v.total)}</b>{Number(v.vat_amount) ? <div className="small muted">Thuế {vnd(v.vat_amount)}</div> : null}</td>
                 <td><div className="actions one-line">
                   {write && open(v) ? <><Button kind="primary" disabled={busy || !ready} onClick={() => setBox({ way: "send", v })}>{v.state === "failed" ? "Gửi lại" : "Xem và gửi"}</Button>{v.can_edit ? <Button onClick={() => setBox({ way: "form", v })}>Sửa</Button> : null}</> : null}
                   {write && v.state === "unsure" ? <Button kind="primary" disabled={busy} onClick={() => void send(async () => { const r = await api.post<Invoice>(`/ops/company/invoices/${v.id}/check`, {}); toast(r.state === "issued" ? `Đã phát hành, số ${r.invoice_no}` : r.state === "failed" ? "Chưa có hoá đơn nào được lập, gửi lại được" : "Bên hoá đơn chưa trả lời rõ, lát nữa hỏi lại"); })}>Kiểm tra</Button> : null}
@@ -139,10 +146,11 @@ export function InvoicesPage() {
                 </div></td>
               </tr>
             ))}
-          </Table>
-        </div>
+          </tbody>
+        </table></div>
       )}
-      {data && data.total > PAGE ? <div className="bar"><Button disabled={!page} onClick={() => setPage(page - 1)}>Trang trước</Button><span className="muted">{page * PAGE + 1} tới {page * PAGE + data.items.length}, trong {data.total} hoá đơn</span><Button disabled={(page + 1) * PAGE >= data.total} onClick={() => setPage(page + 1)}>Trang sau</Button></div> : null}
+      {data && data.total > PAGE ? <div className="pager"><Button disabled={!page} onClick={() => setPage(page - 1)}>Trang trước</Button><span className="muted">{page * PAGE + 1} tới {page * PAGE + data.items.length}, trong {data.total} hoá đơn</span><Button disabled={(page + 1) * PAGE >= data.total} onClick={() => setPage(page + 1)}>Trang sau</Button></div> : null}
+      </Card>
       {from && bill && !box ? <InvoiceForm key={bill.id} bill={bill} old={null} form={status.data?.form ?? "2"} onClose={close} onDone={close} /> : null}
       {box?.way === "form" ? <InvoiceForm old={box.v} form={status.data?.form ?? "2"} onClose={() => setBox(null)} onDone={close} /> : null}
       {box?.way === "month" ? <FromMonth onClose={() => setBox(null)} onDone={(text) => { toast(text); setParams({ xem: "draft" }); close(); }} /> : null}

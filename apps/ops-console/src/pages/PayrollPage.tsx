@@ -13,7 +13,7 @@ export function PayrollPage() {
   const view = keys.find((k) => k === params.get("xem")) ?? keys[0];
   return (
     <>
-      <div className="segmented fit" role="group" aria-label="Xem">
+      <div className="tabs" role="group" aria-label="Xem">
         {keys.map((k) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setParams({ xem: k })}>{VIEWS[k]}</button>)}
       </div>
       {view === "luong" ? <Payroll /> : view === "cong" ? <Timesheet /> : <People />}

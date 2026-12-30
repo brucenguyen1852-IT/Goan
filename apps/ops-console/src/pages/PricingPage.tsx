@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "@/api/client";
-import { useAsk } from "@/components/Ask";
-import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
+import { Modal, useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
+import { Icon } from "@/components/Icon";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
+import { FormEnd, Pick } from "./company";
 
 interface FareTable {
   id: string;
@@ -42,30 +45,27 @@ function fare(t: { a_km: string; a_price: string; b_price_per_km: string; b_unti
 const BLANK = { kind: "standard" as "standard" | "promo", name: "", a_km: "2", a_price: "", b_price_per_km: "", b_until_km: "", b_factor: "1", starts_at: "", ends_at: "", note: "" };
 const SAMPLE_KM = [2, 5, 10, 20, 40];
 
-function TableCard({ t, me, onAction }: { t: FareTable; me: Me | null; onAction: (t: FareTable, a: "publish" | "retire" | "delete" | "edit") => void }) {
+function TableRow({ t, me, onAction }: { t: FareTable; me: Me | null; onAction: (t: FareTable, a: "publish" | "retire" | "delete" | "edit") => void }) {
   return (
     <tr>
-      <td>
-        <strong>{t.name}</strong>
-        <div className="small muted">{t.kind === "promo" ? "Giá 1" : "Giá 2"}{t.note ? `, ${t.note}` : ""}</div>
-      </td>
-      <td>{num(t.a_km)} km đầu: <strong>{vnd(t.a_price)}</strong></td>
-      <td>
-        {vnd(t.b_price_per_km)}/km
+      <td><b>{t.name}</b>{t.note ? <div className="small muted">{t.note}</div> : null}</td>
+      <td className="num nowrap" data-l="Phần A"><b>{vnd(t.a_price)}</b><div className="small muted">{num(t.a_km)} km đầu</div></td>
+      <td className="num nowrap" data-l="Phần B">
+        <b>{vnd(t.b_price_per_km)}</b><div className="small muted">mỗi km sau</div>
         {t.b_until_km ? <div className="small muted">từ km {num(t.b_until_km)}: × {Number(t.b_factor).toLocaleString("vi-VN")}</div> : null}
       </td>
-      <td className="small">{t.kind === "promo" ? `${vnDate(t.starts_at)} → ${vnDate(t.ends_at)}` : "Không thời hạn"}</td>
-      <td>
+      <td className="small nowrap" data-l="Thời gian">{t.kind === "promo" ? <>{vnDate(t.starts_at)}<div>tới {vnDate(t.ends_at)}</div></> : "Không thời hạn"}</td>
+      <td data-l="Trạng thái">
         {t.status === "draft" ? <Badge kind="muted">Nháp</Badge> : t.status === "retired" ? <Badge kind="muted">Đã dừng</Badge> : t.running_now ? <Badge kind="ok">Đang áp dụng</Badge> : <Badge kind="warn">{t.kind === "promo" ? "Đã lên lịch" : "Chờ Giá 1 kết thúc"}</Badge>}
       </td>
-      <td className="actions">
-        {me?.is_editor && t.status === "draft" && <>
-          <Button onClick={() => onAction(t, "edit")}>Sửa</Button>
+      <td><div className="actions">
+        {me?.is_editor && t.status === "draft" ? <>
           <Button kind="primary" onClick={() => onAction(t, "publish")}>Xuất bản</Button>
+          <Button onClick={() => onAction(t, "edit")}>Sửa</Button>
           <Button kind="danger" onClick={() => onAction(t, "delete")}>Xoá</Button>
-        </>}
-        {me?.is_editor && t.status === "active" && t.kind === "promo" && <Button kind="danger" onClick={() => onAction(t, "retire")}>Dừng sớm</Button>}
-      </td>
+        </> : null}
+        {me?.is_editor && t.status === "active" && t.kind === "promo" ? <Button kind="danger" onClick={() => onAction(t, "retire")}>Dừng sớm</Button> : null}
+      </div></td>
     </tr>
   );
 }
@@ -78,7 +78,7 @@ export function PricingPage() {
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState(BLANK);
+  const [form, setForm] = useState<typeof BLANK | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [editorEmail, setEditorEmail] = useState("");
 
@@ -102,11 +102,10 @@ export function PricingPage() {
   const running = tables?.find((t) => t.running_now) ?? null;
   const standard = tables?.filter((t) => t.kind === "standard") ?? [];
   const promos = tables?.filter((t) => t.kind === "promo") ?? [];
-  const preview = useMemo(() => SAMPLE_KM.map((km) => ({ km, normal: fare(form, km, 1), night: fare(form, km, 1.2), peak: fare(form, km, 1.35) })), [form]);
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (saving) return;
+    if (!form || saving) return;
     setSaving(true);
     setFormError(null);
     const body = {
@@ -124,8 +123,7 @@ export function PricingPage() {
     try {
       if (editing) await api.put(`/ops/pricing/tables/${editing}`, body);
       else await api.post("/ops/pricing/tables", body);
-      setForm(BLANK);
-      setEditing(null);
+      setForm(null);
       await load();
     } catch (err) {
       setFormError((err as Error).message);
@@ -136,9 +134,9 @@ export function PricingPage() {
 
   async function act(t: FareTable, a: "publish" | "retire" | "delete" | "edit") {
     if (a === "edit") {
+      setFormError(null);
       setEditing(t.id);
       setForm({ kind: t.kind, name: t.name, a_km: t.a_km, a_price: String(Number(t.a_price)), b_price_per_km: String(Number(t.b_price_per_km)), b_until_km: t.b_until_km ?? "", b_factor: t.b_factor, starts_at: toLocalInput(t.starts_at), ends_at: toLocalInput(t.ends_at), note: t.note ?? "" });
-      window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
       return;
     }
     const question = a === "publish"
@@ -175,110 +173,81 @@ export function PricingPage() {
     }
   }
 
-  const head = ["Bảng giá", "Phần A", "Phần B", "Thời gian", "Trạng thái", ""];
+  const compose = () => { setFormError(null); setEditing(null); setForm(BLANK); };
+  const line = (t: FareTable) => <TableRow key={t.id} t={t} me={me} onAction={(x, a) => void act(x, a)} />;
   return (
-    <div className="page" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      {error && <ErrorText>{error}</ErrorText>}
-      {me && !me.is_editor && (
-        <div className="notice">Bạn đang xem. Muốn soạn và xuất bản bảng giá, cần Boss thêm tên bạn vào danh sách người được sửa giá.</div>
-      )}
-
+    <>
+      <Head note={me && !me.is_editor ? (me.can_manage_editors ? "Thêm tên bạn vào Người được sửa giá thì mới soạn được bảng giá" : "Bạn đang xem, cần Boss thêm tên vào danh sách mới sửa được giá") : undefined}>
+        {me?.is_editor ? <Button kind="primary" onClick={compose}><Icon name="plus" />Soạn bảng giá</Button> : null}
+      </Head>
+      <ErrorText>{error}</ErrorText>
       <div className="stat-row">
         <div className="stat">
           <span className="stat-label">Đang áp dụng</span>
           <span className="stat-value">{tables === null ? "…" : running ? running.name : "Biểu giá cũ"}</span>
           <span className="stat-sub">{running ? (running.kind === "promo" ? `Giá 1, được áp voucher, tới ${vnDate(running.ends_at)}` : "Giá 2, không áp voucher") : "Chưa xuất bản bảng giá hai phần nào"}</span>
         </div>
-        <div className="stat">
-          <span className="stat-label">Giá 1 sắp tới</span>
-          <span className="stat-value">{promos.filter((p) => p.status === "active" && !p.running_now).length}</span>
-          <span className="stat-sub">chương trình đã lên lịch</span>
-        </div>
-        <div className="stat">
-          <span className="stat-label">Người được sửa giá</span>
-          <span className="stat-value">{editors.length}</span>
-          <span className="stat-sub">{editors.map((e) => e.full_name).join(", ") || "Chưa chỉ định ai"}</span>
-        </div>
+        <div className="stat"><span className="stat-label">Giá 1 đã lên lịch</span><span className="stat-value">{promos.filter((p) => p.status === "active" && !p.running_now).length}</span></div>
+        <div className="stat"><span className="stat-label">Bản nháp chưa xuất bản</span><span className="stat-value">{(tables ?? []).filter((t) => t.status === "draft").length}</span></div>
       </div>
-
-      <Card title="Giá 2 — giá mặc định">
-        {!tables ? <Empty>Đang tải…</Empty> : !standard.length ? <Empty>Chưa có. Soạn bảng Giá 2 ở dưới rồi xuất bản để thay biểu giá cũ.</Empty> : (
-          <Table head={head}>{standard.map((t) => <TableCard key={t.id} t={t} me={me} onAction={act} />)}</Table>
-        )}
-      </Card>
-
-      <Card title="Giá 1 — chương trình có thời hạn, được áp voucher">
-        {!tables ? <Empty>Đang tải…</Empty> : !promos.length ? <Empty>Chưa có chương trình Giá 1 nào.</Empty> : (
-          <Table head={head}>{promos.map((t) => <TableCard key={t.id} t={t} me={me} onAction={act} />)}</Table>
-        )}
-      </Card>
-
-      {me?.is_editor && (
-        <Card title={editing ? "Sửa bản nháp" : "Soạn bảng giá mới"}>
-          <form onSubmit={save} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <div className="form-row">
-              <label>Loại
-                <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as "standard" | "promo" })}>
-                  <option value="standard">Giá 2 — mặc định</option>
-                  <option value="promo">Giá 1 — có thời hạn, áp voucher</option>
-                </select>
-              </label>
-              <label>Tên bảng <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="vd Giá chuẩn 2027" required minLength={3} /></label>
-              <label>Ghi chú <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="Lý do đổi giá" /></label>
-            </div>
-            <div className="form-row">
-              <label>Phần A: số km đầu <input type="number" step="0.1" min={0.1} value={form.a_km} onChange={(e) => setForm({ ...form, a_km: e.target.value })} required /></label>
-              <label>Giá trọn gói phần A (đ) <input type="number" min={1} value={form.a_price} onChange={(e) => setForm({ ...form, a_price: e.target.value })} required /></label>
-              <label>Phần B: đơn giá mỗi km sau (đ) <input type="number" min={1} value={form.b_price_per_km} onChange={(e) => setForm({ ...form, b_price_per_km: e.target.value })} required /></label>
-              <label>Từ km thứ (để trống nếu không) <input type="number" step="0.1" min={0.1} value={form.b_until_km} onChange={(e) => setForm({ ...form, b_until_km: e.target.value })} /></label>
-              <label>Hệ số sau mốc <input type="number" step="0.01" min={0.1} max={3} value={form.b_factor} disabled={!form.b_until_km} onChange={(e) => setForm({ ...form, b_factor: e.target.value })} /></label>
-            </div>
-            {form.kind === "promo" && (
-              <div className="form-row">
-                <label>Bắt đầu <input type="datetime-local" value={form.starts_at} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} required /></label>
-                <label>Kết thúc <input type="datetime-local" value={form.ends_at} onChange={(e) => setForm({ ...form, ends_at: e.target.value })} required /></label>
-                <span className="small muted">Giờ Việt Nam. Hết giờ, hệ thống tự quay về Giá 2.</span>
-              </div>
-            )}
-            <div>
-              <div className="small muted" style={{ marginBottom: 6 }}>Xem trước cước (chưa gồm phụ thu đón xa, phí chờ)</div>
-              <Table head={["Quãng đường", "Giờ thường", "Giờ đêm (×1,2)", "Cao điểm (×1,35)"]}>
-                {preview.map((r) => (
-                  <tr key={r.km}><td>{r.km} km</td><td>{vnd(r.normal)}</td><td>{vnd(r.night)}</td><td>{vnd(r.peak)}</td></tr>
-                ))}
-              </Table>
-            </div>
-            <div className="form-row">
-              <ErrorText>{formError}</ErrorText>
-              <Button type="submit" kind="primary" disabled={saving}>{editing ? "Lưu bản nháp" : "Lưu nháp"}</Button>
-              {editing && <Button onClick={() => { setEditing(null); setForm(BLANK); }}>Huỷ sửa</Button>}
-              <span className="small muted">Lưu nháp chưa ảnh hưởng gì. Bấm "Xuất bản" ở bảng phía trên để áp dụng.</span>
-            </div>
-          </form>
+      <div className="grid-2 kd-main">
+        <Card title="Bảng giá">
+          {!tables ? (error ? null : <Empty>Đang tải…</Empty>) : !tables.length ? (
+            <Empty>Đang tính theo biểu giá cũ. Soạn bảng Giá 2 làm giá mặc định rồi xuất bản để thay, sau đó mới tới Giá 1 cho từng đợt khuyến mãi.{me?.is_editor ? <Button onClick={compose}>Soạn Giá 2</Button> : null}</Empty>
+          ) : (
+            <div className="table-wrap stack"><table>
+              <thead><tr><th>Bảng giá</th><th className="num">Phần A</th><th className="num">Phần B</th><th>Thời gian</th><th>Trạng thái</th><th /></tr></thead>
+              {standard.length ? <tbody><tr className="group"><th colSpan={6}>Giá 2, giá mặc định</th></tr>{standard.map(line)}</tbody> : null}
+              {promos.length ? <tbody><tr className="group"><th colSpan={6}>Giá 1, chương trình có thời hạn, được áp voucher</th></tr>{promos.map(line)}</tbody> : null}
+            </table></div>
+          )}
         </Card>
-      )}
-
-      <Card title="Người được sửa giá">
-        <p className="small muted" style={{ marginTop: 0 }}>Phải có vai trò Quản lý giá và có tên ở đây mới soạn, xuất bản bảng giá và duyệt voucher của Marketing.</p>
-        {!editors.length ? <Empty>Chưa chỉ định ai.</Empty> : (
-          <Table head={["Họ tên", "Email", "Từ ngày", ""]}>
-            {editors.map((e) => (
-              <tr key={e.staff_id}>
-                <td>{e.full_name}</td>
-                <td className="mono">{e.email}</td>
-                <td className="small">{vnDate(e.added_at)}</td>
-                <td className="actions">{me?.can_manage_editors && <Button kind="danger" onClick={() => void removeEditor(e)}>Bỏ</Button>}</td>
-              </tr>
-            ))}
-          </Table>
-        )}
-        {me?.can_manage_editors && (
-          <form className="form-row" onSubmit={addEditor} style={{ marginTop: 12 }}>
-            <input type="email" placeholder="Email nhân sự (đã có vai trò Quản lý giá)" value={editorEmail} onChange={(e) => setEditorEmail(e.target.value)} required style={{ minWidth: 320 }} />
-            <Button type="submit" kind="primary">Thêm</Button>
+        <Card title="Người được sửa giá">
+          {editors.length ? (
+            <div className="table-wrap"><table><tbody>
+              {editors.map((e) => (
+                <tr key={e.staff_id}>
+                  <td><b>{e.full_name}</b><div className="small muted break">{e.email}</div><div className="small muted">Từ {vnDate(e.added_at)}</div></td>
+                  <td>{me?.can_manage_editors ? <div className="actions"><Button kind="danger" onClick={() => void removeEditor(e)}>Bỏ</Button></div> : null}</td>
+                </tr>
+              ))}
+            </tbody></table></div>
+          ) : tables ? <p className="muted" style={{ margin: 0 }}>Chưa chỉ định ai.</p> : null}
+          <p className="foot">Chỉ người có tên ở đây mới soạn, xuất bản bảng giá và duyệt voucher.</p>
+          {me?.can_manage_editors ? (
+            <form className="form-row" onSubmit={(e) => void addEditor(e)} style={{ marginTop: 12 }}>
+              <label style={{ flex: 1 }}>Email nhân sự<input type="email" value={editorEmail} onChange={(e) => setEditorEmail(e.target.value)} required style={{ width: "100%" }} /></label>
+              <Button type="submit">Thêm</Button>
+            </form>
+          ) : null}
+        </Card>
+      </div>
+      {form ? (
+        <Modal wide title={editing ? "Sửa bản nháp" : "Soạn bảng giá mới"} onClose={() => setForm(null)}>
+          <form onSubmit={(e) => void save(e)}>
+            <div className="form-2">
+              <Pick label="Loại" value={form.kind} options={{ standard: "Giá 2, mặc định", promo: "Giá 1, có thời hạn, áp voucher" }} onChange={(kind) => setForm({ ...form, kind: kind as "standard" | "promo" })} />
+              <label>Tên bảng<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Giá chuẩn 2027" required minLength={3} /></label>
+              <label>Phần A: số km đầu<input type="number" step="0.1" min={0.1} value={form.a_km} onChange={(e) => setForm({ ...form, a_km: e.target.value })} required /></label>
+              <label>Giá trọn gói phần A (đ)<input type="number" min={1} value={form.a_price} onChange={(e) => setForm({ ...form, a_price: e.target.value })} required /></label>
+              <label>Phần B: đơn giá mỗi km sau (đ)<input type="number" min={1} value={form.b_price_per_km} onChange={(e) => setForm({ ...form, b_price_per_km: e.target.value })} required /></label>
+              <label>Ghi chú<input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="Lý do đổi giá" /></label>
+              <label>Đổi đơn giá từ km thứ, nếu có<input type="number" step="0.1" min={0.1} value={form.b_until_km} onChange={(e) => setForm({ ...form, b_until_km: e.target.value })} /></label>
+              <label>Hệ số sau mốc<input type="number" step="0.01" min={0.1} max={3} value={form.b_factor} disabled={!form.b_until_km} onChange={(e) => setForm({ ...form, b_factor: e.target.value })} /></label>
+              {form.kind === "promo" ? <>
+                <label>Bắt đầu, giờ Việt Nam<input type="datetime-local" value={form.starts_at} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} required /></label>
+                <label>Kết thúc<input type="datetime-local" value={form.ends_at} onChange={(e) => setForm({ ...form, ends_at: e.target.value })} required /><span className="hint">Hết giờ, hệ thống tự quay về Giá 2.</span></label>
+              </> : null}
+            </div>
+            <div className="table-wrap" style={{ margin: 0 }}><table>
+              <thead><tr><th>Cước xem trước</th><th className="num">Giờ thường</th><th className="num">Giờ đêm (×1,2)</th><th className="num">Cao điểm (×1,35)</th></tr></thead>
+              <tbody>{SAMPLE_KM.map((km) => <tr key={km}><td>{km} km</td>{[1, 1.2, 1.35].map((x) => <td key={x} className="num nowrap">{vnd(fare(form, km, x))}</td>)}</tr>)}</tbody>
+            </table></div>
+            <p className="hint">Cước xem trước chưa gồm phụ thu đón xa, phí chờ. Lưu nháp chưa đổi giá, phải bấm Xuất bản ở danh sách thì mới áp dụng.</p>
+            <FormEnd busy={saving} error={formError ?? ""} onClose={() => setForm(null)} save="Lưu nháp" />
           </form>
-        )}
-      </Card>
-    </div>
+        </Modal>
+      ) : null}
+    </>
   );
 }

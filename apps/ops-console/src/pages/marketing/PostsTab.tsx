@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Badge, Button, Card, ErrorText } from "@goan/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { Modal, useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
+import { Icon } from "@/components/Icon";
 import { utc, when } from "@/lib";
 import { day, today, useData, useSend } from "../company";
 import { ChannelBars } from "./ChannelBars";
@@ -19,12 +21,12 @@ const scene = (t: string) => { const h = Number(t.slice(11, 13)); return h >= 6 
 function headline(posts: Post[], thisWeek: boolean) {
   const next = posts.filter((p) => p.state === "scheduled" && p.publish_at && utc(p.publish_at) > new Date()).sort((a, b) => utc(a.publish_at!).getTime() - utc(b.publish_at!).getTime())[0];
   const n = posts.filter(moment).length;
-  if (!n) return thisWeek ? "Tuần này chưa có bài nào." : "Tuần đó chưa có bài nào.";
+  if (!n) return thisWeek ? "Tuần này chưa có bài nào" : "Tuần đó chưa có bài nào";
   const head = `${thisWeek ? "Tuần này" : "Tuần đó"} ${n} bài`;
-  if (!next) return `${head}, không còn bài nào chờ đăng.`;
+  if (!next) return `${head}, không còn bài nào chờ đăng`;
   const t = wall(next.publish_at!);
   const date = t.slice(0, 10);
-  return `${head}, bài kế tiếp lên lúc ${t.slice(11)} ${date === today() ? "hôm nay" : date === addDays(today(), 1) ? "ngày mai" : `ngày ${short(date)}`}.`;
+  return `${head}, bài kế tiếp lên lúc ${t.slice(11)} ${date === today() ? "hôm nay" : date === addDays(today(), 1) ? "ngày mai" : `ngày ${short(date)}`}`;
 }
 
 export function PostsTab() {
@@ -66,19 +68,12 @@ export function PostsTab() {
   }
 
   return (
-    <div className="mk-p hm">
-      <h1>{posts ? headline(posts, week === here) : error ? "Chưa tải được lịch đăng." : "Đang tải lịch đăng…"}</h1>
-      <div className="bar">
-        <div className="mk-p-turn">
-          <Button onClick={() => setWeek(addDays(week, -7))}>Tuần trước</Button>
-          <Button disabled={week === here} onClick={() => setWeek(here)}>Tuần này</Button>
-          <Button onClick={() => setWeek(addDays(week, 7))}>Tuần sau</Button>
-        </div>
-        <span className="spacer" />
+    <div className="mk-p">
+      <Head note={posts ? headline(posts, week === here) : error ? "Chưa tải được lịch đăng" : "Đang tải lịch đăng…"}>
         <Button disabled={busy} onClick={() => void starter()}>Nạp lịch mẫu 4 tuần</Button>
         <Button onClick={() => setMaking(true)}>Làm ảnh, tờ rơi</Button>
-        <Button kind="primary" onClick={() => setEditing("new")}>Soạn bài</Button>
-      </div>
+        <Button kind="primary" onClick={() => setEditing("new")}><Icon name="plus" />Soạn bài</Button>
+      </Head>
       <ErrorText>{failed || error || channelError}</ErrorText>
       {channels && !selfPosting("facebook", channels) ? <p className="mk-p-note">Facebook {channels.some((c) => c.key === "facebook" && c.error) ? "mất kết nối" : "chưa nối"} nên GoAn chưa tự đăng bài được. <Link to="?tab=channels">Nối Facebook ở phần Kênh</Link>, hoặc tới giờ thì đăng tay.</p> : null}
 
@@ -100,8 +95,13 @@ export function PostsTab() {
       ) : null}
 
       {posts ? (
-        <section>
-          <div className="hm-head"><h2>Tuần {short(week)} tới {short(addDays(week, 6))}</h2><span className="hint">Giờ Việt Nam</span></div>
+        <Card title={`Tuần ${short(week)} tới ${short(addDays(week, 6))}`} action={
+          <div className="mk-p-turn">
+            <Button onClick={() => setWeek(addDays(week, -7))}>Tuần trước</Button>
+            <Button disabled={week === here} onClick={() => setWeek(here)}>Tuần này</Button>
+            <Button onClick={() => setWeek(addDays(week, 7))}>Tuần sau</Button>
+          </div>
+        }>
           <ol className="cal">
             {days.map((d) => (
               <li key={d.date} className={on(d.date).length ? undefined : "none"} aria-current={d.date === today() ? "date" : undefined}>
@@ -110,9 +110,9 @@ export function PostsTab() {
               </li>
             ))}
           </ol>
-          {empty ? <p className="card hm-none">Bấm Soạn bài, hoặc nạp lịch mẫu để có sẵn 12 bản nháp cho 4 tuần.</p> : null}
+          {empty ? <Empty>Tuần này chưa có bài. Nạp lịch mẫu là có sẵn 12 bản nháp cho 4 tuần, bạn chỉ việc đọc lại và sửa.<Button disabled={busy} onClick={() => void starter()}>Nạp lịch mẫu 4 tuần</Button></Empty> : null}
           {undated.length ? <section className="mk-p-undated"><h3>Chưa chọn ngày</h3><Posts list={undated} onOpen={setViewing} /></section> : null}
-        </section>
+        </Card>
       ) : null}
       <ChannelBars />
 

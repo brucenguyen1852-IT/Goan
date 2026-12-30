@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Badge, Button, Empty, ErrorText, Table } from "@goan/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Modal, useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
 import { PrintBox, Signs, inWords, longDay } from "@/components/Print";
 import { toast } from "@/components/toast";
 import { message, vnd } from "@/lib";
@@ -20,12 +21,12 @@ const lastMonth = () => { const [y, m] = today().split("-").map(Number); return 
 
 function headline(month: Month) {
   const name = `Lương tháng ${Number(month.period.slice(5))}`;
-  if (!month.rows.length) return `${name} không có ai để trả.`;
+  if (!month.rows.length) return `${name} không có ai để trả`;
   const none = month.rows.filter((r) => !r.slip).length;
   const unpaid = month.rows.filter((r) => r.slip && !r.slip.paid_on).length;
-  if (none === month.rows.length) return `${name} chưa tính cho ai.`;
-  if (none) return `${name} còn ${none} người chưa có phiếu.`;
-  return unpaid ? `${name} còn ${unpaid} phiếu chưa trả.` : `${name} đã trả đủ ${month.rows.length} người.`;
+  if (none === month.rows.length) return `${name} chưa tính cho ai`;
+  if (none) return `${name} còn ${none} người chưa có phiếu`;
+  return unpaid ? `${name} còn ${unpaid} phiếu chưa trả` : `${name} đã trả đủ ${month.rows.length} người`;
 }
 
 export function Payroll() {
@@ -53,41 +54,41 @@ export function Payroll() {
   }
 
   return (
-    <div className="hm">
-      <div className="hm-top">
-        <h1>{data ? headline(data) : error ? "Chưa tải được bảng lương." : "Đang mở bảng lương…"}</h1>
-        <div className="actions mid">
-          <MonthPick value={period} onChange={(p) => { setPeriod(p); setSkipped([]); }} />
-          {write && data?.rows.length ? <Button kind="primary" disabled={busy || !todo} onClick={() => void send(build)}>{todo ? "Tính lương cả tháng" : "Đã tính đủ"}</Button> : null}
-        </div>
-      </div>
+    <>
+      <Head note={data ? headline(data) : error ? "Chưa tải được bảng lương" : "Đang mở bảng lương…"}>
+        <MonthPick value={period} onChange={(p) => { setPeriod(p); setSkipped([]); }} />
+        {write && data?.rows.length ? <Button kind="primary" disabled={busy || !todo} onClick={() => void send(build)}>{todo ? "Tính lương cả tháng" : "Đã tính đủ"}</Button> : null}
+      </Head>
       <ErrorText>{error || failed}</ErrorText>
       {data && !data.rates ? <p className="card unsure">Hệ thống chưa có mức bảo hiểm và thuế của năm {period.slice(0, 4)}, nên bốn số đó kế toán phải gõ tay trên từng phiếu.</p> : null}
       {skipped.length ? <div className="card unsure"><b>{skipped.length} người chưa tính được</b><ul className="why">{skipped.map((s) => <li key={s.full_name}>{s.full_name}: {s.why}</li>)}</ul></div> : null}
       {t && Number(t.gross) ? (
-        <dl className="quad card pay-sum">
-          <div><dt>Tổng lương</dt><dd>{vnd(t.gross)}</dd></div>
-          <div><dt>Nhân viên thực nhận</dt><dd>{vnd(t.net)}</dd></div>
-          <div><dt>Bảo hiểm, thuế, công đoàn phải nộp</dt><dd>{vnd(remit)}</dd></div>
-          <div><dt>Công ty chi tất cả</dt><dd>{vnd(Number(t.gross) + Number(t.employer_insurance) + Number(t.union_fee))}</dd></div>
-        </dl>
+        <div className="stat-row">
+          <div className="stat"><span className="stat-label">Tổng lương</span><span className="stat-value">{vnd(t.gross)}</span></div>
+          <div className="stat"><span className="stat-label">Nhân viên thực nhận</span><span className="stat-value">{vnd(t.net)}</span></div>
+          <div className="stat"><span className="stat-label">Bảo hiểm, thuế, công đoàn phải nộp</span><span className="stat-value">{vnd(remit)}</span></div>
+          <div className="stat"><span className="stat-label">Công ty chi tất cả</span><span className="stat-value">{vnd(Number(t.gross) + Number(t.employer_insurance) + Number(t.union_fee))}</span></div>
+        </div>
       ) : null}
-      {data?.rows.length ? (
-        <div className="card hm-table stack">
-          <Table head={["Nhân viên", "Ngày công", "Tổng lương", "Bảo hiểm", "Thuế", "Thực nhận", ""]}>
+      {data ? <Card title={`Bảng lương tháng ${Number(period.slice(5))} năm ${period.slice(0, 4)}`}>
+      {data.rows.length ? (
+        <div className="table-wrap stack"><table>
+          <thead><tr><th>Nhân viên</th><th>Ngày công</th><th className="num">Tổng lương</th><th className="num">Bảo hiểm</th><th className="num">Thuế</th><th className="num">Thực nhận</th><th>Trạng thái</th><th /></tr></thead>
+          <tbody>
             {data.rows.map((r) => {
               const s = r.slip;
               return (
                 <tr key={r.employee_id}>
-                  <td><b>{r.full_name}</b><div className="small muted">{r.position}, {DEPARTMENT[r.department]}</div></td>
+                  <td><b className="nowrap">{r.full_name}</b><div className="small muted">{r.position}, {DEPARTMENT[r.department]}</div></td>
                   <td className="nowrap" data-l="Ngày công">{num(s?.work_days ?? r.paid_days)} trên {num(s?.standard_days ?? r.standard_days)}{r.unmarked ? <div className="small"><Link to={`/payroll?xem=cong&tuan=${period}-01`}>{r.unmarked} ngày chưa chấm</Link></div> : null}</td>
                   {s ? <>
-                    <td className="nowrap" data-l="Tổng lương">{vnd(s.gross)}</td>
-                    <td className="nowrap" data-l="Bảo hiểm">{vnd(s.insurance)}</td>
-                    <td className="nowrap" data-l="Thuế">{vnd(s.income_tax)}</td>
-                    <td className="nowrap" data-l="Thực nhận"><b>{vnd(s.net)}</b><div>{s.paid_on ? <Badge kind="ok">Đã trả {day(s.paid_on)}</Badge> : r.stale ? <Badge kind="bad">Số liệu đã đổi, tính lại</Badge> : <Badge kind="warn">Chưa trả</Badge>}</div></td>
-                  </> : <td colSpan={4} className="muted wrap">{r.problem ?? "Chưa lập phiếu lương"}</td>}
-                  <td><div className="actions one-line">
+                    <td className="num nowrap" data-l="Tổng lương">{vnd(s.gross)}</td>
+                    <td className="num nowrap" data-l="Bảo hiểm">{vnd(s.insurance)}</td>
+                    <td className="num nowrap" data-l="Thuế">{vnd(s.income_tax)}</td>
+                    <td className="num nowrap" data-l="Thực nhận"><b>{vnd(s.net)}</b></td>
+                    <td data-l="Trạng thái">{s.paid_on ? <Badge kind="ok">Đã trả {day(s.paid_on)}</Badge> : r.stale ? <Badge kind="bad">Số liệu đã đổi, tính lại</Badge> : <Badge kind="warn">Chưa trả</Badge>}</td>
+                  </> : <td colSpan={5} className="muted wrap">{r.problem ?? "Chưa lập phiếu lương"}</td>}
+                  <td><div className="actions one-line fold">
                     {s && !s.paid_on && !r.stale && can("company:payroll:pay") ? <Button kind="primary" disabled={busy} onClick={() => setPaying(s)}>Đã chuyển lương</Button> : null}
                     {s ? <Button onClick={() => setPrinting(r)}>In phiếu</Button> : null}
                     {write && !s?.paid_on && r.base_salary ? <Button disabled={busy} onClick={() => setForm(r)}>{s ? "Sửa" : "Lập phiếu"}</Button> : null}
@@ -96,10 +97,11 @@ export function Payroll() {
                 </tr>
               );
             })}
-          </Table>
-        </div>
-      ) : data ? <p className="card hm-none">Tháng này chưa có nhân viên nào. Thêm ở thẻ Hồ sơ rồi quay lại.</p> : null}
-      {remit ? <p className="hint after">Nộp bảo hiểm và thuế xong thì ghi ở Thu chi, loại Bảo hiểm xã hội và thuế của lương.</p> : null}
+          </tbody>
+        </table></div>
+      ) : <Empty>Tháng này chưa có nhân viên nào. Thêm ở thẻ Hồ sơ rồi quay lại.</Empty>}
+      {remit ? <p className="foot">Nộp bảo hiểm và thuế xong thì ghi ở Thu chi, loại Bảo hiểm xã hội và thuế của lương.</p> : null}
+      </Card> : null}
       {paying ? (
         <PayBox title={`Đã chuyển ${vnd(paying.net)} cho ${paying.employee_name}?`} amount={paying.net} kinds={["bank", "cash"]} save="Đã chuyển" on={paying.calc?.pay_on ?? undefined} onClose={() => setPaying(null)}
           onSend={async (p) => { await api.post(`/ops/company/payslips/${paying.id}/pay`, { paid_on: p.paid_on, net: paying.net, fund_id: p.fund_id }); setPaying(null); await reload(); }}>
@@ -108,7 +110,7 @@ export function Payroll() {
       ) : null}
       {printing?.slip ? <SlipPrint slip={printing.slip} work={`${printing.position}, ${DEPARTMENT[printing.department]}`} onClose={() => setPrinting(null)} /> : null}
       {form ? <SlipForm row={form} period={period} onClose={() => setForm(null)} onDone={() => { setForm(null); void reload(); }} /> : null}
-    </div>
+    </>
   );
 }
 

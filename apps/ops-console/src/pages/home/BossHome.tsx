@@ -1,15 +1,16 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Button, ErrorText } from "@goan/ui";
+import { Button, Card, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
 import { toast } from "@/components/toast";
 import { useCounts } from "@/counts";
 import { ago, message, vnd } from "@/lib";
 import { calm } from "@/live/gl";
 import { roomsFor, type RoomId } from "@/rooms";
-import { today, useData } from "../company";
+import { day, today, useData } from "../company";
 import { PayBox } from "../money";
 import { DecideBox } from "../RequestsPage";
 import { approveCampaign, type Campaign } from "../marketing/CampaignsTab";
@@ -30,17 +31,6 @@ const VOICE: Record<Item["kind"], { room: string; yes: string; done: string; no?
 const dm = (iso: string) => iso.split("-").reverse().slice(0, 2).join("/");
 const weekday = (iso: string) => ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"][new Date(iso).getUTCDay()]!;
 
-function headline(nights: Night[]) {
-  const now = nights[nights.length - 1];
-  const before = nights[nights.length - 2];
-  if (!now || !before) return "Chưa có số liệu chuyến.";
-  const hour = Number(new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit" }));
-  const n = hour >= 6 && hour < 18 ? before : now;
-  const when = n === now ? "Hôm nay tới giờ" : "Hôm qua";
-  if (n.trips && Number(n.kept) < 0) return `${when} ${n.trips} chuyến, GoAn phải bù thêm ${vnd(-Number(n.kept))} vì voucher nhiều hơn hoa hồng.`;
-  return n.trips ? `${when} ${n.trips} chuyến, GoAn giữ lại ${vnd(n.kept)} sau khi trả tài xế và bù voucher.` : `${when} chưa có chuyến nào xong.`;
-}
-
 const thisMonth = () => today().slice(0, 7);
 
 export function BossHome() {
@@ -53,26 +43,46 @@ export function BossHome() {
     return () => clearInterval(t);
   }, [nights.reload, now.reload]);
   const rows = nights.data ?? [];
-  const top = Math.max(1, ...rows.map((n) => n.trips));
-  const best = rows.reduce<Night | null>((a, n) => (n.trips > (a?.trips ?? 0) ? n : a), null);
+  const tonight = rows[rows.length - 1];
+  const before = rows[rows.length - 2];
+  const m = month.data;
+  const loss = Number(m?.profit) < 0;
+  const at = Number(thisMonth().slice(5));
   return (
-    <div className="hm two">
-      <section>
-        <h1>{nights.data ? headline(rows) : nights.error ? "Chưa tải được số liệu chuyến." : "Đang tải số liệu…"}</h1>
-        <ErrorText>{nights.error || now.error}</ErrorText>
-        {now.data ? <p className="hm-now">Ngay lúc này {now.data.active_trips} chuyến đang chạy, {now.data.drivers_online + now.data.drivers_on_trip} tài xế mở app, {now.data.drivers_online} người đang rảnh.</p> : null}
-        <div className="nights">
-          {rows.map((n, i) => (
-            <div key={n.day} tabIndex={0} className={i === rows.length - 1 ? "now" : ""} style={{ "--n": i } as CSSProperties} aria-label={`${weekday(n.day)} ${dm(n.day)}: ${n.trips} chuyến, GoAn giữ ${vnd(n.kept)}`} title={`${weekday(n.day)} ${dm(n.day)}: ${n.trips} chuyến, GoAn giữ ${vnd(n.kept)}`}>
-              <b>{n.trips}</b><i style={{ height: `${(n.trips / top) * 72}%` }} /><span>{Number(n.day.slice(8))}</span>
-            </div>
-          ))}
-        </div>
-        <p className="hint">Số chuyến mỗi ngày, tính từ 6 giờ sáng tới 6 giờ sáng hôm sau, 14 ngày gần nhất.{best ? ` Cao nhất là ${weekday(best.day).toLowerCase()} ${dm(best.day)} với ${best.trips} chuyến.` : ""}</p>
+    <>
+      <Head note={`${weekday(today())}, ngày ${day(today())}`} />
+      <ErrorText>{nights.error || now.error || month.error || waiting.error}</ErrorText>
+      <div className="stat-row">
+        <div className="stat"><span className="stat-label">Chuyến hôm nay</span><span className="stat-value">{tonight?.trips ?? "—"}</span><span className="stat-sub">{before ? `Hôm qua ${before.trips}` : ""}</span></div>
+        <div className="stat"><span className="stat-label">GoAn giữ lại hôm nay</span><span className={Number(tonight?.kept) < 0 ? "stat-value bad" : "stat-value"}>{vnd(tonight?.kept)}</span><span className="stat-sub">{before ? `Hôm qua ${vnd(before.kept)}` : ""}</span></div>
+        <div className="stat"><span className="stat-label">Đang chạy lúc này</span><span className="stat-value">{now.data?.active_trips ?? "—"}</span><span className="stat-sub">{now.data ? `${now.data.drivers_online} tài xế rảnh, ${now.data.drivers_on_trip} đang chở` : ""}</span></div>
+        <Link className="stat" to="/ledger"><span className="stat-label">Thu tháng {at}</span><span className="stat-value">{vnd(m?.total_income)}</span><span className="stat-sub">{m ? `Chi ${vnd(m.total_expense)}` : ""}</span></Link>
+        <Link className="stat" to="/ledger"><span className="stat-label">{loss ? "Lỗ" : "Lãi"} trước thuế tháng {at}</span><span className={loss ? "stat-value bad" : "stat-value"}>{m ? vnd(Math.abs(Number(m.profit))) : "—"}</span><span className="stat-sub">Tính tới hôm nay</span></Link>
+      </div>
+      <div className="grid-2">
         <Inbox onDone={() => { void month.reload(); void waiting.reload(); }} />
-      </section>
-      <aside><Blocked waiting={waiting.data ?? []} /><MonthSoFar data={month.data} error={month.error} /></aside>
-    </div>
+        <div className="col">
+          <Card title="Chuyến 14 ngày gần nhất" action={<span className="muted">{rows.reduce((n, x) => n + x.trips, 0)} chuyến</span>}><Nights rows={rows} /></Card>
+          {waiting.data ? <Blocked waiting={waiting.data} /> : null}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Nights({ rows }: { rows: Night[] }) {
+  const top = Math.max(1, ...rows.map((n) => n.trips));
+  return (
+    <>
+      <div className="nights">
+        {rows.map((n, i) => (
+          <div key={n.day} tabIndex={0} className={i === rows.length - 1 ? "now" : ""} aria-label={`${weekday(n.day)} ${dm(n.day)}: ${n.trips} chuyến, GoAn giữ ${vnd(n.kept)}`} title={`${weekday(n.day)} ${dm(n.day)}: ${n.trips} chuyến, GoAn giữ ${vnd(n.kept)}`}>
+            <b>{n.trips}</b><i style={{ height: `${(n.trips / top) * 72}%` }} /><span>{Number(n.day.slice(8))}</span>
+          </div>
+        ))}
+      </div>
+      <p className="hint">Một ngày tính từ 6 giờ sáng tới 6 giờ sáng hôm sau.</p>
+    </>
   );
 }
 
@@ -83,6 +93,7 @@ function Inbox({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState("");
   const [failed, setFailed] = useState("");
   const [box, setBox] = useState<Item | null>(null);
+  const [all, setAll] = useState(false);
   useEffect(() => {
     const t = setInterval(() => void reload(), 30_000);
     return () => clearInterval(t);
@@ -132,27 +143,24 @@ function Inbox({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <>
-      <div className="hm-head"><h2>Chờ bạn quyết</h2><span className="hint">{!data ? "" : left ? `${left} việc` : "Xong hết rồi"}</span></div>
+    <Card title="Chờ bạn duyệt" action={<span className="muted">{!data ? "" : left ? `${left} việc` : "Xong hết rồi"}</span>}>
       <ErrorText>{failed || error}</ErrorText>
-      {!data ? null : !rows.length ? <p className="card hm-none">Không có gì chờ bạn duyệt. Phiếu lương, đề xuất, tin gửi khách, voucher và lệnh rút tiền sẽ hiện ở đây.</p> : (
-        <ul className="card asks">
-          {rows.map((x) => (
+      {!data ? null : !rows.length ? <Empty>Không có gì chờ bạn duyệt. Phiếu lương, đề xuất chi, tin gửi khách, voucher và lệnh rút tiền của tài xế sẽ hiện ở đây.</Empty> : (
+        <ul className="asks">
+          {rows.slice(0, all ? undefined : 6).map((x) => (
             <li key={x.kind + x.id} className={gone.includes(x.kind + x.id) ? "leave" : ""}>
-              <div>
-                <b>{x.title}</b>
-                <p>{x.detail}</p>
-                <p className="hint">{VOICE[x.kind].room}, {ago(x.at)}{ago(x.at) === "vừa xong" ? "" : " trước"}{x.blocked ? `. ${x.blocked}` : ""}</p>
-              </div>
-              {x.amount ? <strong>{vnd(x.amount)}</strong> : null}
+              <div><b>{x.title}</b><p>{x.detail}</p>{x.blocked ? <span className="small bad">{x.blocked}</span> : null}</div>
+              <small>{VOICE[x.kind].room}<br />{ago(x.at)}{ago(x.at) === "vừa xong" ? "" : " trước"}</small>
+              <strong>{x.amount ? vnd(x.amount) : ""}</strong>
               <span className="actions">
-                {x.kind === "payout" ? <Link className="btn btn-primary" to={`/support?phieu=${x.id}`}>Mở phiếu</Link> : <Button kind="primary" disabled={!!x.blocked || !!busy} onClick={() => void decide(x, true)}>{VOICE[x.kind].yes}</Button>}
                 {VOICE[x.kind].no ? <Button disabled={!!x.blocked || !!busy} onClick={() => void decide(x, false)}>{VOICE[x.kind].no}</Button> : null}
+                {x.kind === "payout" ? <Link className="btn btn-primary" to={`/support?phieu=${x.id}`}>Mở phiếu</Link> : <Button kind="primary" disabled={!!x.blocked || !!busy} onClick={() => void decide(x, true)}>{VOICE[x.kind].yes}</Button>}
               </span>
             </li>
           ))}
         </ul>
       )}
+      {!all && rows.length > 6 ? <button type="button" className="more" onClick={() => setAll(true)}>Xem cả {rows.length} việc</button> : null}
       {box?.kind === "request" ? <DecideBox id={box.id} onClose={() => setBox(null)} onDone={() => leave(box)} /> : null}
       {box?.kind === "payslip" ? (
         <PayBox title={`Đã chuyển ${vnd(box.amount)}?`} amount={box.amount ?? "0"} kinds={["bank", "cash"]} save="Đã chuyển" onClose={() => setBox(null)}
@@ -160,7 +168,7 @@ function Inbox({ onDone }: { onDone: () => void }) {
           <p>{box.title}. GoAn không tự chuyển tiền, chỉ bấm khi tiền đã đi.</p>
         </PayBox>
       ) : null}
-    </>
+    </Card>
   );
 }
 
@@ -179,31 +187,21 @@ function Blocked({ waiting }: { waiting: Waiting[] }) {
     ...waiting.flatMap((x) => (ROOM_OF[x.code] ? [{ room: ROOM_OF[x.code]!, label: x.label.toLowerCase(), count: x.count, to: x.to, hot: false }] : [])),
   ].filter((x) => x.count);
   return (
-    <>
-      <h2>Các phòng đang vướng gì</h2>
-      {roomsFor(can, false).filter((r) => r.id !== "dieuhanh").map((r) => {
-        const mine = lines.filter((x) => x.room === r.id);
-        return (
-          <Link key={r.id} className="dept" to={mine[0]?.to ?? r.tabs[0]!.to}>
-            <img src={`/rooms/${r.id}.webp`} alt="" />
-            <span><b>{r.name}</b><span className={mine.some((x) => x.hot) ? "hot" : ""}>{mine.length ? mine.slice(0, 2).map((x) => `${x.count} ${x.label}`).join(", ") + (mine.length > 2 ? `, và ${mine.length - 2} loại việc khác` : "") : "Không vướng gì"}</span></span>
-          </Link>
-        );
-      })}
-    </>
-  );
-}
-
-function MonthSoFar({ data: m, error }: { data: Month | null; error: string }) {
-  if (!m) return <ErrorText>{error}</ErrorText>;
-  const loss = Number(m.profit) < 0;
-  return (
-    <div className="card hm-box">
-      <h2>Tháng {Number(thisMonth().slice(5))} tới hôm nay</h2>
-      <div className="fund"><span>Thu</span><b>{vnd(m.total_income)}</b></div>
-      <div className="fund"><span>Chi</span><b>{vnd(m.total_expense)}</b></div>
-      <div className="fund"><span>{loss ? "Lỗ" : "Lãi"} trước thuế</span><b className={loss ? "bad" : "good"}>{vnd(Math.abs(Number(m.profit)))}</b></div>
-      <Link to="/ledger">Xem từng khoản</Link>
-    </div>
+    <Card title="Các phòng đang vướng gì">
+      <ul className="rows">
+        {roomsFor(can, false).filter((r) => r.id !== "dieuhanh").map((r) => {
+          const mine = lines.filter((x) => x.room === r.id);
+          const n = mine.reduce((sum, x) => sum + x.count, 0);
+          return (
+            <li key={r.id}>
+              <Link to={mine[0]?.to ?? r.tabs[0]!.to}>
+                <span>{r.name}<small className={mine.some((x) => x.hot) ? "bad" : ""}>{mine.length ? mine.slice(0, 2).map((x) => `${x.count} ${x.label}`).join(", ") + (mine.length > 2 ? `, và ${mine.length - 2} loại việc khác` : "") : "Không vướng gì"}</small></span>
+                <b className={n ? "" : "ok"}>{n || "Ổn"}</b>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }

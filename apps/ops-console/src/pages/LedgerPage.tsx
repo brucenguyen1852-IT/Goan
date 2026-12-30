@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Modal, useAsk } from "@/components/Ask";
 import { FilesBox, FilesButton } from "@/components/Files";
+import { Head } from "@/components/Head";
+import { Icon } from "@/components/Icon";
 import { PrintBox, Signs, inWords, longDay } from "@/components/Print";
 import { toast } from "@/components/toast";
 import { vnd } from "@/lib";
@@ -26,7 +28,7 @@ interface Report {
   outside: Line[];
   held: { escrow: string; driver_wallets: string; driver_debts: string; partner_commissions: string };
 }
-interface MonthTotal { period: string; income: string; expense: string; profit: string }
+export interface MonthTotal { period: string; income: string; expense: string; profit: string }
 
 export function LedgerPage() {
   const { can } = useAuth();
@@ -50,14 +52,13 @@ export function LedgerPage() {
 
   return (
     <>
-      <div className="bar">
+      <Head note={`Tháng ${Number(period.slice(5))} năm ${period.slice(0, 4)}${r ? `, ${r.trips} chuyến, tổng cước ${vnd(r.fares)}` : ""}`}>
         <MonthPick value={period} onChange={setPeriod} />
-        <div className="spacer" />
-        <Button disabled={!r} onClick={() => setPrinting("report")}>In báo cáo tháng</Button>
-        <Link className="btn" to="/books">Khoá sổ, tải sổ cho kế toán</Link>
-        {write ? <Button onClick={() => setAdding("in")}>Ghi khoản thu</Button> : null}
-        {write ? <Button kind="primary" onClick={() => setAdding("out")}>Ghi khoản chi</Button> : null}
-      </div>
+        <Button disabled={!r} onClick={() => setPrinting("report")}>In báo cáo</Button>
+        <Link className="btn" to="/books">Khoá sổ</Link>
+        {write ? <Button onClick={() => setAdding("in")}><Icon name="plus" />Phiếu thu</Button> : null}
+        {write ? <Button kind="primary" onClick={() => setAdding("out")}><Icon name="plus" />Phiếu chi</Button> : null}
+      </Head>
       <ErrorText>{report.error || entries.error || error}</ErrorText>
       {r ? (
         <>
@@ -69,41 +70,46 @@ export function LedgerPage() {
           {trend.data ? <Trend months={trend.data} /> : null}
           <div className="grid-2">
             <Card title="Từng khoản trong tháng">
-              <Table head={["Khoản", "Thu", "Chi"]}>
-                {r.income.map((x) => <tr key={x.code}><td>{x.label}</td><td className="nowrap">{vnd(x.amount)}</td><td /></tr>)}
-                {r.expense.map((x) => <tr key={x.code}><td>{x.label}</td><td /><td className="nowrap">{vnd(x.amount)}</td></tr>)}
-              </Table>
-              <p className="hint">Hoa hồng, voucher, hoa hồng quán và thưởng tài xế do hệ thống tự cộng, không ghi tay lại.</p>
-              {r.outside.length ? <p className="hint">Không tính vào lãi lỗ: {r.outside.map((x) => `${x.label} ${vnd(x.amount)}`).join("; ")}.</p> : null}
+              <div className="table-wrap"><table>
+                <thead><tr><th>Khoản</th><th className="num">Thu</th><th className="num">Chi</th></tr></thead>
+                <tbody>
+                  {r.income.map((x) => <tr key={x.code}><td>{x.label}</td><td className="num nowrap">{vnd(x.amount)}</td><td /></tr>)}
+                  {r.expense.map((x) => <tr key={x.code}><td>{x.label}</td><td /><td className="num nowrap">{vnd(x.amount)}</td></tr>)}
+                </tbody>
+              </table></div>
+              <p className="foot">Hoa hồng, voucher, hoa hồng quán và thưởng tài xế do hệ thống tự cộng, không ghi tay lại.</p>
+              {r.outside.length ? <p className="foot">Không tính vào lãi lỗ: {r.outside.map((x) => `${x.label} ${vnd(x.amount)}`).join("; ")}.</p> : null}
             </Card>
             <Card title="Nợ và tiền giữ hộ, ngay lúc này">
-              <dl className="facts">
-                <dt>Ký quỹ của tài xế</dt><dd>{vnd(r.held.escrow)}</dd>
-                <dt>Còn phải trả tài xế</dt><dd>{vnd(r.held.driver_wallets)}</dd>
-                <dt>Còn nợ hoa hồng quán</dt><dd>{vnd(r.held.partner_commissions)}</dd>
-                <dt>Tài xế còn nợ GoAn</dt><dd>{vnd(r.held.driver_debts)}</dd>
-              </dl>
-              <p className="hint">Ký quỹ là tiền của tài xế. Để ở tài khoản riêng, đừng tiêu.</p>
+              <ul className="rows">
+                <li><div><span>Ký quỹ của tài xế<small>Tiền của tài xế, để ở tài khoản riêng, đừng tiêu</small></span><b>{vnd(r.held.escrow)}</b></div></li>
+                <li><div><span>Còn phải trả tài xế</span><b>{vnd(r.held.driver_wallets)}</b></div></li>
+                <li><div><span>Còn nợ hoa hồng quán</span><b>{vnd(r.held.partner_commissions)}</b></div></li>
+                <li><div><span>Tài xế còn nợ GoAn</span><b>{vnd(r.held.driver_debts)}</b></div></li>
+              </ul>
             </Card>
           </div>
         </>
       ) : null}
       <Card title="Sổ thu chi">
-        {!entries.data ? (entries.error ? null : <Empty>Đang tải…</Empty>) : !entries.data.length ? <Empty>Tháng này chưa ghi khoản nào.</Empty> : (
-          <Table head={["Số phiếu", "Ngày", "Nội dung", "Loại", "Quỹ", "Số tiền", "Chứng từ", ""]}>
+        {!entries.data ? (entries.error ? null : <Empty>Đang tải…</Empty>) : !entries.data.length ? <Empty>Tháng này chưa ghi khoản nào. Tiền thuê văn phòng, in ấn, điện thoại và các khoản nằm ngoài app thì ghi phiếu ở đây.{write ? <Button onClick={() => setAdding("out")}>Ghi phiếu chi đầu tiên</Button> : null}</Empty> : (
+          <div className="table-wrap stack"><table>
+            <thead><tr><th>Số phiếu</th><th>Ngày</th><th>Nội dung</th><th>Loại</th><th>Quỹ</th><th className="num">Số tiền</th><th>Chứng từ</th><th /></tr></thead>
+            <tbody>
             {entries.data.map((e) => (
               <tr key={e.id}>
                 <td className="nowrap mono">{e.voucher_no}</td>
-                <td className="nowrap">{day(e.occurred_on)}</td>
-                <td>{e.voided_at ? <s>{e.description}</s> : <b>{e.description}</b>}<div className="small muted">{[e.counterparty, e.invoice_no ? `Hoá đơn ${e.invoice_no}` : null, e.created_by_name ? `${e.created_by_name} ghi` : null].filter(Boolean).join(", ")}</div>{e.void_reason ? <div className="small">Đã huỷ: {e.void_reason}</div> : null}</td>
-                <td>{e.label}{e.vat_amount ? <div className="small muted">gồm {vnd(e.vat_amount)} thuế GTGT</div> : null}{e.channel ? <div className="small muted">{CHANNEL[e.channel] ?? e.channel}</div> : null}</td>
-                <td>{e.fund_name}</td>
-                <td className="nowrap">{e.voided_at ? <s>{vnd(e.amount)}</s> : <>{signed(e) > 0 ? "+" : "−"}{vnd(Math.abs(signed(e)))}</>}</td>
-                <td><FilesButton count={e.files} onClick={() => setFiles(e)} />{needsFile(e) ? <div className="small muted">Chưa có</div> : null}</td>
+                <td className="nowrap" data-l="Ngày">{day(e.occurred_on)}</td>
+                <td className="wrap">{e.voided_at ? <s>{e.description}</s> : <b>{e.description}</b>}<div className="small muted">{[e.counterparty, e.invoice_no ? `Hoá đơn ${e.invoice_no}` : null, e.created_by_name ? `${e.created_by_name} ghi` : null].filter(Boolean).join(", ")}</div>{e.void_reason ? <div className="small">Đã huỷ: {e.void_reason}</div> : null}</td>
+                <td data-l="Loại">{e.label}{e.vat_amount ? <div className="small muted">gồm {vnd(e.vat_amount)} thuế GTGT</div> : null}{e.channel ? <div className="small muted">{CHANNEL[e.channel] ?? e.channel}</div> : null}</td>
+                <td data-l="Quỹ">{e.fund_name}</td>
+                <td className="num nowrap" data-l="Số tiền">{e.voided_at ? <s>{vnd(e.amount)}</s> : <>{signed(e) > 0 ? "+" : "−"}{vnd(Math.abs(signed(e)))}</>}</td>
+                <td data-l="Chứng từ"><FilesButton count={e.files} onClick={() => setFiles(e)} />{needsFile(e) ? <div className="small muted">Chưa có</div> : null}</td>
                 <td><div className="actions one-line"><Button onClick={() => setPrinting(e)}>In</Button>{e.voided_at ? <Badge>Đã huỷ</Badge> : e.adjusts_id ? <Badge>Điều chỉnh</Badge> : write && e.can_void && (e.category !== "salary" || can("company:payroll:pay")) ? <Button disabled={busy} onClick={() => void undo(e)}>Huỷ</Button> : null}</div></td>
               </tr>
             ))}
-          </Table>
+            </tbody>
+          </table></div>
         )}
       </Card>
       {adding ? <EntryForm way={adding} onClose={() => setAdding(null)} onDone={(e) => { setAdding(null); setFiles(e); if (e.warning) toast(e.warning); if (e.occurred_on.slice(0, 7) === period) void reload(); else setPeriod(e.occurred_on.slice(0, 7)); }} /> : null}
@@ -116,7 +122,7 @@ export function LedgerPage() {
 
 const short = (v: string) => { const n = Number(v); return Math.abs(n) >= 1e6 ? `${(n / 1e6).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} tr` : vnd(n); };
 
-function Trend({ months }: { months: MonthTotal[] }) {
+export function Trend({ months }: { months: MonthTotal[] }) {
   const top = Math.max(1, ...months.flatMap((m) => [Number(m.income), Number(m.expense)]));
   return (
     <Card title="Thu và chi các tháng gần đây" action={<div className="legend"><span><i className="in" />Thu</span><span><i className="out" />Chi</span></div>}>
@@ -193,7 +199,7 @@ export function EntryForm({ way, advance, onClose, onDone }: { way: "in" | "out"
   const key = useOnceKey(body);
   const { busy, error, send } = useSend(() => undefined);
   return (
-    <Modal title={way === "in" ? "Ghi khoản thu" : advance ? "Ghi khoản đã chi từ tạm ứng" : "Ghi khoản chi"} onClose={onClose}>
+    <Modal title={way === "in" ? "Phiếu thu" : advance ? "Phiếu chi từ tạm ứng" : "Phiếu chi"} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); void send(async () => onDone(await api.post<Entry>("/ops/company/entries", { ...body, request_id: advance?.request, vat_rate: hasVat(f.category) ? orNull(f.vat_rate) : null, channel: f.category === "marketing" && f.channel ? f.channel : undefined, counterparty: orNull(f.counterparty), invoice_no: orNull(f.invoice_no) }, key))); }}>
         {advance ? <p>{advance.payee} còn giữ {vnd(advance.left)} phải quyết toán.</p> : null}
         <Pick label="Loại" value={f.category} options={options} onChange={(category) => setF({ ...f, category })} />

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import { ErrorText } from "@goan/ui";
+import { Card, ErrorText } from "@goan/ui";
+import { Head } from "@/components/Head";
 import { utc } from "@/lib";
 import { today, useData } from "../company";
 
@@ -8,6 +9,12 @@ interface Row { id: string; status: string; full_name: string; license_class: st
 interface Page { counts: Record<string, number>; items: Row[] }
 interface Waiting { code: string; label: string; count: number; to: string }
 
+const CHORES = [
+  { code: "attendance", label: "Ngày công chưa chấm", to: "/payroll" },
+  { code: "contracts", label: "Hợp đồng nhân viên sắp hết hạn", to: "/payroll" },
+  { code: "documents", label: "Giấy tờ công ty sắp hết hạn", to: "/documents" },
+  { code: "tasks", label: "Việc của phòng tới hạn", to: "/tasks" },
+];
 const zone = { timeZone: "Asia/Ho_Chi_Minh" } as const;
 const dayOf = (s: string) => utc(s).toLocaleDateString("en-CA", zone);
 const hourOf = (s: string) => utc(s).toLocaleTimeString("vi-VN", { ...zone, hour: "2-digit", minute: "2-digit" });
@@ -49,31 +56,35 @@ export function PeopleHome() {
     { name: "Hẹn lên văn phòng", total: count("appointment"), rows: booked.data?.items ?? [], note: (r: Row) => `${r.appointment_at ? visit(r.appointment_at) : "Chưa có giờ"}${r.missing ? `, còn ${r.missing} bước` : ", đủ bước"}`, none: "Chưa có lịch hẹn." },
     { name: "Mới kích hoạt", total: count("activated"), rows: (active.data?.items ?? []).slice(0, 6), note: (r: Row) => `${r.area}, ${dayOf(r.updated_at).split("-").reverse().slice(0, 2).join("/")}`, none: "Chưa ai được kích hoạt." },
   ];
-  const chores = (todo.data ?? []).filter((x) => x.count && ["attendance", "contracts", "documents", "tasks"].includes(x.code));
+  const chores = CHORES.map((c) => ({ ...c, count: 0, ...todo.data?.find((x) => x.code === c.code) }));
 
   return (
-    <div className="hm">
-      <h1>{fresh.data && booked.data ? headline(booked.data.items, lanes[0]!.total) : all.some((x) => x.error) ? "Chưa tải được hồ sơ." : "Đang tải hồ sơ…"}</h1>
+    <>
+      <Head note={fresh.data && booked.data ? headline(booked.data.items, lanes[0]!.total) : all.some((x) => x.error) ? "Chưa tải được hồ sơ" : "Đang tải hồ sơ…"}>
+        <Link className="btn" to="/payroll">Chấm công</Link>
+        <Link className="btn btn-primary" to="/registrations">Duyệt tài xế</Link>
+      </Head>
       <ErrorText>{all.find((x) => x.error)?.error}</ErrorText>
-      <div className="lanes">
-        {lanes.map((lane) => (
-          <section key={lane.name} className="lane">
-            <h2>{lane.name}<span>{lane.total}</span></h2>
-            <ul>
-              {lane.rows.slice(0, 8).map((r) => (
-                <li key={r.id}><Link className="p" to={`/registrations?ho-so=${r.id}`}><span className="av" aria-hidden="true">{initials(r.full_name)}</span><span><b>{r.full_name}</b><small>{lane.note(r)}</small></span></Link></li>
-              ))}
-            </ul>
-            {lane.rows.length ? (lane.total > Math.min(8, lane.rows.length) ? <Link className="hm-more" to="/registrations">Xem cả {lane.total} hồ sơ</Link> : null) : <p className="hint">{lane.none}</p>}
-          </section>
-        ))}
-      </div>
-      {chores.length ? (
-        <section className="card hm-box">
-          <h2>Việc của phòng</h2>
-          {chores.map((x) => <Link key={x.code} className="fund" to={x.to}><span>{x.label}</span><b>{x.count}</b></Link>)}
-        </section>
-      ) : null}
-    </div>
+      <Card title="Tuyển tài xế" action={<Link to="/registrations">Mở danh sách hồ sơ</Link>}>
+        <div className="lanes">
+          {lanes.map((lane) => (
+            <section key={lane.name} className="lane">
+              <h3>{lane.name}<b>{fresh.data ? lane.total : "—"}</b></h3>
+              <ul>
+                {lane.rows.slice(0, 8).map((r) => (
+                  <li key={r.id}><Link className="p" to={`/registrations?ho-so=${r.id}`}><span className="av" aria-hidden="true">{initials(r.full_name)}</span><span><b>{r.full_name}</b><small>{lane.note(r)}</small></span></Link></li>
+                ))}
+              </ul>
+              {lane.rows.length ? (lane.total > Math.min(8, lane.rows.length) ? <Link className="hm-more" to="/registrations">Xem cả {lane.total} hồ sơ</Link> : null) : <p className="hint">{lane.none}</p>}
+            </section>
+          ))}
+        </div>
+      </Card>
+      <Card title="Nhân viên và giấy tờ">
+        <ul className="rows">
+          {chores.map((x) => <li key={x.code}><Link to={x.to}><i className={x.count || !todo.data ? "tick" : "tick on"} aria-hidden="true" /><span>{x.label}</span><b className={x.count ? "" : "ok"}>{!todo.data ? "" : x.count || "Không có"}</b></Link></li>)}
+        </ul>
+      </Card>
+    </>
   );
 }

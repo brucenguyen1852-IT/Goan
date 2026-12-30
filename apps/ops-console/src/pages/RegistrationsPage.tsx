@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Badge, Button, Empty, ErrorText } from "@goan/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 import { api, request } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Modal, useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
 import { VideoCall } from "@/components/VideoCall";
 import { ago, message, utc, when } from "@/lib";
 
@@ -189,8 +190,10 @@ export function RegistrationsPage() {
 
   return (
     <>
-      <div className="bar">
-        <input type="search" className="search" aria-label="Tìm hồ sơ" placeholder="Tên hoặc số điện thoại tài xế" value={text} onChange={(e) => setText(e.target.value)} />
+      <Head note={list ? `${list.counts.submitted} hồ sơ mới chờ xem, ${list.counts.appointment} tài xế đã hẹn lên văn phòng` : ""} />
+      <ErrorText>{error}</ErrorText>
+      <Card>
+      <div className="tools">
         {q ? null : (
           <div className="tabs" role="group" aria-label="Các bước duyệt">
             {TABS.map((t) => (
@@ -200,13 +203,14 @@ export function RegistrationsPage() {
             ))}
           </div>
         )}
+        <div className="spacer" />
+        <input type="search" aria-label="Tìm hồ sơ" placeholder="Tên hoặc số điện thoại" value={text} onChange={(e) => setText(e.target.value)} />
       </div>
-      <ErrorText>{error}</ErrorText>
       <div className={openId ? "review has-open" : "review"}>
         {calling ? <VideoCall appId={calling.id} name={calling.name} onClose={() => { setCalling(null); void loadItem(calling.id); }} /> : (
           <section className="inbox-list" aria-label="Danh sách hồ sơ">
             <div className="inbox-rows">
-              {!list ? <Empty>Đang tải…</Empty> : !list.items.length ? <Empty>{q ? "Không có hồ sơ nào khớp." : TABS.find((t) => t.key === tab)?.empty}</Empty> : list.items.map((r) => {
+              {!list ? <p className="quiet">Đang tải…</p> : !list.items.length ? <p className="quiet">{q ? "Không có hồ sơ nào khớp." : TABS.find((t) => t.key === tab)?.empty}</p> : list.items.map((r) => {
                 const late = r.status === "appointment" && r.appointment_at && utc(r.appointment_at).getTime() < Date.now();
                 return (
                   <button key={r.id} type="button" className="ticket" aria-current={openId === r.id} onClick={() => open(r.id)}>
@@ -225,7 +229,7 @@ export function RegistrationsPage() {
           </section>
         )}
 
-        {!openId ? <section className="inbox-empty"><Empty>Chọn một hồ sơ ở bên trái.</Empty></section> : !item ? <section className="inbox-empty"><Empty>Đang mở hồ sơ…</Empty></section> : (
+        {!openId ? <section className="inbox-empty"><Empty>{list?.items.length ? "Chọn một hồ sơ ở bên trái." : "Tài xế gửi hồ sơ từ app thì tên hiện ở cột bên trái. Mở hồ sơ để xem giấy tờ, hẹn lịch và cấp mã kích hoạt."}</Empty></section> : !item ? <section className="inbox-empty"><Empty>Đang mở hồ sơ…</Empty></section> : (
           <section className="case" aria-label={`Hồ sơ của ${item.full_name}`}>
             <header className="case-head">
               <button type="button" className="link back" onClick={() => open(null)}>Về danh sách</button>
@@ -282,6 +286,7 @@ export function RegistrationsPage() {
           </section>
         )}
       </div>
+      </Card>
       {code ? (
         <Modal title={`Mã kích hoạt của ${code.name}`} onClose={() => setCode(null)}>
           <p className="big-code">{code.code.slice(0, 4)} {code.code.slice(4)}</p>

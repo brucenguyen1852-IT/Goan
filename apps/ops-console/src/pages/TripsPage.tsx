@@ -3,10 +3,11 @@ import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { useSearchParams } from "react-router-dom";
 import { useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
 import { Messages, type ChatMessage } from "@/components/Messages";
-import { TRIP_STATUS as TEN_TRANG_THAI } from "@/lib";
+import { TRIP_STATUS as TEN_TRANG_THAI, when } from "@/lib";
 import { RouteMap } from "@/components/RouteMap";
-import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 
 function asList<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : [];
@@ -23,6 +24,7 @@ interface OpsTrip {
   driver_payout: string | null;
   requested_at: string | null;
   completed_at: string | null;
+  cancelled_at?: string | null;
   cancellation_reason?: string | null;
   pickup_address?: string | null;
   dropoff_address?: string | null;
@@ -85,9 +87,6 @@ const RIDER_STATUS: Record<string, string> = { pending: "Khách chưa phản h�
 
 const DANG_TIM = ["matching", "no_driver_found"];
 const HUY_DUOC = ["requested", "matching", "matched", "driver_arriving", "no_driver_found"];
-
-const gio = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "—";
 
 export function TripsPage() {
   const { can } = useAuth();
@@ -153,45 +152,41 @@ export function TripsPage() {
   return (
     <>
       {open && <TripPanel key={open.id} trip={open} canAssign={can("trip:trip:assign")} canCancel={can("trip:trip:cancel")} onClose={() => setOpen(null)} onChanged={(t) => { setOpen(t); void load(); }} />}
-      <Card
-        title="Chuyến đi"
-        action={
-          <div className="actions">
-            <input className="search" type="search" aria-label="Tìm chuyến" placeholder="Số điện thoại, mã chuyến hoặc địa chỉ" value={search} onChange={(e) => setSearch(e.target.value)} />
-            <select aria-label="Lọc trạng thái" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="">Tất cả trạng thái</option>
-              {Object.entries(TEN_TRANG_THAI).filter(([k]) => k !== "qr_verified").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </div>
-        }
-      >
-        <ErrorText>{error}</ErrorText>
+      <Head note={rows.length ? `${rows.length} chuyến${query || status ? " khớp" : ""}${cursor ? " mới nhất, bấm Tải thêm để xem cũ hơn" : ""}` : ""} />
+      <ErrorText>{error}</ErrorText>
+      <Card>
+        <div className="tools">
+          <input className="search long" type="search" aria-label="Tìm chuyến" placeholder="Số điện thoại, mã chuyến hoặc địa chỉ" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <select aria-label="Lọc trạng thái" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">Tất cả trạng thái</option>
+            {Object.entries(TEN_TRANG_THAI).filter(([k]) => k !== "qr_verified").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </div>
         {rows.length === 0 ? (
-          <Empty>{query || status ? "Không có chuyến nào khớp." : "Chưa có chuyến nào."}</Empty>
+          <Empty>{query || status ? "Không có chuyến nào khớp." : "Chưa có chuyến nào. Khách đặt trong app thì chuyến hiện ở đây, kèm bản đồ, tin nhắn và ảnh xe."}</Empty>
         ) : (
           <>
-            <Table head={["Mã", "Trạng thái", "Lộ trình", "Khách", "Tài xế", "Cước", "Lúc đặt", ""]}>
-              {rows.map((t) => (
+            <div className="stack"><div className="table-wrap"><table>
+              <thead><tr><th>Mã</th><th>Trạng thái</th><th>Lộ trình</th><th>Khách</th><th>Tài xế</th><th className="num">Cước</th><th className="num">Lúc đặt</th><th /></tr></thead>
+              <tbody>{rows.map((t) => (
                 <tr key={t.id}>
-                  <td className="mono">{t.id.slice(0, 8)}</td>
+                  <td className="mono nowrap">{t.id.slice(0, 8)}</td>
                   <td>
                     <TripBadge status={t.status} />
                   </td>
-                  <td className="route-cell">
+                  <td className="route-cell wrap">
                     <span>{t.pickup_address ?? "—"}</span>
                     <span>{errandLabel(t) ?? t.dropoff_address ?? "—"}</span>
                   </td>
-                  <td><Who name={t.rider_name} phone={t.rider_phone_masked} /></td>
-                  <td><Who name={t.driver_name} phone={t.driver_phone_masked} /></td>
-                  <td className="nowrap">{vnd(t.final_fare ?? t.estimated_fare)}</td>
-                  <td className="muted small nowrap">{gio(t.requested_at)}</td>
-                  <td>
-                    <Button onClick={() => { setOpen(t); window.scrollTo({ top: 0 }); }}>Mở</Button>
-                  </td>
+                  <td className="nowrap" data-l="Khách"><Who name={t.rider_name} phone={t.rider_phone_masked} /></td>
+                  <td className="nowrap" data-l="Tài xế"><Who name={t.driver_name} phone={t.driver_phone_masked} /></td>
+                  <td className="num nowrap" data-l="Cước">{vnd(t.final_fare ?? t.estimated_fare)}</td>
+                  <td className="num muted small nowrap" data-l="Lúc đặt">{when(t.requested_at)}</td>
+                  <td><div className="actions one-line"><Button onClick={() => { setOpen(t); window.scrollTo({ top: 0 }); }}>Mở</Button></div></td>
                 </tr>
-              ))}
-            </Table>
-            {cursor && <Button onClick={() => void loadMore()}>Tải thêm</Button>}
+              ))}</tbody>
+            </table></div></div>
+            {cursor && <button type="button" className="more" onClick={() => void loadMore()}>Tải thêm</button>}
           </>
         )}
       </Card>
@@ -271,7 +266,9 @@ function TripPanel({ trip, canAssign, canCancel, onClose, onChanged }: { trip: O
             <dt>Xe</dt><dd>{trip.vehicle_model ? `${trip.vehicle_model}, ${trip.vehicle_plate ?? "chưa có biển số"}` : "—"}</dd>
             <dt>Cước</dt><dd>{vnd(trip.final_fare ?? trip.estimated_fare)}{trip.final_fare ? "" : " (ước tính)"}{trip.driver_payout ? `, tài xế nhận ${vnd(trip.driver_payout)}` : ""}</dd>
             <dt>Quãng đường</dt><dd>{trip.distance_km ? `${Number(trip.distance_km).toLocaleString("vi-VN")} km` : "—"}</dd>
-            <dt>Lúc đặt</dt><dd>{gio(trip.requested_at)}</dd>
+            <dt>Lúc đặt</dt><dd>{when(trip.requested_at)}</dd>
+            {trip.completed_at ? <><dt>Lúc xong</dt><dd>{when(trip.completed_at)}</dd></> : null}
+            {trip.cancelled_at ? <><dt>Lúc huỷ</dt><dd>{when(trip.cancelled_at)}</dd></> : null}
             {trip.cancellation_reason ? (<><dt>Lý do huỷ</dt><dd>{trip.cancellation_reason}</dd></>) : null}
           </dl>
           {(assignable || cancellable) && (
@@ -297,16 +294,19 @@ function TripPanel({ trip, canAssign, canCancel, onClose, onChanged }: { trip: O
         </div>
         <div>
           <RouteMap points={gps} pickup={at(trip.pickup_lat, trip.pickup_lng)} dropoff={at(trip.dropoff_lat, trip.dropoff_lng)} />
-          <p className="muted small">{gps.length ? `${gps.length} điểm GPS, từ ${gio(gps[0]!.recorded_at)} tới ${gio(gps[gps.length - 1]!.recorded_at)}` : "Chưa có điểm GPS nào."}</p>
+          <p className="foot">{gps.length ? `${gps.length} điểm GPS, từ ${when(gps[0]!.recorded_at)} tới ${when(gps[gps.length - 1]!.recorded_at)}` : "Chưa có điểm GPS nào."}</p>
         </div>
       </div>
       {can("support:conversation:read_all") ? (
-        talk === undefined ? <div className="actions"><Button onClick={() => void readTalk()}>Xem tin nhắn khách và tài xế</Button></div> : <Messages items={talk} right={(m) => m.sender_user_id === trip.driver_id} />
+        <section className="part">
+          <h3>Tin nhắn khách và tài xế</h3>
+          {talk === undefined ? <Button onClick={() => void readTalk()}>Xem tin nhắn</Button> : <Messages items={talk} right={(m) => m.sender_user_id === trip.driver_id} />}
+        </section>
       ) : null}
       {handover.map((h) => (
-        <div key={h.phase}>
-          <h3 style={{ fontSize: 14, margin: "4px 0" }}>
-            {h.phase === "pickup" ? "Ảnh lúc nhận xe" : "Ảnh lúc trả xe"}, {gio(h.submitted_at)}{" "}
+        <section key={h.phase} className="part">
+          <h3>
+            {h.phase === "pickup" ? "Ảnh lúc nhận xe" : "Ảnh lúc trả xe"}, {when(h.submitted_at)}{" "}
             <Badge kind={h.rider_status === "disputed" ? "bad" : h.rider_status === "confirmed" ? "ok" : "muted"}>{RIDER_STATUS[h.rider_status] ?? h.rider_status}</Badge>
           </h3>
           <div className="handover-photos">
@@ -321,7 +321,7 @@ function TripPanel({ trip, canAssign, canCancel, onClose, onChanged }: { trip: O
             <dt>Ghi chú tài xế</dt><dd>{h.note ?? "—"}</dd>
             {h.rider_note ? (<><dt>Khách phản hồi</dt><dd>{h.rider_note}</dd></>) : null}
           </dl>
-        </div>
+        </section>
       ))}
     </Card>
   );

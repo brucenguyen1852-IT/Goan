@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
-import { Button, Card, ErrorText, Table } from "@goan/ui";
+import { Button, Card, ErrorText } from "@goan/ui";
+import { Modal } from "@/components/Ask";
 import { IN } from "./ledger";
-import { Pick } from "./company";
+import { FormEnd, Pick } from "./company";
 import { toast } from "@/components/toast";
 import { PayBox } from "./money";
 
@@ -48,27 +49,29 @@ export function LooseTransfers({ onChange }: { onChange: () => void }) {
   const pick = (row: Loose, way: "match" | "back" | "keep") => { setOpen({ row, way }); setText(""); setCategory("other_income"); setError(null); };
   return (
     <Card title={`${rows.length} khoản tiền về chưa biết của ai`}>
-      <p style={{ marginTop: 0 }}>Khách gõ sai mã, chuyển thiếu hoặc trả hai lần. Tìm ra mã đúng thì gắn vào. Không thì chuyển trả khách, hoặc ghi rõ đây là tiền gì của công ty.</p>
-      <ErrorText>{error}</ErrorText>
-      <Table head={["Lúc", "Số tiền", "Nội dung chuyển khoản", ""]}>
+      {open ? null : <ErrorText>{error}</ErrorText>}
+      <div className="table-wrap stack"><table>
+        <thead><tr><th>Lúc</th><th>Nội dung chuyển khoản</th><th className="num">Số tiền</th><th /></tr></thead>
+        <tbody>
         {rows.map((r) => (
           <tr key={r.id}>
-            <td className="small">{new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(r.created_at) ? r.created_at : `${r.created_at}Z`).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</td>
-            <td><b>{vnd(r.amount)}</b></td>
-            <td>{r.content}</td>
-            <td className="actions">{can("finance:payout:create") ? <><Button onClick={() => pick(r, "match")}>Gắn mã</Button><Button onClick={() => pick(r, "back")}>Đã trả lại</Button><Button onClick={() => pick(r, "keep")}>Tiền của công ty</Button></> : null}</td>
+            <td className="nowrap">{new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(r.created_at) ? r.created_at : `${r.created_at}Z`).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</td>
+            <td className="wrap">{r.content}</td>
+            <td className="num nowrap" data-l="Số tiền"><b>{vnd(r.amount)}</b></td>
+            <td><div className="actions one-line">{can("finance:payout:create") ? <><Button onClick={() => pick(r, "match")}>Gắn mã</Button><Button onClick={() => pick(r, "back")}>Đã trả lại</Button><Button onClick={() => pick(r, "keep")}>Tiền của công ty</Button></> : null}</div></td>
           </tr>
         ))}
-      </Table>
+        </tbody>
+      </table></div>
+      <p className="foot">Khách gõ sai mã, chuyển thiếu hoặc trả hai lần. Tìm ra mã đúng thì gắn vào, không thì trả lại khách hoặc ghi rõ là tiền gì của công ty.</p>
       {open?.way === "match" ? (
-        <form className="form-row" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-          <label style={{ flex: 1 }}>
-            {`Mã đúng cho khoản ${vnd(open.row.amount)}`}
-            <input autoFocus required minLength={8} maxLength={20} value={text} onChange={(e) => setText(e.target.value)} placeholder="TX… của tài xế hoặc MH… của đơn" />
-          </label>
-          <Button type="submit" kind="primary" disabled={busy}>Gắn mã</Button>
-          <Button onClick={() => setOpen(null)}>Bỏ</Button>
-        </form>
+        <Modal title={`Gắn mã cho khoản ${vnd(open.row.amount)}`} onClose={() => setOpen(null)}>
+          <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
+            <p className="modal-body">{open.row.content}</p>
+            <label>Mã đúng<input autoFocus required minLength={8} maxLength={20} value={text} onChange={(e) => setText(e.target.value)} placeholder="TX… của tài xế hoặc MH… của đơn" /></label>
+            <FormEnd busy={busy} error={error ?? ""} onClose={() => setOpen(null)} save="Gắn mã" />
+          </form>
+        </Modal>
       ) : null}
       {open?.way === "back" ? (
         <PayBox title={`Đã trả lại ${vnd(open.row.amount)}?`} amount={open.row.amount} note="Trả cho ai, mã giao dịch" kinds={["bank", "cash"]} save="Đã trả lại" onClose={() => setOpen(null)}

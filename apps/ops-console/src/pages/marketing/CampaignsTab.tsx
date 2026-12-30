@@ -3,6 +3,8 @@ import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Modal, useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
+import { Icon } from "@/components/Icon";
 import { utc, when } from "@/lib";
 import { FormEnd, Pick, orNull, useData, useOnceKey, useSend } from "../company";
 import { BASE } from "./shared";
@@ -79,6 +81,13 @@ function Preview({ title, body, code, group }: { title: string; body: string; co
   );
 }
 
+const SENT = [["push", "Thông báo"], ["email", "Email"], ["missed", "Không tới"], ["opened", "Đã mở"], ["riders", "Có đi chuyến"]] as const;
+
+function Rules() {
+  const { data } = useData<string[]>(`${BASE}/campaigns/rules`);
+  return data?.length ? <details className="skipped"><summary>{data[0]}</summary><ul>{data.slice(1).map((r) => <li key={r}>{r}</li>)}</ul></details> : null;
+}
+
 export async function approveCampaign(ask: ReturnType<typeof useAsk>, c: Campaign) {
   const n = await api.get<Count>(countPath(c.audience, c.auto));
   const later = c.send_at && utc(c.send_at).getTime() > Date.now() ? when(c.send_at) : "";
@@ -104,7 +113,6 @@ export function CampaignsTab() {
   const approver = can("company:marketing:send");
   const ask = useAsk();
   const { data, error, reload } = useData<Campaign[]>(`${BASE}/campaigns`);
-  const { data: rules } = useData<string[]>(`${BASE}/campaigns/rules`);
   const { busy, error: failed, send } = useSend(reload);
   const [at, setAt] = useState("");
   const [form, setForm] = useState<Campaign | "new" | null>(null);
@@ -121,6 +129,7 @@ export function CampaignsTab() {
     });
   }
 
+  const waiting = data?.filter((c) => c.state === "pending").length;
   const step = (c: Campaign, path: string, body?: unknown) => api.post(`${BASE}/campaigns/${c.id}/${path}`, body);
 
   const approve = (c: Campaign) => act(c, () => approveCampaign(ask, c));
@@ -137,50 +146,49 @@ export function CampaignsTab() {
   }
 
   return (
-    <Card title="Tin gửi khách" action={<Button kind="primary" onClick={() => setForm("new")}>Soạn tin</Button>}>
-      <ul className="mk-c-rules">{rules?.map((r) => <li key={r}>{r}</li>)}</ul>
-      <p className="mk-c-who">{approver ? "Đọc kỹ rồi duyệt, tin chỉ đi sau khi bạn duyệt." : "Bạn soạn và trình. Boss duyệt thì tin mới được gửi."}</p>
+    <>
+      <Head note={data ? `${data.length} tin${waiting ? `, ${waiting} tin chờ Boss duyệt` : ""}` : undefined}>
+        <Button kind="primary" onClick={() => setForm("new")}><Icon name="plus" />Soạn tin</Button>
+      </Head>
       <ErrorText>{error}</ErrorText>
-      {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.length ? <Empty>Chưa có tin nào. Bấm Soạn tin, có sẵn mẫu để bắt đầu.</Empty> : (
-        <ul className="mk-c-list">
-          {data.map((c) => {
-            const draft = c.state === "draft" || c.state === "rejected";
-            const waiting = c.state === "approved" && c.send_at && utc(c.send_at).getTime() > Date.now();
-            return (
-              <li key={c.id}>
-                <div className="mk-c-head">
-                  <h3>{c.name}</h3>
-                  <Badge kind={STATE[c.state][1]}>{waiting ? "Chờ tới giờ gửi" : STATE[c.state][0]}</Badge>
-                  <div className="actions">
-                    {draft ? <Button kind="primary" disabled={busy} onClick={() => void act(c, () => step(c, "submit"))}>Trình Boss duyệt</Button> : null}
-                    {c.state === "pending" && approver ? <Button kind="primary" disabled={busy} onClick={() => void approve(c)}>Duyệt và gửi</Button> : null}
-                    {c.state === "pending" && approver ? <Button disabled={busy} onClick={() => void reject(c)}>Trả lại</Button> : null}
-                    {draft || c.state === "pending" ? <Button disabled={busy} onClick={() => setForm(c)}>Sửa</Button> : null}
-                    {draft ? <Button disabled={busy} onClick={() => void stop(c)}>Bỏ</Button> : null}
-                    {c.state === "approved" || c.state === "pending" ? <Button kind="danger" disabled={busy} onClick={() => void stop(c)}>Dừng</Button> : null}
-                  </div>
-                </div>
-                <p className="small muted">{[GROUP[c.audience], c.auto ? "tự động" : "gửi một lần", c.send_at ? `hẹn ${when(c.send_at)}` : null, c.promo_code ? `mã ${c.promo_code}` : null].filter(Boolean).join(", ")}</p>
-                <p className="mk-c-text"><b>{c.title}</b><br />{words(c.body, c.promo_code ?? "")}</p>
-                {c.review_note && c.state !== "pending" ? <p className="mk-c-note">{c.state === "rejected" ? `Boss trả lại: ${c.review_note}` : c.review_note}</p> : null}
-                {c.approved_at ? (
-                  <dl className="meta">
-                    <div><dt>Qua thông báo</dt><dd>{c.push}</dd></div>
-                    <div><dt>Qua email</dt><dd>{c.email}</dd></div>
-                    <div><dt>Không gửi được</dt><dd>{c.missed}</dd></div>
-                    <div><dt>Đã mở</dt><dd>{c.opened}</dd></div>
-                    <div><dt>Người nhận có đi chuyến trong 7 ngày</dt><dd>{c.riders}</dd></div>
-                  </dl>
-                ) : null}
-                {at === c.id ? <ErrorText>{failed}</ErrorText> : null}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {data?.some((c) => c.approved_at) ? <p className="hint">Số người đi chuyến là những người đi trong 7 ngày sau khi nhận tin. Con số này không chứng minh họ đi là nhờ tin.</p> : null}
+      <Card title="Tin gửi khách">
+        {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.length ? <Empty>Chưa có tin nào. Có sẵn mẫu để bắt đầu, soạn xong thì trình, Boss duyệt tin mới được gửi.<Button onClick={() => setForm("new")}>Soạn tin đầu tiên</Button></Empty> : (
+          <div className="table-wrap stack"><table>
+            <thead><tr><th>Tin</th>{SENT.map(([k, label]) => <th key={k} className="num">{label}</th>)}<th>Trạng thái</th><th /></tr></thead>
+            <tbody>
+              {data.map((c) => {
+                const draft = c.state === "draft" || c.state === "rejected";
+                const later = c.state === "approved" && c.send_at && utc(c.send_at).getTime() > Date.now();
+                return (
+                  <tr key={c.id}>
+                    <td>
+                      <b>{c.name}</b>
+                      <div className="small muted">{[GROUP[c.audience], c.auto ? "tự động" : "gửi một lần", c.send_at ? `hẹn ${when(c.send_at)}` : null, c.promo_code ? `mã ${c.promo_code}` : null].filter(Boolean).join(", ")}</div>
+                      <div className="small mk-c-text">{c.title}<br />{words(c.body, c.promo_code ?? "")}</div>
+                      {c.review_note && c.state !== "pending" ? <div className="mk-c-note">{c.state === "rejected" ? `Boss trả lại: ${c.review_note}` : c.review_note}</div> : null}
+                      {at === c.id ? <ErrorText>{failed}</ErrorText> : null}
+                    </td>
+                    {SENT.map(([k, label]) => <td key={k} className="num" data-l={label}>{c.approved_at ? c[k].toLocaleString("vi-VN") : null}</td>)}
+                    <td data-l="Trạng thái"><Badge kind={STATE[c.state][1]}>{later ? "Chờ tới giờ gửi" : STATE[c.state][0]}</Badge></td>
+                    <td><div className="actions">
+                      {draft ? <Button kind="primary" disabled={busy} onClick={() => void act(c, () => step(c, "submit"))}>Trình Boss duyệt</Button> : null}
+                      {c.state === "pending" && approver ? <Button kind="primary" disabled={busy} onClick={() => void approve(c)}>Duyệt và gửi</Button> : null}
+                      {c.state === "pending" && approver ? <Button disabled={busy} onClick={() => void reject(c)}>Trả lại</Button> : null}
+                      {draft || c.state === "pending" ? <Button disabled={busy} onClick={() => setForm(c)}>Sửa</Button> : null}
+                      {draft ? <Button disabled={busy} onClick={() => void stop(c)}>Bỏ</Button> : null}
+                      {c.state === "approved" || c.state === "pending" ? <Button kind="danger" disabled={busy} onClick={() => void stop(c)}>Dừng</Button> : null}
+                    </div></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table></div>
+        )}
+        <Rules />
+        {data?.some((c) => c.approved_at) ? <p className="foot">Có đi chuyến là người nhận có chuyến trong 7 ngày sau khi nhận tin, không chứng minh họ đi là nhờ tin.</p> : null}
+      </Card>
       {form ? <CampaignForm row={form === "new" ? null : form} onClose={() => setForm(null)} onDone={() => { setForm(null); setAt(""); void reload(); }} /> : null}
-    </Card>
+    </>
   );
 }
 
@@ -245,6 +253,7 @@ function CampaignForm({ row, onClose, onDone }: { row: Campaign | null; onClose:
             </div>
           </div>
         </div>
+        <Rules />
         <FormEnd busy={busy} error={error} onClose={() => void close()} save="Lưu nháp" />
       </form>
     </Modal>

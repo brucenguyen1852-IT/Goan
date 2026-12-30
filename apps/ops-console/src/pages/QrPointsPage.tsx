@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/api/client";
-import { useAsk } from "@/components/Ask";
+import { Modal, useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
 import { useAuth } from "@/auth/useAuth";
-import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
+import { FormEnd } from "./company";
 import { PayBox } from "./money";
 
 interface QrPoint {
@@ -47,7 +49,7 @@ export function QrPointsPage() {
   const [items, setItems] = useState<QrPoint[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState<{ id: string; name: string; address: string; rate: string } | null>(null);
+  const [editing, setEditing] = useState<{ p: QrPoint; name: string; address: string; rate: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState<{ name: string; url: string } | null>(null);
   const turn = useRef(0);
@@ -99,47 +101,39 @@ export function QrPointsPage() {
   }
 
   return (
-    <div className="page" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <form className="form-row" onSubmit={(e: FormEvent) => { e.preventDefault(); setQ(text.trim()); }}>
-        <div className="segmented" role="group" aria-label="Lọc mã">
-          {STATUS.map(([k, label]) => <button key={k} type="button" aria-pressed={status === k} onClick={() => setStatus(k)}>{label}</button>)}
-        </div>
-        <select aria-label="Sắp xếp" value={sort} onChange={(e) => setSort(e.target.value)}>
-          <option value="newest">Mới tạo trước</option>
-          <option value="scans">Quét nhiều nhất</option>
-          <option value="trips">Nhiều chuyến nhất</option>
-        </select>
-        <input type="search" style={{ minWidth: 260 }} aria-label="Tìm mã" placeholder="Tên quán, địa chỉ, tài xế" value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value) setQ(""); }} />
-        <Button type="submit">Tìm</Button>
-      </form>
-      <ErrorText>{error}</ErrorText>
+    <>
+      <Head note={items ? `${count(total)} mã QR ${{ active: "đang dùng", stopped: "đã ngừng", all: "ở quán, gara" }[status]}${q ? `, khớp "${q}"` : ""}` : error ? "Chưa tải được mã QR" : "Đang tải…"} />
+      {editing ? null : <ErrorText>{error}</ErrorText>}
       {link ? (
         <Card title={`Link số liệu cho ${link.name}`} action={<Button onClick={() => setLink(null)}>Đóng</Button>}>
-          <p style={{ marginTop: 0 }}>Gửi link này cho chủ quán. Mở ra là thấy lượt quét, số chuyến và hoa hồng, không cần đăng nhập. Link chỉ hiện một lần ở đây.</p>
+          <p style={{ margin: "0 0 12px" }}>Gửi link này cho chủ quán. Mở ra là thấy lượt quét, số chuyến và hoa hồng, không cần đăng nhập. Link chỉ hiện một lần ở đây.</p>
           <div className="form-row">
-            <input readOnly aria-label="Link số liệu" value={link.url} style={{ flex: 1, minWidth: 320 }} onFocus={(e) => e.target.select()} />
+            <input readOnly aria-label="Link số liệu" value={link.url} style={{ flex: "1 1 240px" }} onFocus={(e) => e.target.select()} />
             <Button kind="primary" onClick={() => void navigator.clipboard?.writeText(link.url)}>Chép</Button>
           </div>
         </Card>
       ) : null}
-      <Card title={items ? `${count(total)} mã` : "Mã QR"}>
+      <Card>
+        <form className="tools" onSubmit={(e: FormEvent) => { e.preventDefault(); setQ(text.trim()); }}>
+          <div className="segmented" role="group" aria-label="Lọc mã">
+            {STATUS.map(([k, label]) => <button key={k} type="button" aria-pressed={status === k} onClick={() => setStatus(k)}>{label}</button>)}
+          </div>
+          <select aria-label="Sắp xếp" value={sort} onChange={(e) => setSort(e.target.value)}>
+            <option value="newest">Mới tạo trước</option>
+            <option value="scans">Quét nhiều nhất</option>
+            <option value="trips">Nhiều chuyến nhất</option>
+          </select>
+          <div className="spacer" />
+          <input type="search" aria-label="Tìm mã" placeholder="Tên quán, địa chỉ, tài xế" value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value) setQ(""); }} />
+          <Button type="submit">Tìm</Button>
+        </form>
         {!items ? (error ? null : <Empty>Đang tải…</Empty>) : !items.length ? (
-          <Empty>{q || status !== "active" ? "Không có mã nào khớp." : "Chưa có mã nào. Tài xế tạo mã trong app, mục Tài khoản."}</Empty>
+          <Empty>{q || status !== "active" ? "Không có mã nào khớp." : "Chưa có mã nào. Tài xế tạo mã trong app, mục Tài khoản, rồi dán ở quán hoặc gara. Lượt quét, số chuyến và hoa hồng phải trả hiện ở đây."}</Empty>
         ) : (
-          <Table head={["Nơi đặt", "Người đưa mã", "Kết quả", "Hoa hồng", "Trạng thái", ""]}>
-            {items.map((p) => editing?.id === p.id ? (
-              <tr key={p.id}>
-                <td colSpan={6}>
-                  <form className="form-row" aria-label={`Sửa ${p.name}`} onSubmit={(e) => { e.preventDefault(); void save(p, { name: editing.name, address: editing.address, ...(p.type === "restaurant" ? { commission_rate: editing.rate } : {}) }); }}>
-                    <label>Tên<input required minLength={2} maxLength={80} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></label>
-                    <label>Địa chỉ<input required minLength={3} maxLength={255} style={{ minWidth: 320 }} value={editing.address} onChange={(e) => setEditing({ ...editing, address: e.target.value })} /></label>
-                    {p.type === "restaurant" ? <label>Hoa hồng (% cước)<input required type="number" min={0} max={20} step={0.5} style={{ width: 110 }} value={editing.rate} onChange={(e) => setEditing({ ...editing, rate: e.target.value })} /></label> : null}
-                    <Button type="submit" kind="primary" disabled={busy}>Lưu</Button>
-                    <Button disabled={busy} onClick={() => setEditing(null)}>Bỏ</Button>
-                  </form>
-                </td>
-              </tr>
-            ) : (
+          <div className="table-wrap stack"><table>
+            <thead><tr><th>Nơi đặt</th><th>Người đưa mã</th><th className="num">Kết quả</th><th className="num">Hoa hồng</th><th>Trạng thái</th><th /></tr></thead>
+            <tbody>
+            {items.map((p) => (
               <tr key={p.id}>
                 <td><strong>{p.name}</strong> <span className="small muted">{TYPE[p.type]}</span><div className="small muted">{p.address ?? "Chưa có địa chỉ"}</div>
                   <div className="small" style={{ display: "flex", gap: 12 }}>
@@ -147,27 +141,39 @@ export function QrPointsPage() {
                     {p.lat !== null && p.lng !== null ? <a href={`https://www.google.com/maps?q=${p.lat},${p.lng}`} target="_blank" rel="noreferrer">Bản đồ</a> : null}
                   </div>
                 </td>
-                <td>{p.driver_id ? <>{p.driver_name ?? "Tài xế chưa có tên"}<div className="small muted">{p.driver_phone}</div></> : "GoAn ký"}<div className="small muted">{day(p.created_at)}</div></td>
-                <td style={{ whiteSpace: "nowrap" }}>{count(p.trips)} chuyến<div className="small muted">{count(p.scans)} lượt quét</div>{leaky(p) ? <span title="Khách quét nhiều nhưng hầu như không đặt. Gọi hỏi quán xem khách có đang gọi riêng tài xế không."><Badge kind="warn">Nên gọi hỏi quán</Badge></span> : null}</td>
-                <td style={{ whiteSpace: "nowrap" }}>{p.type !== "restaurant" ? "Không có" : <>{Number(p.commission_rate).toLocaleString("vi-VN")}%<div className="small muted">{Number(p.commission_owed) ? `Còn nợ ${vnd(p.commission_owed)}` : "Không nợ"}</div>{canPay && Number(p.commission_owed) ? <Button disabled={busy} onClick={() => setPaying(p)}>Đã chuyển tiền</Button> : null}</>}</td>
-                <td><Badge kind={p.active ? "ok" : "muted"}>{p.active ? "Đang dùng" : "Đã ngừng"}</Badge></td>
-                <td><div className="actions" style={{ whiteSpace: "nowrap" }}>
+                <td data-l="Người đưa mã">{p.driver_id ? <>{p.driver_name ?? "Tài xế chưa có tên"}<div className="small muted">{p.driver_phone}</div></> : "GoAn ký"}<div className="small muted">{day(p.created_at)}</div></td>
+                <td className="num nowrap" data-l="Kết quả">{count(p.trips)} chuyến<div className="small muted">{count(p.scans)} lượt quét</div>{leaky(p) ? <span title="Khách quét nhiều nhưng hầu như không đặt. Gọi hỏi quán xem khách có đang gọi riêng tài xế không."><Badge kind="warn">Nên gọi hỏi quán</Badge></span> : null}</td>
+                <td className="num nowrap" data-l="Hoa hồng">{p.type !== "restaurant" ? "Không có" : <>{Number(p.commission_rate).toLocaleString("vi-VN")}%<div className="small muted">{Number(p.commission_owed) ? `Còn nợ ${vnd(p.commission_owed)}` : "Không nợ"}</div></>}</td>
+                <td data-l="Trạng thái"><Badge kind={p.active ? "ok" : "muted"}>{p.active ? "Đang dùng" : "Đã ngừng"}</Badge></td>
+                <td><div className="actions one-line">
+                  {canPay && p.type === "restaurant" && Number(p.commission_owed) ? <Button kind="primary" disabled={busy} onClick={() => setPaying(p)}>Đã chuyển tiền</Button> : null}
                   {canEdit ? <Button disabled={busy} onClick={() => void portal(p)}>{p.has_portal ? "Cấp lại link" : "Link cho quán"}</Button> : null}
-                  {canEdit ? <Button disabled={busy} onClick={() => setEditing({ id: p.id, name: p.name, address: p.address ?? "", rate: String(Number(p.commission_rate)) })}>Sửa</Button> : null}
+                  {canEdit ? <Button disabled={busy} onClick={() => setEditing({ p, name: p.name, address: p.address ?? "", rate: String(Number(p.commission_rate)) })}>Sửa</Button> : null}
                   {canEdit ? (p.active ? <Button kind="danger" disabled={busy} onClick={() => stop(p)}>Ngừng</Button> : <Button disabled={busy} onClick={() => void save(p, { active: true })}>Bật lại</Button>) : null}
                 </div></td>
               </tr>
             ))}
-          </Table>
+            </tbody>
+          </table></div>
         )}
-        {items && items.length < total ? <div className="actions" style={{ marginTop: 12 }}><Button onClick={() => void load(items.length)}>Xem thêm</Button></div> : null}
+        {items && items.length < total ? <button type="button" className="more" onClick={() => void load(items.length)}>Xem thêm</button> : null}
       </Card>
+      {editing ? (
+        <Modal title={`Sửa ${editing.p.name}`} onClose={() => setEditing(null)}>
+          <form onSubmit={(e) => { e.preventDefault(); void save(editing.p, { name: editing.name, address: editing.address, ...(editing.p.type === "restaurant" ? { commission_rate: editing.rate } : {}) }); }}>
+            <label>Tên<input required minLength={2} maxLength={80} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></label>
+            <label>Địa chỉ<input required minLength={3} maxLength={255} value={editing.address} onChange={(e) => setEditing({ ...editing, address: e.target.value })} /></label>
+            {editing.p.type === "restaurant" ? <label>Hoa hồng, % cước<input required type="number" min={0} max={20} step={0.5} value={editing.rate} onChange={(e) => setEditing({ ...editing, rate: e.target.value })} /></label> : null}
+            <FormEnd busy={busy} error={error ?? ""} onClose={() => setEditing(null)} />
+          </form>
+        </Modal>
+      ) : null}
       {paying ? (
         <PayBox title={`Đã chuyển ${vnd(paying.commission_owed)} cho ${paying.name}?`} amount={paying.commission_owed} kinds={["bank", "cash"]} save="Đã chuyển" onClose={() => setPaying(null)}
           onSend={async (p, key) => { await api.post(`/ops/finance/partners/${paying.id}/commission-paid`, { amount: paying.commission_owed, fund_id: p.fund_id, paid_on: p.paid_on }, key); setPaying(null); await load(); }}>
           <p>Trang của quán sẽ ghi là đã trả, sổ có một phiếu chi hoa hồng.</p>
         </PayBox>
       ) : null}
-    </div>
+    </>
   );
 }

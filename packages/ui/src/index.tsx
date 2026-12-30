@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 export function Card({ title, action, children }: { title?: string; action?: ReactNode; children: ReactNode }) {
   return (
@@ -21,7 +21,7 @@ export function Badge({ kind, children }: { kind?: "ok" | "warn" | "bad" | "mute
 export function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
     <div className="table-wrap">
-      <table>
+      <table className="fold" style={Object.fromEntries(head.map((h, i) => [`--h${i + 1}`, JSON.stringify(h)])) as CSSProperties}>
         <thead>
           <tr>
             {head.map((h) => (

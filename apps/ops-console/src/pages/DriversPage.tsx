@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { useAsk } from "@/components/Ask";
 import { FilesBox } from "@/components/Files";
+import { Head } from "@/components/Head";
 import { PhoneButton } from "@/components/PhoneButton";
 import { message } from "@/lib";
 
@@ -70,31 +71,34 @@ export function DriversPage() {
 
   return (
     <>
-      <div className="bar">
-        <input type="search" className="search" aria-label="Tìm tài xế" placeholder="Tên hoặc số điện thoại" value={text} onChange={(e) => setText(e.target.value)} />
-        {q ? null : (
-          <div className="tabs" role="group" aria-label="Lọc tài khoản">
-            {FILTERS.map(([k, label]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => { setFilter(k); setRows(null); }}>{label}</button>)}
-          </div>
-        )}
-      </div>
+      <Head note={rows ? `${rows.length} tài xế${q ? " khớp ô tìm" : ""}` : ""} />
+      <ErrorText>{error}</ErrorText>
       <Card>
-        <ErrorText>{error}</ErrorText>
-        {!rows ? <Empty>Đang tải…</Empty> : !rows.length ? <Empty>{q ? "Không có tài xế nào khớp." : "Không có tài xế nào ở mục này."}</Empty> : (
-          <Table head={["Tài xế", "Điện thoại", "Số GPLX", "Đang", "Chuyến", "Đánh giá", "Tài khoản", ""]}>
-            {rows.map((d) => (
+        <div className="tools">
+          {q ? null : (
+            <div className="tabs" role="group" aria-label="Lọc tài khoản">
+              {FILTERS.map(([k, label]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => { setFilter(k); setRows(null); }}>{label}</button>)}
+            </div>
+          )}
+          <div className="spacer" />
+          <input type="search" aria-label="Tìm tài xế" placeholder="Tên hoặc số điện thoại" value={text} onChange={(e) => setText(e.target.value)} />
+        </div>
+        {!rows ? <Empty>Đang tải…</Empty> : !rows.length ? <Empty>{q ? "Không có tài xế nào khớp." : filter === "active" ? "Chưa có tài xế nào. Hồ sơ được cấp mã kích hoạt ở mục Duyệt tài xế thì hiện ở đây." : "Không có tài xế nào ở mục này."}</Empty> : (
+          <div className="stack"><div className="table-wrap"><table>
+            <thead><tr><th>Tài xế</th><th>Điện thoại</th><th>Số GPLX</th><th>Đang</th><th className="num">Chuyến</th><th className="num">Đánh giá</th><th>Tài khoản</th><th /></tr></thead>
+            <tbody>{rows.map((d) => (
               <tr key={d.driver_id}>
                 <td><b>{d.full_name}</b>{d.fraud_strikes > 0 ? <div><Badge kind="bad">{d.fraud_strikes} vi phạm</Badge></div> : null}</td>
-                <td><PhoneButton userId={d.driver_id} masked={d.phone_masked} /></td>
-                <td className="mono">{d.license_number}</td>
-                <td>{ONLINE[d.online_status] ?? d.online_status}</td>
-                <td>{d.total_trips}</td>
-                <td>{d.total_trips ? Number(d.rating_avg).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) : "—"}</td>
-                <td><Badge kind={ACCOUNT[d.account_status].kind}>{ACCOUNT[d.account_status].text}</Badge></td>
+                <td data-l="Điện thoại"><PhoneButton userId={d.driver_id} masked={d.phone_masked} /></td>
+                <td className="mono nowrap" data-l="Số GPLX">{d.license_number}</td>
+                <td className="nowrap" data-l="Đang">{ONLINE[d.online_status] ?? d.online_status}</td>
+                <td className="num" data-l="Chuyến">{d.total_trips}</td>
+                <td className="num" data-l="Đánh giá">{d.total_trips ? Number(d.rating_avg).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) : "—"}</td>
+                <td data-l="Tài khoản"><Badge kind={ACCOUNT[d.account_status].kind}>{ACCOUNT[d.account_status].text}</Badge></td>
                 <td><div className="actions one-line">{can("driver:profile:approve") ? <Button onClick={() => setFiles(d)}>Tệp hồ sơ</Button> : null}{can("driver:account:lock") ? <Button kind={d.account_status === "active" ? "danger" : "default"} onClick={() => void toggle(d)}>{d.account_status === "active" ? "Tạm khoá" : "Mở khoá"}</Button> : null}</div></td>
               </tr>
-            ))}
-          </Table>
+            ))}</tbody>
+          </table></div></div>
         )}
       </Card>
       {files ? <FilesBox kind="driver" id={files.driver_id} title={`Hồ sơ của ${files.full_name}`} hint="Hợp đồng giấy, lý lịch, giấy khám sức khoẻ. Xoá tài khoản tài xế thì các tệp này cũng bị xoá." onClose={() => setFiles(null)} /> : null}

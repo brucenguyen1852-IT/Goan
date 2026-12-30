@@ -1,9 +1,10 @@
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Badge, Button, Empty, ErrorText } from "@goan/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Modal, useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
 import { PrintBox, Signs } from "@/components/Print";
 import { toast } from "@/components/toast";
 import { message, vnd, when } from "@/lib";
@@ -39,43 +40,41 @@ export function BooksPage() {
   const last = [...rows].reverse().find((m) => m.closed);
   const open = rows.find((m) => m.period === picked) ?? rows.find((m) => m.is_next) ?? last ?? rows[rows.length - 1];
   return (
-    <div className="hm">
-      <div className="hm-top">
-        <h1>{!months.data ? (months.error ? "Chưa tải được sổ." : "Đang mở sổ…") : next ? `Tháng ${monthOf(next.period, `${year}`)} chưa khoá sổ.` : last ? `Sổ năm ${year} đã khoá hết tới tháng ${Number(last.period.slice(5))}.` : `Năm ${year} chưa có tháng nào để khoá.`}</h1>
+    <>
+      <Head note={!months.data ? (months.error ? "Chưa tải được sổ" : "Đang mở sổ…") : next ? `Tháng ${monthOf(next.period, `${year}`)} chưa khoá sổ` : last ? `Sổ năm ${year} đã khoá hết tới tháng ${Number(last.period.slice(5))}` : `Năm ${year} chưa có tháng nào để khoá`} />
+      <ErrorText>{months.error || tax.error || books.error}</ErrorText>
+      <Card title="Khoá sổ theo tháng" action={
         <div className="year" role="group" aria-label="Năm">
           <button type="button" aria-label="Năm trước" disabled={year <= 2024} onClick={() => { setYear(year - 1); setPicked(""); }}>‹</button>
           <b>{year}</b>
           <button type="button" aria-label="Năm sau" disabled={year >= Number(now.slice(0, 4))} onClick={() => { setYear(year + 1); setPicked(""); }}>›</button>
         </div>
-      </div>
-      <ErrorText>{months.error || tax.error || books.error}</ErrorText>
-      <ol className="months">
+      }>
+      <ol className="strip">
         {Array.from({ length: 12 }, (_, i) => {
           const m = rows[i];
           return (
             <li key={i}>
-              <button type="button" disabled={!m} aria-pressed={!!m && m.period === open?.period} className={m?.closed ? "shut" : ""} style={{ "--n": i } as CSSProperties} onClick={() => m && setPicked(m.period)}>
-                <Lock />
+              <button type="button" disabled={!m} aria-pressed={!!m && m.period === open?.period} onClick={() => m && setPicked(m.period)}>
                 <b>Tháng {i + 1}</b>
-                <small>{!m ? "Chưa tới" : m.drift ? "Lệch số" : m.closed ? "Đã khoá" : m.period === now.slice(0, 7) ? "Đang chạy" : "Chưa khoá"}</small>
+                <small className={m?.drift ? "bad" : m && !m.closed && m.period !== now.slice(0, 7) ? "wait" : ""}>{!m ? "Chưa tới" : m.drift ? "Lệch số" : m.closed ? "Đã khoá" : m.period === now.slice(0, 7) ? "Đang chạy" : "Chưa khoá"}</small>
               </button>
             </li>
           );
         })}
       </ol>
-      <div className="two">
-        <section>
+      </Card>
+      <div className="grid-2">
+        <div className="col">
           {open ? <Month key={open.period} period={open.period} next={next?.period} onChange={() => { setYear(year); void start.reload(); void other.reload(); }} /> : null}
-          {books.data ? <Books rows={books.data} year={year} /> : null}
-        </section>
-        <aside>{tax.data ? <TaxCard tax={tax.data} onEdit={() => setSetting(true)} /> : null}</aside>
+        </div>
+        {tax.data ? <TaxCard tax={tax.data} onEdit={() => setSetting(true)} /> : null}
       </div>
+      {books.data ? <Books rows={books.data} year={year} /> : null}
       {setting && tax.data ? <TaxForm tax={tax.data} onClose={() => setSetting(false)} onDone={() => { setSetting(false); toast("Đã lưu cách tính thuế"); void tax.reload(); void books.reload(); void start.reload(); void other.reload(); }} /> : null}
-    </div>
+    </>
   );
 }
-
-const Lock = () => <svg className="lock" viewBox="0 0 24 24" aria-hidden="true"><path className="hasp" d="M7.5 11V8a4.5 4.5 0 0 1 9 0v3" /><rect x="5" y="11" width="14" height="9.5" rx="2.5" /></svg>;
 
 function Month({ period, next, onChange }: { period: string; next?: string; onChange: () => void }) {
   const { can } = useAuth();
@@ -96,44 +95,45 @@ function Month({ period, next, onChange }: { period: string; next?: string; onCh
   }
   const t = m.closed && m.snapshot ? m.snapshot : m.now;
   return (
-    <div className="card month">
-      <div className="hm-head"><h2>Tháng {n} năm {period.slice(0, 4)}</h2>{m.closed ? <Badge kind="ok">Đã khoá</Badge> : running ? <Badge>Đang chạy</Badge> : <Badge kind="warn">Chưa khoá</Badge>}</div>
-      <dl className="quad">
-        <div><dt>Thu</dt><dd>{vnd(t.income)}</dd></div>
-        <div><dt>Chi</dt><dd>{vnd(t.expense)}</dd></div>
-        <div><dt>{Number(t.profit) < 0 ? "Lỗ" : "Lãi"} trước thuế</dt><dd className={Number(t.profit) < 0 ? "bad" : Number(t.profit) > 0 ? "good" : ""}>{vnd(Math.abs(Number(t.profit)))}</dd></div>
-        <div><dt>Tiền trong các quỹ</dt><dd>{vnd(t.money)}</dd></div>
-      </dl>
+    <>
+    <ErrorText>{failed}</ErrorText>
+    <Card title={`Tháng ${n} năm ${period.slice(0, 4)}`} action={
+      <div className="actions mid">
+        {!m.closed && !running && early ? <span className="muted">Khoá tháng {monthOf(next, period)} trước</span> : null}
+        {running && !m.closed ? <span className="muted">Hết tháng mới khoá sổ được</span> : null}
+        {m.closed ? <Badge kind="ok">Đã khoá</Badge> : running ? <Badge>Đang chạy</Badge> : <Badge kind="warn">Chưa khoá</Badge>}
+        {m.closed ? (can("company:period:reopen") ? <Button disabled={busy} onClick={() => void reopen()}>Mở lại</Button> : null)
+          : !running && can("company:ledger:write") ? <Button kind="primary" disabled={busy || early} onClick={() => void shut()}>Khoá sổ tháng {n}</Button> : null}
+      </div>
+    }>
+      <div className="stat-row">
+        <div className="stat"><span className="stat-label">Thu</span><span className="stat-value">{vnd(t.income)}</span></div>
+        <div className="stat"><span className="stat-label">Chi</span><span className="stat-value">{vnd(t.expense)}</span></div>
+        <div className="stat"><span className="stat-label">{Number(t.profit) < 0 ? "Lỗ" : "Lãi"} trước thuế</span><span className={Number(t.profit) < 0 ? "stat-value bad" : "stat-value"}>{vnd(Math.abs(Number(t.profit)))}</span></div>
+        <div className="stat"><span className="stat-label">Tiền trong các quỹ</span><span className="stat-value">{vnd(t.money)}</span></div>
+      </div>
       {m.drift ? <p className="error">Số bây giờ khác số lúc khoá: lãi lúc khoá {vnd(m.snapshot?.profit)}, bây giờ {vnd(m.now.profit)}. Có chuyến hoặc khoản cũ vừa đổi, xem Nhật ký rồi báo kế toán.</p> : null}
       {!m.closed && m.warnings.length ? (
-        <ul className="todo">{m.warnings.map((w) => { const to = FIX.find(([r]) => r.test(w))?.[1](period); return <li key={w}>{to ? <Link to={to}>{w}</Link> : w}</li>; })}</ul>
-      ) : null}
-      {m.closed ? <p className="hint">{m.closed_by_name ? `${m.closed_by_name} khoá lúc ${when(m.closed_at)}.` : "Khoá theo tháng sau, tháng này không ai bấm khoá riêng."}</p> : null}
-      <ErrorText>{failed}</ErrorText>
-      <div className="actions">
-        {m.closed ? (can("company:period:reopen") ? <Button disabled={busy} onClick={() => void reopen()}>Mở lại</Button> : null)
-          : running ? <span className="hint">Hết tháng mới khoá sổ được.</span>
-          : can("company:ledger:write") ? <Button kind="primary" disabled={busy || early} onClick={() => void shut()}>Khoá sổ tháng {n}</Button> : null}
-        {!m.closed && !running && early ? <span className="hint">Khoá tháng {monthOf(next, period)} trước.</span> : null}
-      </div>
-    </div>
+        <ul className="rows">{m.warnings.map((w) => { const to = FIX.find(([r]) => r.test(w))?.[1](period); const body = <><i className="tick" aria-hidden="true" /><span>{w}</span></>; return <li key={w}>{to ? <Link to={to}>{body}</Link> : <div>{body}</div>}</li>; })}</ul>
+      ) : !m.closed ? <ul className="rows"><li><div><i className="tick on" aria-hidden="true" /><span>Không còn việc nào dở</span></div></li></ul> : null}
+      {m.closed ? <p className="foot">{m.closed_by_name ? `${m.closed_by_name} khoá lúc ${when(m.closed_at)}.` : "Khoá theo tháng sau, tháng này không ai bấm khoá riêng."}</p> : null}
+    </Card>
+    </>
   );
 }
 
 function TaxCard({ tax: t, onEdit }: { tax: Tax; onEdit: () => void }) {
   const { can } = useAuth();
   return (
-    <div className={t.confirmed ? "card hm-box" : "card hm-box unsure"}>
-      <h2>Cách tính thuế năm {t.year}</h2>
-      {t.confirmed ? null : <p><b>Chưa hỏi kế toán.</b> Đang dùng số mặc định, sổ in ra chỉ để xem trước.</p>}
-      <dl className="facts">
-        <dt>Thuế GTGT</dt><dd>{t.vat_method === "percent" ? `${pct(t.vat_percent)} trên doanh thu` : `Khấu trừ, đầu ra ${pct(t.output_vat_rate)}`}</dd>
-        <dt>Thuế TNDN</dt><dd>{t.cit_method === "percent" ? `${pct(t.cit_percent)} trên doanh thu` : `${pct(t.cit_rate)} trên lãi`}</dd>
-        <dt>Doanh thu là</dt><dd>{t.revenue_basis === "commission" ? "Phần hoa hồng GoAn giữ" : "Cả cước khách trả"}</dd>
-      </dl>
-      {t.confirmed ? <p className="hint">{t.confirmed_by_name} chốt lúc {when(t.confirmed_at)}.</p> : null}
-      {can("company:ledger:write") ? <Button kind={t.confirmed ? "default" : "primary"} onClick={onEdit}>{t.confirmed ? "Sửa" : "Kế toán đã trả lời"}</Button> : null}
-    </div>
+    <Card title={`Cách tính thuế năm ${t.year}`} action={can("company:ledger:write") ? <Button kind={t.confirmed ? "default" : "primary"} onClick={onEdit}>{t.confirmed ? "Sửa" : "Kế toán đã trả lời"}</Button> : null}>
+      {t.confirmed ? null : <p className="notice"><b>Chưa hỏi kế toán</b>Đang dùng số mặc định, sổ in ra chỉ để xem trước.</p>}
+      <ul className="rows">
+        <li><div><span>Thuế GTGT</span><b>{t.vat_method === "percent" ? `${pct(t.vat_percent)} trên doanh thu` : `Khấu trừ, đầu ra ${pct(t.output_vat_rate)}`}</b></div></li>
+        <li><div><span>Thuế TNDN</span><b>{t.cit_method === "percent" ? `${pct(t.cit_percent)} trên doanh thu` : `${pct(t.cit_rate)} trên lãi`}</b></div></li>
+        <li><div><span>Doanh thu là</span><b>{t.revenue_basis === "commission" ? "Phần hoa hồng GoAn giữ" : "Cả cước khách trả"}</b></div></li>
+        {t.confirmed ? <li><div><span>Chốt lúc {when(t.confirmed_at)}</span><b>{t.confirmed_by_name}</b></div></li> : null}
+      </ul>
+    </Card>
   );
 }
 
@@ -185,23 +185,26 @@ function Books({ rows, year }: { rows: Info[]; year: number }) {
     }
   }
   return (
-    <>
-      <div className="hm-head">
-        <h2>Sổ và báo cáo theo Thông tư 58</h2>
+    <Card title="Sổ và báo cáo theo Thông tư 58" action={
         <select aria-label="Sổ của" value={month} onChange={(e) => setMonth(e.target.value)}>
           <option value="">Cả năm {year}</option>
           {Array.from({ length: last }, (_, i) => <option key={i} value={i + 1}>Tháng {i + 1}</option>)}
         </select>
-      </div>
+      }>
       <ErrorText>{error}</ErrorText>
-      <ul className="card shelf">
-        {keep.map((b) => (
-          <li key={keyOf(b)}>
-            <span><b>{b.title}{b.fund_name ? `, ${b.fund_name}` : ""}</b><small>{b.form}{b.code[0] === "b" ? ", luôn lập cho cả năm" : ""}</small></span>
-            <span className="actions one-line"><Button onClick={() => setView(b)}>Xem và in</Button><Button disabled={busy === keyOf(b)} onClick={() => void save(b)}>Excel</Button></span>
-          </li>
-        ))}
-      </ul>
+      <div className="table-wrap stack"><table>
+        <thead><tr><th>Sổ</th><th>Mẫu</th><th>Kỳ</th><th /></tr></thead>
+        <tbody>
+          {keep.map((b) => (
+            <tr key={keyOf(b)}>
+              <td><b>{b.title}{b.fund_name ? `, ${b.fund_name}` : ""}</b></td>
+              <td className="nowrap" data-l="Mẫu">{b.form}</td>
+              <td data-l="Kỳ">{b.code[0] === "b" ? `Luôn lập cho cả năm ${year}` : month ? `Tháng ${month} năm ${year}` : `Cả năm ${year}`}</td>
+              <td><div className="actions one-line"><Button onClick={() => setView(b)}>Xem và in</Button><Button disabled={busy === keyOf(b)} onClick={() => void save(b)}>Excel</Button></div></td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
       {not.length ? (
         <details className="skipped">
           <summary>{not.length} sổ không cần giữ năm nay</summary>
@@ -209,7 +212,7 @@ function Books({ rows, year }: { rows: Info[]; year: number }) {
         </details>
       ) : null}
       {view ? <BookPrint info={view} path={`/ops/company/books/${view.code}${query(view)}`} onClose={() => setView(null)} /> : null}
-    </>
+    </Card>
   );
 }
 

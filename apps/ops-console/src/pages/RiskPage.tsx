@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
+import { Head } from "@/components/Head";
+import { when } from "@/lib";
 import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 
 interface RiskItem {
@@ -30,7 +32,7 @@ const EVIDENCE_LABEL: Record<string, string> = {
   live_score: "Điểm người thật (dưới 0,5 là nghi ảnh chụp lại)",
   jump_m: "Quãng nhảy vị trí (m)",
   speed_kmh: "Tốc độ suy ra (km/h)",
-  distance_m: "Khoảng cách khách – tài xế (m)",
+  distance_m: "Khoảng cách khách và tài xế (m)",
   claimed_km: "Khai cách điểm đón (km)",
   gps_km: "Theo GPS thực tế (km)",
   pair_trips_24h: "Số chuyến cùng cặp trong 24 giờ",
@@ -51,8 +53,6 @@ const STATUSES = [
   { v: "confirmed", label: "Đã xác nhận" },
   { v: "cleared", label: "Đã bỏ qua" },
 ];
-
-const when = (iso: string) => new Date(iso.endsWith("Z") || iso.includes("+") ? iso : `${iso}Z`).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
 
 function Score({ v }: { v: number }) {
   return (
@@ -114,25 +114,22 @@ export function RiskPage() {
 
   return (
     <>
-      <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
-        <div className="segmented" role="group" aria-label="Lọc theo trạng thái">
-          {STATUSES.map((s) => (
-            <button key={s.v} aria-pressed={status === s.v} onClick={() => setStatus(s.v)}>{s.label}</button>
-          ))}
-        </div>
-        <span className="muted small">
-          Hệ thống không tự phạt. Mỗi lần xác nhận tính một lần vi phạm; đủ 3 lần tài khoản bị khoá. Riêng tráo người lái thì khoá ngay.
-        </span>
-      </div>
+      <Head note="Máy không tự phạt ai. Xác nhận đủ 3 lần thì khoá tài khoản, riêng tráo người lái khoá ngay" />
       <ErrorText>{error}</ErrorText>
-
-      <div className="risk">
-        <Card title={items ? `${items.length} mục` : "Đang tải…"}>
-          {items && !items.length ? (
-            <Empty>{status === "pending" ? "Không có tín hiệu nào cần xem." : "Chưa có mục nào."}</Empty>
+      <div className={items?.length ? "risk" : undefined}>
+        <Card>
+          <div className="tools">
+            <div className="segmented" role="group" aria-label="Lọc theo trạng thái">
+              {STATUSES.map((s) => (
+                <button key={s.v} type="button" aria-pressed={status === s.v} onClick={() => setStatus(s.v)}>{s.label}</button>
+              ))}
+            </div>
+          </div>
+          {!items ? (error ? null : <Empty>Đang tải…</Empty>) : !items.length ? (
+            <Empty>{status === "pending" ? "Không có tín hiệu nào cần xem. Selfie không khớp, vị trí nhảy bất thường, rủ khách đi riêng sẽ vào đây chờ bạn quyết." : "Chưa có mục nào."}</Empty>
           ) : (
-            <div className="risk-list" style={{ margin: "0 -20px -18px" }}>
-              {items?.map((i) => (
+            <div className="risk-list">
+              {items.map((i) => (
                 <button key={i.id} aria-current={i.id === selected} onClick={() => setSelected(i.id)}>
                   <span className="k">{i.kind_label}</span>
                   <span className="s"><Score v={i.score} /></span>
@@ -147,12 +144,9 @@ export function RiskPage() {
           )}
         </Card>
 
-        <Card title={item ? item.kind_label : "Chi tiết"}>
-          {!item ? (
-            <Empty>Chọn một mục ở danh sách bên trái.</Empty>
-          ) : (
-            <>
-              <p style={{ marginTop: 0 }}>{item.reason}</p>
+        {item ? (
+          <Card title={item.kind_label}>
+              <p className="lead">{item.reason}</p>
               {item.photos?.length ? (
                 <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
                   {item.photos.map((p) => (
@@ -203,9 +197,8 @@ export function RiskPage() {
               ) : item.status === "pending" ? (
                 <p className="hint">Bạn xem được bằng chứng nhưng quyết định cần người có quyền duyệt phạt.</p>
               ) : null}
-            </>
-          )}
-        </Card>
+          </Card>
+        ) : null}
       </div>
     </>
   );

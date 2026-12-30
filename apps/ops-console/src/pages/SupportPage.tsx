@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Badge, Button, Empty, ErrorText } from "@goan/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Modal, useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
+import { Icon } from "@/components/Icon";
 import { Messages, type ChatMessage } from "@/components/Messages";
 import { PhoneButton } from "@/components/PhoneButton";
 import { toast } from "@/components/toast";
@@ -202,37 +204,19 @@ export function SupportPage() {
 
   const counts = page?.counts;
   if (stats) {
-    return (
-      <>
-        <div className="actions"><Button onClick={() => setStats(false)}>Về hàng đợi</Button></div>
-        <SupportStats />
-      </>
-    );
+    return <SupportStats onBack={() => setStats(false)} />;
   }
   return (
     <>
-      <div className="bar">
+      <Head note={counts ? `${counts.todo} phiếu cần trả lời${counts.overdue ? `, ${counts.overdue} quá hạn` : ""}` : ""}>
         <Duty seeAll={seeAll} />
-        <span className="spacer" />
         {can("analytics:report:read") ? <Button onClick={() => setStats(true)}>Số liệu</Button> : null}
         {seeAll ? <Button onClick={() => setBox("canned")}>Mẫu trả lời</Button> : null}
-        <Button kind="primary" onClick={() => setBox("new")}>Mở phiếu cho người gọi tới</Button>
-      </div>
+        <Button kind="primary" onClick={() => setBox("new")}><Icon name="plus" />Mở phiếu cho người gọi tới</Button>
+      </Head>
       <ErrorText>{error || (offline ? "Mất kết nối với máy chủ, đang thử lại." : "")}</ErrorText>
-      <div className={openId ? "inbox has-open" : "inbox"}>
-        <section className="inbox-list" aria-label="Hàng đợi">
-          <div className="inbox-tools">
-            <input type="search" aria-label="Tìm phiếu" placeholder="Tên, số điện thoại, mã phiếu" value={text} onChange={(e) => setText(e.target.value)} />
-            {seeAll ? (
-              <select aria-label="Bộ phận" value={team} onChange={(e) => setTeam(e.target.value)}>
-                <option value="">Mọi bộ phận</option>
-                <option value="cs">Tổng đài</option>
-                <option value="driver_ops">Nhân sự</option>
-                <option value="finance">Boss: tiền</option>
-                <option value="risk">Boss: gian lận</option>
-              </select>
-            ) : null}
-          </div>
+      <Card>
+        <div className="tools">
           {q ? null : (
             <div className="tabs" role="group" aria-label="Lọc phiếu">
               {VIEWS.map((v) => (
@@ -242,8 +226,22 @@ export function SupportPage() {
               ))}
             </div>
           )}
+          <div className="spacer" />
+          <input type="search" aria-label="Tìm phiếu" placeholder="Tên, số điện thoại, mã phiếu" value={text} onChange={(e) => setText(e.target.value)} />
+            {seeAll ? (
+              <select aria-label="Bộ phận" value={team} onChange={(e) => setTeam(e.target.value)}>
+                <option value="">Mọi bộ phận</option>
+                <option value="cs">Tổng đài</option>
+                <option value="driver_ops">Nhân sự</option>
+                <option value="finance">Boss: tiền</option>
+                <option value="risk">Boss: gian lận</option>
+              </select>
+            ) : null}
+        </div>
+        <div className={openId ? "inbox has-open" : "inbox"}>
+        <section className="inbox-list" aria-label="Hàng đợi">
           <div className="inbox-rows">
-            {!page ? <Empty>Đang tải…</Empty> : !page.items.length ? <Empty>{q ? "Không có phiếu nào khớp." : view === "todo" ? "Đã trả lời hết. Phiếu mới sẽ tự hiện ở đây." : "Không có phiếu nào ở mục này."}</Empty> : page.items.map((t) => {
+            {!page ? <p className="quiet">Đang tải…</p> : !page.items.length ? <p className="quiet">{q ? "Không có phiếu nào khớp." : view === "todo" ? "Đã trả lời hết. Phiếu mới sẽ tự hiện ở đây." : "Không có phiếu nào ở mục này."}</p> : page.items.map((t) => {
               const s = stateOf(t);
               return (
                 <button key={t.id} type="button" className="ticket" aria-current={openId === t.id} onClick={() => open(t.id)}>
@@ -265,7 +263,7 @@ export function SupportPage() {
         </section>
 
         {!openId ? (
-          <section className="inbox-empty"><Empty>Chọn một phiếu ở bên trái để xem và trả lời.</Empty></section>
+          <section className="inbox-empty"><Empty>{!page ? "Đang tải…" : page.items.length ? "Chọn một phiếu ở bên trái để xem và trả lời." : `${seeAll ? "Khách và tài xế" : "Tài xế"} nhắn từ mục Hỗ trợ trong app thì phiếu hiện ở cột bên trái. Có người gọi điện tới thì mở phiếu cho họ để không quên.`}</Empty></section>
         ) : !ticket ? (
           <section className="inbox-empty"><Empty>Đang mở phiếu…</Empty></section>
         ) : (
@@ -369,7 +367,8 @@ export function SupportPage() {
             </aside>
           </>
         )}
-      </div>
+        </div>
+      </Card>
       {paying && ticket ? (
         <PayBox title={`Đã chuyển tiền cho ${ticket.person_name ?? "tài xế"}?`} amount="0" edit={!ticket.by_system} save="Đã chuyển" onClose={() => setPaying(false)}
           onSend={async (p, key) => {
@@ -411,7 +410,7 @@ function Duty({ seeAll }: { seeAll: boolean }) {
         setError("");
         if (!next) tell(false).catch((err) => { setOn(!next); setError(message(err)); });
       }} />
-      <span>{on ? "Đang trực, phiếu mới tự chia cho bạn" : "Chưa trực, bật để phiếu mới tự chia cho bạn"}{error ? `. ${error}` : ""}</span>
+      <span>{on ? "Đang trực, phiếu tự chia về bạn" : "Chưa trực, bật để nhận phiếu"}{error ? <span className="small bad-text">. {error}</span> : null}</span>
     </label>
   );
 }

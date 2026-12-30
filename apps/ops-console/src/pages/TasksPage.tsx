@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 import { api } from "@/api/client";
 import { Modal, useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
+import { Icon } from "@/components/Icon";
 import { DEPARTMENT, FormEnd, Pick, day, daysLeft, orNull, useData, useSend } from "./company";
 
 interface Task {
@@ -29,34 +31,36 @@ export function TasksPage() {
   const teams = data?.departments ?? [];
   const picked = teams.includes(team) ? team : teams[0] ?? "";
 
+  const late = open.filter((t) => t.due_on && daysLeft(t.due_on) < 0).length;
+  const starter = data?.starter_left ? <Button disabled={busy} onClick={() => void send(() => api.post("/ops/company/tasks/starter"))}>Thêm {data.starter_left} việc mẫu</Button> : null;
+
   return (
     <>
+      <Head note={data ? `Còn ${open.length} việc${late ? `, ${late} việc quá hạn` : ""}` : undefined}>
+        {rows.length ? starter : null}
+        {teams.length ? <Button kind="primary" onClick={() => setEditing("new")}><Icon name="plus" />Thêm việc</Button> : null}
+      </Head>
       <ErrorText>{error || failed}</ErrorText>
-      {data?.starter_left ? (
-        <Card title="Danh sách việc mở công ty">
-          <p>Có {data.starter_left} việc mẫu cho từng phòng ban, từ đăng ký doanh nghiệp tới lúc nhận khách lạ. Thêm vào rồi sửa, xoá tuỳ ý.</p>
-          <Button kind="primary" disabled={busy} onClick={() => void send(() => api.post("/ops/company/tasks/starter"))}>Thêm {data.starter_left} việc</Button>
-        </Card>
-      ) : null}
-      {teams.length > 1 ? (
-        <div className="tabs" role="group" aria-label="Phòng ban">
-          <button type="button" aria-pressed={!team} onClick={() => setTeam("")}>Tất cả<b>{open.length}</b></button>
-          {teams.map((d) => <button key={d} type="button" aria-pressed={team === d} onClick={() => setTeam(d)}>{DEPARTMENT[d]}<b>{open.filter((t) => t.department === d).length}</b></button>)}
+      <Card>
+        <div className="tools">
+          <div className="segmented" role="group" aria-label="Lọc việc">
+            <button type="button" aria-pressed={!done} onClick={() => setDone(false)}>Đang làm</button>
+            <button type="button" aria-pressed={done} onClick={() => setDone(true)}>Đã xong</button>
+          </div>
+          {teams.length > 1 ? (
+            <select aria-label="Phòng ban" value={team} onChange={(e) => setTeam(e.target.value)}>
+              <option value="">Mọi phòng ({open.length})</option>
+              {teams.map((d) => <option key={d} value={d}>{DEPARTMENT[d]} ({open.filter((t) => t.department === d).length})</option>)}
+            </select>
+          ) : null}
         </div>
-      ) : null}
-      <Card title={done ? "Đã xong" : "Đang làm"} action={
-        <div className="actions">
-          <label className="inline"><input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} />Xem việc đã xong</label>
-          {teams.length ? <Button kind="primary" onClick={() => setEditing("new")}>Thêm việc</Button> : null}
-        </div>
-      }>
-        {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !rows.length ? <Empty>{done ? "Chưa có việc nào xong." : "Không còn việc nào."}</Empty> : (
+        {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !rows.length ? <Empty>{done ? "Chưa có việc nào xong." : starter ? `Chưa có việc nào. GoAn có sẵn ${data.starter_left} việc mẫu, từ đăng ký doanh nghiệp tới lúc nhận khách lạ, thêm vào rồi sửa hoặc xoá tuỳ ý.` : "Không còn việc nào."}{done ? null : starter}</Empty> : (
           <Table head={["Việc", "Phòng ban", "Người làm", "Hạn", ""]}>
             {rows.map((t) => (
               <tr key={t.id}>
                 <td><b>{t.title}</b>{t.detail ? <div className="small muted">{t.detail}</div> : null}</td>
                 <td>{DEPARTMENT[t.department]}</td>
-                <td>{t.assignee ?? <span className="muted">Chưa giao</span>}</td>
+                <td>{t.assignee ?? <span className="muted nowrap">Chưa giao</span>}</td>
                 <td className="nowrap">{t.due_on ? <>{day(t.due_on)}{!done && daysLeft(t.due_on) < 0 ? <div><Badge kind="bad">Quá hạn</Badge></div> : null}</> : <span className="muted">Chưa đặt</span>}</td>
                 <td><div className="actions one-line">
                   <Button disabled={busy} onClick={() => void send(() => api.put(`/ops/company/tasks/${t.id}`, body(t, { done: !done })))}>{done ? "Mở lại" : "Đã xong"}</Button>

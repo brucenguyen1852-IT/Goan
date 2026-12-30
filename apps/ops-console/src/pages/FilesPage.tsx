@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Card, Empty, ErrorText, Table } from "@goan/ui";
 import { FileLink, size, type StoredFile } from "@/components/Files";
 import { useAuth } from "@/auth/useAuth";
+import { Head } from "@/components/Head";
 import { when } from "@/lib";
 import { useData } from "./company";
 
@@ -26,16 +27,18 @@ export function FilesPage() {
   const { data, error } = useData<StoredFile[]>(`/ops/company/files?${new URLSearchParams({ q, limit: "200", ...(kind ? { owner_kind: kind } : {}) })}`);
   return (
     <>
-      <div className="bar">
-        <input type="search" className="search" aria-label="Tìm tệp" placeholder="Tên tệp" value={text} onChange={(e) => setText(e.target.value)} />
-        <div className="tabs" role="group" aria-label="Lọc theo loại">
-          <button type="button" aria-pressed={!kind} onClick={() => setKind("")}>Tất cả</button>
-          {Object.entries(KIND).filter(([, [, p]]) => can(p)).map(([k, [label]]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{label}</button>)}
-        </div>
-      </div>
+      <Head note="PDF và ảnh đã đính kèm ở các mục khác" />
+      <ErrorText>{error || failed}</ErrorText>
       <Card>
-        <ErrorText>{error || failed}</ErrorText>
-        {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.length ? <Empty>{q ? "Không có tệp nào khớp." : "Chưa có tệp nào. Đính kèm từ khoản thu chi, giấy tờ, nhân viên, tài xế hoặc quán."}</Empty> : (
+        <div className="tools">
+          <div className="tabs" role="group" aria-label="Lọc theo loại">
+            <button type="button" aria-pressed={!kind} onClick={() => setKind("")}>Tất cả</button>
+            {Object.entries(KIND).filter(([, [, p]]) => can(p)).map(([k, [label]]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{label}</button>)}
+          </div>
+          <div className="spacer" />
+          <input type="search" aria-label="Tìm tệp" placeholder="Tìm theo tên tệp" value={text} onChange={(e) => setText(e.target.value)} />
+        </div>
+        {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.length ? <Empty>{q ? "Không có tệp nào khớp." : "Chưa có tệp nào. Tệp đính kèm ở phiếu thu chi, giấy tờ, hồ sơ nhân viên, tài xế và quán sẽ gom về đây."}</Empty> : (
           <Table head={["Tệp", "Thuộc về", "Loại", "Dung lượng", "Người gửi", "Lúc"]}>
             {data.map((f) => (
               <tr key={f.id}>
@@ -49,7 +52,7 @@ export function FilesPage() {
             ))}
           </Table>
         )}
-        {data?.length === 200 ? <p className="hint">Chỉ hiện 200 tệp mới nhất. Tìm theo tên để thấy tệp cũ hơn.</p> : null}
+        {data?.length === 200 ? <p className="foot">Chỉ hiện 200 tệp mới nhất. Tìm theo tên để thấy tệp cũ hơn.</p> : null}
       </Card>
     </>
   );

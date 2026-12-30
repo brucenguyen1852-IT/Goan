@@ -69,33 +69,48 @@ export const PAGES: Record<string, { permission?: string | string[]; element: Re
   "/system": { permission: "iam:staff:read", element: <SystemPage /> },
 };
 
-export const TITLED = new Set(["/overview", "/accounting", "/people", "/sales", "/funds", "/books", "/payroll", "/marketing?tab=posts"]);
-
 export type RoomId = "dieuhanh" | "tongdai" | "ketoan" | "nhansu" | "kinhdoanh" | "marketing";
-export interface Tab { to: string; label: string }
+export interface Tab { to: string; label: string; icon: string; group: string }
 export interface Room { id: RoomId; name: string; note: string; key: string; tabs: Tab[] }
 
-const room = (id: RoomId, name: string, note: string, key: string, tabs: [string, string][]): Room => ({ id, name, note, key, tabs: tabs.map(([to, label]) => ({ to, label })) });
+const room = (id: RoomId, name: string, note: string, key: string, groups: Record<string, [string, string, string][]>): Room => ({
+  id, name, note, key, tabs: Object.entries(groups).flatMap(([group, tabs]) => tabs.map(([to, label, icon]) => ({ to, label, icon, group }))),
+});
 
 const ROOMS: Room[] = [
-  room("dieuhanh", "Điều hành", "Duyệt việc, nhìn cả công ty", "iam:staff:write", [
-    ["/overview", "Hôm nay"], ["/ledger", "Lãi lỗ"], ["/requests", "Đề xuất"], ["/risk", "Nghi gian lận"], ["/staff", "Nhân viên và quyền"], ["/tasks", "Việc các phòng"], ["/audit", "Nhật ký"], ["/system", "Hệ thống"],
-  ]),
-  room("tongdai", "Tổng đài", "Bản đồ trực tiếp, SOS, hỗ trợ", "support:conversation:read_all", [
-    ["/fleet", "Trực ca"], ["/trips", "Chuyến đi"], ["/support", "Hỗ trợ"], ["/safety", "SOS"], ["/customers", "Khách hàng"], ["/pilot-otp", "Mã đăng nhập"], ["/tasks", "Việc của phòng"],
-  ]),
-  room("ketoan", "Kế toán", "Thu chi, công nợ, lương, chứng từ", "company:ledger:write", [
-    ["/accounting", "Hôm nay"], ["/ledger", "Thu chi"], ["/funds", "Quỹ"], ["/debts", "Công nợ"], ["/invoices", "Hoá đơn"], ["/payroll", "Lương"], ["/books", "Sổ sách"], ["/requests", "Đề xuất"], ["/qr-points", "Hoa hồng quán"], ["/documents", "Giấy tờ"], ["/files", "Kho tệp"], ["/tasks", "Việc của phòng"],
-  ]),
-  room("nhansu", "Nhân sự", "Tuyển tài xế, nhân viên, giấy tờ", "driver:profile:approve", [
-    ["/people", "Hôm nay"], ["/registrations", "Duyệt tài xế"], ["/drivers", "Tài xế"], ["/payroll", "Nhân viên"], ["/documents", "Giấy tờ"], ["/files", "Kho tệp"], ["/support", "Hỗ trợ tài xế"], ["/tasks", "Việc của phòng"],
-  ]),
-  room("kinhdoanh", "Kinh doanh", "Quán, gara, bảng giá, voucher", "company:lead:write", [
-    ["/sales", "Hôm nay"], ["/leads", "Đang chào mời"], ["/qr-points", "Quán và gara"], ["/pricing", "Bảng giá"], ["/promotions", "Voucher"], ["/venue-banners", "Banner quán"], ["/files", "Kho tệp"], ["/tasks", "Việc của phòng"],
-  ]),
-  room("marketing", "Marketing", "Lịch đăng, gửi khách, hiệu quả", "company:marketing:write", [
-    ["/marketing?tab=posts", "Lịch đăng"], ["/marketing?tab=campaigns", "Gửi khách"], ["/marketing?tab=report", "Hiệu quả"], ["/marketing?tab=links", "Link, QR và tin"], ["/marketing?tab=channels", "Kênh"],
-  ]),
+  room("dieuhanh", "Điều hành", "Duyệt việc, nhìn cả công ty", "iam:staff:write", {
+    "": [["/overview", "Tổng quan", "overview"], ["/requests", "Đề xuất", "approvals"]],
+    "Công ty": [["/ledger", "Lãi lỗ", "chart"], ["/tasks", "Việc các phòng", "tasks"], ["/staff", "Nhân viên và quyền", "roles"]],
+    "Kiểm soát": [["/risk", "Nghi gian lận", "risk"], ["/audit", "Nhật ký", "audit"], ["/system", "Hệ thống", "server"]],
+  }),
+  room("tongdai", "Tổng đài", "Bản đồ trực tiếp, SOS, hỗ trợ", "support:conversation:read_all", {
+    "": [["/fleet", "Trực ca", "fleet"]],
+    "Xử lý": [["/safety", "SOS", "sos"], ["/support", "Hỗ trợ", "support"], ["/tasks", "Việc của phòng", "tasks"]],
+    "Tra cứu": [["/trips", "Chuyến đi", "trips"], ["/customers", "Khách hàng", "customers"], ["/pilot-otp", "Mã đăng nhập", "key"]],
+  }),
+  room("ketoan", "Kế toán", "Thu chi, công nợ, lương, chứng từ", "company:ledger:write", {
+    "": [["/accounting", "Tổng quan", "overview"]],
+    "Tiền": [["/ledger", "Thu chi", "ledger"], ["/funds", "Quỹ", "wallet"], ["/debts", "Công nợ", "debts"]],
+    "Chứng từ": [["/invoices", "Hoá đơn", "invoice"], ["/requests", "Đề xuất", "approvals"], ["/qr-points", "Hoa hồng quán", "percent"]],
+    "Lương và sổ": [["/payroll", "Lương", "payroll"], ["/books", "Sổ sách", "books"]],
+    "Hành chính": [["/documents", "Giấy tờ", "documents"], ["/files", "Kho tệp", "files"], ["/tasks", "Việc của phòng", "tasks"]],
+  }),
+  room("nhansu", "Nhân sự", "Tuyển tài xế, nhân viên, giấy tờ", "driver:profile:approve", {
+    "": [["/people", "Tổng quan", "overview"]],
+    "Tài xế": [["/registrations", "Duyệt tài xế", "idcard"], ["/drivers", "Tài xế", "drivers"], ["/support", "Hỗ trợ tài xế", "support"]],
+    "Nhân viên": [["/payroll", "Chấm công, hồ sơ", "calendar"]],
+    "Hành chính": [["/documents", "Giấy tờ", "documents"], ["/files", "Kho tệp", "files"], ["/tasks", "Việc của phòng", "tasks"]],
+  }),
+  room("kinhdoanh", "Kinh doanh", "Quán, gara, bảng giá, voucher", "company:lead:write", {
+    "": [["/sales", "Tổng quan", "overview"]],
+    "Điểm bán": [["/leads", "Đang chào mời", "leads"], ["/qr-points", "Quán và gara", "qr"], ["/venue-banners", "Banner quán", "photo"]],
+    "Giá và ưu đãi": [["/pricing", "Bảng giá", "tag"], ["/promotions", "Voucher", "promo"]],
+    "Hành chính": [["/files", "Kho tệp", "files"], ["/tasks", "Việc của phòng", "tasks"]],
+  }),
+  room("marketing", "Marketing", "Lịch đăng, gửi khách, hiệu quả", "company:marketing:write", {
+    "Nội dung": [["/marketing?tab=posts", "Lịch đăng", "calendar"], ["/marketing?tab=campaigns", "Gửi khách", "send"], ["/marketing?tab=links", "Link, QR và tin", "link"]],
+    "Đo lường": [["/marketing?tab=report", "Hiệu quả", "chart"], ["/marketing?tab=channels", "Kênh", "share"]],
+  }),
 ];
 
 const pathOf = (to: string) => to.split("?")[0]!;
@@ -120,6 +135,7 @@ const idOf = (host: string) => { const first = host.split(".")[0]; return first 
 
 const ROOM_KEY = "goan.ops.room";
 export const roomById = (id: string | null | undefined) => ROOMS.find((r) => r.id === id);
+export const logo = (id: RoomId) => (id === "tongdai" ? "/logo-wide-dark.svg" : "/logo-wide.svg");
 const entryRoom = () => roomById((history.state as { room?: string } | null)?.room)?.id;
 export const hereRoom = () => entryRoom() ?? roomById(idOf(location.hostname))?.id ?? roomById(sessionStorage.getItem(ROOM_KEY))?.id ?? null;
 export function keepRoom(id: RoomId) {

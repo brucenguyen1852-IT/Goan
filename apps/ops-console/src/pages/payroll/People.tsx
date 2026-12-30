@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Badge, Button, Empty, ErrorText, Table } from "@goan/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Modal } from "@/components/Ask";
 import { FilesBox, FilesButton } from "@/components/Files";
+import { Head } from "@/components/Head";
+import { Icon } from "@/components/Icon";
 import { vnd } from "@/lib";
 import { DEPARTMENT, FormEnd, Money, Pick, day, daysLeft, orNull, today, useData, useSend } from "../company";
 import { CONTRACT, WEEK, plain, plus, type Employee } from "./types";
@@ -19,16 +21,22 @@ export function People() {
   const seeSalary = can("company:payroll:read");
   const write = can("company:staff:write");
   return (
-    <div className="hm">
-      <div className="hm-top">
-        <h1>{!data ? (error ? "Chưa tải được hồ sơ." : "Đang mở hồ sơ…") : `${data.filter((p) => !p.left_on || p.left_on >= today()).length || "Chưa có"} nhân viên đang làm.`}</h1>
-        {write ? <Button kind="primary" onClick={() => setEditing("new")}>Thêm hồ sơ</Button> : null}
-      </div>
-      <div className="bar"><label className="inline"><input type="checkbox" checked={left} onChange={(e) => setLeft(e.target.checked)} />Hiện cả người đã nghỉ</label></div>
+    <>
+      <Head note={!data ? (error ? "Chưa tải được hồ sơ" : "Đang mở hồ sơ…") : `${data.filter((p) => !p.left_on || p.left_on >= today()).length || "Chưa có"} nhân viên đang làm`}>
+        {write ? <Button kind="primary" onClick={() => setEditing("new")}><Icon name="plus" />Thêm hồ sơ</Button> : null}
+      </Head>
       <ErrorText>{error}</ErrorText>
-      {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.length ? <p className="card hm-none">Tài xế không nằm ở đây, xem mục Tài xế.</p> : (
-        <div className="card hm-table stack">
-          <Table head={["Họ tên", "Công việc", "Hợp đồng", ...(seeSalary ? ["Lương tháng"] : []), ""]}>
+      <Card>
+        <div className="tools">
+          <div className="segmented" role="group" aria-label="Lọc nhân viên">
+            <button type="button" aria-pressed={!left} onClick={() => setLeft(false)}>Đang làm</button>
+            <button type="button" aria-pressed={left} onClick={() => setLeft(true)}>Cả người đã nghỉ</button>
+          </div>
+        </div>
+      {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.length ? <Empty>Chưa có hồ sơ nhân viên nào. Có hồ sơ rồi mới chấm công và tính lương được. Tài xế không nằm ở đây, xem mục Tài xế.{write ? <Button onClick={() => setEditing("new")}>Thêm hồ sơ đầu tiên</Button> : null}</Empty> : (
+        <div className="table-wrap stack"><table>
+          <thead><tr><th>Họ tên</th><th>Công việc</th><th>Hợp đồng</th>{seeSalary ? <th className="num">Lương tháng</th> : null}<th /></tr></thead>
+          <tbody>
             {data.map((p) => (
               <tr key={p.id}>
                 <td><b>{p.full_name}</b><div className="small muted">{p.phone}</div></td>
@@ -37,16 +45,17 @@ export function People() {
                   {p.left_on ? <div><Badge>Nghỉ từ {day(p.left_on)}</Badge></div> : p.contract_ends_on ? <div>{daysLeft(p.contract_ends_on) <= 30 ? <Badge kind={daysLeft(p.contract_ends_on) < 0 ? "bad" : "warn"}>{daysLeft(p.contract_ends_on) < 0 ? "Đã hết hạn" : "Hết hạn"} {day(p.contract_ends_on)}</Badge> : <span className="small muted">Tới {day(p.contract_ends_on)}</span>}</div> : null}
                   {p.terms_since && p.terms_since > today().slice(0, 7) ? <div className="small muted">Mức đang ghi áp dụng từ {monthOf(p.terms_since)}</div> : null}
                 </td>
-                {seeSalary ? <td className="nowrap" data-l="Lương tháng">{p.base_salary ? vnd(p.base_salary) : <span className="muted">Chưa đặt</span>}{p.dependants ? <div className="small muted">{p.dependants} người phụ thuộc</div> : null}</td> : null}
+                {seeSalary ? <td className="num nowrap" data-l="Lương tháng">{p.base_salary ? vnd(p.base_salary) : <span className="muted">Chưa đặt</span>}{p.dependants ? <div className="small muted">{p.dependants} người phụ thuộc</div> : null}</td> : null}
                 <td><div className="actions one-line">{seeSalary ? <FilesButton count={p.files} onClick={() => setFiles(p)} /> : null}{write ? <Button onClick={() => setEditing(p)}>Sửa</Button> : null}</div></td>
               </tr>
             ))}
-          </Table>
-        </div>
+          </tbody>
+        </table></div>
       )}
+      </Card>
       {editing ? <EmployeeForm person={editing === "new" ? null : editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); void reload(); }} /> : null}
       {files ? <FilesBox kind="employee" id={files.id} title={`Hồ sơ của ${files.full_name}`} hint="Hợp đồng lao động, CCCD, bằng cấp. Chỉ người được xem lương mới mở được." onClose={() => { setFiles(null); void reload(); }} /> : null}
-    </div>
+    </>
   );
 }
 

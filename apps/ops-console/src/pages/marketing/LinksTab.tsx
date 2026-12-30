@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { Modal, useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
+import { Icon } from "@/components/Icon";
 import { FormEnd, Pick, day, orNull, today, useData, useSend } from "../company";
 import { CHANNEL, PAGES } from "./shared";
 
@@ -23,28 +25,33 @@ function Notices() {
   const [adding, setAdding] = useState(false);
   const now = today();
   return (
-    <Card title="Tin trên website và app" action={<Button kind="primary" onClick={() => setAdding(true)}>Đăng tin</Button>}>
-      <ErrorText>{error || failed}</ErrorText>
-      {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.length ? <Empty>Chưa có tin nào. Tin hiện thành một dòng ở đầu website và trang chủ app khách.</Empty> : (
-        <Table head={["Tin", "Hiện ở", "Từ ngày", "Tới ngày", "Trạng thái", ""]}>
-          {data.map((n) => {
-            const running = !n.stopped_at && n.ends_on >= now;
-            return (
-              <tr key={n.id}>
-                <td><b>{n.title}</b><div className="small muted">{n.body}</div></td>
-                <td>{[n.on_web ? "Website" : null, n.on_app ? "App khách" : null].filter(Boolean).join(", ")}</td>
-                <td className="nowrap">{day(n.starts_on)}</td>
-                <td className="nowrap">{day(n.ends_on)}</td>
-                <td>{!running ? <Badge>Đã dừng</Badge> : n.starts_on > now ? <Badge kind="warn">Chờ tới ngày</Badge> : <Badge kind="ok">Đang hiện</Badge>}</td>
-                <td>{running ? <Button disabled={busy} onClick={() => void send(() => api.post(`/ops/company/marketing/notices/${n.id}/stop`))}>Gỡ xuống</Button> : null}</td>
-              </tr>
-            );
-          })}
-        </Table>
-      )}
-      {data && data.length > 1 ? <p className="hint">Mỗi nơi chỉ hiện một tin: tin đăng sau cùng còn hạn.</p> : null}
+    <>
+      <Card title="Tin trên website và app" action={<Button onClick={() => setAdding(true)}><Icon name="plus" />Đăng tin</Button>}>
+        <ErrorText>{error || failed}</ErrorText>
+        {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.length ? <Empty>Chưa có tin nào. Tin hiện thành một dòng ở đầu website và trang chủ app khách, tới hết ngày bạn chọn.</Empty> : (
+          <div className="table-wrap stack"><table>
+            <thead><tr><th>Tin</th><th>Hiện ở</th><th>Từ ngày</th><th>Tới ngày</th><th>Trạng thái</th><th /></tr></thead>
+            <tbody>
+            {data.map((n) => {
+              const running = !n.stopped_at && n.ends_on >= now;
+              return (
+                <tr key={n.id}>
+                  <td><b>{n.title}</b><div className="small muted">{n.body}</div></td>
+                  <td data-l="Hiện ở">{[n.on_web ? "Website" : null, n.on_app ? "App khách" : null].filter(Boolean).join(", ")}</td>
+                  <td className="nowrap" data-l="Từ ngày">{day(n.starts_on)}</td>
+                  <td className="nowrap" data-l="Tới ngày">{day(n.ends_on)}</td>
+                  <td data-l="Trạng thái">{!running ? <Badge>Đã dừng</Badge> : n.starts_on > now ? <Badge kind="warn">Chờ tới ngày</Badge> : <Badge kind="ok">Đang hiện</Badge>}</td>
+                  <td>{running ? <div className="actions"><Button disabled={busy} onClick={() => void send(() => api.post(`/ops/company/marketing/notices/${n.id}/stop`))}>Gỡ xuống</Button></div> : null}</td>
+                </tr>
+              );
+            })}
+            </tbody>
+          </table></div>
+        )}
+        {data && data.length > 1 ? <p className="foot">Mỗi nơi chỉ hiện một tin: tin đăng sau cùng còn hạn.</p> : null}
+      </Card>
       {adding ? <NoticeForm onClose={() => setAdding(false)} onDone={() => { setAdding(false); void reload(); }} /> : null}
-    </Card>
+    </>
   );
 }
 
@@ -80,22 +87,28 @@ function Links() {
     if ((await ask({ title: `Ngừng đếm "${l.name}"?`, body: "Link cũ vẫn mở được trang chủ, chỉ không đếm nữa.", confirm: "Ngừng đếm" })) !== null) await send(() => api.post(`/ops/company/marketing/links/${l.id}/close`));
   }
   return (
-    <Card title="Link và mã QR quảng bá" action={<Button kind="primary" onClick={() => setAdding(true)}>Tạo link</Button>}>
-      <ErrorText>{error || failed}</ErrorText>
-      {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.length ? <Empty>Chưa có link nào. Tạo một link riêng cho mỗi bài đăng hay tờ rơi để biết chỗ nào có người xem.</Empty> : (
-        <Table head={["Dùng cho", "Kênh", "Mở trang", "Lượt mở", "Bấm tải app", ""]}>
-          {data.map((l) => (
-            <tr key={l.id}>
-              <td><b>{l.name}</b><div className="mono muted break">{l.url}</div>{l.closed_at ? <Badge>Đã ngừng</Badge> : null}</td>
-              <td>{CHANNEL[l.channel]}</td>
-              <td>{PAGES[l.page]}{l.promo_code ? <div className="small muted">Kèm mã {l.promo_code}</div> : null}</td>
-              <td>{l.visits.toLocaleString("vi-VN")}</td>
-              <td>{l.downloads.toLocaleString("vi-VN")}</td>
-              <td><div className="actions one-line"><Button onClick={() => setQr(l)}>Link và QR</Button>{l.closed_at ? null : <Button disabled={busy} onClick={() => void close(l)}>Ngừng</Button>}</div></td>
-            </tr>
-          ))}
-        </Table>
-      )}
+    <>
+      <Card title="Link và mã QR quảng bá">
+        <Head note={data ? `${data.filter((l) => !l.closed_at).length} link đang đếm` : undefined}><Button kind="primary" onClick={() => setAdding(true)}><Icon name="plus" />Tạo link</Button></Head>
+        <ErrorText>{error || failed}</ErrorText>
+        {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.length ? <Empty>Chưa có link nào. Tạo một link riêng cho mỗi bài đăng hay tờ rơi để biết chỗ nào có người xem.<Button onClick={() => setAdding(true)}>Tạo link đầu tiên</Button></Empty> : (
+          <div className="table-wrap stack"><table>
+            <thead><tr><th>Dùng cho</th><th>Kênh</th><th>Mở trang</th><th className="num">Lượt mở</th><th className="num">Bấm tải app</th><th /></tr></thead>
+            <tbody>
+            {data.map((l) => (
+              <tr key={l.id}>
+                <td><b>{l.name}</b><div className="mono muted break">{l.url}</div>{l.closed_at ? <Badge>Đã ngừng</Badge> : null}</td>
+                <td data-l="Kênh">{CHANNEL[l.channel]}</td>
+                <td data-l="Mở trang">{PAGES[l.page]}{l.promo_code ? <div className="small muted">Kèm mã {l.promo_code}</div> : null}</td>
+                <td className="num" data-l="Lượt mở">{l.visits.toLocaleString("vi-VN")}</td>
+                <td className="num" data-l="Bấm tải app">{l.downloads.toLocaleString("vi-VN")}</td>
+                <td><div className="actions one-line"><Button onClick={() => setQr(l)}>Link và QR</Button>{l.closed_at ? null : <Button disabled={busy} onClick={() => void close(l)}>Ngừng</Button>}</div></td>
+              </tr>
+            ))}
+            </tbody>
+          </table></div>
+        )}
+      </Card>
       {adding ? <LinkForm onClose={() => setAdding(false)} onDone={(l) => { setAdding(false); setQr(l); void reload(); }} /> : null}
       {qr ? (
         <Modal title={qr.name} onClose={() => setQr(null)}>
@@ -104,7 +117,7 @@ function Links() {
           <footer><a className="btn" href={qr.qr} download={`goan-qr-${qr.name}.svg`}>Tải mã QR để in</a><Button kind="primary" onClick={() => setQr(null)}>Xong</Button></footer>
         </Modal>
       ) : null}
-    </Card>
+    </>
   );
 }
 

@@ -1,8 +1,10 @@
-import { useState, type ReactNode } from "react";
-import { Badge, Button, Empty, ErrorText, Table } from "@goan/ui";
+import { type CSSProperties, useState, type ReactNode } from "react";
+import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 import { ApiError, api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Modal, useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
+import { Icon } from "@/components/Icon";
 import { toast } from "@/components/toast";
 import { message, vnd } from "@/lib";
 import { FormEnd, Money, MonthPick, Pick, day, orNull, today, useData, useOnceKey, useSend } from "./company";
@@ -35,41 +37,49 @@ export function FundsPage() {
   const done = () => { setBox(null); toast("Đã lưu"); void reload(); };
   const shut = (data ?? []).filter((f) => f.archived_at);
   const again = useSend(reload);
-  const tile = (f: Fund) => (
-    <li key={f.id} className={Number(f.balance) < 0 ? "vault low" : "vault"}>
-      <span>{f.name}</span>
-      <b>{vnd(f.balance)}</b>
-      <small>{Number(f.balance) < 0 ? "Đang âm trên sổ, thiếu một phiếu thu hoặc chuyển quỹ" : f.kind === "advance" ? "Nhân viên đang cầm, chờ chứng từ" : f.kind === "bank" || f.account_no ? [BANKS[f.bank_bin ?? ""], f.account_no].filter(Boolean).join(", ") || "Chưa ghi số tài khoản" : f.kind === "cash" ? "Trong két văn phòng" : "Chưa ghi số tài khoản"}{f.is_default && f.kind === "bank" ? ", chọn sẵn khi ghi phiếu" : ""}</small>
-      {write && f.kind !== "advance" ? <button type="button" className="link" onClick={() => setBox({ way: "fund", fund: f })}>Sửa</button> : null}
-    </li>
+  const line = (f: Fund) => (
+    <tr key={f.id}>
+      <td><b>{f.name}</b></td>
+      <td className="wrap muted">{Number(f.balance) < 0 ? "Đang âm trên sổ, thiếu một phiếu thu hoặc chuyển quỹ" : f.kind === "advance" ? "Nhân viên đang cầm, chờ chứng từ" : f.kind === "bank" || f.account_no ? [BANKS[f.bank_bin ?? ""], f.account_no].filter(Boolean).join(", ") || "Chưa ghi số tài khoản" : f.kind === "cash" ? "Trong két văn phòng" : "Chưa ghi số tài khoản"}{f.is_default && f.kind === "bank" ? ", chọn sẵn khi ghi phiếu" : ""}</td>
+      <td className={Number(f.balance) < 0 ? "num nowrap bad" : "num nowrap"}><b>{vnd(f.balance)}</b></td>
+      <td><div className="actions one-line">{write && f.kind !== "advance" ? <Button onClick={() => setBox({ way: "fund", fund: f })}>Sửa</Button> : null}</div></td>
+    </tr>
   );
   return (
-    <div className="hm">
-      <div className="hm-top">
-        <h1>{data ? `Công ty đang có ${vnd(sum(ours))}.` : error ? "Chưa tải được quỹ." : "Đang đếm tiền…"}</h1>
-        {write ? <div className="actions"><Button onClick={() => setBox({ way: "fund", fund: null })}>Thêm quỹ</Button><Button kind="primary" onClick={() => setBox({ way: "move" })}>Chuyển quỹ</Button></div> : null}
-      </div>
+    <>
+      <Head note={data ? `Công ty đang có ${vnd(sum(ours))}` : error ? "Chưa tải được quỹ" : "Đang đếm tiền…"}>
+        {write ? <><Button onClick={() => setBox({ way: "fund", fund: null })}><Icon name="plus" />Thêm quỹ</Button><Button kind="primary" onClick={() => setBox({ way: "move" })}><Icon name="swap" />Chuyển quỹ</Button></> : null}
+      </Head>
       <ErrorText>{error}</ErrorText>
-      <ul className="vaults">{ours.map(tile)}</ul>
-      {held.length ? (
-        <>
-          <div className="hm-head"><h2>Tiền giữ hộ, không phải của công ty</h2><span className="hint">{vnd(sum(held))}</span></div>
-          <ul className="vaults">{held.map(tile)}</ul>
-        </>
-      ) : null}
-      {shut.length ? (
-        <details className="skipped">
-          <summary>{shut.length} quỹ đã đóng</summary>
-          <ul>{shut.map((f) => <li key={f.id}><b>{f.name}</b> {write && f.kind !== "advance" ? <button type="button" className="link" disabled={again.busy} onClick={() => void again.send(async () => { await api.put(`/ops/company/funds/${f.id}`, { name: f.name, kind: f.kind, bank_bin: f.bank_bin, account_no: f.account_no, is_default: false, archived: false }); toast(`Đã mở lại ${f.name}`); })}>Dùng lại</button> : null}</li>)}</ul>
-          <ErrorText>{again.error}</ErrorText>
-        </details>
+      {data ? (
+        <Card title="Quỹ của công ty" action={<strong>{vnd(sum(ours))}</strong>}>
+          <div className="table-wrap">
+            <table className="fold" style={{ "--h2": '"Ghi chú"', "--h3": '"Số dư"' } as CSSProperties}>
+              <thead><tr><th>Quỹ</th><th>Ghi chú</th><th className="num">Số dư</th><th /></tr></thead>
+              <tbody>{ours.map(line)}</tbody>
+              {held.length ? <tbody><tr className="group"><th colSpan={4}>Tiền giữ hộ tài xế, không phải của công ty</th></tr>{held.map(line)}</tbody> : null}
+            </table>
+          </div>
+          {shut.length ? (
+            <details className="skipped">
+              <summary>{shut.length} quỹ đã đóng</summary>
+              <ul>{shut.map((f) => <li key={f.id}><b>{f.name}</b> {write && f.kind !== "advance" ? <button type="button" className="link" disabled={again.busy} onClick={() => void again.send(async () => { await api.put(`/ops/company/funds/${f.id}`, { name: f.name, kind: f.kind, bank_bin: f.bank_bin, account_no: f.account_no, is_default: false, archived: false }); toast(`Đã mở lại ${f.name}`); })}>Dùng lại</button> : null}</li>)}</ul>
+              <ErrorText>{again.error}</ErrorText>
+            </details>
+          ) : null}
+        </Card>
       ) : null}
       {at ? <Statements key={at.id} fund={at} banks={banks} onPick={setOpen} write={write} onChange={() => void reload()} /> : null}
       {box?.way === "fund" ? <FundForm fund={box.fund} onClose={() => setBox(null)} onDone={done} /> : null}
       {box?.way === "move" ? <MoveForm funds={usable(data)} onClose={() => setBox(null)} onDone={done} /> : null}
-    </div>
+    </>
   );
 }
+
+const refOf = (ref: string) => {
+  const body = ref.replace(/^\d{6} /, "").replace(/ -?\d+( #\d+)?$/, "");
+  return /^[0-9a-f]{32}$/.test(body) ? "" : body;
+};
 
 function FundForm({ fund, onClose, onDone }: { fund: Fund | null; onClose: () => void; onDone: () => void }) {
   const { busy, error, send } = useSend(onDone);
@@ -134,27 +144,25 @@ function Statements({ fund, banks, onPick, write, onChange }: { fund: Fund; bank
 
   return (
     <>
-      <div className="hm-head"><h2>Đối chiếu sao kê</h2></div>
-      <div className="bar">
-        {banks.length > 1 ? <select aria-label="Tài khoản" value={fund.id} onChange={(e) => onPick(e.target.value)}>{banks.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select> : <b>{fund.name}</b>}
-        <div className="segmented" role="group" aria-label="Lọc dòng sao kê">
-          <button type="button" aria-pressed={left} onClick={() => setLeft(true)}>Chưa khớp</button>
-          <button type="button" aria-pressed={!left} onClick={() => setLeft(false)}>Cả tháng</button>
-        </div>
-        {left ? null : <MonthPick value={period} onChange={setPeriod} />}
-        <div className="spacer" />
-        {write ? <Button kind="primary" onClick={() => setBox({ way: "import" })}>Nhập sao kê</Button> : null}
-      </div>
       <ErrorText>{lines.error || error}</ErrorText>
+      <Card title="Đối chiếu sao kê ngân hàng" action={write ? <Button onClick={() => setBox({ way: "import" })}>Nhập sao kê</Button> : null}>
+        <div className="tools">
+          {banks.length > 1 ? <select aria-label="Tài khoản" value={fund.id} onChange={(e) => onPick(e.target.value)}>{banks.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select> : <b>{fund.name}</b>}
+          <div className="segmented" role="group" aria-label="Lọc dòng sao kê">
+            <button type="button" aria-pressed={left} onClick={() => setLeft(true)}>Chưa khớp</button>
+            <button type="button" aria-pressed={!left} onClick={() => setLeft(false)}>Cả tháng</button>
+          </div>
+          {left ? null : <MonthPick value={period} onChange={setPeriod} />}
+        </div>
       {!lines.data ? (lines.error ? null : <Empty>Đang tải…</Empty>) : !lines.data.length ? (
-        <p className="card hm-none">{left ? "Không còn dòng nào phải khớp. Mỗi tuần tải sao kê từ app ngân hàng (Excel hoặc CSV) rồi nhập vào đây, GoAn tự khớp với phiếu trên sổ và chỉ ra khoản còn thiếu." : "Tháng này chưa nhập sao kê."}</p>
+        <Empty>{left ? "Không còn dòng nào phải khớp. Mỗi tuần tải sao kê từ app ngân hàng (Excel hoặc CSV) rồi nhập vào đây, GoAn tự khớp với phiếu trên sổ và chỉ ra khoản còn thiếu." : "Tháng này chưa nhập sao kê."}</Empty>
       ) : (
-        <div className="card hm-table stack">
+        <div>
           <Table head={["Ngày", "Nội dung trên sao kê", "Số tiền", ""]}>
             {lines.data.map((l) => (
               <tr key={l.id}>
                 <td className="nowrap">{day(l.occurred_on)}</td>
-                <td className="wrap">{l.content}<div className="small muted">{l.ref}</div></td>
+                <td className="wrap">{l.content}{refOf(l.ref) ? <div className="small muted">Số giao dịch {refOf(l.ref)}</div> : null}</td>
                 <td className="nowrap"><Signed v={l.amount} /></td>
                 <td><div className="actions one-line mid">
                   {l.voucher_no ? <Badge kind="ok">Khớp {l.voucher_no}</Badge> : l.ignored_reason ? <span title={l.ignored_reason}><Badge>Bỏ qua</Badge></span> : null}
@@ -171,6 +179,7 @@ function Statements({ fund, banks, onPick, write, onChange }: { fund: Fund; bank
           </Table>
         </div>
       )}
+      </Card>
       {box?.way === "import" ? <ImportBox fund={fund} onClose={() => setBox(null)} onDone={(s) => { toast(`Thêm ${s.added} dòng, tự khớp ${s.matched}`); done(); }} /> : null}
       {box?.way === "match" ? <MatchBox line={box.line} fund={fund} onClose={() => setBox(null)} onDone={done} onBook={() => setBox({ way: "book", line: box.line })} /> : null}
       {box?.way === "book" ? <BookLine line={box.line} onClose={() => setBox(null)} onDone={done} /> : null}

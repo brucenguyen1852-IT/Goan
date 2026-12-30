@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Badge, Button, Empty, ErrorText } from "@goan/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Modal, useAsk } from "@/components/Ask";
 import { FilesBox, FilesButton } from "@/components/Files";
+import { Head } from "@/components/Head";
+import { Icon } from "@/components/Icon";
 import { toast } from "@/components/toast";
 import { ago, message, vnd } from "@/lib";
 import { FormEnd, Money, Pick, day, orNull, today, useData, useOnceKey, useSend } from "./company";
@@ -72,6 +74,8 @@ export function Requests({ mine = false }: { mine?: boolean }) {
   const pays = !mine && can("company:ledger:write");
   const pot = funds.data?.find((f) => f.kind === "advance");
   const rows = (data ?? []).filter((r) => all || OPEN.includes(r.state));
+  const open = (data ?? []).filter((r) => OPEN.includes(r.state)).length;
+  const create = <Button kind="primary" onClick={() => setBox({ way: "new" })}><Icon name="plus" />Tạo đề xuất</Button>;
   const close = () => { setBox(null); void reload(); void funds.reload(); };
 
   async function drop(r: Request, no: boolean) {
@@ -92,19 +96,19 @@ export function Requests({ mine = false }: { mine?: boolean }) {
 
   return (
     <>
-      <div className="bar">
-        <div className="segmented" role="group" aria-label="Lọc đề xuất">
-          <button type="button" aria-pressed={!all} onClick={() => setAll(false)}>Đang mở</button>
-          <button type="button" aria-pressed={all} onClick={() => setAll(true)}>Tất cả</button>
-        </div>
-        <div className="spacer" />
-        <Button kind="primary" onClick={() => setBox({ way: "new" })}>Tạo đề xuất</Button>
-      </div>
+      {mine ? null : <Head note="Xin chi, mua sắm, tạm ứng, nghỉ phép">{create}</Head>}
       <ErrorText>{error || funds.error}</ErrorText>
-      {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !rows.length ? (
-        <p className="card hm-none">{all ? "Chưa có đề xuất nào." : "Không có đề xuất nào đang mở."} Cần chi, mua, tạm ứng hay nghỉ phép thì tạo đề xuất, sếp duyệt xong kế toán mới chi.</p>
-      ) : (
-        <ul className="card asks">
+      <Card title={mine ? "Đề xuất của tôi" : undefined} action={mine ? create : undefined}>
+        <div className="tools">
+          <div className="segmented" role="group" aria-label="Lọc đề xuất">
+            <button type="button" aria-pressed={!all} onClick={() => setAll(false)}>Đang mở{open ? ` ${open}` : ""}</button>
+            <button type="button" aria-pressed={all} onClick={() => setAll(true)}>Tất cả</button>
+          </div>
+        </div>
+        {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !rows.length ? (
+          <Empty>{all ? "Chưa có đề xuất nào." : "Không có đề xuất nào đang mở."} Cần chi, mua, tạm ứng hay nghỉ phép thì tạo đề xuất, sếp duyệt xong kế toán mới chi.</Empty>
+        ) : (
+        <ul className="asks calls">
           {rows.map((r) => (
             <li key={r.id}>
               <div>
@@ -126,7 +130,8 @@ export function Requests({ mine = false }: { mine?: boolean }) {
             </li>
           ))}
         </ul>
-      )}
+        )}
+      </Card>
       {box?.way === "new" ? <RequestForm onClose={() => setBox(null)} onDone={(r) => { setBox({ way: "files", r }); void reload(); }} /> : null}
       {box?.way === "decide" && box.r ? <DecideBox id={box.r.id} onClose={() => setBox(null)} onDone={close} /> : null}
       {box?.way === "pay" && box.r ? (

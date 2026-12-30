@@ -1,8 +1,9 @@
 import { useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { Button, ErrorText } from "@goan/ui";
+import { Button, Card, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
 import { toast } from "@/components/toast";
 import { message, utc } from "@/lib";
 import { day, daysLeft, today, useData } from "../company";
@@ -27,7 +28,6 @@ export function SalesHome() {
   const due = open
     .filter((l) => (l.next_on ? daysLeft(l.next_on) <= 0 : l.stage === "new"))
     .sort((a, b) => Number(b.source === "site" && !b.next_on) - Number(a.source === "site" && !a.next_on) || (a.next_on ?? "9").localeCompare(b.next_on ?? "9"));
-  const title = !leads.data ? (leads.error ? "Chưa tải được danh sách." : "Đang tải danh sách…") : due.length ? `Hôm nay gọi ${due.length} nơi, bắt đầu từ ${due[0]!.name}.` : open.length ? "Hôm nay không có nơi nào tới hẹn gọi." : "Chưa có nơi nào đang theo.";
   const next = open.map((l) => l.next_on).filter(Boolean).sort()[0];
   const top = Math.max(1, ...(places.data ?? []).map((p) => p.trips));
   const running = (vouchers.data ?? []).filter((v) => v.approval_status === "pending" || (v.approval_status === "approved" && v.is_active && (!v.ends_at || utc(v.ends_at) > new Date())));
@@ -60,48 +60,62 @@ export function SalesHome() {
     }
   }
 
+  const month = Number(period.slice(5));
+  const trips = (places.data ?? []).reduce((n, p) => n + p.trips, 0);
   return (
-    <div className="hm">
-      <h1>{title}</h1>
-      <ErrorText>{failed || leads.error}</ErrorText>
-      {due.length ? (
-        <div className="calls">
-          {due.slice(0, 6).map((l) => (
-            <article key={l.id} className="card call">
-              <h2>{l.name}</h2>
-              <p className="hint">{[KIND[l.kind], l.address].filter(Boolean).join(", ")}</p>
-              {l.phone ? <a className="tel" href={`tel:${l.phone.replace(/[^\d+]/g, "")}`}>{l.phone}</a> : <p className="tel none">Chưa có số</p>}
-              <p>{l.contact ? `${l.contact}. ` : ""}{l.source === "site" ? "Tự gửi phiếu từ website. " : ""}{l.note}</p>
-              {l.next_on && daysLeft(l.next_on) < 0 ? <p className="late">Quá hẹn {-daysLeft(l.next_on)} ngày</p> : null}
-              <div className="actions">
-                <Button kind="primary" disabled={!!busy} onClick={() => void mark(l, "meeting")}>Hẹn gặp</Button>
-                <Button disabled={!!busy} onClick={() => void mark(l, "contacted")}>Gọi lại sau</Button>
-                <Button disabled={!!busy} onClick={() => void mark(l, "lost")}>Từ chối</Button>
-              </div>
-            </article>
-          ))}
-        </div>
-      ) : leads.data ? <p className="card hm-none">{open.length ? `Đang theo ${open.length} nơi, ${next ? `nơi gần nhất tới hẹn ngày ${day(next)}` : "chưa nơi nào có ngày gọi lại"}.` : "Thêm 5 gara gần bạn để bắt đầu."} <Link to="/leads">Mở danh sách đang chào mời</Link></p> : null}
-      {due.length > 6 ? <Link className="hm-more" to="/leads">Còn {due.length - 6} nơi nữa trong danh sách</Link> : null}
-      <div className="two">
-        <section>
-          <h2>Nơi nào mang khách về, tháng {Number(period.slice(5))}</h2>
-          <ErrorText>{places.error}</ErrorText>
-          {places.data?.length ? (
-            <ul className="ranks">
-              {places.data.map((p, i) => <li key={`${p.name}${i}`} style={{ "--n": i } as CSSProperties}><span>{p.name}</span><i style={{ width: `${(p.trips / top) * 100}%` }} /><b>{p.trips} chuyến</b></li>)}
-            </ul>
-          ) : places.data ? <p className="hint">Tháng này chưa có chuyến nào từ mã QR của quán, gara. <Link to="/qr-points">Xem các mã đang dùng</Link></p> : null}
-        </section>
-        <aside className="card hm-box">
-          <h2>Voucher đang chạy</h2>
-          <ErrorText>{vouchers.error}</ErrorText>
-          {running.slice(0, 6).map((v) => (
-            <Link key={v.code} className="fund" to="/promotions"><span>{v.code}<small>{v.title}</small></span><b>{v.approval_status === "pending" ? "Chờ duyệt" : `${v.used.toLocaleString("vi-VN")} lượt`}</b></Link>
-          ))}
-          {vouchers.data && !running.length ? <p className="hint">Chưa có voucher nào. <Link to="/promotions">Tạo voucher</Link></p> : null}
-        </aside>
+    <>
+      <Head note={!leads.data ? (leads.error ? "Chưa tải được danh sách" : "Đang tải danh sách…") : due.length ? `Hôm nay gọi ${due.length} nơi, bắt đầu từ ${due[0]!.name}` : open.length ? `Hôm nay không có nơi nào tới hẹn${next ? `, gần nhất là ngày ${day(next)}` : ""}` : "Chưa theo nơi nào"}>
+        <Link className="btn" to="/promotions?tao=1">Tạo voucher</Link>
+        <Link className="btn btn-primary" to="/leads?them=1">Thêm nơi chào mời</Link>
+      </Head>
+      <ErrorText>{failed || leads.error || places.error || vouchers.error}</ErrorText>
+      <div className="stat-row">
+        <Link className="stat" to="/leads"><span className="stat-label">Cần gọi hôm nay</span><span className="stat-value">{leads.data ? due.length : "—"}</span></Link>
+        <Link className="stat" to="/leads"><span className="stat-label">Đang theo</span><span className="stat-value">{leads.data ? open.length : "—"}</span></Link>
+        <Link className="stat" to="/leads"><span className="stat-label">Đã đồng ý</span><span className="stat-value">{leads.data ? leads.data.filter((l) => l.stage === "won").length : "—"}</span></Link>
+        <Link className="stat" to="/qr-points"><span className="stat-label">Chuyến từ quán tháng {month}</span><span className="stat-value">{places.data ? trips : "—"}</span></Link>
+        <Link className="stat" to="/promotions"><span className="stat-label">Voucher đang chạy</span><span className="stat-value">{vouchers.data ? running.filter((v) => v.approval_status === "approved").length : "—"}</span></Link>
       </div>
-    </div>
+      <div className="grid-2">
+        <Card title="Cần gọi hôm nay" action={<Link to="/leads">Mở cả danh sách</Link>}>
+          {due.length ? (
+            <ul className="asks calls">
+              {due.slice(0, 8).map((l) => (
+                <li key={l.id}>
+                  <div>
+                    <b>{l.name}</b>
+                    <p>{[KIND[l.kind], l.address, l.contact].filter(Boolean).join(", ")}</p>
+                    {l.source === "site" || l.note ? <p className="muted">{l.source === "site" ? "Tự gửi phiếu từ website. " : ""}{l.note}</p> : null}
+                  </div>
+                  <span>{l.phone ? <a className="tel" href={`tel:${l.phone.replace(/[^\d+]/g, "")}`}>{l.phone}</a> : <span className="muted">Chưa có số</span>}{l.next_on && daysLeft(l.next_on) < 0 ? <small className="bad">Quá hẹn {-daysLeft(l.next_on)} ngày</small> : null}</span>
+                  <span className="actions">
+                    <Button disabled={!!busy} onClick={() => void mark(l, "lost")}>Từ chối</Button>
+                    <Button disabled={!!busy} onClick={() => void mark(l, "contacted")}>Gọi lại sau</Button>
+                    <Button kind="primary" disabled={!!busy} onClick={() => void mark(l, "meeting")}>Hẹn gặp</Button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : leads.data ? <Empty>{open.length ? `Đang theo ${open.length} nơi, ${next ? `nơi gần nhất tới hẹn ngày ${day(next)}` : "chưa nơi nào có ngày gọi lại"}.` : "Thêm 5 quán hoặc gara gần bạn để bắt đầu. Nơi nào tới ngày hẹn sẽ tự hiện ở đây kèm số điện thoại."}<Link className="btn" to="/leads">Mở danh sách chào mời</Link></Empty> : null}
+          {due.length > 8 ? <Link className="more" to="/leads">Còn {due.length - 8} nơi nữa cần gọi</Link> : null}
+        </Card>
+        <div className="col">
+          <Card title={`Nơi mang khách về, tháng ${month}`}>
+            {places.data?.length ? (
+              <ul className="ranks">
+                {places.data.map((p, i) => <li key={`${p.name}${i}`} style={{ "--n": i } as CSSProperties}><span>{p.name}</span><i style={{ width: `${(p.trips / top) * 100}%` }} /><b>{p.trips} chuyến</b></li>)}
+              </ul>
+            ) : places.data ? <Empty>Tháng này chưa có chuyến nào từ mã QR của quán, gara.<Link className="btn" to="/qr-points">Xem các mã đang dùng</Link></Empty> : null}
+          </Card>
+          <Card title="Voucher" action={<Link to="/promotions">Quản lý</Link>}>
+            {running.length ? (
+              <ul className="rows">
+                {running.slice(0, 6).map((v) => <li key={v.code}><Link to="/promotions"><span>{v.code}<small>{v.title}</small></span><b>{v.approval_status === "pending" ? "Chờ duyệt" : `${v.used.toLocaleString("vi-VN")} lượt`}</b></Link></li>)}
+              </ul>
+            ) : vouchers.data ? <Empty>Chưa có voucher nào đang chạy.</Empty> : null}
+          </Card>
+        </div>
+      </div>
+    </>
   );
 }

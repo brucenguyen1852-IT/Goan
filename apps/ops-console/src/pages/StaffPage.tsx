@@ -3,6 +3,8 @@ import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Modal, useAsk } from "@/components/Ask";
+import { Head } from "@/components/Head";
+import { Icon } from "@/components/Icon";
 import { ROLE_LABEL, message, when } from "@/lib";
 
 interface Staff {
@@ -90,42 +92,28 @@ export function StaffPage() {
 
   return (
     <>
-      <div className="roles">
-        {roles.map((r) => (
-          <section key={r.code}>
-            <h2>{r.name}</h2>
-            <p>{JOB[r.code]}</p>
-            {r.permissions.includes("*") ? null : (
-              <details>
-                <summary>Xem đủ {r.permissions.length} quyền</summary>
-                <ul>{r.permissions.map((p) => <li key={p}>{catalog[p] ?? p}</li>)}</ul>
-              </details>
-            )}
-          </section>
-        ))}
-      </div>
-      <Card title="Ba người chạy cả công ty">
-        <p>Một người làm Boss, một người lo Vận hành (Tổng đài và Nhân sự), một người lo Văn phòng (Kế toán và Kinh doanh). Khi đông việc thì tách mỗi vai trò cho một người, không phải làm lại dữ liệu.</p>
-        <p className="hint">Boss vẫn là người duyệt voucher, xác nhận trả lương và xử lý gian lận, nên không ai tự tạo rồi tự duyệt tiền.</p>
-      </Card>
-      <Card title="Nhân viên" action={
-        <div className="actions">
-          <label className="inline"><input type="checkbox" checked={gone} onChange={(e) => setGone(e.target.checked)} />Hiện cả người đã nghỉ</label>
-          {canWrite ? <Button kind="primary" onClick={() => setAdding(true)}>Thêm nhân viên</Button> : null}
+      <Head note={rows ? `${rows.filter((x) => x.is_active).length} tài khoản đang dùng` : undefined}>
+        {canWrite ? <Button kind="primary" onClick={() => setAdding(true)}><Icon name="plus" />Thêm nhân viên</Button> : null}
+      </Head>
+      <ErrorText>{error}</ErrorText>
+      <Card>
+        <div className="tools">
+          <div className="segmented" role="group" aria-label="Lọc nhân viên">
+            <button type="button" aria-pressed={!gone} onClick={() => setGone(false)}>Đang làm</button>
+            <button type="button" aria-pressed={gone} onClick={() => setGone(true)}>Cả người đã nghỉ</button>
+          </div>
         </div>
-      }>
-        <ErrorText>{error}</ErrorText>
         {!rows ? <Empty>Đang tải…</Empty> : !rows.length ? <Empty>Chưa có tài khoản nào.</Empty> : (
-          <Table head={["Họ tên", "Vai trò", "Trạng thái", "Đăng nhập gần nhất", ""]}>
+          <Table head={["Họ tên", "Vai trò", "Trạng thái", "Vào lần cuối", ""]}>
             {rows.map((s) => (
               <tr key={s.id}>
-                <td><b>{s.full_name}</b>{s.id === me?.id ? " (bạn)" : ""}<div className="small muted">{s.email}</div></td>
+                <td><b>{s.full_name}</b>{s.id === me?.id ? " (bạn)" : ""}<div className="small muted" style={{ overflowWrap: "anywhere" }}>{s.email}</div></td>
                 <td>{s.roles.map((r) => ROLE_LABEL[r] ?? r).join(", ") || "Chưa có"}</td>
                 <td>{s.is_active ? <Badge kind="ok">Đang làm</Badge> : <Badge kind="muted">Đã nghỉ</Badge>}{s.locked_until && new Date(s.locked_until) > new Date() ? <Badge kind="warn">Khoá vì sai mật khẩu</Badge> : null}</td>
                 <td>{s.last_login_at ? when(s.last_login_at) : "Chưa lần nào"}</td>
                 <td>
                   {canWrite ? (
-                    <div className="actions">
+                    <div className="actions one-line">
                       {s.is_active ? (
                         <>
                           <Button onClick={() => setChanging(s)}>Đổi vai trò</Button>
@@ -141,6 +129,25 @@ export function StaffPage() {
           </Table>
         )}
       </Card>
+      {roles.length ? (
+        <Card title="Mỗi vai trò làm được gì">
+          <Table head={["Vai trò", "Việc chính", "Quyền"]}>
+            {roles.map((r) => (
+              <tr key={r.code} className="top">
+                <td className="nowrap"><b>{r.name}</b></td>
+                <td>{JOB[r.code]}</td>
+                <td>{r.permissions.includes("*") ? "Tất cả" : (
+                  <details>
+                    <summary>{r.permissions.length} quyền</summary>
+                    <ul>{r.permissions.map((p) => <li key={p}>{catalog[p] ?? p}</li>)}</ul>
+                  </details>
+                )}</td>
+              </tr>
+            ))}
+          </Table>
+          <p className="foot">Ba người là đủ chạy cả công ty: một Boss, một người giữ Tổng đài và Nhân sự, một người giữ Kế toán và Kinh doanh. Một tài khoản nhận được nhiều vai trò.</p>
+        </Card>
+      ) : null}
       {adding ? <AddStaff onClose={() => setAdding(false)} onDone={(a) => { setAdding(false); setAccess(a); void load(); }} /> : null}
       {changing ? (
         <Modal title={`Vai trò của ${changing.full_name}`} onClose={() => setChanging(null)}>
