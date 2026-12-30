@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.core.exceptions import PermissionDeniedError
 from app.core.logging import log_event
-from app.core.money import vnd
+from app.core.money import MAX_VND, vnd
 from app.database import get_db
 from app.deps import get_driver_profile
 from app.domains.notifications import service as notifications
@@ -89,11 +89,15 @@ async def _seen(db: AsyncSession, ref: str) -> bool:
 def split_surplus(db: AsyncSession, row: BankTransfer, price: Decimal) -> None:
     if row.amount <= price:
         return
+    parts = row.provider_ref.split("-")
+    row.id = row.id or uuid.uuid4()
+    root = parts[1] if parts[0] == "du" and len(parts) == 3 else row.id.hex
     db.add(
         BankTransfer(
-            provider_ref=f"du-{uuid.uuid4().hex}",
+            provider_ref=f"du-{root}-{uuid.uuid4().hex}",
             amount=row.amount - price,
             content=f"Phần chuyển thừa, cần trả lại khách. Nội dung gốc: {row.content}"[:500],
+            **({"created_at": row.created_at} if row.created_at else {}),
         )
     )
     row.amount = price
@@ -153,6 +157,8 @@ async def bank_webhook(
     content = str(body.get("content") or body.get("description") or "")[:500]
     try:
         amount = vnd(Decimal(str(body.get("transferAmount") or 0)))
+        if amount > MAX_VND:
+            raise ArithmeticError
     except ArithmeticError:
         logger.error("bank_webhook_bad_amount ref=%s", ref)
         amount = Decimal("0")

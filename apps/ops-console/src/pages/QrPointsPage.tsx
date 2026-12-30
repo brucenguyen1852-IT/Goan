@@ -3,6 +3,7 @@ import { api } from "@/api/client";
 import { useAsk } from "@/components/Ask";
 import { useAuth } from "@/auth/useAuth";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
+import { PayBox } from "./money";
 
 interface QrPoint {
   id: string;
@@ -42,6 +43,7 @@ export function QrPointsPage() {
   const [sort, setSort] = useState("newest");
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
+  const [paying, setPaying] = useState<QrPoint | null>(null);
   const [items, setItems] = useState<QrPoint[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -84,19 +86,6 @@ export function QrPointsPage() {
     try {
       const r = await api.post<{ url: string }>(`/ops/qr-points/${p.id}/portal`, {});
       setLink({ name: p.name, url: r.url });
-      await load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function paid(p: QrPoint) {
-    if ((await ask({ title: `Đã chuyển ${vnd(p.commission_owed)} cho "${p.name}"?`, body: "Trang của quán sẽ ghi là đã trả.", confirm: "Đã chuyển" })) === null) return;
-    setBusy(true);
-    try {
-      await api.post(`/ops/finance/partners/${p.id}/commission-paid`, { amount: p.commission_owed });
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -160,7 +149,7 @@ export function QrPointsPage() {
                 </td>
                 <td>{p.driver_id ? <>{p.driver_name ?? "Tài xế chưa có tên"}<div className="small muted">{p.driver_phone}</div></> : "GoAn ký"}<div className="small muted">{day(p.created_at)}</div></td>
                 <td style={{ whiteSpace: "nowrap" }}>{count(p.trips)} chuyến<div className="small muted">{count(p.scans)} lượt quét</div>{leaky(p) ? <span title="Khách quét nhiều nhưng hầu như không đặt. Gọi hỏi quán xem khách có đang gọi riêng tài xế không."><Badge kind="warn">Nên gọi hỏi quán</Badge></span> : null}</td>
-                <td style={{ whiteSpace: "nowrap" }}>{p.type !== "restaurant" ? "Không có" : <>{Number(p.commission_rate).toLocaleString("vi-VN")}%<div className="small muted">{Number(p.commission_owed) ? `Còn nợ ${vnd(p.commission_owed)}` : "Không nợ"}</div>{canPay && Number(p.commission_owed) ? <Button disabled={busy} onClick={() => void paid(p)}>Đã chuyển tiền</Button> : null}</>}</td>
+                <td style={{ whiteSpace: "nowrap" }}>{p.type !== "restaurant" ? "Không có" : <>{Number(p.commission_rate).toLocaleString("vi-VN")}%<div className="small muted">{Number(p.commission_owed) ? `Còn nợ ${vnd(p.commission_owed)}` : "Không nợ"}</div>{canPay && Number(p.commission_owed) ? <Button disabled={busy} onClick={() => setPaying(p)}>Đã chuyển tiền</Button> : null}</>}</td>
                 <td><Badge kind={p.active ? "ok" : "muted"}>{p.active ? "Đang dùng" : "Đã ngừng"}</Badge></td>
                 <td><div className="actions" style={{ whiteSpace: "nowrap" }}>
                   {canEdit ? <Button disabled={busy} onClick={() => void portal(p)}>{p.has_portal ? "Cấp lại link" : "Link cho quán"}</Button> : null}
@@ -173,6 +162,12 @@ export function QrPointsPage() {
         )}
         {items && items.length < total ? <div className="actions" style={{ marginTop: 12 }}><Button onClick={() => void load(items.length)}>Xem thêm</Button></div> : null}
       </Card>
+      {paying ? (
+        <PayBox title={`Đã chuyển ${vnd(paying.commission_owed)} cho ${paying.name}?`} amount={paying.commission_owed} kinds={["bank", "cash"]} save="Đã chuyển" onClose={() => setPaying(null)}
+          onSend={async (p, key) => { await api.post(`/ops/finance/partners/${paying.id}/commission-paid`, { amount: paying.commission_owed, fund_id: p.fund_id, paid_on: p.paid_on }, key); setPaying(null); await load(); }}>
+          <p>Trang của quán sẽ ghi là đã trả, sổ có một phiếu chi hoa hồng.</p>
+        </PayBox>
+      ) : null}
     </div>
   );
 }

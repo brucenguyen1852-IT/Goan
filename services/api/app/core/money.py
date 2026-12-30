@@ -2,6 +2,8 @@ from decimal import ROUND_HALF_UP, Decimal
 
 VND = Decimal("1")
 
+MAX_VND = 100_000_000_000
+
 
 def vnd(value: Decimal | int | float | str) -> Decimal:
     if isinstance(value, float):

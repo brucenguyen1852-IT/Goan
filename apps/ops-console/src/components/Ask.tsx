@@ -30,6 +30,9 @@ export function Modal({ title, onClose, wide, children }: { title: string; onClo
     };
   }, []);
   useEffect(() => {
+    if (open && document.activeElement?.matches(".modal .x") && matchMedia("(pointer: fine)").matches) ref.current?.querySelector<HTMLElement>("form :is(input, select, textarea):not([type=radio], [type=checkbox], [type=file])")?.focus();
+  }, [open]);
+  useEffect(() => {
     function escape(e: KeyboardEvent) {
       if (e.key !== "Escape" || e.isComposing || e.defaultPrevented || opened[opened.length - 1] !== ref.current) return;
       e.preventDefault();

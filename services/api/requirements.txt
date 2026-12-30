@@ -29,3 +29,4 @@ kombu==5.4.2
 httpx==0.28.1
 python-dotenv==1.2.5
 aiosqlite==0.20.0
+openpyxl==3.1.5  # sổ kế toán xuất ra Excel, đọc sao kê ngân hàng

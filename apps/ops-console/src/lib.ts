@@ -28,5 +28,5 @@ export function ago(s: string): string {
   return `${Math.floor(m / 1440)} ngày`;
 }
 
-export const vnd = (v: string | number | null | undefined) => (v == null || v === "" ? "—" : `${Math.round(Number(v)).toLocaleString("vi-VN")}đ`);
+export const vnd = (v: string | number | null | undefined) => (v == null || v === "" ? "—" : `${(Math.round(Number(v)) || 0).toLocaleString("vi-VN")}đ`);
 export const message = (e: unknown, fallback = "Thao tác thất bại") => (e instanceof Error ? e.message : fallback);

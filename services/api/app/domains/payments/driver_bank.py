@@ -144,6 +144,7 @@ async def withdraw_to_bank(db: AsyncSession, user: User, amount: Decimal) -> Non
             subject=f"Rút tiền {money}đ",
             category=TicketCategory.PAYMENT,
             by_system=True,
+            payout={"payout": "driver_payout", "amount": str(vnd(amount))},
             body=f"Chuyển {money}đ tới {BANKS.get(profile.bank_bin or '', profile.bank_bin)}, "
             f"số {profile.bank_account_no}, chủ tài khoản {profile.bank_account_name}.",
         )

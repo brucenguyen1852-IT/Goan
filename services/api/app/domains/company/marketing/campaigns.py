@@ -68,7 +68,7 @@ class CampaignIn(BaseModel):
 
 
 class ApproveIn(BaseModel):
-    seen: AwareDatetime = Field(description="updated_at của bản người duyệt đang xem")
+    seen: datetime = Field(description="updated_at của bản người duyệt đang xem")
 
 
 class RejectIn(BaseModel):

@@ -1,20 +1,22 @@
 import uuid
 from datetime import datetime, timezone
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.timeutil import ensure_utc
 from app.database import get_db
 from app.deps import get_current_staff, require_permission
-from app.domains.company import board, files, service
+from app.domains.company import board, files, ledger, service
+from app.domains.company.constants import CATEGORIES, INCOME
 from app.domains.company.marketing.report import PlaceResult, top_places
 from app.domains.company.models import (
     CompanyDocument,
     CompanyEntry,
+    CompanyFund,
     CompanyLead,
     CompanyTask,
     Employee,
@@ -22,6 +24,7 @@ from app.domains.company.models import (
 )
 from app.domains.company.schemas import (
     PERIOD,
+    AccountOut,
     CompanyProfile,
     CompanyReport,
     DocumentIn,
@@ -82,14 +85,7 @@ async def company_trend(
 
 @router.get("/profile", response_model=CompanyProfile)
 async def company_profile(_: StaffUser = Depends(get_current_staff)) -> CompanyProfile:
-    return CompanyProfile(
-        name=settings.COMPANY_NAME or "GoAn",
-        tax_code=settings.COMPANY_TAX_CODE,
-        address=settings.COMPANY_ADDRESS,
-        email=settings.COMPANY_EMAIL,
-        hotline=settings.COMPANY_HOTLINE,
-        website=settings.PUBLIC_BASE_URL,
-    )
+    return service.company_profile()
 
 
 @router.get("/today", response_model=list[TodayItem])
@@ -128,12 +124,35 @@ async def company_places(
     return await top_places(db, period)
 
 
+async def entries_out(
+    db: AsyncSession, rows: list[CompanyEntry], warn: bool = False
+) -> list[EntryOut]:
+    names = await iam_service.names(db, [r.created_by for r in rows])
+    out = [EntryOut.model_validate(r) for r in rows]
+    counts = await files.counts(db, "entry", [r.id for r in rows])
+    funds = {f.id: f for f in await db.scalars(select(CompanyFund))}
+    held = await ledger.fund_balances(db) if warn else {}
+    open_ones = await ledger.voidable(db, rows)
+    for item in out:
+        item.can_void = item.id in open_ones
+        item.files = counts.get(item.id, 0)
+        item.created_by_name = names.get(item.created_by) if item.created_by else None
+        way, item.label = CATEGORIES[item.category]
+        item.income = way == INCOME
+        item.fund_name = funds[item.fund_id].name
+        left = held.get(item.fund_id, Decimal(0))
+        if left < 0:
+            item.warning = f"{item.fund_name} đang âm {ledger.dong(-left)} trên sổ"
+    return out
+
+
 @router.get("/entries", response_model=list[EntryOut])
 async def list_entries(
     period: str = Query(pattern=PERIOD),
     db: AsyncSession = Depends(get_db),
     _: StaffUser = Depends(require_permission(LEDGER_READ)),
 ) -> list[EntryOut]:
+    await ledger.sync(db)
     first, after = service.month_days(period)
     rows = list(
         await db.scalars(
@@ -142,13 +161,7 @@ async def list_entries(
             .order_by(CompanyEntry.occurred_on.desc(), CompanyEntry.created_at.desc())
         )
     )
-    names = await iam_service.names(db, [r.created_by for r in rows])
-    out = [EntryOut.model_validate(r) for r in rows]
-    counts = await files.counts(db, "entry", [r.id for r in rows])
-    for item in out:
-        item.files = counts.get(item.id, 0)
-        item.created_by_name = names.get(item.created_by) if item.created_by else None
-    return out
+    return await entries_out(db, rows)
 
 
 @router.post("/entries", response_model=EntryOut, status_code=201)
@@ -156,9 +169,11 @@ async def add_entry(
     body: EntryIn,
     db: AsyncSession = Depends(get_db),
     staff: StaffUser = Depends(require_permission(LEDGER_WRITE)),
-) -> CompanyEntry:
+) -> EntryOut:
     """Ghi một khoản thu hoặc chi. Ghi rồi không sửa được, sai thì huỷ và ghi lại."""
-    return await service.add_entry(db, staff, body)
+    row = await ledger.record_entry(db, staff, body)
+    await db.commit()
+    return (await entries_out(db, [row], warn=True))[0]
 
 
 @router.post("/entries/{entry_id}/void", response_model=EntryOut)
@@ -167,9 +182,10 @@ async def void_entry(
     body: VoidRequest,
     db: AsyncSession = Depends(get_db),
     staff: StaffUser = Depends(require_permission(LEDGER_WRITE)),
-) -> CompanyEntry:
-    """Huỷ khoản ghi sai, vẫn giữ dòng. Khoản lương thì phiếu lương quay về chưa trả."""
-    return await service.void_entry(db, staff, entry_id, body.reason)
+) -> EntryOut:
+    """Huỷ khoản ghi sai, vẫn giữ dòng. Tháng đã khoá thì ghi một phiếu điều chỉnh giảm vào hôm nay."""
+    row = await ledger.void_entry(db, staff, entry_id, body.reason)
+    return (await entries_out(db, [row]))[0]
 
 
 def _employee_out(row: Employee, staff: StaffUser) -> EmployeeOut:
@@ -214,6 +230,19 @@ async def edit_employee(
     return _employee_out(await service.save_employee(db, staff, body, employee_id), staff)
 
 
+@router.get("/accounts", response_model=list[AccountOut])
+async def list_accounts(
+    db: AsyncSession = Depends(get_db),
+    _: StaffUser = Depends(require_permission(service.SET_SALARY)),
+) -> list[StaffUser]:
+    """Tài khoản Console đang mở, để gắn vào hồ sơ nhân viên."""
+    return list(
+        await db.scalars(
+            select(StaffUser).where(StaffUser.is_active.is_(True)).order_by(StaffUser.full_name)
+        )
+    )
+
+
 async def _payslips_out(db: AsyncSession, rows: list[Payslip]) -> list[PayslipOut]:
     found = await db.execute(
         select(Payslip.id, Employee.full_name, CompanyEntry.occurred_on, CompanyEntry.voucher_no)
@@ -255,10 +284,10 @@ async def pay_payslip(
     payslip_id: uuid.UUID,
     body: PayRequest,
     db: AsyncSession = Depends(get_db),
-    staff: StaffUser = Depends(require_permission(service.PAY)),
+    staff: StaffUser = Depends(require_permission(ledger.PAY)),
 ) -> PayslipOut:
     """Ghi nhận đã chuyển lương. Hệ thống không tự chuyển tiền, chỉ ghi một khoản chi vào sổ."""
-    row = await service.pay_payslip(db, staff, payslip_id, body.paid_on, body.net)
+    row = await service.pay_payslip(db, staff, payslip_id, body.paid_on, body.net, body.fund_id)
     return (await _payslips_out(db, [row]))[0]
 
 

@@ -90,6 +90,10 @@ celery_app.conf.beat_schedule = {
         "task": "app.workers.tasks.publish_posts",
         "schedule": 60.0,
     },
+    "sync-company-ledger": {
+        "task": "app.workers.tasks.sync_company_ledger",
+        "schedule": 60.0,
+    },
     "send-offers": {
         "task": "app.workers.tasks.send_offers",
         "schedule": 60.0,

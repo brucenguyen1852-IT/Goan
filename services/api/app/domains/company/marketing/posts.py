@@ -18,6 +18,7 @@ from app.core.timeutil import ensure_utc
 from app.database import get_db
 from app.deps import require_permission
 from app.domains.company import service
+from app.domains.company.ledger import one_at_a_time
 from app.domains.company.marketing import channels, templates
 from app.domains.company.marketing.base import (
     VIETNAM,
@@ -282,7 +283,7 @@ async def add_starter_posts(
     staff: StaffUser = Depends(require_permission(WRITE)),
 ) -> list[PostOut]:
     """Nạp bản nháp cho đủ 12 bài trong 4 tuần tới. Bài đã có, giờ đã có bài thì bỏ qua, chưa bài nào tự đăng."""
-    await service.one_at_a_time(db, STARTER_LOCK)
+    await one_at_a_time(db, STARTER_LOCK)
     times = templates.starter_times(service.today())
     ahead = (
         await db.execute(

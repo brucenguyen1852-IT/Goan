@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     STAFF_LOCKOUT_MINUTES: int = 15
     STAFF_TRUSTED_DEVICE_DAYS: int = 30
     APPROVAL_EXPIRE_HOURS: int = 72
+    COMPANY_REQUEST_EXPIRE_DAYS: int = 30
     OPS_FLEET_PUSH_SECONDS: float = 5.0
     OPS_FLEET_SIGNAL_LOST_SECONDS: int = 300
     OPS_FLEET_TRAIL_POINTS: int = 120
@@ -293,6 +294,18 @@ class Settings(BaseSettings):
     COMPANY_ADDRESS: str = ""
     COMPANY_EMAIL: str = ""
     COMPANY_HOTLINE: str = ""
+
+    TAX_VAT_METHOD: str = "percent"
+    TAX_CIT_METHOD: str = "income"
+    TAX_VAT_PERCENT: Decimal = Decimal("5")
+    TAX_CIT_PERCENT: Decimal = Decimal("5")
+    TAX_OUTPUT_VAT_RATE: Decimal = Decimal("10")
+    TAX_CIT_RATE: Decimal = Decimal("15")
+    TAX_REVENUE_BASIS: str = "commission"
+    STATEMENT_MAX_BYTES: int = 2 * 1024 * 1024
+    STATEMENT_MAX_UNZIPPED_BYTES: int = 40 * 1024 * 1024
+    STATEMENT_MAX_ROWS: int = 5000
+    STATEMENT_MATCH_DAYS: int = 3
 
     DRIVER_ACTIVATION_REQUIRED: bool = True
     ACTIVATION_CODE_TTL_HOURS: int = 24

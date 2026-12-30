@@ -3,7 +3,9 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
+    Connection,
     Date,
     DateTime,
     ForeignKey,
@@ -11,23 +13,83 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    Table,
     Text,
     UniqueConstraint,
     Uuid,
+    event,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.model_base import Money, TimestampMixin, uuid_pk
 from app.database import Base
+from app.domains.company.constants import FUND_SEEDS
 
 
 def _staff_fk() -> Mapped[uuid.UUID | None]:
     return mapped_column(Uuid, ForeignKey("staff_users.id"), nullable=True, index=True)
 
 
+class CompanyFund(Base, TimestampMixin):
+    __tablename__ = "company_funds"
+    __table_args__ = (
+        Index(
+            "uq_company_funds_default",
+            "kind",
+            unique=True,
+            postgresql_where=text("is_default"),
+            sqlite_where=text("is_default"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    bank_bin: Mapped[str | None] = mapped_column(String(6), nullable=True)
+    account_no: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    is_default: Mapped[bool] = mapped_column(default=False, nullable=False)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+@event.listens_for(CompanyFund.__table__, "after_create")
+def _seed_funds(table: Table, connection: Connection, **_: object) -> None:
+    connection.execute(
+        table.insert(),
+        [
+            {"id": uuid.uuid4(), "name": name, "kind": kind, "is_default": default}
+            for name, kind, default in FUND_SEEDS
+        ],
+    )
+
+
+class CompanyBill(Base, TimestampMixin):
+    __tablename__ = "company_bills"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    direction: Mapped[str] = mapped_column(String(10), nullable=False)
+    counterparty: Mapped[str] = mapped_column(String(160), nullable=False)
+    tax_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    description: Mapped[str] = mapped_column(String(300), nullable=False)
+    category: Mapped[str] = mapped_column(String(24), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
+    vat_rate: Mapped[Decimal | None] = mapped_column(Numeric(4, 2), nullable=True)
+    vat_amount: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    invoice_no: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    adjusts_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("company_bills.id"), nullable=True, unique=True
+    )
+    issued_on: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    due_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    created_by: Mapped[uuid.UUID | None] = _staff_fk()
+    voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    voided_by: Mapped[uuid.UUID | None] = _staff_fk()
+    void_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+
 class CompanyEntry(Base, TimestampMixin):
     __tablename__ = "company_entries"
+    __table_args__ = (UniqueConstraint("source_kind", "source_id", name="uq_company_entry_source"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
     voucher_no: Mapped[str] = mapped_column(String(16), nullable=False, unique=True)
@@ -42,6 +104,67 @@ class CompanyEntry(Base, TimestampMixin):
     voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     voided_by: Mapped[uuid.UUID | None] = _staff_fk()
     void_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    fund_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("company_funds.id"), nullable=False, index=True
+    )
+    vat_rate: Mapped[Decimal | None] = mapped_column(Numeric(4, 2), nullable=True)
+    vat_amount: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    bill_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("company_bills.id"), nullable=True, index=True
+    )
+    request_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("approval_requests.id"), nullable=True, index=True
+    )
+    pair_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True, index=True)
+    adjusts_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("company_entries.id"), nullable=True, unique=True
+    )
+    source_kind: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    source_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+
+
+class CompanyPeriodEvent(Base):
+    __tablename__ = "company_period_events"
+    __table_args__ = (Index("ix_company_period_events_period", "period", "created_at"),)
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    period: Mapped[str] = mapped_column(String(7), nullable=False)
+    action: Mapped[str] = mapped_column(String(8), nullable=False)
+    by: Mapped[uuid.UUID | None] = _staff_fk()
+    reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class CompanyTaxYear(Base, TimestampMixin):
+    __tablename__ = "company_tax_years"
+
+    year: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    vat_method: Mapped[str] = mapped_column(String(10), nullable=False)
+    cit_method: Mapped[str] = mapped_column(String(10), nullable=False)
+    vat_percent: Mapped[Decimal] = mapped_column(Numeric(4, 2), nullable=False)
+    cit_percent: Mapped[Decimal] = mapped_column(Numeric(4, 2), nullable=False)
+    output_vat_rate: Mapped[Decimal] = mapped_column(Numeric(4, 2), nullable=False)
+    cit_rate: Mapped[Decimal] = mapped_column(Numeric(4, 2), nullable=False)
+    revenue_basis: Mapped[str] = mapped_column(String(10), nullable=False)
+    confirmed_by: Mapped[uuid.UUID | None] = _staff_fk()
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class CompanyBankLine(Base, TimestampMixin):
+    __tablename__ = "company_bank_lines"
+    __table_args__ = (UniqueConstraint("fund_id", "ref", name="uq_company_bank_line_ref"),)
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    fund_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("company_funds.id"), nullable=False)
+    ref: Mapped[str] = mapped_column(String(100), nullable=False)
+    occurred_on: Mapped[date] = mapped_column(Date, nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
+    content: Mapped[str] = mapped_column(String(500), nullable=False)
+    entry_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("company_entries.id"), nullable=True, unique=True
+    )
+    ignored_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
 
 class Employee(Base, TimestampMixin):
@@ -58,6 +181,25 @@ class Employee(Base, TimestampMixin):
     left_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     base_salary: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    staff_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("staff_users.id"), nullable=True, unique=True
+    )
+
+
+class EmployeeLeave(Base, TimestampMixin):
+    __tablename__ = "employee_leaves"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    employee_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("employees.id"), nullable=False, index=True
+    )
+    from_on: Mapped[date] = mapped_column(Date, nullable=False)
+    to_on: Mapped[date] = mapped_column(Date, nullable=False)
+    days: Mapped[Decimal] = mapped_column(Numeric(4, 1), nullable=False)
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    request_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("approval_requests.id"), nullable=False, unique=True
+    )
 
 
 class Payslip(Base, TimestampMixin):

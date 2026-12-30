@@ -35,6 +35,7 @@ Backend chạy trong `services/api` với venv đã kích hoạt (`source .venv/
 | Tài xế gửi hồ sơ, hẹn văn phòng | `make -C services/api signup` — cần server đang chạy và đã chạy `scripts.seed_iam` một lần |
 | Marketing: đo kênh, đăng bài, gửi khách | `make -C services/api marketing` — cần server đang chạy, dùng Facebook giả trên máy |
 | Bản đồ trực tiếp, đổi tài xế, chuyển phòng | `make -C services/api fleet` — cần server chạy với `CONSOLE_HOSTS=a.goan.test,b.goan.test`, tự mở tiến trình thứ hai |
+| Sổ kế toán: quỹ, công nợ, khoá sổ, đề xuất | `make -C services/api books` — cần Postgres, tự dựng cơ sở dữ liệu và máy chủ riêng rồi xoá |
 | Rà soát ngang API | `make -C services/api audit` — mọi endpoint, mọi vai trò, cả trường hợp phải bị từ chối |
 | Frontend | `pnpm build` · `pnpm typecheck` (turbo, từ thư mục gốc). `src/generated/` không commit nên clone mới phải chạy `pnpm --filter @goan/api-client generate` trước |
 | Một app | `pnpm --filter @goan/ops-console dev` (tương tự `rider-app`, `driver-app`) |
@@ -251,7 +252,12 @@ huỷ dòng đó thì phiếu về chưa trả. Bảo hiểm xã hội và thu�
 tên vai trò. Nhân sự giữ hồ sơ nhân viên nhưng không thấy lương. Giấy tờ sắp hết hạn nhắc qua email mỗi sáng (`remind_company_papers`).
 Số phiếu (`PT26-0001`, `PC26-0001`) cấp trong `next_voucher_no()` dưới khoá advisory, theo năm của ngày ghi sổ. Phiếu in và báo cáo có logo do trình duyệt in ra PDF (`components/Print.tsx`).
 
-**Kho tệp công ty** (`company/files.py`): PDF, ảnh gắn vào khoản thu chi, giấy tờ, nhân viên, tài xế hoặc nơi chào mời; quyền theo loại ở `ACCESS`, hồ sơ nhân viên đòi quyền xem lương
+**Kế toán theo Thông tư 58/2026** (`company/{ledger,funds,bills,periods,statements,requests,books}.py`): sổ đơn cho doanh nghiệp siêu nhỏ, không có Nợ/Có. Mỗi phiếu thuộc một quỹ; tiền hệ thống biết (thu nợ tài xế, webhook
+ngân hàng, trả hoa hồng quán, rút ví) tự thành phiếu có `source`, ghi tay nữa là tính hai lần. Mọi đường ghi sổ gọi `lock_ledger()` **trước** khi khoá dòng nào khác, không thì hai người cùng bấm là khoá chéo. Tháng đã khoá (`assert_open`) không ghi, không huỷ,
+không xoá chứng từ; sửa bằng phiếu hoặc hoá đơn điều chỉnh âm ghi hôm nay (`adjusts_id`), chỉ Boss mở lại. Cách tính thuế khai theo năm, chưa có người chốt thì sổ in ra ghi rõ là bản xem trước. Báo cáo B01 tự tính `gap`: khác 0 là có tiền đi mà không có phiếu, tìm cho ra chứ đừng thêm dòng bù.
+Thêm một đường tiền mới thì phải có phiếu và có trong `make books`. **Đề xuất** (`requests.py`) dùng lại `domains/approvals`: ai cũng gửi được từ ảnh đại diện, chỉ Boss duyệt, không ai duyệt đề xuất của mình; tạm ứng là chuyển tiền sang quỹ Tiền tạm ứng, chi bằng phiếu của quỹ đó.
+
+**Kho tệp công ty** (`company/files.py`): PDF, ảnh gắn vào khoản thu chi, giấy tờ, nhân viên, tài xế hoặc nơi chào mời; quyền theo loại ở `ACCESS`, tệp của đề xuất chỉ người gửi thêm bớt được khi còn chờ duyệt, hồ sơ nhân viên đòi quyền xem lương
 vì hợp đồng ghi lương. Tệp nằm ở `var/private/company`, không có trong bản dump DB, chỉ `deploy/pull-backup.sh` mới chép. Loại hồ sơ mới của người dùng thì thêm vào `erase()`.
 
 **Marketing** (gói `company/marketing/`, Console chia năm thẻ ở `pages/marketing/`): link `/t/l/{code}` và nút tải `/t/a/{rider|driver}` đếm theo ngày vào `marketing_hits` rồi chuyển tới một trang trong

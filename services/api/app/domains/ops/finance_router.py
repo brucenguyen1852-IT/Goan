@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
@@ -12,16 +13,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.constants import WalletTransactionType
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import AppError, ConflictError, NotFoundError
 from app.core.logging import log_event
-from app.core.money import vnd
+from app.core.money import MAX_VND, vnd
 from app.core.pii import mask_phone
 from app.database import get_db
 from app.deps import require_permission
+from app.domains.company import ledger
+from app.domains.company.schemas import Dong, Vnd
 from app.domains.iam.models import StaffUser
 from app.domains.loyalty import service as loyalty
 from app.domains.notifications import service as notifications
-from app.domains.partners.models import PartnerCommission
+from app.domains.ops import payouts
+from app.domains.partners.models import Partner, PartnerCommission
 from app.domains.payments import service as payments_service
 from app.domains.payments.bank import split_surplus
 from app.domains.payments.models import BankTransfer, DriverWallet, WalletTransaction
@@ -43,8 +47,15 @@ class DriverBalanceOut(BaseModel):
     last_settled_at: datetime | None
 
 
-class SettleRequest(BaseModel):
-    amount: Decimal = Field(gt=0)
+class _PaidFrom(BaseModel):
+    fund_id: uuid.UUID | None = Field(default=None, description="Quỹ nhận hoặc chi tiền")
+    paid_on: date | None = Field(default=None, description="Bỏ trống là hôm nay")
+
+
+class SettleRequest(_PaidFrom):
+    """Bỏ trống `fund_id` là thu tiền mặt."""
+
+    amount: Vnd = Field(gt=0)
     note: str = Field(min_length=3, max_length=200)
 
 
@@ -100,7 +111,19 @@ async def settle(
     user = await db.get(User, driver_id)
     if user is None:
         raise NotFoundError("Không tìm thấy tài xế")
-    await payments_service.settle_driver_debt(db, driver_id, body.amount)
+    await ledger.lock_ledger(db)
+    tx = await payments_service.settle_driver_debt(db, driver_id, body.amount)
+    await ledger.post(
+        db,
+        staff,
+        category="debt_cash_in",
+        amount=tx.amount,
+        occurred_on=body.paid_on or ledger.today(),
+        description=f"{user.full_name} nộp công nợ: {body.note}",
+        fund=await ledger.get_fund(db, body.fund_id, "cash"),
+        source_kind=ledger.WALLET,
+        source_id=tx.id,
+    )
     await db.commit()
     log_event(
         logger,
@@ -131,7 +154,7 @@ class LooseTransferOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    amount: Decimal
+    amount: Dong
     content: str
     created_at: datetime
 
@@ -140,8 +163,14 @@ class MatchTransferRequest(BaseModel):
     code: str = Field(min_length=8, max_length=20, description="Mã TX… của tài xế hoặc MH… của đơn")
 
 
-class CloseTransferRequest(BaseModel):
+class CloseTransferRequest(_PaidFrom):
     note: str = Field(min_length=5, max_length=300)
+    returned: bool = Field(
+        default=False, description="Đã chuyển trả người gửi. Sai là GoAn giữ lại khoản này"
+    )
+    category: Literal["other_income", "capital", "loan"] = Field(
+        default="other_income", description="Tiền giữ lại là khoản gì"
+    )
 
 
 async def _loose_transfer(db: AsyncSession, transfer_id: uuid.UUID) -> BankTransfer:
@@ -210,15 +239,26 @@ async def close_transfer(
     db: AsyncSession = Depends(get_db),
     staff: StaffUser = Depends(require_permission("finance:payout:create")),
 ) -> None:
-    """Đã trả lại khách, hoặc tiền không liên quan. Không đụng tới ví hay đơn nào."""
+    """Đã trả lại người gửi, hoặc giữ lại và ghi vào thu khác, vốn góp, tiền vay. Không đụng tới ví hay đơn nào."""
+    await ledger.lock_ledger(db)
     row = await _loose_transfer(db, transfer_id)
+    await ledger.close_transfer(
+        db,
+        staff,
+        row,
+        returned=body.returned,
+        category=body.category,
+        note=body.note.strip(),
+        fund_id=body.fund_id,
+        paid_on=body.paid_on,
+    )
     row.handled_at, row.handled_by = datetime.now(timezone.utc), staff.id
     row.handled_note = body.note.strip()
     await db.commit()
 
 
-class CommissionPaidRequest(BaseModel):
-    amount: Decimal = Field(gt=0, description="Số vừa chuyển; phải đúng bằng số còn nợ")
+class CommissionPaidRequest(_PaidFrom):
+    amount: Decimal = Field(gt=0, le=MAX_VND, description="Số vừa chuyển; phải đúng bằng số còn nợ")
 
 
 @router.post("/partners/{partner_id}/commission-paid", status_code=204, response_model=None)
@@ -229,6 +269,7 @@ async def commission_paid(
     staff: StaffUser = Depends(require_permission("finance:payout:create")),
 ) -> None:
     """Ghi nhận đã chuyển tiền hoa hồng cho quán. GoAn chuyển khoản tay, ở đây chỉ ghi sổ."""
+    await ledger.lock_ledger(db)
     rows = list(
         await db.scalars(
             select(PartnerCommission)
@@ -239,9 +280,25 @@ async def commission_paid(
     owed = sum((r.amount for r in rows), Decimal("0"))
     if owed != vnd(body.amount):
         raise ConflictError("Số còn nợ vừa thay đổi. Tải lại trang rồi kiểm tra lại")
-    now = datetime.now(timezone.utc)
+    partner = await db.get(Partner, partner_id)
+    if partner is None or not rows:
+        raise NotFoundError("Không tìm thấy quán này")
+    day = body.paid_on or ledger.today()
+    if day < ledger.local_date(max(r.created_at for r in rows)):
+        raise AppError("Ngày trả không được trước ngày phát sinh hoa hồng mới nhất")
+    await ledger.post(
+        db,
+        staff,
+        category="partner_paid",
+        amount=owed,
+        occurred_on=day,
+        description=f"Trả hoa hồng cho {partner.name}, {len(rows)} chuyến",
+        fund=await ledger.get_fund(db, body.fund_id),
+        counterparty=partner.name,
+    )
+    end_of_day = ledger.day_start(day + timedelta(days=1)) - timedelta(seconds=1)
     for r in rows:
-        r.paid_at = now
+        r.paid_at = min(datetime.now(timezone.utc), end_of_day)
     await db.commit()
     log_event(
         logger,
@@ -249,4 +306,34 @@ async def commission_paid(
         partner_id=str(partner_id),
         amount=str(owed),
         by=str(staff.id),
+    )
+
+
+class PayoutPaidRequest(_PaidFrom):
+    amount: Decimal | None = Field(
+        default=None, gt=0, le=MAX_VND, description="Chỉ cần với phiếu cũ không ghi sẵn số tiền"
+    )
+
+
+class PayoutPaidOut(BaseModel):
+    voucher_no: str
+    category: str
+    amount: Dong
+    ticket_closed: bool = Field(description="Sai là đã ghi sổ nhưng phiếu hỗ trợ phải tự đóng")
+
+
+@router.post("/payouts/{ticket_id}/paid", response_model=PayoutPaidOut)
+async def payout_paid(
+    ticket_id: uuid.UUID,
+    body: PayoutPaidRequest,
+    db: AsyncSession = Depends(get_db),
+    staff: StaffUser = Depends(require_permission("finance:payout:create")),
+) -> PayoutPaidOut:
+    """Ghi đã chuyển tiền rút ví hoặc hoàn ký quỹ: một phiếu chi, trả lời tài xế rồi đóng phiếu hỗ trợ."""
+    entry = await payouts.record(db, staff, ticket_id, body.amount, body.fund_id, body.paid_on)
+    return PayoutPaidOut(
+        voucher_no=entry.voucher_no,
+        category=entry.category,
+        amount=entry.amount,
+        ticket_closed=await payouts.answer(db, staff, ticket_id, entry),
     )

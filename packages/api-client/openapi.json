@@ -1,6 +1,31 @@
 {
   "components": {
     "schemas": {
+      "AccountOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "full_name"
+        ],
+        "title": "AccountOut",
+        "type": "object"
+      },
       "ActivateIn": {
         "properties": {
           "code": {
@@ -1013,7 +1038,11 @@
           "escrow_refund",
           "fare_adjustment",
           "fraud_penalty",
-          "refund"
+          "refund",
+          "expense",
+          "purchase",
+          "advance",
+          "leave"
         ],
         "title": "ApprovalKind",
         "type": "string"
@@ -1661,6 +1690,646 @@
         "title": "BankAccountOut",
         "type": "object"
       },
+      "BankLineEntry": {
+        "properties": {
+          "category": {
+            "maxLength": 24,
+            "title": "Category",
+            "type": "string"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "enum": [
+                  "facebook",
+                  "zalo",
+                  "tiktok",
+                  "google",
+                  "print",
+                  "partner",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "counterparty": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counterparty"
+          },
+          "description": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Description",
+            "type": "string"
+          },
+          "invoice_no": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice No"
+          },
+          "vat_amount": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tiền thuế nằm trong tổng; bỏ trống thì tính theo thuế suất",
+            "title": "Vat Amount"
+          },
+          "vat_rate": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Thuế suất GTGT trên hoá đơn, %",
+            "title": "Vat Rate"
+          }
+        },
+        "required": [
+          "category",
+          "description"
+        ],
+        "title": "BankLineEntry",
+        "type": "object"
+      },
+      "BankLineOut": {
+        "properties": {
+          "amount": {
+            "description": "Dương là tiền vào, âm là tiền ra",
+            "title": "Amount",
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "entry_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Id"
+          },
+          "fund_id": {
+            "format": "uuid",
+            "title": "Fund Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ignored_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored Reason"
+          },
+          "occurred_on": {
+            "format": "date",
+            "title": "Occurred On",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "voucher_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voucher No"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "fund_id",
+          "ref",
+          "occurred_on",
+          "amount",
+          "content",
+          "entry_id",
+          "ignored_reason"
+        ],
+        "title": "BankLineOut",
+        "type": "object"
+      },
+      "BankLineUpdate": {
+        "properties": {
+          "entry_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Phiếu có cùng quỹ, cùng số tiền",
+            "title": "Entry Id"
+          },
+          "ignored_reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 5,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored Reason"
+          }
+        },
+        "title": "BankLineUpdate",
+        "type": "object"
+      },
+      "BillIn": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "category": {
+            "maxLength": 24,
+            "title": "Category",
+            "type": "string"
+          },
+          "counterparty": {
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Counterparty",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Description",
+            "type": "string"
+          },
+          "direction": {
+            "enum": [
+              "receivable",
+              "payable"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "invoice_no": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice No"
+          },
+          "issued_on": {
+            "format": "date",
+            "title": "Issued On",
+            "type": "string"
+          },
+          "tax_code": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Code"
+          },
+          "vat_amount": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tiền thuế nằm trong tổng; bỏ trống thì tính theo thuế suất",
+            "title": "Vat Amount"
+          },
+          "vat_rate": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Thuế suất GTGT trên hoá đơn, %",
+            "title": "Vat Rate"
+          }
+        },
+        "required": [
+          "direction",
+          "counterparty",
+          "description",
+          "category",
+          "amount",
+          "issued_on"
+        ],
+        "title": "BillIn",
+        "type": "object"
+      },
+      "BillOut": {
+        "properties": {
+          "adjusts_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Hoá đơn gốc mà bản điều chỉnh âm này sửa",
+            "title": "Adjusts Id"
+          },
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "counterparty": {
+            "title": "Counterparty",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "direction": {
+            "title": "Direction",
+            "type": "string"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice No"
+          },
+          "issued_on": {
+            "format": "date",
+            "title": "Issued On",
+            "type": "string"
+          },
+          "label": {
+            "default": "",
+            "title": "Label",
+            "type": "string"
+          },
+          "left": {
+            "default": "0",
+            "title": "Left",
+            "type": "string"
+          },
+          "overdue": {
+            "default": false,
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "paid": {
+            "default": "0",
+            "title": "Paid",
+            "type": "string"
+          },
+          "tax_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Code"
+          },
+          "vat_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vat Amount"
+          },
+          "vat_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vat Rate"
+          },
+          "void_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Void Reason"
+          },
+          "voided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voided At"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "direction",
+          "counterparty",
+          "tax_code",
+          "description",
+          "category",
+          "amount",
+          "vat_rate",
+          "vat_amount",
+          "invoice_no",
+          "issued_on",
+          "due_on",
+          "voided_at",
+          "void_reason",
+          "adjusts_id"
+        ],
+        "title": "BillOut",
+        "type": "object"
+      },
+      "BillPay": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "fund_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bỏ trống là tài khoản mặc định",
+            "title": "Fund Id"
+          },
+          "paid_on": {
+            "format": "date",
+            "title": "Paid On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "paid_on"
+        ],
+        "title": "BillPay",
+        "type": "object"
+      },
+      "Body_import_statement_api_v1_ops_company_funds__fund_id__statement_post": {
+        "properties": {
+          "date_col": {
+            "anyOf": [
+              {
+                "maximum": 39.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Col"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "in_col": {
+            "anyOf": [
+              {
+                "maximum": 39.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Col"
+          },
+          "out_col": {
+            "anyOf": [
+              {
+                "maximum": 39.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Out Col"
+          },
+          "preview": {
+            "default": false,
+            "title": "Preview",
+            "type": "boolean"
+          },
+          "ref_col": {
+            "anyOf": [
+              {
+                "maximum": 39.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref Col"
+          },
+          "text_col": {
+            "anyOf": [
+              {
+                "maximum": 39.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Col"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_statement_api_v1_ops_company_funds__fund_id__statement_post",
+        "type": "object"
+      },
       "Body_ops_upload_portrait_api_v1_ops_driver_applications__app_id__portrait_post": {
         "properties": {
           "file": {
@@ -1783,7 +2452,8 @@
               "entry",
               "employee",
               "driver",
-              "lead"
+              "lead",
+              "request"
             ],
             "title": "Owner Kind",
             "type": "string"
@@ -1879,6 +2549,267 @@
           "file"
         ],
         "title": "Body_upload_venue_photo_api_v1_ops_venue_banners__venue_id__photo_post",
+        "type": "object"
+      },
+      "BookColumn": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "BookColumn",
+        "type": "object"
+      },
+      "BookInfo": {
+        "properties": {
+          "applies": {
+            "title": "Applies",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "form": {
+            "title": "Form",
+            "type": "string"
+          },
+          "fund_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fund Id"
+          },
+          "fund_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fund Name"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Vì sao năm nay không cần giữ sổ này",
+            "title": "Reason"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "form",
+          "title",
+          "applies"
+        ],
+        "title": "BookInfo",
+        "type": "object"
+      },
+      "BookOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/BookColumn"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "company": {
+            "$ref": "#/components/schemas/CompanyProfile"
+          },
+          "confirmed": {
+            "description": "Sai thì in chữ: phương pháp thuế chưa hỏi kế toán",
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "form": {
+            "description": "Ví dụ Mẫu số S2b-DNSN",
+            "title": "Form",
+            "type": "string"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "B01: tổng tài sản trừ tổng nguồn vốn",
+            "title": "Gap"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "parts": {
+            "default": [],
+            "description": "B01: từng khoản tạo nên các mã số",
+            "items": {
+              "$ref": "#/components/schemas/BookPart"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BookRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "signers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Signers",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unit": {
+            "default": "Đồng Việt Nam",
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "form",
+          "title",
+          "period",
+          "company",
+          "columns",
+          "rows",
+          "signers",
+          "confirmed"
+        ],
+        "title": "BookOut",
+        "type": "object"
+      },
+      "BookPart": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "code": {
+            "description": "Mã số trên B01 mà khoản này nằm trong",
+            "title": "Code",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "amount"
+        ],
+        "title": "BookPart",
+        "type": "object"
+      },
+      "BookRow": {
+        "properties": {
+          "cells": {
+            "description": "Theo đúng thứ tự `columns`",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "kind": {
+            "enum": [
+              "open",
+              "group",
+              "entry",
+              "sum",
+              "tax",
+              "close"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "no": {
+            "default": "",
+            "title": "No",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "cells"
+        ],
+        "title": "BookRow",
         "type": "object"
       },
       "CallOut": {
@@ -2665,11 +3596,54 @@
       },
       "CloseTransferRequest": {
         "properties": {
+          "category": {
+            "default": "other_income",
+            "description": "Tiền giữ lại là khoản gì",
+            "enum": [
+              "other_income",
+              "capital",
+              "loan"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "fund_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Quỹ nhận hoặc chi tiền",
+            "title": "Fund Id"
+          },
           "note": {
             "maxLength": 300,
             "minLength": 5,
             "title": "Note",
             "type": "string"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bỏ trống là hôm nay",
+            "title": "Paid On"
+          },
+          "returned": {
+            "default": false,
+            "description": "Đã chuyển trả người gửi. Sai là GoAn giữ lại khoản này",
+            "title": "Returned",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2734,6 +3708,7 @@
             "anyOf": [
               {
                 "exclusiveMinimum": 0.0,
+                "maximum": 100000000000.0,
                 "type": "number"
               },
               {
@@ -2742,6 +3717,32 @@
             ],
             "description": "Số vừa chuyển; phải đúng bằng số còn nợ",
             "title": "Amount"
+          },
+          "fund_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Quỹ nhận hoặc chi tiền",
+            "title": "Fund Id"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bỏ trống là hôm nay",
+            "title": "Paid On"
           }
         },
         "required": [
@@ -3614,6 +4615,107 @@
         "title": "DayPoint",
         "type": "object"
       },
+      "DebtBoard": {
+        "properties": {
+          "owed_to_us": {
+            "items": {
+              "$ref": "#/components/schemas/DebtItem"
+            },
+            "title": "Owed To Us",
+            "type": "array"
+          },
+          "total_owed_to_us": {
+            "title": "Total Owed To Us",
+            "type": "string"
+          },
+          "total_we_owe": {
+            "title": "Total We Owe",
+            "type": "string"
+          },
+          "we_owe": {
+            "items": {
+              "$ref": "#/components/schemas/DebtItem"
+            },
+            "title": "We Owe",
+            "type": "array"
+          }
+        },
+        "required": [
+          "owed_to_us",
+          "we_owe",
+          "total_owed_to_us",
+          "total_we_owe"
+        ],
+        "title": "DebtBoard",
+        "type": "object"
+      },
+      "DebtItem": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "kind": {
+            "enum": [
+              "bill",
+              "driver_debt",
+              "advance",
+              "driver_wallet",
+              "payout",
+              "escrow",
+              "partner",
+              "loose"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "overdue": {
+            "default": false,
+            "title": "Overdue",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "detail",
+          "amount"
+        ],
+        "title": "DebtItem",
+        "type": "object"
+      },
       "DebtPaymentOut": {
         "properties": {
           "account_name": {
@@ -4430,6 +5532,19 @@
             "title": "Position",
             "type": "string"
           },
+          "staff_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tài khoản Console của người này",
+            "title": "Staff Id"
+          },
           "start_on": {
             "format": "date",
             "title": "Start On",
@@ -4536,6 +5651,18 @@
             "title": "Position",
             "type": "string"
           },
+          "staff_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Id"
+          },
           "start_on": {
             "format": "date",
             "title": "Start On",
@@ -4554,7 +5681,8 @@
           "contract_ends_on",
           "left_on",
           "base_salary",
-          "note"
+          "note",
+          "staff_id"
         ],
         "title": "EmployeeOut",
         "type": "object"
@@ -4631,6 +5759,19 @@
             "title": "Description",
             "type": "string"
           },
+          "fund_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bỏ trống là tài khoản mặc định",
+            "title": "Fund Id"
+          },
           "invoice_no": {
             "anyOf": [
               {
@@ -4647,6 +5788,53 @@
             "format": "date",
             "title": "Occurred On",
             "type": "string"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Đề xuất tạm ứng, bắt buộc khi chi từ quỹ Tiền tạm ứng",
+            "title": "Request Id"
+          },
+          "vat_amount": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tiền thuế nằm trong tổng; bỏ trống thì tính theo thuế suất",
+            "title": "Vat Amount"
+          },
+          "vat_rate": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Thuế suất GTGT trên hoá đơn, %",
+            "title": "Vat Rate"
           }
         },
         "required": [
@@ -4660,9 +5848,40 @@
       },
       "EntryOut": {
         "properties": {
+          "adjusts_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Phiếu gốc mà phiếu điều chỉnh này sửa",
+            "title": "Adjusts Id"
+          },
           "amount": {
             "title": "Amount",
             "type": "string"
+          },
+          "bill_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Id"
+          },
+          "can_void": {
+            "default": false,
+            "description": "Còn huỷ được: chưa huỷ, chưa điều chỉnh, không do ví tự ghi",
+            "title": "Can Void",
+            "type": "boolean"
           },
           "category": {
             "title": "Category",
@@ -4728,10 +5947,26 @@
             "title": "Files",
             "type": "integer"
           },
+          "fund_id": {
+            "format": "uuid",
+            "title": "Fund Id",
+            "type": "string"
+          },
+          "fund_name": {
+            "default": "",
+            "title": "Fund Name",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "income": {
+            "default": false,
+            "description": "Tiền vào; số âm là phiếu điều chỉnh",
+            "title": "Income",
+            "type": "boolean"
           },
           "invoice_no": {
             "anyOf": [
@@ -4744,10 +5979,63 @@
             ],
             "title": "Invoice No"
           },
+          "label": {
+            "default": "",
+            "description": "Tên loại thu chi",
+            "title": "Label",
+            "type": "string"
+          },
           "occurred_on": {
             "format": "date",
             "title": "Occurred On",
             "type": "string"
+          },
+          "pair_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Hai nửa của một lần chuyển quỹ có cùng mã",
+            "title": "Pair Id"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "vat_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vat Amount"
+          },
+          "vat_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vat Rate"
           },
           "void_reason": {
             "anyOf": [
@@ -4775,6 +6063,18 @@
           "voucher_no": {
             "title": "Voucher No",
             "type": "string"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ví dụ tài khoản đang âm trên sổ",
+            "title": "Warning"
           }
         },
         "required": [
@@ -4790,7 +6090,14 @@
           "channel",
           "created_by",
           "voided_at",
-          "void_reason"
+          "void_reason",
+          "fund_id",
+          "vat_rate",
+          "vat_amount",
+          "bill_id",
+          "request_id",
+          "pair_id",
+          "adjusts_id"
         ],
         "title": "EntryOut",
         "type": "object"
@@ -6268,6 +7575,208 @@
         "title": "FraudType",
         "type": "string"
       },
+      "FundIn": {
+        "properties": {
+          "account_no": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9A-Za-z]{4,20}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account No"
+          },
+          "archived": {
+            "default": false,
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "bank_bin": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Bin"
+          },
+          "is_default": {
+            "default": false,
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "cash",
+              "bank",
+              "escrow"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind"
+        ],
+        "title": "FundIn",
+        "type": "object"
+      },
+      "FundOut": {
+        "properties": {
+          "account_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account No"
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "balance": {
+            "default": "0",
+            "title": "Balance",
+            "type": "string"
+          },
+          "bank_bin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Bin"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "name",
+          "kind",
+          "bank_bin",
+          "account_no",
+          "is_default",
+          "archived_at"
+        ],
+        "title": "FundOut",
+        "type": "object"
+      },
+      "FundTransferIn": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "from_fund_id": {
+            "format": "uuid",
+            "title": "From Fund Id",
+            "type": "string"
+          },
+          "occurred_on": {
+            "format": "date",
+            "title": "Occurred On",
+            "type": "string"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Đề xuất tạm ứng, bắt buộc khi trả lại tiền tạm ứng thừa",
+            "title": "Request Id"
+          },
+          "to_fund_id": {
+            "format": "uuid",
+            "title": "To Fund Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_fund_id",
+          "to_fund_id",
+          "amount",
+          "occurred_on"
+        ],
+        "title": "FundTransferIn",
+        "type": "object"
+      },
       "GoOnlineResponse": {
         "properties": {
           "online_status": {
@@ -6959,7 +8468,8 @@
               "payslip",
               "campaign",
               "voucher",
-              "payout"
+              "payout",
+              "request"
             ],
             "title": "Kind",
             "type": "string"
@@ -10253,8 +11763,41 @@
         "title": "PastTicketOut",
         "type": "object"
       },
+      "PayFrom": {
+        "properties": {
+          "fund_id": {
+            "format": "uuid",
+            "title": "Fund Id",
+            "type": "string"
+          },
+          "paid_on": {
+            "format": "date",
+            "title": "Paid On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fund_id",
+          "paid_on"
+        ],
+        "title": "PayFrom",
+        "type": "object"
+      },
       "PayRequest": {
         "properties": {
+          "fund_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bỏ trống là tài khoản mặc định",
+            "title": "Fund Id"
+          },
           "net": {
             "anyOf": [
               {
@@ -10334,6 +11877,84 @@
           "zalopay"
         ],
         "title": "PaymentMethodsOut",
+        "type": "object"
+      },
+      "PayoutPaidOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "ticket_closed": {
+            "description": "Sai là đã ghi sổ nhưng phiếu hỗ trợ phải tự đóng",
+            "title": "Ticket Closed",
+            "type": "boolean"
+          },
+          "voucher_no": {
+            "title": "Voucher No",
+            "type": "string"
+          }
+        },
+        "required": [
+          "voucher_no",
+          "category",
+          "amount",
+          "ticket_closed"
+        ],
+        "title": "PayoutPaidOut",
+        "type": "object"
+      },
+      "PayoutPaidRequest": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chỉ cần với phiếu cũ không ghi sẵn số tiền",
+            "title": "Amount"
+          },
+          "fund_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Quỹ nhận hoặc chi tiền",
+            "title": "Fund Id"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bỏ trống là hôm nay",
+            "title": "Paid On"
+          }
+        },
+        "title": "PayoutPaidRequest",
         "type": "object"
       },
       "PayslipIn": {
@@ -10703,6 +12324,180 @@
           "expires_in_sec"
         ],
         "title": "PendingOffer",
+        "type": "object"
+      },
+      "PeriodDetail": {
+        "properties": {
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "closed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed By Name"
+          },
+          "drift": {
+            "default": false,
+            "description": "Số bây giờ khác số lúc khoá",
+            "title": "Drift",
+            "type": "boolean"
+          },
+          "is_next": {
+            "default": false,
+            "description": "Tháng cũ nhất đang chờ khoá sổ",
+            "title": "Is Next",
+            "type": "boolean"
+          },
+          "now": {
+            "$ref": "#/components/schemas/PeriodTotals"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodTotals"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Số lúc khoá sổ"
+          },
+          "warnings": {
+            "description": "Nên xem trước khi khoá, không chặn việc khoá",
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "period",
+          "closed",
+          "now",
+          "warnings"
+        ],
+        "title": "PeriodDetail",
+        "type": "object"
+      },
+      "PeriodOut": {
+        "properties": {
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "closed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed By Name"
+          },
+          "drift": {
+            "default": false,
+            "description": "Số bây giờ khác số lúc khoá",
+            "title": "Drift",
+            "type": "boolean"
+          },
+          "is_next": {
+            "default": false,
+            "description": "Tháng cũ nhất đang chờ khoá sổ",
+            "title": "Is Next",
+            "type": "boolean"
+          },
+          "now": {
+            "$ref": "#/components/schemas/PeriodTotals"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodTotals"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Số lúc khoá sổ"
+          }
+        },
+        "required": [
+          "period",
+          "closed",
+          "now"
+        ],
+        "title": "PeriodOut",
+        "type": "object"
+      },
+      "PeriodTotals": {
+        "properties": {
+          "expense": {
+            "title": "Expense",
+            "type": "string"
+          },
+          "income": {
+            "title": "Income",
+            "type": "string"
+          },
+          "money": {
+            "description": "Tổng số dư mọi quỹ cuối tháng",
+            "title": "Money",
+            "type": "string"
+          },
+          "profit": {
+            "title": "Profit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "income",
+          "expense",
+          "profit",
+          "money"
+        ],
+        "title": "PeriodTotals",
         "type": "object"
       },
       "PermissionOut": {
@@ -12959,6 +14754,433 @@
         "title": "ReportLine",
         "type": "object"
       },
+      "RequestApprove": {
+        "properties": {
+          "fund_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chọn quỹ là chi luôn; bỏ trống thì chờ kế toán chi",
+            "title": "Fund Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          }
+        },
+        "title": "RequestApprove",
+        "type": "object"
+      },
+      "RequestIn": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 31.0,
+                "minimum": 0.0,
+                "multipleOf": 0.5,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Số ngày nghỉ, có thể lẻ nửa ngày",
+            "title": "Days"
+          },
+          "from_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From On"
+          },
+          "kind": {
+            "enum": [
+              "expense",
+              "purchase",
+              "advance",
+              "leave"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "leave_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "paid",
+                  "unpaid",
+                  "sick"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leave Kind"
+          },
+          "needed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needed On"
+          },
+          "payee": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 10,
+            "title": "Reason",
+            "type": "string"
+          },
+          "to_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To On"
+          }
+        },
+        "required": [
+          "kind",
+          "reason"
+        ],
+        "title": "RequestIn",
+        "type": "object"
+      },
+      "RequestOut": {
+        "properties": {
+          "advanced": {
+            "default": "0",
+            "description": "Tạm ứng: đã đưa",
+            "title": "Advanced",
+            "type": "string"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By Name"
+          },
+          "decision_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Note"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "files": {
+            "default": 0,
+            "title": "Files",
+            "type": "integer"
+          },
+          "from_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From On"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "leave_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leave Kind"
+          },
+          "left": {
+            "default": "0",
+            "description": "Tạm ứng: còn phải quyết toán",
+            "title": "Left",
+            "type": "string"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "needed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needed On"
+          },
+          "payee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "requested_by_name": {
+            "title": "Requested By Name",
+            "type": "string"
+          },
+          "returned": {
+            "default": "0",
+            "description": "Tạm ứng: đã trả lại",
+            "title": "Returned",
+            "type": "string"
+          },
+          "spent": {
+            "default": "0",
+            "description": "Tạm ứng: đã chi có chứng từ",
+            "title": "Spent",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "to_pay",
+              "paid",
+              "advanced",
+              "settled",
+              "approved",
+              "rejected",
+              "cancelled",
+              "expired"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "to_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To On"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "mine",
+          "requested_by_name",
+          "reason",
+          "amount",
+          "decided_by_name",
+          "decided_at",
+          "decision_note",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "RequestOut",
+        "type": "object"
+      },
+      "RequestReject": {
+        "properties": {
+          "note": {
+            "maxLength": 1000,
+            "minLength": 5,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "RequestReject",
+        "type": "object"
+      },
       "ResolveRequest": {
         "properties": {
           "note": {
@@ -13442,28 +15664,57 @@
         "type": "object"
       },
       "SettleRequest": {
+        "description": "Bỏ trống `fund_id` là thu tiền mặt.",
         "properties": {
           "amount": {
             "anyOf": [
               {
                 "exclusiveMinimum": 0.0,
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
                 "type": "number"
               },
               {
                 "type": "string"
               }
             ],
+            "default": "0",
             "title": "Amount"
+          },
+          "fund_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Quỹ nhận hoặc chi tiền",
+            "title": "Fund Id"
           },
           "note": {
             "maxLength": 200,
             "minLength": 3,
             "title": "Note",
             "type": "string"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bỏ trống là hôm nay",
+            "title": "Paid On"
           }
         },
         "required": [
-          "amount",
           "note"
         ],
         "title": "SettleRequest",
@@ -13926,6 +16177,85 @@
         "title": "StaffTokens",
         "type": "object"
       },
+      "StatementLine": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "known": {
+            "description": "Dòng này đã nhập từ lần trước",
+            "title": "Known",
+            "type": "boolean"
+          },
+          "occurred_on": {
+            "format": "date",
+            "title": "Occurred On",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "occurred_on",
+          "amount",
+          "content",
+          "known"
+        ],
+        "title": "StatementLine",
+        "type": "object"
+      },
+      "StatementOut": {
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "known": {
+            "title": "Known",
+            "type": "integer"
+          },
+          "lines": {
+            "description": "Tối đa 200 dòng đầu, để xem trước",
+            "items": {
+              "$ref": "#/components/schemas/StatementLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "matched": {
+            "description": "Số dòng vừa tự khớp với phiếu trên sổ",
+            "title": "Matched",
+            "type": "integer"
+          },
+          "skipped": {
+            "description": "Dòng không có ngày hoặc số tiền, ví dụ dòng cộng",
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lines",
+          "total",
+          "added",
+          "known",
+          "skipped",
+          "matched"
+        ],
+        "title": "StatementOut",
+        "type": "object"
+      },
       "StoreOut": {
         "properties": {
           "gift_amounts": {
@@ -14284,6 +16614,186 @@
           "done_at"
         ],
         "title": "TaskOut",
+        "type": "object"
+      },
+      "TaxYearIn": {
+        "properties": {
+          "cit_method": {
+            "enum": [
+              "percent",
+              "income"
+            ],
+            "title": "Cit Method",
+            "type": "string"
+          },
+          "cit_percent": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Cit Percent"
+          },
+          "cit_rate": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Cit Rate"
+          },
+          "output_vat_rate": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Output Vat Rate"
+          },
+          "revenue_basis": {
+            "enum": [
+              "commission",
+              "fare"
+            ],
+            "title": "Revenue Basis",
+            "type": "string"
+          },
+          "vat_method": {
+            "enum": [
+              "percent",
+              "deduction"
+            ],
+            "title": "Vat Method",
+            "type": "string"
+          },
+          "vat_percent": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Vat Percent"
+          }
+        },
+        "required": [
+          "vat_method",
+          "cit_method",
+          "vat_percent",
+          "cit_percent",
+          "output_vat_rate",
+          "cit_rate",
+          "revenue_basis"
+        ],
+        "title": "TaxYearIn",
+        "type": "object"
+      },
+      "TaxYearOut": {
+        "properties": {
+          "cit_method": {
+            "enum": [
+              "percent",
+              "income"
+            ],
+            "title": "Cit Method",
+            "type": "string"
+          },
+          "cit_percent": {
+            "title": "Cit Percent",
+            "type": "string"
+          },
+          "cit_rate": {
+            "title": "Cit Rate",
+            "type": "string"
+          },
+          "confirmed": {
+            "description": "Sai là chưa ai hỏi kế toán, đang dùng số mặc định",
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "confirmed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By Name"
+          },
+          "output_vat_rate": {
+            "title": "Output Vat Rate",
+            "type": "string"
+          },
+          "revenue_basis": {
+            "enum": [
+              "commission",
+              "fare"
+            ],
+            "title": "Revenue Basis",
+            "type": "string"
+          },
+          "vat_method": {
+            "enum": [
+              "percent",
+              "deduction"
+            ],
+            "title": "Vat Method",
+            "type": "string"
+          },
+          "vat_percent": {
+            "title": "Vat Percent",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "vat_method",
+          "cit_method",
+          "vat_percent",
+          "cit_percent",
+          "output_vat_rate",
+          "cit_rate",
+          "revenue_basis",
+          "year",
+          "confirmed"
+        ],
+        "title": "TaxYearOut",
         "type": "object"
       },
       "TemplateList": {
@@ -26973,6 +29483,674 @@
         ]
       }
     },
+    "/api/v1/ops/company/accounts": {
+      "get": {
+        "description": "Tài khoản Console đang mở, để gắn vào hồ sơ nhân viên.",
+        "operationId": "list_accounts_api_v1_ops_company_accounts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AccountOut"
+                  },
+                  "title": "Response List Accounts Api V1 Ops Company Accounts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Accounts",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/bank-lines/{line_id}": {
+      "put": {
+        "description": "Khớp với một phiếu, bỏ qua kèm lý do, hoặc gửi trống cả hai để gỡ ra.",
+        "operationId": "edit_bank_line_api_v1_ops_company_bank_lines__line_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankLineUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankLineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Bank Line",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/bank-lines/{line_id}/entry": {
+      "post": {
+        "description": "Ghi một phiếu mới từ dòng sao kê, cùng ngày, cùng số tiền, rồi khớp luôn.",
+        "operationId": "book_bank_line_api_v1_ops_company_bank_lines__line_id__entry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankLineEntry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Book Bank Line",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/bills": {
+      "get": {
+        "description": "Hoá đơn phải thu, phải trả. Tới hạn sớm đứng trước.",
+        "operationId": "list_bills_api_v1_ops_company_bills_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "direction",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "receivable",
+                    "payable"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Direction"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unpaid",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Unpaid",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BillOut"
+                  },
+                  "title": "Response List Bills Api V1 Ops Company Bills Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Bills",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "post": {
+        "description": "Hoá đơn tính vào lãi lỗ theo ngày hoá đơn, còn tiền ghi sổ khi thu hoặc trả.",
+        "operationId": "add_bill_api_v1_ops_company_bills_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Bill",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/bills/{bill_id}/pay": {
+      "post": {
+        "description": "Thu hoặc trả một phần hay hết hoá đơn. Không quá số còn lại.",
+        "operationId": "pay_bill_api_v1_ops_company_bills__bill_id__pay_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bill_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bill Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillPay"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Pay Bill",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/bills/{bill_id}/void": {
+      "post": {
+        "description": "Huỷ hoá đơn chưa trả. Tháng đã khoá thì ghi một bản điều chỉnh số âm vào hôm nay.",
+        "operationId": "void_bill_api_v1_ops_company_bills__bill_id__void_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bill_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bill Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Void Bill",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/books": {
+      "get": {
+        "description": "Sổ và báo cáo theo Thông tư 58/2026, kèm sổ nào phải giữ với cách tính thuế của năm.",
+        "operationId": "list_books_api_v1_ops_company_books_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2020,
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BookInfo"
+                  },
+                  "title": "Response List Books Api V1 Ops Company Books Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Books",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/books/{code}": {
+      "get": {
+        "description": "Một sổ của cả năm hoặc một tháng. `fund_id` chỉ dùng cho S2d.",
+        "operationId": "get_book_api_v1_ops_company_books__code__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "enum": [
+                "s1",
+                "s2a",
+                "s2b",
+                "s2c",
+                "s2d",
+                "s3a",
+                "s3b",
+                "b01",
+                "b02"
+              ],
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2020,
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 12,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fund_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fund Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Book",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/books/{code}.xlsx": {
+      "get": {
+        "operationId": "export_book_api_v1_ops_company_books__code__xlsx_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "enum": [
+                "s1",
+                "s2a",
+                "s2b",
+                "s2c",
+                "s2d",
+                "s3a",
+                "s3b",
+                "b01",
+                "b02"
+              ],
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2020,
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 12,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fund_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fund Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Book",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/debts": {
+      "get": {
+        "description": "Ai đang nợ công ty và công ty đang nợ ai, tính cả hoá đơn, ví tài xế, ký quỹ, hoa hồng quán.",
+        "operationId": "list_debts_api_v1_ops_company_debts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DebtBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Debts",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
     "/api/v1/ops/company/documents": {
       "get": {
         "description": "Giấy sắp hết hạn đứng trước, giấy không có hạn đứng cuối.",
@@ -27382,7 +30560,7 @@
     },
     "/api/v1/ops/company/entries/{entry_id}/void": {
       "post": {
-        "description": "Huỷ khoản ghi sai, vẫn giữ dòng. Khoản lương thì phiếu lương quay về chưa trả.",
+        "description": "Huỷ khoản ghi sai, vẫn giữ dòng. Tháng đã khoá thì ghi một phiếu điều chỉnh giảm vào hôm nay.",
         "operationId": "void_entry_api_v1_ops_company_entries__entry_id__void_post",
         "parameters": [
           {
@@ -27456,7 +30634,8 @@
                     "entry",
                     "employee",
                     "driver",
-                    "lead"
+                    "lead",
+                    "request"
                   ],
                   "type": "string"
                 },
@@ -27546,7 +30725,7 @@
         ]
       },
       "post": {
-        "description": "Đính kèm bản PDF hoặc ảnh chụp vào một khoản thu chi, giấy tờ, nhân viên, tài xế hay nơi chào mời.",
+        "description": "Đính kèm bản PDF hoặc ảnh chụp vào một khoản thu chi, giấy tờ, nhân viên, tài xế, nơi chào mời hay đề xuất.",
         "operationId": "upload_file_api_v1_ops_company_files_post",
         "requestBody": {
           "content": {
@@ -27593,7 +30772,7 @@
     },
     "/api/v1/ops/company/files/{file_id}": {
       "delete": {
-        "description": "Xoá tệp gửi nhầm. Tên tệp, người xoá và giờ xoá vẫn được giữ lại.",
+        "description": "Xoá tệp gửi nhầm, trừ chứng từ của tháng đã khoá. Tên tệp, người xoá và giờ xoá vẫn được giữ lại.",
         "operationId": "remove_file_api_v1_ops_company_files__file_id__delete",
         "parameters": [
           {
@@ -27669,6 +30848,279 @@
           }
         ],
         "summary": "File Content",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/funds": {
+      "get": {
+        "description": "Các quỹ và số dư trên sổ. Quỹ đã ngừng dùng đứng cuối.",
+        "operationId": "list_funds_api_v1_ops_company_funds_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FundOut"
+                  },
+                  "title": "Response List Funds Api V1 Ops Company Funds Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Funds",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "post": {
+        "operationId": "add_fund_api_v1_ops_company_funds_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FundIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Fund",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/funds/{fund_id}": {
+      "put": {
+        "description": "Đổi tên, đặt làm mặc định, hoặc ngừng dùng khi số dư bằng 0.",
+        "operationId": "edit_fund_api_v1_ops_company_funds__fund_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fund_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Fund Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FundIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Fund",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/funds/{fund_id}/bank-lines": {
+      "get": {
+        "description": "Dòng sao kê của một tài khoản, mới nhất trước. `open_only` là chỉ dòng chưa khớp.",
+        "operationId": "list_bank_lines_api_v1_ops_company_funds__fund_id__bank_lines_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fund_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Fund Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period"
+            }
+          },
+          {
+            "in": "query",
+            "name": "open_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Open Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BankLineOut"
+                  },
+                  "title": "Response List Bank Lines Api V1 Ops Company Funds  Fund Id  Bank Lines Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Bank Lines",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/funds/{fund_id}/statement": {
+      "post": {
+        "description": "Nhập sao kê .xlsx hoặc .csv. Nhập trùng kỳ không thêm hai lần. Không nhận ra cột thì lỗi kèm `headings` để chọn tay, cột đếm từ 0.",
+        "operationId": "import_statement_api_v1_ops_company_funds__fund_id__statement_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fund_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Fund Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_statement_api_v1_ops_company_funds__fund_id__statement_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Statement",
         "tags": [
           "ops-company"
         ]
@@ -29374,6 +32826,221 @@
         ]
       }
     },
+    "/api/v1/ops/company/periods": {
+      "get": {
+        "description": "Từng tháng trong năm: đã khoá sổ chưa, số lúc khoá và số bây giờ.\n\nKhông nói năm nào thì trả năm có tháng cũ nhất đang chờ khoá.",
+        "operationId": "list_periods_api_v1_ops_company_periods_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2020,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PeriodOut"
+                  },
+                  "title": "Response List Periods Api V1 Ops Company Periods Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Periods",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/periods/{period}": {
+      "get": {
+        "description": "Kèm những việc nên xem lại trước khi khoá.",
+        "operationId": "get_period_api_v1_ops_company_periods__period__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Period",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/periods/{period}/close": {
+      "post": {
+        "description": "Khoá sổ một tháng đã hết. Sau đó không ghi, sửa, huỷ gì trong tháng này được nữa.",
+        "operationId": "close_period_api_v1_ops_company_periods__period__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Close Period",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/periods/{period}/reopen": {
+      "post": {
+        "description": "Chỉ mở lại được tháng khoá gần nhất, và phải ghi lý do.",
+        "operationId": "reopen_period_api_v1_ops_company_periods__period__reopen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reopen Period",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
     "/api/v1/ops/company/places": {
       "get": {
         "description": "Mười quán, gara mang về nhiều chuyến nhất trong tháng.",
@@ -29497,6 +33164,404 @@
           }
         ],
         "summary": "Company Report",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/requests": {
+      "get": {
+        "description": "Người thường chỉ thấy đề xuất của mình, kế toán thấy thêm đề xuất tiền đã duyệt, người duyệt thấy hết.",
+        "operationId": "list_requests_api_v1_ops_company_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "to_pay",
+                    "paid",
+                    "advanced",
+                    "settled",
+                    "approved",
+                    "rejected",
+                    "cancelled",
+                    "expired"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RequestOut"
+                  },
+                  "title": "Response List Requests Api V1 Ops Company Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Requests",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "post": {
+        "description": "Ai cũng tạo được: chi, mua, tạm ứng, nghỉ phép. Nghỉ phép cần tài khoản đã gắn với hồ sơ nhân viên.",
+        "operationId": "add_request_api_v1_ops_company_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Request",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/requests/{request_id}": {
+      "get": {
+        "operationId": "get_request_api_v1_ops_company_requests__request_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Request",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/requests/{request_id}/approve": {
+      "post": {
+        "description": "Duyệt. Kèm `fund_id` thì ghi phiếu chi luôn, không thì chờ kế toán chi. Không tự duyệt đề xuất của mình.",
+        "operationId": "approve_request_api_v1_ops_company_requests__request_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestApprove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Approve Request",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/requests/{request_id}/cancel": {
+      "post": {
+        "description": "Rút lại đề xuất của chính mình khi chưa ai quyết.",
+        "operationId": "cancel_request_api_v1_ops_company_requests__request_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Request",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/requests/{request_id}/pay": {
+      "post": {
+        "description": "Chi tiền cho đề xuất đã duyệt, đúng một lần. Tạm ứng thì tiền sang quỹ Tiền tạm ứng.",
+        "operationId": "pay_request_api_v1_ops_company_requests__request_id__pay_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayFrom"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Pay Request",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/requests/{request_id}/reject": {
+      "post": {
+        "operationId": "reject_request_api_v1_ops_company_requests__request_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestReject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reject Request",
         "tags": [
           "ops-company"
         ]
@@ -29697,6 +33762,113 @@
         ]
       }
     },
+    "/api/v1/ops/company/tax-years/{year}": {
+      "get": {
+        "operationId": "get_tax_year_api_v1_ops_company_tax_years__year__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2020,
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxYearOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Tax Year",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "put": {
+        "description": "Phương pháp thuế của một năm. Lưu là xác nhận đã hỏi kế toán.",
+        "operationId": "save_tax_year_api_v1_ops_company_tax_years__year__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2020,
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxYearIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxYearOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Tax Year",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
     "/api/v1/ops/company/today": {
       "get": {
         "description": "Việc đang chờ của người đang đăng nhập, gom từ mọi phòng ban người đó giữ.",
@@ -29723,6 +33895,57 @@
           }
         ],
         "summary": "Company Today",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/transfers": {
+      "post": {
+        "description": "Chuyển tiền giữa hai quỹ của công ty: hai phiếu cùng `pair_id`, không tính vào lãi lỗ.",
+        "operationId": "add_transfer_api_v1_ops_company_transfers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FundTransferIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EntryOut"
+                  },
+                  "title": "Response Add Transfer Api V1 Ops Company Transfers Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Transfer",
         "tags": [
           "ops-company"
         ]
@@ -31260,7 +35483,7 @@
     },
     "/api/v1/ops/finance/loose-transfers/{transfer_id}/close": {
       "post": {
-        "description": "Đã trả lại khách, hoặc tiền không liên quan. Không đụng tới ví hay đơn nào.",
+        "description": "Đã trả lại người gửi, hoặc giữ lại và ghi vào thu khác, vốn góp, tiền vay. Không đụng tới ví hay đơn nào.",
         "operationId": "close_transfer_api_v1_ops_finance_loose_transfers__transfer_id__close_post",
         "parameters": [
           {
@@ -31409,6 +35632,65 @@
           }
         ],
         "summary": "Commission Paid",
+        "tags": [
+          "ops-finance"
+        ]
+      }
+    },
+    "/api/v1/ops/finance/payouts/{ticket_id}/paid": {
+      "post": {
+        "description": "Ghi đã chuyển tiền rút ví hoặc hoàn ký quỹ: một phiếu chi, trả lời tài xế rồi đóng phiếu hỗ trợ.",
+        "operationId": "payout_paid_api_v1_ops_finance_payouts__ticket_id__paid_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayoutPaidRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutPaidOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Payout Paid",
         "tags": [
           "ops-finance"
         ]

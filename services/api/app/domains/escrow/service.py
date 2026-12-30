@@ -173,6 +173,7 @@ async def _tell_accountant(
         subject=f"Hoàn ký quỹ {money}đ",
         category=TicketCategory.PAYMENT,
         by_system=True,
+        payout={"payout": "escrow_refund", "amount": str(payout)},
         body=body,
     )
 

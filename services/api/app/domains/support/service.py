@@ -5,6 +5,7 @@ import logging
 import uuid
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
 from sqlalchemy import ColumnElement, and_, case, func, or_, select, true
 from sqlalchemy.exc import IntegrityError
@@ -228,6 +229,7 @@ async def create_ticket(
     body: str | None = None,
     auto_assign: bool = True,
     by_system: bool = False,
+    payout: dict[str, Any] | None = None,
 ) -> SupportTicket:
     from app.core.constants import UserRole
     from app.domains.loyalty.service import has_priority_support
@@ -278,6 +280,7 @@ async def create_ticket(
         category=category.value,
         priority=muc.value,
         by_system=by_system,
+        **(payout or {}),
     )
     agent = await pick_agent(db, team=doi, subject_id=user.id) if auto_assign else None
     if agent is not None:

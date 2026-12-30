@@ -207,6 +207,13 @@ def publish_posts() -> int:
     return _run(posts.publish_due)
 
 
+@celery_app.task(name="app.workers.tasks.sync_company_ledger")
+def sync_company_ledger() -> int:
+    from app.domains.company import ledger
+
+    return _run(ledger.sync)
+
+
 @celery_app.task(name="app.workers.tasks.send_offers")
 def send_offers() -> int:
     from app.domains.company.marketing import campaigns

@@ -3,6 +3,9 @@ import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 import { LooseTransfers } from "./LooseTransfers";
+import { toast } from "@/components/toast";
+import { vnd } from "@/lib";
+import { PayBox } from "./money";
 
 interface Row {
   driver_id: string;
@@ -16,18 +19,11 @@ interface Row {
   last_settled_at: string | null;
 }
 
-const vnd = (v: string | number) => `${Math.round(Number(v)).toLocaleString("vi-VN")}đ`;
-
 export function FinancePage() {
   const { can } = useAuth();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Row | null>(null);
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [onceKey, setOnceKey] = useState("");
-
   const load = useCallback(async () => {
     try {
       setRows(await api.get<Row[]>("/ops/finance/driver-balances"));
@@ -37,22 +33,6 @@ export function FinancePage() {
     }
   }, []);
   useEffect(() => void load(), [load]);
-
-  async function settle() {
-    if (!editing) return;
-    setBusy(true);
-    try {
-      await api.post(`/ops/finance/drivers/${editing.driver_id}/settle`, { amount: amount.replace(/\D/g, ""), note }, onceKey);
-      setEditing(null);
-      setAmount("");
-      setNote("");
-      await load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const total = (rows ?? []).reduce((s, r) => s + Number(r.owes), 0);
   return (
@@ -77,22 +57,17 @@ export function FinancePage() {
                 <td><b>{vnd(r.owes)}</b><div className="small muted">gồm {vnd(r.pending)} thu nhập chờ 24 giờ</div></td>
                 <td>{r.blocked ? <Badge kind="bad">Chặn nhận chuyến</Badge> : <Badge kind="warn">Còn trong hạn mức</Badge>}</td>
                 <td>{r.last_settled_at ? new Date(r.last_settled_at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "Chưa nộp lần nào"}</td>
-                <td>{can("finance:payout:create") ? <Button onClick={() => { setEditing(r); setOnceKey(Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16)).join("-")); setNote(""); setAmount(String(Math.round(Number(r.owes)))); }}>Ghi nhận nộp tiền</Button> : null}</td>
+                <td>{can("finance:payout:create") ? <Button onClick={() => setEditing(r)}>Ghi nhận nộp tiền</Button> : null}</td>
               </tr>
             ))}
           </Table>
         )}
       </Card>
       {editing ? (
-        <Card title={`Ghi nhận ${editing.full_name} nộp tiền`}>
-          <div className="form-row">
-            <label>Số tiền đã nhận (đ)<input value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} inputMode="numeric" /></label>
-            <label style={{ flex: 1 }}>Ghi chú (cách nộp, người nhận)<input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Chuyển khoản Vietcombank, mã GD …" /></label>
-            <Button kind="primary" disabled={busy || !amount || note.trim().length < 3} onClick={() => void settle()}>Xác nhận đã nhận tiền</Button>
-            <Button onClick={() => setEditing(null)}>Huỷ</Button>
-          </div>
-          <p className="hint">Chỉ bấm xác nhận khi tiền đã thực sự về tài khoản công ty hoặc đã cầm tiền mặt. Thao tác được ghi vào nhật ký.</p>
-        </Card>
+        <PayBox title={`${editing.full_name} nộp tiền`} amount={editing.owes} edit note="Cách nộp, người nhận" kinds={["cash", "bank"]} fundLabel="Vào quỹ" save="Đã nhận tiền" most={{ amount: editing.owes, why: "Phần dư vào ví tài xế. Tôi đã đếm lại và nhận đúng số này." }} onClose={() => setEditing(null)}
+          onSend={async (p, key) => { await api.post(`/ops/finance/drivers/${editing.driver_id}/settle`, p, key); toast(`Đã ghi ${vnd(p.amount)} của ${editing.full_name}`); setEditing(null); await load(); }}>
+          <p>Đang nợ {vnd(editing.owes)}. Chỉ bấm khi đã cầm tiền hoặc tiền đã về tài khoản. Ghi rồi không huỷ được vì tiền vào thẳng ví tài xế.</p>
+        </PayBox>
       ) : null}
     </>
   );

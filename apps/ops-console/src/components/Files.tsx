@@ -6,7 +6,7 @@ import { message, when } from "@/lib";
 import { useData } from "@/pages/company";
 import { Modal, useAsk } from "./Ask";
 
-export type OwnerKind = "document" | "entry" | "employee" | "driver" | "lead";
+export type OwnerKind = "document" | "entry" | "employee" | "driver" | "lead" | "request";
 export interface StoredFile {
   id: string;
   owner_kind: OwnerKind;
@@ -18,7 +18,7 @@ export interface StoredFile {
   created_by_name: string | null;
 }
 
-const WRITE: Record<OwnerKind, string> = { document: "company:document:write", entry: "company:ledger:write", employee: "company:payroll:write", driver: "driver:profile:approve", lead: "company:lead:write" };
+const WRITE: Partial<Record<OwnerKind, string>> = { document: "company:document:write", entry: "company:ledger:write", employee: "company:payroll:write", driver: "driver:profile:approve", lead: "company:lead:write" };
 export const size = (n: number) => (n < 1_048_576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1_048_576).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} MB`);
 
 export function FileLink({ file, onError }: { file: StoredFile; onError: (e: string) => void }) {
@@ -47,12 +47,13 @@ export function FilesButton({ count, onClick }: { count: number; onClick: () => 
   return <button type="button" className="btn btn-default files-btn" aria-label={count ? `${count} tệp đính kèm` : "Đính kèm tệp"} onClick={onClick}>{count ? `${count} tệp` : "Đính kèm"}</button>;
 }
 
-export function FilesBox({ kind, id, title, hint, onClose }: { kind: OwnerKind; id: string; title: string; hint?: string; onClose: () => void }) {
+export function FilesBox({ kind, id, title, hint, write: own, onClose }: { kind: OwnerKind; id: string; title: string; hint?: string; write?: boolean; onClose: () => void }) {
   const { can } = useAuth();
   const ask = useAsk();
   const { data, error, setError, reload } = useData<StoredFile[]>(`/ops/company/files?owner_kind=${kind}&owner_id=${id}`);
   const [busy, setBusy] = useState(false);
-  const write = can(WRITE[kind]);
+  const perm = WRITE[kind];
+  const write = perm ? can(perm) : !!own;
 
   async function add(list: FileList | null) {
     if (!list?.length) return;

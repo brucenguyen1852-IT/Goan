@@ -1,13 +1,16 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Badge, Button, Card, Empty, ErrorText, Table } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
 import { Modal, useAsk } from "@/components/Ask";
 import { FilesBox, FilesButton } from "@/components/Files";
 import { PrintBox, Signs, inWords, longDay } from "@/components/Print";
+import { toast } from "@/components/toast";
 import { vnd } from "@/lib";
-import { FormEnd, Money, MonthPick, Pick, day, orNull, today, useData, useOnceKey, useSend } from "./company";
-import { IN, LABEL, OUT } from "./ledger";
+import { FormEnd, Money, MonthPick, Pick, day, orNull, today, useData, useMonth, useOnceKey, useSend } from "./company";
+import { COST, IN, OUT, hasVat, needsFile, signed, type Entry } from "./ledger";
+import { FundPick, Vat, useFunds, usable, type Fund } from "./money";
 import { CHANNEL } from "./marketing/shared";
 
 interface Line { code: string; label: string; amount: string }
@@ -24,42 +27,12 @@ interface Report {
   held: { escrow: string; driver_wallets: string; driver_debts: string; partner_commissions: string };
 }
 interface MonthTotal { period: string; income: string; expense: string; profit: string }
-interface Entry {
-  id: string;
-  voucher_no: string;
-  occurred_on: string;
-  category: string;
-  amount: string;
-  description: string;
-  counterparty: string | null;
-  invoice_no: string | null;
-  channel: string | null;
-  created_by_name: string | null;
-  voided_at: string | null;
-  void_reason: string | null;
-  files: number;
-}
-
-const cell = (s: string) => `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
-
-function download(period: string, rows: Entry[]) {
-  const lines = [["Số phiếu", "Ngày", "Thu hay chi", "Loại", "Số tiền", "Nội dung", "Người nhận hoặc trả", "Số hoá đơn", "Người ghi", "Đã huỷ vì", "Kênh quảng cáo"].map(cell).join(",")];
-  for (const r of [...rows].reverse()) {
-    lines.push([cell(r.voucher_no), cell(day(r.occurred_on)), cell(r.category in IN ? "Thu" : "Chi"), cell(LABEL[r.category] ?? r.category), Math.round(Number(r.amount)), cell(r.description), cell(r.counterparty ?? ""), cell(r.invoice_no ?? ""), cell(r.created_by_name ?? ""), cell(r.void_reason ?? ""), cell(r.channel ? (CHANNEL[r.channel] ?? r.channel) : "")].join(","));
-  }
-  const url = URL.createObjectURL(new Blob([`\uFEFF${lines.join("\r\n")}`], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `goan-thu-chi-${period}.csv`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
 
 export function LedgerPage() {
   const { can } = useAuth();
   const ask = useAsk();
   const write = can("company:ledger:write");
-  const [period, setPeriod] = useState(today().slice(0, 7));
+  const [period, setPeriod] = useMonth();
   const report = useData<Report>(`/ops/company/report?period=${period}`);
   const entries = useData<Entry[]>(`/ops/company/entries?period=${period}`);
   const reload = () => Promise.all([report.reload(), entries.reload(), trend.reload()]);
@@ -71,8 +44,8 @@ export function LedgerPage() {
   const r = report.data;
 
   async function undo(e: Entry) {
-    const reason = await ask({ title: `Huỷ khoản ${vnd(e.amount)}?`, body: e.category === "salary" ? "Phiếu lương quay về trạng thái chưa trả. Dòng này vẫn còn trong sổ, có gạch ngang." : "Dòng này vẫn còn trong sổ, có gạch ngang, và không tính vào lãi lỗ nữa.", confirm: "Huỷ khoản này", danger: true, field: { label: "Lý do", min: 5, quick: ["Ghi nhầm số tiền", "Ghi trùng"] } });
-    if (reason) await send(() => api.post(`/ops/company/entries/${e.id}/void`, { reason }));
+    const reason = await ask({ title: `Huỷ khoản ${vnd(e.amount)}?`, body: e.category === "salary" ? "Phiếu lương quay về trạng thái chưa trả. Dòng này vẫn còn trong sổ, có gạch ngang." : e.pair_id ? "Cả hai nửa của lần chuyển quỹ này đều huỷ, tiền quay về quỹ cũ trên sổ." : "Tháng chưa khoá thì dòng này còn trong sổ, có gạch ngang. Tháng đã khoá thì GoAn ghi một phiếu điều chỉnh giảm vào hôm nay.", confirm: "Huỷ khoản này", danger: true, field: { label: "Lý do", min: 5, quick: ["Ghi nhầm số tiền", "Ghi trùng"] } });
+    if (reason) await send(async () => { await api.post(`/ops/company/entries/${e.id}/void`, { reason }); toast(`Đã huỷ phiếu ${e.voucher_no}`); });
   }
 
   return (
@@ -81,6 +54,7 @@ export function LedgerPage() {
         <MonthPick value={period} onChange={setPeriod} />
         <div className="spacer" />
         <Button disabled={!r} onClick={() => setPrinting("report")}>In báo cáo tháng</Button>
+        <Link className="btn" to="/books">Khoá sổ, tải sổ cho kế toán</Link>
         {write ? <Button onClick={() => setAdding("in")}>Ghi khoản thu</Button> : null}
         {write ? <Button kind="primary" onClick={() => setAdding("out")}>Ghi khoản chi</Button> : null}
       </div>
@@ -90,7 +64,7 @@ export function LedgerPage() {
           <div className="stat-row">
             <div className="stat"><span className="stat-label">Thu</span><span className="stat-value">{vnd(r.total_income)}</span><span className="stat-sub">{r.trips} chuyến, tổng cước {vnd(r.fares)}</span></div>
             <div className="stat"><span className="stat-label">Chi</span><span className="stat-value">{vnd(r.total_expense)}</span></div>
-            <div className={Number(r.profit) < 0 ? "stat alert" : "stat"}><span className="stat-label">{Number(r.profit) < 0 ? "Lỗ" : "Lãi"} trước thuế</span><span className="stat-value">{vnd(r.profit)}</span><span className="stat-sub">Nên để dành {vnd(r.insurance_reserve)} dự phòng bảo hiểm</span></div>
+            <div className={Number(r.profit) < 0 ? "stat alert" : "stat"}><span className="stat-label">{Number(r.profit) < 0 ? "Lỗ" : "Lãi"} trước thuế</span><span className="stat-value">{vnd(Math.abs(Number(r.profit)))}</span><span className="stat-sub">Nên để dành {vnd(r.insurance_reserve)} dự phòng bảo hiểm</span></div>
           </div>
           {trend.data ? <Trend months={trend.data} /> : null}
           <div className="grid-2">
@@ -114,24 +88,25 @@ export function LedgerPage() {
           </div>
         </>
       ) : null}
-      <Card title="Sổ thu chi" action={entries.data?.length ? <Button onClick={() => download(period, entries.data ?? [])}>Tải file cho kế toán</Button> : undefined}>
+      <Card title="Sổ thu chi">
         {!entries.data ? (entries.error ? null : <Empty>Đang tải…</Empty>) : !entries.data.length ? <Empty>Tháng này chưa ghi khoản nào.</Empty> : (
-          <Table head={["Số phiếu", "Ngày", "Nội dung", "Loại", "Số tiền", "Chứng từ", ""]}>
+          <Table head={["Số phiếu", "Ngày", "Nội dung", "Loại", "Quỹ", "Số tiền", "Chứng từ", ""]}>
             {entries.data.map((e) => (
               <tr key={e.id}>
                 <td className="nowrap mono">{e.voucher_no}</td>
                 <td className="nowrap">{day(e.occurred_on)}</td>
                 <td>{e.voided_at ? <s>{e.description}</s> : <b>{e.description}</b>}<div className="small muted">{[e.counterparty, e.invoice_no ? `Hoá đơn ${e.invoice_no}` : null, e.created_by_name ? `${e.created_by_name} ghi` : null].filter(Boolean).join(", ")}</div>{e.void_reason ? <div className="small">Đã huỷ: {e.void_reason}</div> : null}</td>
-                <td>{LABEL[e.category] ?? e.category}{e.channel ? <div className="small muted">{CHANNEL[e.channel] ?? e.channel}</div> : null}</td>
-                <td className="nowrap">{e.voided_at ? <s>{vnd(e.amount)}</s> : <>{e.category in IN ? "+" : "−"}{vnd(e.amount)}</>}</td>
-                <td><FilesButton count={e.files} onClick={() => setFiles(e)} /></td>
-                <td><div className="actions one-line"><Button onClick={() => setPrinting(e)}>In</Button>{e.voided_at ? <Badge>Đã huỷ</Badge> : write && (e.category !== "salary" || can("company:payroll:pay")) ? <Button disabled={busy} onClick={() => void undo(e)}>Huỷ</Button> : null}</div></td>
+                <td>{e.label}{e.vat_amount ? <div className="small muted">gồm {vnd(e.vat_amount)} thuế GTGT</div> : null}{e.channel ? <div className="small muted">{CHANNEL[e.channel] ?? e.channel}</div> : null}</td>
+                <td>{e.fund_name}</td>
+                <td className="nowrap">{e.voided_at ? <s>{vnd(e.amount)}</s> : <>{signed(e) > 0 ? "+" : "−"}{vnd(Math.abs(signed(e)))}</>}</td>
+                <td><FilesButton count={e.files} onClick={() => setFiles(e)} />{needsFile(e) ? <div className="small muted">Chưa có</div> : null}</td>
+                <td><div className="actions one-line"><Button onClick={() => setPrinting(e)}>In</Button>{e.voided_at ? <Badge>Đã huỷ</Badge> : e.adjusts_id ? <Badge>Điều chỉnh</Badge> : write && e.can_void && (e.category !== "salary" || can("company:payroll:pay")) ? <Button disabled={busy} onClick={() => void undo(e)}>Huỷ</Button> : null}</div></td>
               </tr>
             ))}
           </Table>
         )}
       </Card>
-      {adding ? <EntryForm way={adding} onClose={() => setAdding(null)} onDone={(e) => { setAdding(null); setFiles(e); if (e.occurred_on.slice(0, 7) === period) void reload(); else setPeriod(e.occurred_on.slice(0, 7)); }} /> : null}
+      {adding ? <EntryForm way={adding} onClose={() => setAdding(null)} onDone={(e) => { setAdding(null); setFiles(e); if (e.warning) toast(e.warning); if (e.occurred_on.slice(0, 7) === period) void reload(); else setPeriod(e.occurred_on.slice(0, 7)); }} /> : null}
       {files ? <FilesBox kind="entry" id={files.id} title={`Chứng từ của phiếu ${files.voucher_no}`} hint="Hoá đơn, biên lai, ảnh chuyển khoản cho khoản này." onClose={() => { setFiles(null); void entries.reload(); }} /> : null}
       {printing === "report" && r ? <ReportPrint r={r} period={period} onClose={() => setPrinting(null)} /> : null}
       {printing && printing !== "report" ? <VoucherPrint e={printing} onClose={() => setPrinting(null)} /> : null}
@@ -163,21 +138,25 @@ function Trend({ months }: { months: MonthTotal[] }) {
 }
 
 function VoucherPrint({ e, onClose }: { e: Entry; onClose: () => void }) {
-  const income = e.category in IN;
+  const income = e.income;
+  const fix = !!e.adjusts_id;
+  const title = fix ? "Phiếu điều chỉnh" : income ? "Phiếu thu" : "Phiếu chi";
   return (
-    <PrintBox name={`${income ? "Phiếu thu" : "Phiếu chi"} ${e.voucher_no}`} onClose={onClose}>
-      <h1>{income ? "Phiếu thu" : "Phiếu chi"}</h1>
+    <PrintBox name={`${title} ${e.voucher_no}`} onClose={onClose}>
+      <h1>{title}</h1>
       <p className="sub">{longDay(e.occurred_on)}<br />Số {e.voucher_no}</p>
       {e.voided_at ? <p className="void">Phiếu đã huỷ: {e.void_reason}</p> : null}
       <dl>
-        <dt>{income ? "Người nộp tiền" : "Người nhận tiền"}</dt><dd>{e.counterparty ?? <span className="dots" />}</dd>
+        {fix ? <><dt>Điều chỉnh</dt><dd>Ghi giảm một khoản {income ? "thu" : "chi"} của tháng đã khoá sổ</dd></> : <><dt>{income ? "Người nộp tiền" : "Người nhận tiền"}</dt><dd>{e.counterparty ?? <span className="dots" />}</dd></>}
         <dt>Lý do</dt><dd>{e.description}</dd>
-        <dt>Loại</dt><dd>{LABEL[e.category] ?? e.category}{e.channel ? `, kênh ${CHANNEL[e.channel] ?? e.channel}` : ""}</dd>
-        <dt>Số tiền</dt><dd><b>{vnd(e.amount)}</b></dd>
-        <dt>Bằng chữ</dt><dd><i>{inWords(e.amount)}</i></dd>
+        <dt>Loại</dt><dd>{e.label}{e.channel ? `, kênh ${CHANNEL[e.channel] ?? e.channel}` : ""}</dd>
+        <dt>Quỹ</dt><dd>{e.fund_name}</dd>
+        <dt>{fix ? "Số tiền ghi giảm" : "Số tiền"}</dt><dd><b>{vnd(fix ? Math.abs(Number(e.amount)) : e.amount)}</b></dd>
+        <dt>Bằng chữ</dt><dd><i>{inWords(fix ? Math.abs(Number(e.amount)) : e.amount)}</i></dd>
         <dt>Chứng từ kèm theo</dt><dd>{[e.invoice_no ? `Hoá đơn số ${e.invoice_no}` : null, e.files ? `${e.files} tệp lưu trên hệ thống` : null].filter(Boolean).join(", ") || "Không có"}</dd>
       </dl>
-      <Signs roles={["Giám đốc", "Kế toán", income ? "Người nộp tiền" : "Người nhận tiền", "Người lập phiếu"]} />
+      {fix ? <p className="sub left">Phiếu này chỉ sửa số trên sổ, không ai nộp hay nhận tiền theo phiếu này.</p> : null}
+      <Signs roles={fix ? ["Giám đốc", "Kế toán", "Người lập phiếu"] : ["Giám đốc", "Kế toán", income ? "Người nộp tiền" : "Người nhận tiền", "Người lập phiếu"]} />
     </PrintBox>
   );
 }
@@ -205,27 +184,33 @@ function ReportPrint({ r, period, onClose }: { r: Report; period: string; onClos
   );
 }
 
-function EntryForm({ way, onClose, onDone }: { way: "in" | "out"; onClose: () => void; onDone: (e: Entry) => void }) {
-  const options = way === "in" ? IN : OUT;
-  const [f, setF] = useState({ occurred_on: today(), category: Object.keys(options)[0] ?? "", amount: "", description: "", counterparty: "", invoice_no: "", channel: "" });
-  const key = useOnceKey(f);
+export function EntryForm({ way, advance, onClose, onDone }: { way: "in" | "out"; advance?: { request: string; fund: Fund; payee: string | null; left: string }; onClose: () => void; onDone: (e: Entry) => void }) {
+  const options = way === "in" ? IN : advance ? COST : OUT;
+  const [f, setF] = useState({ occurred_on: today(), category: Object.keys(options)[0] ?? "", amount: "", description: "", counterparty: "", invoice_no: "", channel: "", fund_id: "", vat_rate: "" });
+  const { data, error: failed } = useFunds(!advance);
+  const funds = advance ? [advance.fund] : usable(data);
+  const body = { ...f, fund_id: f.fund_id || funds[0]?.id || "" };
+  const key = useOnceKey(body);
   const { busy, error, send } = useSend(() => undefined);
   return (
-    <Modal title={way === "in" ? "Ghi khoản thu" : "Ghi khoản chi"} onClose={onClose}>
-      <form onSubmit={(e) => { e.preventDefault(); void send(async () => onDone(await api.post<Entry>("/ops/company/entries", { ...f, channel: f.category === "marketing" && f.channel ? f.channel : undefined, counterparty: orNull(f.counterparty), invoice_no: orNull(f.invoice_no) }, key))); }}>
+    <Modal title={way === "in" ? "Ghi khoản thu" : advance ? "Ghi khoản đã chi từ tạm ứng" : "Ghi khoản chi"} onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); void send(async () => onDone(await api.post<Entry>("/ops/company/entries", { ...body, request_id: advance?.request, vat_rate: hasVat(f.category) ? orNull(f.vat_rate) : null, channel: f.category === "marketing" && f.channel ? f.channel : undefined, counterparty: orNull(f.counterparty), invoice_no: orNull(f.invoice_no) }, key))); }}>
+        {advance ? <p>{advance.payee} còn giữ {vnd(advance.left)} phải quyết toán.</p> : null}
         <Pick label="Loại" value={f.category} options={options} onChange={(category) => setF({ ...f, category })} />
         {f.category === "marketing" ? <Pick label="Kênh quảng cáo, nếu biết" value={f.channel} options={{ "": "Chưa rõ kênh", ...CHANNEL }} onChange={(channel) => setF({ ...f, channel })} /> : null}
         <div className="form-2">
           <Money label="Số tiền" required value={f.amount} onChange={(amount) => setF({ ...f, amount })} />
           <label>Ngày<input type="date" required max={today()} value={f.occurred_on} onChange={(e) => setF({ ...f, occurred_on: e.target.value })} /></label>
+          {advance ? null : <FundPick label={way === "in" ? "Vào quỹ" : "Từ quỹ"} funds={funds} value={body.fund_id} onChange={(fund_id) => setF({ ...f, fund_id })} />}
+          {hasVat(f.category) ? <Vat rate={f.vat_rate} onChange={(vat_rate) => setF({ ...f, vat_rate })} /> : null}
         </div>
         <label>Nội dung<input required minLength={3} maxLength={300} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
         <div className="form-2">
           <label>{way === "in" ? "Ai trả" : "Trả cho ai"}<input maxLength={160} value={f.counterparty} onChange={(e) => setF({ ...f, counterparty: e.target.value })} /></label>
           <label>Số hoá đơn<input maxLength={60} value={f.invoice_no} onChange={(e) => setF({ ...f, invoice_no: e.target.value })} /></label>
         </div>
-        <p className="hint">{way === "out" ? "Lương ghi ở mục Nhân viên và lương. " : ""}Ghi rồi không sửa được, sai thì huỷ và ghi lại.</p>
-        <FormEnd busy={busy} error={error} onClose={onClose} save="Ghi vào sổ" />
+        <p className="hint">{way === "out" ? "Lương ghi ở mục Lương. " : ""}Ghi rồi không sửa được, sai thì huỷ và ghi lại.</p>
+        <FormEnd busy={busy || !body.fund_id} error={error || failed} onClose={onClose} save="Ghi vào sổ" />
       </form>
     </Modal>
   );

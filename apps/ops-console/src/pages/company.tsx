@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Button, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { message } from "@/lib";
@@ -20,11 +21,12 @@ export const daysLeft = (iso: string) => Math.round((Date.parse(iso) - Date.pars
 export const digits = (s: string) => s.replace(/\D/g, "");
 export const orNull = (s: string) => s.trim() || null;
 
-export function useData<T>(path: string) {
+export function useData<T>(path: string | null) {
   const [state, setState] = useState<{ path: string; data: T } | null>(null);
   const [error, setError] = useState("");
   const turn = useRef(0);
   const reload = useCallback(async () => {
+    if (!path) return;
     const mine = ++turn.current;
     try {
       const data = await api.get<T>(path);
@@ -54,13 +56,22 @@ export function useSend(onDone: () => unknown) {
       await run();
       await onDone();
     } catch (e) {
-      setError(message(e));
+      const text = message(e);
+      setError(text);
+      requestAnimationFrame(() => [...document.querySelectorAll("[role=alert]")].find((el) => el.textContent === text)?.scrollIntoView({ block: "center" }));
     } finally {
       setBusy(false);
     }
   }
   return { busy, error, send };
 }
+
+export const useMonth = () => {
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("thang") ?? "";
+  const pick = (month: string) => setParams((p) => { p.set("thang", month); return p; }, { replace: true });
+  return [/^20[2-9]\d-(0[1-9]|1[0-2])$/.test(asked) && asked <= today().slice(0, 7) ? asked : today().slice(0, 7), pick] as const;
+};
 
 export function MonthPick({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
@@ -71,11 +82,14 @@ export function MonthPick({ value, onChange }: { value: string; onChange: (v: st
   );
 }
 
-export function Money({ label, value, onChange, required, hint }: { label: string; value: string; onChange: (v: string) => void; required?: boolean; hint?: string }) {
+export function Money({ label, value, onChange, required, zero, hint }: { label: string; value: string; onChange: (v: string) => void; required?: boolean; zero?: boolean; hint?: string }) {
+  const wrong = value.length > 11 ? "Số tiền lớn quá, xem lại có thừa số 0 không" : required && !zero && value && !Number(value) ? "Số tiền phải lớn hơn 0" : "";
   return (
     <label>
       {label}
-      <input inputMode="numeric" autoComplete="off" required={required} value={value ? Number(value).toLocaleString("vi-VN") : ""} onChange={(e) => onChange(digits(e.target.value).slice(0, 11))} />
+      <input ref={(el) => el?.setCustomValidity(wrong)} aria-invalid={!!wrong} inputMode="numeric" autoComplete="off" required={required} value={value ? Number(value).toLocaleString("vi-VN") : ""} onChange={(e) => onChange(digits(e.target.value).slice(0, 15))}
+        onPaste={(e) => { const cents = /^([\d.,\s]+)[.,]\d{1,2}\D*$/.exec(e.clipboardData.getData("text").trim()); if (cents) { e.preventDefault(); onChange(digits(cents[1]!).slice(0, 15)); } }} />
+      {wrong ? <span className="error">{wrong}</span> : null}
       {hint ? <span className="hint">{hint}</span> : null}
     </label>
   );

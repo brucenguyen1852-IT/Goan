@@ -1,10 +1,12 @@
 import type { ReactElement } from "react";
 import { AuditPage } from "@/pages/AuditPage";
+import { BooksPage } from "@/pages/BooksPage";
 import { CustomersPage } from "@/pages/CustomersPage";
+import { DebtsPage } from "@/pages/DebtsPage";
 import { DocumentsPage } from "@/pages/DocumentsPage";
 import { DriversPage } from "@/pages/DriversPage";
 import { FilesPage } from "@/pages/FilesPage";
-import { FinancePage } from "@/pages/FinancePage";
+import { FundsPage } from "@/pages/FundsPage";
 import { FleetPage } from "@/pages/FleetPage";
 import { LeadsPage } from "@/pages/LeadsPage";
 import { LedgerPage } from "@/pages/LedgerPage";
@@ -15,6 +17,7 @@ import { PricingPage } from "@/pages/PricingPage";
 import { PromotionsPage } from "@/pages/PromotionsPage";
 import { QrPointsPage } from "@/pages/QrPointsPage";
 import { RegistrationsPage } from "@/pages/RegistrationsPage";
+import { RequestsPage } from "@/pages/RequestsPage";
 import { RiskPage } from "@/pages/RiskPage";
 import { SafetyPage } from "@/pages/SafetyPage";
 import { StaffPage } from "@/pages/StaffPage";
@@ -43,7 +46,10 @@ export const PAGES: Record<string, { permission?: string | string[]; element: Re
   "/customers": { permission: "user:account:lock", element: <CustomersPage /> },
   "/registrations": { permission: "driver:profile:read", element: <RegistrationsPage /> },
   "/drivers": { permission: "driver:profile:read", element: <DriversPage /> },
-  "/finance": { permission: "finance:wallet:read", element: <FinancePage /> },
+  "/funds": { permission: "company:ledger:read", element: <FundsPage /> },
+  "/debts": { permission: "company:ledger:read", element: <DebtsPage /> },
+  "/books": { permission: "company:ledger:read", element: <BooksPage /> },
+  "/requests": { permission: "company:ledger:read", element: <RequestsPage /> },
   "/risk": { permission: "risk:queue:read", element: <RiskPage /> },
   "/marketing": { permission: "company:marketing:write", element: <MarketingPage /> },
   "/pricing": { permission: "pricing:rule:write", element: <PricingPage /> },
@@ -61,7 +67,7 @@ export const PAGES: Record<string, { permission?: string | string[]; element: Re
   "/system": { permission: "iam:staff:read", element: <SystemPage /> },
 };
 
-export const TITLED = new Set(["/overview", "/accounting", "/people", "/sales", "/marketing?tab=posts"]);
+export const TITLED = new Set(["/overview", "/accounting", "/people", "/sales", "/funds", "/books", "/marketing?tab=posts"]);
 
 export type RoomId = "dieuhanh" | "tongdai" | "ketoan" | "nhansu" | "kinhdoanh" | "marketing";
 export interface Tab { to: string; label: string }
@@ -71,13 +77,13 @@ const room = (id: RoomId, name: string, note: string, key: string, tabs: [string
 
 const ROOMS: Room[] = [
   room("dieuhanh", "Điều hành", "Duyệt việc, nhìn cả công ty", "iam:staff:write", [
-    ["/overview", "Hôm nay"], ["/ledger", "Lãi lỗ"], ["/risk", "Nghi gian lận"], ["/staff", "Nhân viên và quyền"], ["/tasks", "Việc các phòng"], ["/audit", "Nhật ký"], ["/system", "Hệ thống"],
+    ["/overview", "Hôm nay"], ["/ledger", "Lãi lỗ"], ["/requests", "Đề xuất"], ["/risk", "Nghi gian lận"], ["/staff", "Nhân viên và quyền"], ["/tasks", "Việc các phòng"], ["/audit", "Nhật ký"], ["/system", "Hệ thống"],
   ]),
   room("tongdai", "Tổng đài", "Bản đồ trực tiếp, SOS, hỗ trợ", "support:conversation:read_all", [
     ["/fleet", "Trực ca"], ["/trips", "Chuyến đi"], ["/support", "Hỗ trợ"], ["/safety", "SOS"], ["/customers", "Khách hàng"], ["/pilot-otp", "Mã đăng nhập"], ["/tasks", "Việc của phòng"],
   ]),
   room("ketoan", "Kế toán", "Thu chi, công nợ, lương, chứng từ", "company:ledger:write", [
-    ["/accounting", "Hôm nay"], ["/ledger", "Thu chi"], ["/finance", "Công nợ tài xế"], ["/qr-points", "Hoa hồng quán"], ["/payroll", "Lương"], ["/documents", "Giấy tờ"], ["/files", "Kho tệp"], ["/tasks", "Việc của phòng"],
+    ["/accounting", "Hôm nay"], ["/ledger", "Thu chi"], ["/funds", "Quỹ"], ["/debts", "Công nợ"], ["/payroll", "Lương"], ["/books", "Sổ sách"], ["/requests", "Đề xuất"], ["/qr-points", "Hoa hồng quán"], ["/documents", "Giấy tờ"], ["/files", "Kho tệp"], ["/tasks", "Việc của phòng"],
   ]),
   room("nhansu", "Nhân sự", "Tuyển tài xế, nhân viên, giấy tờ", "driver:profile:approve", [
     ["/people", "Hôm nay"], ["/registrations", "Duyệt tài xế"], ["/drivers", "Tài xế"], ["/payroll", "Nhân viên"], ["/documents", "Giấy tờ"], ["/files", "Kho tệp"], ["/support", "Hỗ trợ tài xế"], ["/tasks", "Việc của phòng"],

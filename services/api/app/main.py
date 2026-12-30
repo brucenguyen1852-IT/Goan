@@ -25,6 +25,7 @@ from app.domains.calls.router import ops_router as ops_calls_router
 from app.domains.calls.router import router as calls_router
 from app.domains.chat.public_router import router as chat_file_router
 from app.domains.chat.router import router as chat_router
+from app.domains.company.accounting import router as accounting_router
 from app.domains.company.files import router as company_files_router
 from app.domains.company.marketing import page_router as marketing_page_router
 from app.domains.company.marketing import public_router as marketing_public_router
@@ -166,6 +167,7 @@ for r in (
     ops_system_router,
     ops_finance_router,
     company_router,
+    accounting_router,
     company_files_router,
     marketing_router,
     marketing_public_router,

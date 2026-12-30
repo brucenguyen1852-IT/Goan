@@ -6,8 +6,10 @@ import { useAuth } from "@/auth/useAuth";
 import { Modal, useAsk } from "@/components/Ask";
 import { Messages, type ChatMessage } from "@/components/Messages";
 import { PhoneButton } from "@/components/PhoneButton";
+import { toast } from "@/components/toast";
 import { ROLE_LABEL, TEAM_LABEL, TRIP_STATUS, ago, message, utc, vnd, when } from "@/lib";
 import { ERASE_SUBJECT, EraseBox } from "./EraseBox";
+import { PayBox } from "./money";
 import { SupportStats } from "./SupportStats";
 
 interface Row {
@@ -100,6 +102,7 @@ export function SupportPage() {
   const [draft, setDraft] = useState("");
   const [asNote, setAsNote] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
   const [offline, setOffline] = useState(false);
   const attempt = useRef<{ body: string; id: string } | null>(null);
@@ -320,7 +323,7 @@ export function SupportPage() {
                 <p><b>{ticket.person_name ?? "Đã xoá tài khoản"}</b></p>
                 <PhoneButton key={ticket.id} userId={ticket.subject_id} masked={ticket.person_phone_masked} reason={`Gọi lại cho người gửi phiếu ${ticket.code}`} />
               </section>
-              {ticket.team === "finance" ? (
+              {ticket.team === "finance" && !isClosed(ticket) ? (
                 <p className={ticket.by_system && !ticket.events.some((e) => e.event_type === "resolved") ? "hint" : "error"}>
                   {ticket.events.some((e) => e.event_type === "resolved")
                     ? "Phiếu này từng được đóng. Xem lại đã chuyển tiền chưa trước khi chuyển."
@@ -331,6 +334,7 @@ export function SupportPage() {
                         : "Phiếu mở trước khi có dấu của hệ thống. Đối chiếu ví trước khi chuyển tiền."}
                 </p>
               ) : null}
+              {ticket.team === "finance" && ticket.by_system !== false && can("finance:payout:create") && !ticket.events.some((e) => e.event_type === "resolved") ? <Button kind="primary" onClick={() => setPaying(true)}>Ghi đã chuyển tiền</Button> : null}
               {ticket.subject === ERASE_SUBJECT ? <EraseBox userId={ticket.subject_id} /> : null}
               {ticket.trip ? (
                 <section>
@@ -366,6 +370,17 @@ export function SupportPage() {
           </>
         )}
       </div>
+      {paying && ticket ? (
+        <PayBox title={`Đã chuyển tiền cho ${ticket.person_name ?? "tài xế"}?`} amount="0" edit={!ticket.by_system} save="Đã chuyển" onClose={() => setPaying(false)}
+          onSend={async (p, key) => {
+            const out = await api.post<{ voucher_no: string; ticket_closed: boolean }>(`/ops/finance/payouts/${ticket.id}/paid`, { fund_id: p.fund_id, paid_on: p.paid_on, ...(ticket.by_system ? {} : { amount: p.amount }) }, key);
+            setPaying(false);
+            toast(`Đã ghi phiếu chi ${out.voucher_no}${out.ticket_closed ? ", trả lời tài xế và đóng phiếu" : ". Phiếu hỗ trợ này bạn tự đóng"}`);
+            await Promise.all([loadTicket(ticket.id), loadQueue()]);
+          }}>
+          <p>{ticket.subject}. {ticket.by_system ? "Số tiền lấy đúng theo phiếu." : "Phiếu cũ không ghi sẵn số tiền, gõ đúng số vừa chuyển."} Chỉ bấm khi tiền đã đi.</p>
+        </PayBox>
+      ) : null}
       {box === "new" ? <NewTicket onClose={() => setBox(null)} onDone={(id) => { setBox(null); open(id); void loadQueue(); }} /> : null}
       {box === "transfer" && ticket ? <Transfer ticket={ticket} onClose={() => setBox(null)} onSend={async (body) => { if (await act("transfer", body)) setBox(null); }} /> : null}
       {box === "canned" ? <CannedBox rows={canned} onClose={() => setBox(null)} onSaved={loadCanned} /> : null}

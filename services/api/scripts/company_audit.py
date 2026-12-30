@@ -18,6 +18,7 @@ from app.core.security import create_access_token
 from app.database import SessionFactory, engine
 from app.domains.audit.models import AuditLog
 from app.domains.company.files import ROOT
+from app.domains.company.ledger import FIRST_DAY
 from app.domains.company.service import month_instants, today
 from app.domains.iam import service as iam
 from app.domains.iam.constants import ROLES
@@ -29,6 +30,7 @@ from app.domains.trips.models import Trip
 from app.domains.users.models import DriverProfile, User
 
 BASE = os.environ.get("GOAN_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+BOOKKEEPERS = {"super_admin", "accountant"}
 READ = {
     "report": {"super_admin", "accountant"},
     "entries": {"super_admin", "accountant"},
@@ -52,6 +54,37 @@ READ = {
     "marketing/channels": {"super_admin", "sales"},
     "marketing/templates": {"super_admin", "sales"},
     "../customers": {"super_admin", "call_center", "hr"},
+    "funds": BOOKKEEPERS,
+    "accounts": BOOKKEEPERS,
+    "periods?year=2026": BOOKKEEPERS,
+    "periods/2026-01": BOOKKEEPERS,
+    "tax-years/2026": BOOKKEEPERS,
+    "bills": BOOKKEEPERS,
+    "debts": BOOKKEEPERS,
+    "books?year=2026": BOOKKEEPERS,
+    "books/b02?year=2026": BOOKKEEPERS,
+    "books/b02.xlsx?year=2026": BOOKKEEPERS,
+    "requests": set(ROLES),
+    "../approvals": set(ROLES),
+}
+WRITE = {
+    ("POST", "/funds"): BOOKKEEPERS,
+    ("PUT", "/funds/{id}"): BOOKKEEPERS,
+    ("POST", "/transfers"): BOOKKEEPERS,
+    ("POST", "/periods/2020-13/close"): BOOKKEEPERS,
+    ("POST", "/periods/2020-13/reopen"): {"super_admin"},
+    ("PUT", "/tax-years/2026"): BOOKKEEPERS,
+    ("POST", "/bills"): BOOKKEEPERS,
+    ("POST", "/bills/{id}/pay"): BOOKKEEPERS,
+    ("POST", "/bills/{id}/void"): BOOKKEEPERS,
+    ("POST", "/funds/{id}/statement"): BOOKKEEPERS,
+    ("PUT", "/bank-lines/{id}"): BOOKKEEPERS,
+    ("POST", "/bank-lines/{id}/entry"): BOOKKEEPERS,
+    ("POST", "/requests"): set(ROLES),
+    ("POST", "/requests/{id}/approve"): {"super_admin"},
+    ("POST", "/requests/{id}/reject"): {"super_admin"},
+    ("POST", "/requests/{id}/pay"): BOOKKEEPERS,
+    ("POST", "../finance/payouts/{id}/paid"): BOOKKEEPERS,
 }
 results: list[bool] = []
 
@@ -199,6 +232,119 @@ async def prepare():
     return made
 
 
+def ledger_rules(who: dict[str, httpx.Client], label: str, day: date, attach) -> None:
+    boss, accountant, sales, calls = (
+        who[r] for r in ("super_admin", "accountant", "sales", "call_center")
+    )
+
+    def code(response: httpx.Response) -> int:
+        return response.status_code
+
+    box = accountant.post("/funds", json={"name": label, "kind": "cash"}).json()["id"]
+    entry = {
+        "occurred_on": str(day),
+        "category": "capital",
+        "amount": "100000",
+        "description": label,
+        "fund_id": box,
+    }
+    accountant.post("/entries", json=entry)
+    over = code(accountant.post("/entries", json={**entry, "category": "tech", "amount": "100001"}))
+    check("Két không chi quá số đang có", over == 409, over)
+    shift = {"from_fund_id": box, "to_fund_id": box, "amount": "1000", "occurred_on": str(day)}
+    check(
+        "Không chuyển vào chính quỹ đó",
+        (got := code(accountant.post("/transfers", json=shift))) == 400,
+        got,
+    )
+    shut = {"name": label, "kind": "cash", "archived": True}
+    got = code(accountant.put(f"/funds/{box}", json=shut))
+    check("Quỹ còn tiền không ngừng dùng được", got == 409, got)
+    for category in ("bank_in", "transfer_out", "bank_refund", "driver_payout"):
+        got = code(accountant.post("/entries", json={**entry, "category": category}))
+        check(f"Không gõ tay loại {category}", got in (409, 422), got)
+
+    bill = {
+        "direction": "payable",
+        "counterparty": label,
+        "description": "Hoá đơn rà soát",
+        "category": "tech",
+        "amount": "70000",
+        "issued_on": str(day),
+    }
+    owed = accountant.post("/bills", json=bill).json()["id"]
+    pay = {"amount": "40000", "paid_on": str(day), "fund_id": box}
+    codes = [code(accountant.post(f"/bills/{owed}/pay", json=pay)) for _ in range(2)]
+    check("Trả hoá đơn không quá số còn lại", codes == [200, 409], codes)
+    got = code(accountant.post(f"/bills/{owed}/void", json={"reason": "Thử huỷ khi rà soát"}))
+    check("Hoá đơn đã trả một phần không huỷ được", got == 409, got)
+
+    today_period = f"{day:%Y-%m}"
+    got = code(accountant.post(f"/periods/{today_period}/close"))
+    check("Tháng chưa hết không khoá được", got == 409, got)
+    month = next(
+        p["period"]
+        for year in range(FIRST_DAY.year, day.year + 1)
+        for p in accountant.get(f"/periods?year={year}").json()
+        if not p["closed"]
+    )
+    got = code(accountant.post(f"/periods/{month}/close"))
+    check(f"Khoá tháng mở đầu tiên ({month})", got == 200, got)
+    old = {**entry, "occurred_on": f"{month}-15"}
+    codes = [
+        code(accountant.post("/entries", json=old)),
+        code(
+            accountant.post(
+                "/transfers",
+                json={
+                    **shift,
+                    "occurred_on": f"{month}-15",
+                    "to_fund_id": next(
+                        f["id"] for f in accountant.get("/funds").json() if f["is_default"]
+                    ),
+                },
+            )
+        ),
+        code(accountant.post("/bills", json={**bill, "issued_on": f"{month}-15"})),
+        code(accountant.post(f"/periods/{month}/close")),
+    ]
+    check("Tháng đã khoá từ chối mọi khoản mới", codes == [409] * 4, codes)
+    why = {"reason": "Mở lại sau khi rà soát"}
+    codes = [code(c.post(f"/periods/{month}/reopen", json=why)) for c in (accountant, boss)]
+    check("Chỉ Boss mở lại được tháng đã khoá", codes == [403, 200], codes)
+
+    ask = {
+        "kind": "expense",
+        "reason": label,
+        "amount": "5000",
+        "payee": "Tiệm in",
+        "category": "marketing",
+    }
+    mine = sales.post("/requests", json=ask).json()["id"]
+    paper = attach(sales, "request", mine).json()["id"]
+    codes = [
+        code(calls.get(f"/requests/{mine}")),
+        code(calls.get(f"/files/{paper}/content")),
+        code(attach(calls, "request", mine)),
+        code(calls.post(f"/requests/{mine}/cancel")),
+        code(accountant.get(f"/requests/{mine}")),
+    ]
+    listed = [r["id"] for url in ("/requests", "../approvals") for r in calls.get(url).json()]
+    fine = codes == [404] * 5 and mine not in listed
+    check("Đề xuất của người khác không xem, không đụng được", fine, codes)
+    go = {"fund_id": box}
+    own = boss.post("/requests", json=ask).json()["id"]
+    got = code(boss.post(f"/requests/{own}/approve", json=go))
+    check("Boss không tự duyệt đề xuất của mình", got == 403, got)
+    boss.post(f"/requests/{own}/cancel")
+    with ThreadPoolExecutor(5) as pool:
+        url = f"/requests/{mine}/approve"
+        codes = sorted(pool.map(lambda _: code(boss.post(url, json=go)), range(5)))
+    check("Duyệt kèm chi 5 lần cùng lúc chỉ một lần được", codes == [200] + [409] * 4, codes)
+    got = accountant.get(f"/requests/{mine}").json()["state"]
+    check("Duyệt rồi kế toán thấy đã chi", got == "paid", got)
+
+
 def main() -> int:
     if settings.ENV != "dev":
         print("Bài này tạo dữ liệu giả, chỉ chạy với ENV=dev")
@@ -209,8 +355,15 @@ def main() -> int:
     period = f"{day:%Y-%m}"
 
     for path, allowed in READ.items():
-        got = {r for r, c in who.items() if c.get(f"/{path}?period={period}").status_code == 200}
+        url = f"/{path}{'' if '?' in path else f'?period={period}'}"
+        got = {r for r, c in who.items() if c.get(url).status_code == 200}
         check(f"GET /{path} chỉ mở cho đúng vai trò", got == allowed, sorted(got ^ allowed))
+    for (method, path), allowed in WRITE.items():
+        url = path.replace("{id}", str(uuid.uuid4()))
+        codes = {r: c.request(method, url, json={}).status_code for r, c in who.items()}
+        got = {r for r, code in codes.items() if code != 403}
+        fine = got == allowed and all(400 <= code < 500 for code in codes.values())
+        check(f"{method} {path} chỉ mở cho đúng vai trò", fine, codes)
 
     def same_key(call):
         with ThreadPoolExecutor(6) as pool:
@@ -324,6 +477,16 @@ def main() -> int:
     code = boss.post(approve, json=fresh).status_code
     check("Xem đúng bản mới thì duyệt được", code == 200, code)
     boss.post(f"../promotions/{codes[0]}/deactivate").raise_for_status()
+    ahead = datetime.combine(today() + timedelta(days=1), time(10), ZoneInfo(settings.LOCAL_TZ))
+    late = sales.post("/marketing/campaigns", json=draft | {"send_at": ahead.isoformat()}).json()
+    shown = sales.post(f"/marketing/campaigns/{late['id']}/submit").json()["updated_at"]
+    naive = {"seen": shown.removesuffix("Z")}
+    codes_ = [
+        boss.post(f"/marketing/campaigns/{late['id']}/approve", json=body).status_code
+        for body in ({"seen": "2026-01-01T00:00:00"}, naive)
+    ]
+    check("Duyệt tin với giờ không kèm múi giờ (SQLite trả vậy)", codes_ == [409, 200], codes_)
+    sales.post(f"/marketing/campaigns/{late['id']}/stop").raise_for_status()
     check("Quyết xong thì ra khỏi hộp", not {mail, codes[0]} & set(waiting(boss)))
 
     def count_nights() -> dict[str, tuple]:
@@ -475,6 +638,7 @@ def main() -> int:
     check("Không trả lương trước tháng tính lương", code == 409, code)
 
     calls = who["call_center"]
+    ledger_rules(who, label, day, attach)
     api = {"Authorization": f"Bearer {create_access_token(str(rider), 'rider')}"}
 
     def rider_get() -> int:

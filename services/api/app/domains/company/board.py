@@ -8,14 +8,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.core.constants import SETTLED_TRIP_STATUSES
 from app.core.timeutil import ensure_utc
-from app.domains.company import service
-from app.domains.company.constants import CATEGORIES, EXPENSE, SALARY
+from app.domains.approvals.constants import COMPANY_KINDS, ApprovalStatus
+from app.domains.approvals.models import ApprovalRequest
+from app.domains.company import bills, ledger, periods, requests, service
 from app.domains.company.marketing import base as marketing
 from app.domains.company.marketing import posts
 from app.domains.company.models import (
+    CompanyBill,
     CompanyDocument,
     CompanyEntry,
-    CompanyFile,
     CompanyLead,
     CompanyTask,
     Employee,
@@ -37,6 +38,12 @@ from app.domains.trips.models import Trip
 from app.domains.users.models import User
 
 SOON_DAYS = 30
+REQUEST_TITLES = {
+    "expense": "Đề xuất chi",
+    "purchase": "Đề xuất mua",
+    "advance": "Đề xuất tạm ứng",
+    "leave": "Đơn nghỉ phép",
+}
 
 
 async def waiting(db: AsyncSession, staff: StaffUser) -> list[TodayItem]:
@@ -102,7 +109,7 @@ async def waiting(db: AsyncSession, staff: StaffUser) -> list[TodayItem]:
         await add(
             "transfers",
             "Tiền về chưa khớp",
-            "/finance",
+            "/debts?xem=tai-xe",
             BankTransfer,
             BankTransfer.matched.is_(False),
             BankTransfer.handled_at.is_(None),
@@ -120,22 +127,55 @@ async def waiting(db: AsyncSession, staff: StaffUser) -> list[TodayItem]:
                 to="/qr-points",
             )
         )
+    if can("company:request:approve"):
+        await add(
+            "requests",
+            "Đề xuất chờ duyệt",
+            "/requests",
+            ApprovalRequest,
+            ApprovalRequest.kind.in_(COMPANY_KINDS),
+            ApprovalRequest.status == ApprovalStatus.PENDING,
+            ApprovalRequest.expires_at > func.now(),
+        )
     if can("company:ledger:write"):
+        to_pay = await requests.list_requests(db, staff, "to_pay", False)
+        found = await db.scalars(
+            select(CompanyBill).where(CompanyBill.voided_at.is_(None), CompanyBill.due_on < now)
+        )
+        overdue = [b for b in await bills.bills_out(db, list(found)) if b.overdue]
+        waiting_month = await periods.next_to_close(db)
+        months_open = (
+            (month.year - waiting_month.year) * 12 + month.month - waiting_month.month
+            if waiting_month
+            else 0
+        )
+        out += [
+            TodayItem(
+                code="requests_to_pay",
+                label="Đề xuất đã duyệt, chờ chi tiền",
+                count=len(to_pay),
+                to="/requests",
+            ),
+            TodayItem(
+                code="bills_overdue",
+                label="Hoá đơn quá hạn",
+                count=len(overdue),
+                to="/debts?xem=hoa-don",
+            ),
+            TodayItem(
+                code="month_open",
+                label="Tháng chưa khoá sổ",
+                count=months_open,
+                to="/books",
+            ),
+        ]
         await add(
             "vouchers_missing",
             "Khoản chi tháng này chưa có chứng từ",
             "/ledger",
             CompanyEntry,
-            CompanyEntry.voided_at.is_(None),
             CompanyEntry.occurred_on >= month,
-            CompanyEntry.category.in_(
-                [c for c, (way, _) in CATEGORIES.items() if way == EXPENSE and c != SALARY]
-            ),
-            CompanyEntry.id.not_in(
-                select(CompanyFile.owner_id).where(
-                    CompanyFile.owner_kind == "entry", CompanyFile.removed_at.is_(None)
-                )
-            ),
+            *periods.no_file(),
         )
     if can("company:payroll:write"):
         await add(
@@ -150,7 +190,7 @@ async def waiting(db: AsyncSession, staff: StaffUser) -> list[TodayItem]:
                 select(Payslip.employee_id).where(Payslip.period == f"{last_month:%Y-%m}")
             ),
         )
-    if can(service.PAY):
+    if can(ledger.PAY):
         await add(
             "payslips_unpaid",
             "Phiếu lương chưa trả",
@@ -246,7 +286,7 @@ async def inbox(db: AsyncSession, staff: StaffUser) -> list[InboxItem]:
     def can(permission: str) -> bool:
         return iam_service.has_permission(staff, permission)
 
-    if can(service.PAY):
+    if can(ledger.PAY):
         slips = await db.execute(
             select(Payslip, Employee.full_name)
             .join(Employee, Employee.id == Payslip.employee_id)
@@ -302,15 +342,12 @@ async def inbox(db: AsyncSession, staff: StaffUser) -> list[InboxItem]:
             )
     if can("finance:payout:approve"):
         tickets = await db.execute(
-            select(SupportTicket, User.full_name)
+            select(SupportTicket, User.full_name, TicketEvent.payload)
             .join(User, User.id == SupportTicket.subject_id)
+            .join(TicketEvent, TicketEvent.ticket_id == SupportTicket.id)
             .where(
                 SupportTicket.status.in_(OPEN_TICKET_STATUSES),
-                SupportTicket.id.in_(
-                    select(TicketEvent.ticket_id).where(
-                        TicketEvent.payload["by_system"].as_boolean().is_(True)
-                    )
-                ),
+                TicketEvent.payload["by_system"].as_boolean().is_(True),
             )
         )
         out += [
@@ -319,8 +356,22 @@ async def inbox(db: AsyncSession, staff: StaffUser) -> list[InboxItem]:
                 id=str(t.id),
                 title=t.subject,
                 detail=f"Tài xế {name}, ví đã trừ, chờ chuyển khoản",
+                amount=(payload or {}).get("amount"),
                 at=t.created_at,
             )
-            for t, name in tickets.tuples()
+            for t, name, payload in tickets.tuples()
+        ]
+    if can("company:request:approve"):
+        out += [
+            InboxItem(
+                kind="request",
+                id=str(r.id),
+                title=f"{REQUEST_TITLES[r.kind]} của {r.requested_by_name}",
+                detail=r.reason,
+                amount=r.amount,
+                at=r.created_at,
+                blocked="Bạn tạo đề xuất này nên phải người khác duyệt" if r.mine else None,
+            )
+            for r in await requests.list_requests(db, staff, "pending", False)
         ]
     return sorted(out, key=lambda x: ensure_utc(x.at))

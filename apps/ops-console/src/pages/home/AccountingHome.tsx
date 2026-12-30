@@ -4,19 +4,22 @@ import { Button, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { toast } from "@/components/toast";
 import { message, vnd } from "@/lib";
-import { IN, LABEL, OUT } from "../ledger";
+import { IN, OUT, needsFile, signed, type Entry } from "../ledger";
+import { usable, useFunds } from "../money";
 import { CHANNEL } from "../marketing/shared";
 import { Money, Pick, day, orNull, today, useData, useOnceKey } from "../company";
 
 interface Report { total_income: string; total_expense: string; profit: string; held: { escrow: string; driver_wallets: string; driver_debts: string; partner_commissions: string } }
-interface Entry { id: string; voucher_no: string; occurred_on: string; category: string; amount: string; description: string; counterparty: string | null; voided_at: string | null; files: number }
 interface Waiting { code: string; label: string; count: number; to: string }
 
 const STEPS: [string, string, string][] = [
-  ["transfers", "Khớp hết tiền chuyển khoản về", "/finance"],
+  ["transfers", "Khớp hết tiền chuyển khoản về", "/debts?xem=tai-xe"],
+  ["requests_to_pay", "Chi hết đề xuất đã duyệt", "/requests"],
+  ["bills_overdue", "Không hoá đơn nào quá hạn", "/debts?xem=hoa-don"],
   ["vouchers_missing", "Khoản chi nào cũng có chứng từ", "/ledger"],
   ["commissions", "Trả hoa hồng cho quán, gara", "/qr-points"],
   ["payslips_missing", "Lập đủ phiếu lương tháng trước", "/payroll"],
+  ["month_open", "Khoá sổ các tháng đã hết", "/books"],
 ];
 
 export function AccountingHome() {
@@ -25,13 +28,14 @@ export function AccountingHome() {
   const report = useData<Report>(`/ops/company/report?period=${period}`);
   const entries = useData<Entry[]>(`/ops/company/entries?period=${period}`);
   const waiting = useData<Waiting[]>("/ops/company/today");
+  const funds = useFunds();
   const [fresh, setFresh] = useState("");
   const r = report.data;
   const steps = STEPS.map(([code, label, to]) => ({ label, to, left: waiting.data?.find((x) => x.code === code)?.count ?? 0 }));
   const done = steps.filter((s) => !s.left).length;
   const loss = Number(r?.profit) < 0;
   const rows = [...(entries.data ?? [])].sort((a, b) => Number(b.id === fresh) - Number(a.id === fresh)).slice(0, 8);
-  const reload = (e: Entry) => { setFresh(e.id); void Promise.all([report.reload(), entries.reload(), waiting.reload()]); };
+  const reload = (e: Entry) => { setFresh(e.id); void Promise.all([report.reload(), entries.reload(), waiting.reload(), funds.reload()]); };
   return (
     <div className="hm">
       <h1>{!waiting.data ? (waiting.error ? "Chưa tải được sổ." : "Đang tải sổ…") : done < steps.length ? `Còn ${steps.length - done} việc nữa là sổ đủ.` : "Sổ tới hôm nay đã đủ."}</h1>
@@ -48,8 +52,8 @@ export function AccountingHome() {
                 <tr key={e.id} className={e.id === fresh ? "flash" : ""}>
                   <td className="nowrap">{day(e.occurred_on).slice(0, 5)}</td>
                   <td className="nowrap wide">{e.voucher_no}</td>
-                  <td>{e.voided_at ? <s>{e.description}</s> : e.description}<div className="small muted"><span className="slim">{e.voucher_no}, </span>{LABEL[e.category] ?? e.category}{e.files || e.voided_at || !(e.category in OUT) ? "" : ", chưa có chứng từ"}</div></td>
-                  <td className={`num nowrap${e.category in IN && !e.voided_at ? " good" : ""}`}>{e.voided_at ? <s>{vnd(e.amount)}</s> : <b>{e.category in IN ? "+" : "−"}{vnd(e.amount)}</b>}</td>
+                  <td>{e.voided_at ? <s>{e.description}</s> : e.description}<div className="small muted"><span className="slim">{e.voucher_no}, </span>{e.label}{needsFile(e) ? ", chưa có chứng từ" : ""}</div></td>
+                  <td className={`num nowrap${signed(e) > 0 && !e.voided_at && !e.pair_id ? " good" : ""}`}>{e.voided_at ? <s>{vnd(e.amount)}</s> : <b>{signed(e) > 0 ? "+" : "−"}{vnd(Math.abs(signed(e)))}</b>}</td>
                 </tr>
               ))}
             </tbody>
@@ -57,15 +61,22 @@ export function AccountingHome() {
         ) : entries.data ? <p className="card hm-none">Tháng này chưa ghi khoản nào. Hoa hồng chuyến, voucher và hoa hồng quán do GoAn tự cộng, chỉ cần ghi khoản nằm ngoài app.</p> : null}
       </section>
       <aside>
-        <ErrorText>{report.error}</ErrorText>
+        <ErrorText>{report.error || funds.error}</ErrorText>
+        {funds.data ? (
+          <div className="card hm-box">
+            <h2>Tiền đang ở đâu</h2>
+            {usable(funds.data, ["bank", "cash", "advance", "escrow"]).filter((f) => f.kind !== "advance" || Number(f.balance)).map((f) => (
+              <Link key={f.id} className="fund" to="/funds"><span>{f.name}{f.kind === "escrow" ? <small>Giữ hộ tài xế, không phải tiền công ty</small> : null}</span><b className={Number(f.balance) < 0 ? "bad" : ""}>{vnd(f.balance)}</b></Link>
+            ))}
+            {r ? <Link className="fund" to="/debts?xem=tai-xe"><span>Tài xế còn nợ GoAn</span><b>{vnd(r.held.driver_debts)}</b></Link> : null}
+          </div>
+        ) : null}
         {r ? (
           <div className="card hm-box">
             <h2>Tháng {month} tới hôm nay</h2>
             <div className="fund"><span>Thu</span><b>{vnd(r.total_income)}</b></div>
             <div className="fund"><span>Chi</span><b>{vnd(r.total_expense)}</b></div>
             <div className="fund"><span>{loss ? "Lỗ" : "Lãi"} trước thuế</span><b className={loss ? "bad" : "good"}>{vnd(Math.abs(Number(r.profit)))}</b></div>
-            <div className="fund"><span>Ký quỹ giữ hộ tài xế<small>Không phải tiền công ty</small></span><b>{vnd(r.held.escrow)}</b></div>
-            <Link className="fund" to="/finance"><span>Tài xế còn nợ GoAn</span><b>{vnd(r.held.driver_debts)}</b></Link>
           </div>
         ) : null}
         {waiting.data ? (

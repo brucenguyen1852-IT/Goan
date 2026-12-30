@@ -32,6 +32,12 @@ PROTECTED_SUFFIXES: tuple[str, ...] = (
     "/appeal",
     "/transfer",
     "/settle",
+    "/pay",
+    "/paid",
+    "/commission-paid",
+    "/close",
+    "/approve",
+    "/entry",
 )
 PROTECTED_EXACT: tuple[str, ...] = (
     "/api/v1/trips",
@@ -40,6 +46,9 @@ PROTECTED_EXACT: tuple[str, ...] = (
     "/api/v1/membership/orders",
     "/api/v1/drivers/me/qr-points",
     "/api/v1/company/entries",
+    "/api/v1/company/transfers",
+    "/api/v1/company/bills",
+    "/api/v1/company/requests",
     "/api/v1/company/marketing/posts",
     "/api/v1/company/marketing/posts/starter",
     "/api/v1/company/marketing/campaigns",

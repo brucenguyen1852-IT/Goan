@@ -6,7 +6,8 @@ import { Modal, useAsk } from "@/components/Ask";
 import { FilesBox, FilesButton } from "@/components/Files";
 import { PrintBox, Signs, inWords, longDay } from "@/components/Print";
 import { vnd } from "@/lib";
-import { DEPARTMENT, FormEnd, Money, MonthPick, Pick, day, daysLeft, orNull, today, useData, useSend } from "./company";
+import { PayBox } from "./money";
+import { DEPARTMENT, FormEnd, Money, MonthPick, Pick, day, daysLeft, orNull, today, useData, useMonth, useSend } from "./company";
 
 interface Employee {
   id: string;
@@ -20,6 +21,7 @@ interface Employee {
   left_on: string | null;
   base_salary: string | null;
   note: string | null;
+  staff_id: string | null;
   files: number;
 }
 interface Payslip {
@@ -87,7 +89,7 @@ export function PayrollPage() {
 function Payroll({ version }: { version: Employee[] | null }) {
   const { can } = useAuth();
   const ask = useAsk();
-  const [period, setPeriod] = useState(today().slice(0, 7));
+  const [period, setPeriod] = useMonth();
   const all = useData<Employee[]>("/ops/company/employees?include_left=true");
   const reloadAll = all.reload;
   useEffect(() => { if (version) void reloadAll(); }, [version, reloadAll]);
@@ -95,16 +97,13 @@ function Payroll({ version }: { version: Employee[] | null }) {
   const { busy, error, send } = useSend(slips.reload);
   const [form, setForm] = useState<{ person: Employee; slip: Payslip | null } | null>(null);
   const [printing, setPrinting] = useState<Payslip | null>(null);
+  const [paying, setPaying] = useState<Payslip | null>(null);
   const write = can("company:payroll:write");
 
   const people = new Map((all.data ?? []).map((p) => [p.id, p]));
   const waiting = [...people.values()].filter((p) => p.start_on.slice(0, 7) <= period && (!p.left_on || p.left_on.slice(0, 7) >= period) && !slips.data?.some((s) => s.employee_id === p.id));
   const remit = (slips.data ?? []).reduce((n, s) => n + Number(s.insurance) + Number(s.income_tax) + Number(s.employer_insurance), 0);
 
-  async function pay(s: Payslip) {
-    const on = await ask({ title: `Đã chuyển ${vnd(s.net)} cho ${s.employee_name}?`, body: "Hệ thống không tự chuyển tiền. Bấm sau khi bạn đã chuyển khoản xong, khoản này sẽ vào sổ thu chi.", confirm: "Đã chuyển", field: { label: "Ngày chuyển", type: "date", value: today(), min: 10 } });
-    if (on) await send(() => api.post(`/ops/company/payslips/${s.id}/pay`, { paid_on: on, net: s.net }));
-  }
   async function remove(s: Payslip) {
     if ((await ask({ title: `Xoá phiếu lương của ${s.employee_name}?`, confirm: "Xoá phiếu", danger: true })) !== null) await send(() => api.delete(`/ops/company/payslips/${s.id}`));
   }
@@ -125,7 +124,7 @@ function Payroll({ version }: { version: Employee[] | null }) {
                 <td className="nowrap"><b>{vnd(s.net)}</b></td>
                 <td>{s.paid_on ? <Badge kind="ok">Đã trả {day(s.paid_on)}</Badge> : <Badge kind="warn">Chưa trả</Badge>}</td>
                 <td><div className="actions"><Button onClick={() => setPrinting(s)}>In phiếu</Button>{s.paid_on ? null : <>
-                  {can("company:payroll:pay") ? <Button kind="primary" disabled={busy} onClick={() => void pay(s)}>Đã chuyển lương</Button> : null}
+                  {can("company:payroll:pay") ? <Button kind="primary" disabled={busy} onClick={() => setPaying(s)}>Đã chuyển lương</Button> : null}
                   {write && person ? <Button disabled={busy} onClick={() => setForm({ person, slip: s })}>Sửa</Button> : null}
                   {write ? <Button kind="danger" disabled={busy} onClick={() => void remove(s)}>Xoá</Button> : null}
                 </>}</div></td>
@@ -143,6 +142,12 @@ function Payroll({ version }: { version: Employee[] | null }) {
         </Table>
       )}
       {remit ? <p className="hint">Còn phải nộp cho tháng này: {vnd(remit)} bảo hiểm và thuế. Nộp xong thì ghi ở Thu chi, loại Bảo hiểm xã hội và thuế của lương.</p> : null}
+      {paying ? (
+        <PayBox title={`Đã chuyển ${vnd(paying.net)} cho ${paying.employee_name}?`} amount={paying.net} kinds={["bank", "cash"]} save="Đã chuyển" onClose={() => setPaying(null)}
+          onSend={async (p) => { await api.post(`/ops/company/payslips/${paying.id}/pay`, { paid_on: p.paid_on, net: paying.net, fund_id: p.fund_id }); setPaying(null); await slips.reload(); }}>
+          <p>GoAn không tự chuyển tiền. Bấm sau khi bạn đã chuyển xong, khoản này vào sổ thu chi.</p>
+        </PayBox>
+      ) : null}
       {printing ? <SlipPrint slip={printing} period={period} person={people.get(printing.employee_id)} onClose={() => setPrinting(null)} /> : null}
       {form ? <SlipForm {...form} period={period} onClose={() => setForm(null)} onDone={() => { setForm(null); void slips.reload(); }} /> : null}
     </Card>
@@ -204,9 +209,9 @@ function SlipForm({ person, slip, period, onClose, onDone }: { person: Employee;
           <label>Ngày đã làm<input type="number" required min={0} max={Number(f.standard_days) || 31} step={0.5} value={f.work_days} onChange={(e) => set("work_days")(e.target.value)} /></label>
           <Money label="Phụ cấp, thưởng, làm thêm" value={f.allowance} onChange={set("allowance")} />
           <Money label="Trừ khác, tạm ứng" value={f.deduction} onChange={set("deduction")} />
-          <Money label="Bảo hiểm nhân viên đóng" required value={f.insurance} onChange={set("insurance")} />
-          <Money label="Thuế thu nhập cá nhân" required value={f.income_tax} onChange={set("income_tax")} />
-          <Money label="Bảo hiểm công ty đóng" required value={f.employer_insurance} onChange={set("employer_insurance")} />
+          <Money label="Bảo hiểm nhân viên đóng" required zero value={f.insurance} onChange={set("insurance")} />
+          <Money label="Thuế thu nhập cá nhân" required zero value={f.income_tax} onChange={set("income_tax")} />
+          <Money label="Bảo hiểm công ty đóng" required zero value={f.employer_insurance} onChange={set("employer_insurance")} />
         </div>
         <p className="hint">Ba ô bảo hiểm và thuế lấy số từ kế toán, không có thì gõ 0. Hệ thống không tự tính vì tỉ lệ và mức giảm trừ thay đổi theo luật.</p>
         <label>Ghi chú<input maxLength={300} value={f.note} onChange={(e) => set("note")(e.target.value)} /></label>
@@ -220,6 +225,9 @@ function SlipForm({ person, slip, period, onClose, onDone }: { person: Employee;
 function EmployeeForm({ person, onClose, onDone }: { person: Employee | null; onClose: () => void; onDone: () => void }) {
   const { can } = useAuth();
   const { busy, error, send } = useSend(onDone);
+  const link = can("company:payroll:write");
+  const accounts = useData<{ id: string; full_name: string }[]>(link ? "/ops/company/accounts" : null);
+  const [staff, setStaff] = useState(person?.staff_id ?? "");
   const [f, setF] = useState({
     full_name: person?.full_name ?? "",
     department: person?.department ?? "call_center",
@@ -233,7 +241,7 @@ function EmployeeForm({ person, onClose, onDone }: { person: Employee | null; on
     note: person?.note ?? "",
   });
   const save = () => {
-    const data = { ...f, phone: orNull(f.phone), contract_ends_on: orNull(f.contract_ends_on), left_on: orNull(f.left_on), base_salary: orNull(f.base_salary), note: orNull(f.note) };
+    const data = { ...f, ...(link ? { staff_id: orNull(staff) } : {}), phone: orNull(f.phone), contract_ends_on: orNull(f.contract_ends_on), left_on: orNull(f.left_on), base_salary: orNull(f.base_salary), note: orNull(f.note) };
     return person ? api.put(`/ops/company/employees/${person.id}`, data) : api.post("/ops/company/employees", data);
   };
   return (
@@ -245,13 +253,14 @@ function EmployeeForm({ person, onClose, onDone }: { person: Employee | null; on
           <Pick label="Phòng ban" value={f.department} options={DEPARTMENT} onChange={(department) => setF({ ...f, department })} />
           <label>Công việc<input required minLength={2} maxLength={120} value={f.position} onChange={(e) => setF({ ...f, position: e.target.value })} /></label>
           <Pick label="Loại hợp đồng" value={f.contract_type} options={CONTRACT} onChange={(contract_type) => setF({ ...f, contract_type })} />
+          {accounts.data ? <Pick label="Tài khoản Console của người này" value={staff} options={{ "": "Chưa có", ...Object.fromEntries(accounts.data.map((a) => [a.id, a.full_name])) }} onChange={setStaff} /> : null}
           {can("company:payroll:write") ? <Money label="Lương tháng" value={f.base_salary} onChange={(base_salary) => setF({ ...f, base_salary })} /> : null}
           <label>Ngày vào làm<input type="date" required value={f.start_on} onChange={(e) => setF({ ...f, start_on: e.target.value })} /></label>
           <label>Hợp đồng tới ngày<input type="date" min={f.start_on} value={f.contract_ends_on} onChange={(e) => setF({ ...f, contract_ends_on: e.target.value })} /></label>
           {person ? <label>Ngày nghỉ việc<input type="date" min={f.start_on} value={f.left_on} onChange={(e) => setF({ ...f, left_on: e.target.value })} /></label> : null}
         </div>
         <label>Ghi chú<textarea rows={2} maxLength={500} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
-        <p className="hint">Hồ sơ này không tạo tài khoản đăng nhập. Cấp hoặc khoá tài khoản ở mục Nhân viên và quyền.</p>
+        <p className="hint">Hồ sơ này không tạo tài khoản đăng nhập, việc đó Boss làm ở mục Nhân viên và quyền. Gắn tài khoản thì người này gửi được đơn nghỉ phép.</p>
         <FormEnd busy={busy} error={error} onClose={onClose} />
       </form>
     </Modal>

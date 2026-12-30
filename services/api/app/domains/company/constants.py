@@ -3,21 +3,84 @@ EXPENSE = "expense"
 SALARY = "salary"
 
 CATEGORIES: dict[str, tuple[str, str]] = {
-    "capital": (INCOME, "Vốn góp, tiền vay"),
+    "capital": (INCOME, "Vốn góp"),
+    "loan": (INCOME, "Tiền vay"),
     "other_income": (INCOME, "Thu khác"),
     SALARY: (EXPENSE, "Lương thực trả"),
     "payroll_tax": (EXPENSE, "Bảo hiểm xã hội và thuế của lương"),
-    "tax": (EXPENSE, "Thuế, phí nộp nhà nước"),
+    "vat_tax": (EXPENSE, "Nộp thuế GTGT"),
+    "cit_tax": (EXPENSE, "Nộp thuế thu nhập doanh nghiệp"),
+    "tax": (EXPENSE, "Thuế, phí khác"),
     "insurance": (EXPENSE, "Bảo hiểm xe và chuyến"),
     "incident": (EXPENSE, "Đền bù sự cố"),
     "tech": (EXPENSE, "Máy chủ, tin nhắn, phần mềm"),
     "marketing": (EXPENSE, "Quảng cáo, in ấn"),
     "office": (EXPENSE, "Văn phòng, điện thoại"),
     "legal": (EXPENSE, "Luật sư, kế toán thuê ngoài"),
-    "loan_repay": (EXPENSE, "Trả vốn, trả nợ gốc"),
+    "loan_interest": (EXPENSE, "Lãi tiền vay"),
+    "loan_repay": (EXPENSE, "Trả nợ gốc tiền vay"),
+    "capital_out": (EXPENSE, "Trả lại vốn góp"),
     "other_expense": (EXPENSE, "Chi khác"),
+    "transfer_in": (INCOME, "Nhận từ quỹ khác"),
+    "transfer_out": (EXPENSE, "Chuyển sang quỹ khác"),
+    "bank_in": (INCOME, "Tiền về tài khoản"),
+    "bank_refund": (EXPENSE, "Trả lại tiền chuyển nhầm"),
+    "debt_cash_in": (INCOME, "Tài xế nộp công nợ"),
+    "driver_payout": (EXPENSE, "Trả tiền ví cho tài xế"),
+    "escrow_refund": (EXPENSE, "Hoàn ký quỹ cho tài xế"),
+    "partner_paid": (EXPENSE, "Trả hoa hồng cho quán"),
 }
-NOT_PROFIT = frozenset({"capital", "loan_repay"})
+SYSTEM_ONLY = frozenset(
+    {
+        "transfer_in",
+        "transfer_out",
+        "bank_in",
+        "bank_refund",
+        "debt_cash_in",
+        "driver_payout",
+        "escrow_refund",
+        "partner_paid",
+    }
+)
+NOT_PROFIT = SYSTEM_ONLY | {"capital", "loan", "loan_repay", "capital_out", "vat_tax", "cit_tax"}
+BILLABLE = frozenset(CATEGORIES) - NOT_PROFIT - {SALARY}
+
+FLOW_LABELS: dict[str, tuple[str, str]] = {
+    "commission": (INCOME, "Hoa hồng từ chuyến"),
+    "orders": (INCOME, "Bán thẻ quà, hội viên"),
+    "penalties": (INCOME, "Phạt trừ vào ký quỹ tài xế"),
+    "discounts": (EXPENSE, "Voucher GoAn bù"),
+    "partner_commission": (EXPENSE, "Hoa hồng cho quán"),
+    "driver_bonus": (EXPENSE, "Thưởng tài xế"),
+}
+
+COST_GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "a": ("Chi phí nguyên vật liệu, nhiên liệu, năng lượng, hàng hoá", ()),
+    "b": ("Chi phí tiền lương, phụ cấp, bảo hiểm bắt buộc", (SALARY, "payroll_tax")),
+    "c": ("Chi phí khấu hao tài sản cố định", ()),
+    "d": (
+        "Chi phí dịch vụ mua ngoài",
+        (
+            "driver_share",
+            "driver_bonus",
+            "partner_commission",
+            "insurance",
+            "tech",
+            "marketing",
+            "office",
+            "legal",
+        ),
+    ),
+    "đ": ("Chi phí trả lãi tiền vay", ("loan_interest",)),
+    "e": ("Chi phí khác", ("incident", "tax", "other_expense")),
+}
+
+FUND_SEEDS: tuple[tuple[str, str, bool], ...] = (
+    ("Tiền mặt", "cash", True),
+    ("Tài khoản công ty", "bank", True),
+    ("Tài khoản giữ ký quỹ", "escrow", False),
+    ("Tiền tạm ứng", "advance", False),
+)
 
 DEPARTMENTS: dict[str, tuple[str, str]] = {
     "management": ("Điều hành", "iam:staff:write"),

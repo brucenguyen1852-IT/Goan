@@ -8,7 +8,7 @@ from typing import Literal, Protocol, TypeVar
 from fastapi import APIRouter, Depends, Form, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,6 +17,9 @@ from app.core.exceptions import AppError, ConflictError, NotFoundError
 from app.core.images import sniff
 from app.database import get_db
 from app.deps import get_current_staff
+from app.domains.approvals.constants import COMPANY_KINDS, ApprovalKind, ApprovalStatus
+from app.domains.approvals.models import ApprovalRequest
+from app.domains.company.ledger import assert_open
 from app.domains.company.models import (
     CompanyDocument,
     CompanyEntry,
@@ -33,7 +36,7 @@ from app.domains.users.models import DriverProfile, User
 router = APIRouter(prefix="/ops/company/files", tags=["ops-company"])
 
 ROOT = Path("var/private/company")
-OwnerKind = Literal["document", "entry", "employee", "driver", "lead"]
+OwnerKind = Literal["document", "entry", "employee", "driver", "lead", "request"]
 ACCESS: dict[str, tuple[str, str]] = {
     "document": ("company:document:read", "company:document:write"),
     "entry": ("company:ledger:read", "company:ledger:write"),
@@ -69,6 +72,31 @@ class _Counted(Protocol):
 
 
 T = TypeVar("T", bound=_Counted)
+
+
+def request_visible(staff: StaffUser) -> ColumnElement[bool]:
+    seen = ApprovalRequest.requested_by == staff.id
+    if iam_service.has_permission(staff, "company:request:approve"):
+        seen |= true()
+    elif iam_service.has_permission(staff, "company:ledger:read"):
+        seen |= (ApprovalRequest.kind != ApprovalKind.LEAVE) & (
+            ApprovalRequest.status == ApprovalStatus.APPROVED
+        )
+    return ApprovalRequest.kind.in_(COMPANY_KINDS) & seen
+
+
+async def _assert_request(
+    db: AsyncSession, staff: StaffUser, request_id: uuid.UUID, write: bool
+) -> None:
+    where = request_visible(staff)
+    if write:
+        where &= (ApprovalRequest.requested_by == staff.id) & (
+            ApprovalRequest.status == ApprovalStatus.PENDING
+        )
+    if not await db.scalar(
+        select(ApprovalRequest.id).where(ApprovalRequest.id == request_id, where)
+    ):
+        raise NotFoundError("Không tìm thấy đề xuất, hoặc đề xuất đã được quyết định")
 
 
 def may_read(staff: StaffUser, kind: str) -> bool:
@@ -112,6 +140,7 @@ async def _labels(db: AsyncSession, kind: str, ids: set[uuid.UUID]) -> dict[uuid
         "employee": (Employee.id, Employee.full_name),
         "driver": (User.id, User.full_name),
         "lead": (CompanyLead.id, CompanyLead.name),
+        "request": (ApprovalRequest.id, ApprovalRequest.reason),
     }[kind]
     rows = await db.execute(select(key, title).where(key.in_(ids)))
     return dict(rows.tuples().all())
@@ -152,12 +181,17 @@ async def list_files(
     staff: StaffUser = Depends(get_current_staff),
 ) -> list[FileOut]:
     """Kho tệp. Chỉ trả tệp thuộc phần việc người đang xem được quyền đọc."""
-    if owner_kind:
+    if owner_kind and owner_kind != "request":
         iam_service.assert_permission(staff, ACCESS[owner_kind][0])
-    kinds = [owner_kind] if owner_kind else [k for k in ACCESS if may_read(staff, k)]
+    kinds = [k for k in ACCESS if may_read(staff, k)]
+    mine = select(ApprovalRequest.id).where(request_visible(staff))
     stmt = select(CompanyFile).where(
-        CompanyFile.removed_at.is_(None), CompanyFile.owner_kind.in_(kinds)
+        CompanyFile.removed_at.is_(None),
+        CompanyFile.owner_kind.in_(kinds)
+        | ((CompanyFile.owner_kind == "request") & CompanyFile.owner_id.in_(mine)),
     )
+    if owner_kind:
+        stmt = stmt.where(CompanyFile.owner_kind == owner_kind)
     if owner_id:
         stmt = stmt.where(CompanyFile.owner_id == owner_id)
     if q.strip():
@@ -186,8 +220,11 @@ async def upload_file(
     db: AsyncSession = Depends(get_db),
     staff: StaffUser = Depends(get_current_staff),
 ) -> FileOut:
-    """Đính kèm bản PDF hoặc ảnh chụp vào một khoản thu chi, giấy tờ, nhân viên, tài xế hay nơi chào mời."""
-    iam_service.assert_permission(staff, ACCESS[owner_kind][1])
+    """Đính kèm bản PDF hoặc ảnh chụp vào một khoản thu chi, giấy tờ, nhân viên, tài xế, nơi chào mời hay đề xuất."""
+    if owner_kind == "request":
+        await _assert_request(db, staff, owner_id, True)
+    else:
+        iam_service.assert_permission(staff, ACCESS[owner_kind][1])
     data = await file.read(settings.COMPANY_FILE_MAX_BYTES + 1)
     if len(data) > settings.COMPANY_FILE_MAX_BYTES:
         raise AppError(
@@ -231,7 +268,10 @@ async def _get(db: AsyncSession, staff: StaffUser, file_id: uuid.UUID, write: bo
     row = await db.get(CompanyFile, file_id)
     if row is None or row.removed_at is not None:
         raise NotFoundError("Không tìm thấy tệp này")
-    iam_service.assert_permission(staff, ACCESS[row.owner_kind][write])
+    if row.owner_kind == "request":
+        await _assert_request(db, staff, row.owner_id, write)
+    else:
+        iam_service.assert_permission(staff, ACCESS[row.owner_kind][write])
     return row
 
 
@@ -263,8 +303,10 @@ async def remove_file(
     db: AsyncSession = Depends(get_db),
     staff: StaffUser = Depends(get_current_staff),
 ) -> None:
-    """Xoá tệp gửi nhầm. Tên tệp, người xoá và giờ xoá vẫn được giữ lại."""
+    """Xoá tệp gửi nhầm, trừ chứng từ của tháng đã khoá. Tên tệp, người xoá và giờ xoá vẫn được giữ lại."""
     row = await _get(db, staff, file_id, True)
+    if row.owner_kind == "entry":
+        await assert_open(db, (await db.get_one(CompanyEntry, row.owner_id)).occurred_on)
     row.removed_at, row.removed_by = datetime.now(timezone.utc), staff.id
     await db.commit()
     _path(row).unlink(missing_ok=True)

@@ -11,6 +11,7 @@ import { CountsProvider, useLiveCounts, type Counts } from "@/counts";
 import { ROLE_LABEL, message } from "@/lib";
 import { calm } from "@/live/gl";
 import { LoginPage } from "@/pages/LoginPage";
+import { Requests } from "@/pages/RequestsPage";
 import { PAGES, TITLED, hereRoom, hostsByRoom, keepRoom, pathsOf, roomById, roomsFor, tabAt, type Room, type RoomId } from "@/rooms";
 
 const IS_PROD = !["localhost", "127.0.0.1"].includes(window.location.hostname) && !/^192\.168\.|^10\.|\.localhost$/.test(window.location.hostname);
@@ -24,7 +25,7 @@ export function App() {
   const go = useNavigate();
   const [picked, setPicked] = useState<string | null>(hereRoom);
   const [hosts, setHosts] = useState<Partial<Record<RoomId, string>>>({});
-  const [box, setBox] = useState<"rooms" | "jump" | "password" | null>(null);
+  const [box, setBox] = useState<"rooms" | "jump" | "password" | "mine" | null>(null);
   const [door, setDoor] = useState<{ room: Room; host: string; x: number; y: number } | null>(null);
   const leaving = useRef(false);
 
@@ -104,6 +105,7 @@ export function App() {
       <Band room={room} many={rooms.length > 1} current={tab?.to} counts={counts} host={location.host} name={me.full_name} onRooms={() => setBox("rooms")} onJump={() => setBox("jump")}>
         <b>{me.full_name}</b>
         <p>{me.roles.map((r) => ROLE_LABEL[r] ?? r).join(", ") || "Chưa gán vai trò"}</p>
+        <button type="button" className="btn" onClick={() => { document.querySelector<HTMLElement>(".band-btn.me")?.focus(); setBox("mine"); }}>Đề xuất của tôi</button>
         <button type="button" className="btn" onClick={() => { document.querySelector<HTMLElement>(".band-btn.me")?.focus(); setBox("password"); }}>Đổi mật khẩu</button>
         <button type="button" className="btn" onClick={() => void logout()}>Đăng xuất</button>
       </Band>
@@ -117,6 +119,7 @@ export function App() {
       </main>
       {box === "rooms" ? <Picker rooms={rooms} counts={counts} onPick={enter} onClose={() => setBox(null)} /> : null}
       {box === "jump" ? <JumpBox rooms={rooms} first={room} onOpen={enter} onClose={() => setBox(null)} /> : null}
+      {box === "mine" ? <Modal title="Đề xuất của tôi" wide onClose={() => setBox(null)}><Requests mine /></Modal> : null}
       {box === "password" ? <PasswordBox onClose={() => setBox(null)} onDone={() => void logout()} /> : null}
       {door ? <div className="door" data-room={door.room.id} role="status" style={{ "--x": `${door.x}px`, "--y": `${door.y}px` } as CSSProperties}><img src={icon(door.room.id)} alt="" />{door.room.name}<small>{door.host}</small></div> : null}
     </CountsProvider>

@@ -1,15 +1,14 @@
 import logging
 import uuid
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
-from zoneinfo import ZoneInfo
 
-from sqlalchemy import case, func, select, text
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.core.constants import SETTLED_TRIP_STATUSES, WalletTransactionType
+from app.core.constants import SETTLED_TRIP_STATUSES
 from app.core.exceptions import AppError, ConflictError, NotFoundError, PermissionDeniedError
 from app.core.logging import log_event
 from app.core.money import vnd
@@ -17,10 +16,21 @@ from app.domains.company.constants import (
     CATEGORIES,
     DEPARTMENTS,
     DOCUMENT_REMIND_DAYS,
+    FLOW_LABELS,
     INCOME,
     NOT_PROFIT,
     SALARY,
     STARTER_TASKS,
+)
+from app.domains.company.flows import Move, flows
+from app.domains.company.ledger import (
+    get_fund,
+    live,
+    lock_ledger,
+    month_days,
+    month_instants,
+    post,
+    today,
 )
 from app.domains.company.models import (
     CompanyDocument,
@@ -30,9 +40,9 @@ from app.domains.company.models import (
     Payslip,
 )
 from app.domains.company.schemas import (
+    CompanyProfile,
     CompanyReport,
     EmployeeIn,
-    EntryIn,
     HeldMoney,
     MonthTotal,
     PayslipIn,
@@ -41,167 +51,76 @@ from app.domains.company.schemas import (
 )
 from app.domains.iam import service as iam_service
 from app.domains.iam.models import StaffUser
-from app.domains.loyalty.models import RiderOrder
 from app.domains.partners.models import PartnerCommission
-from app.domains.payments.models import DriverWallet, WalletTransaction
+from app.domains.payments.models import DriverWallet
 from app.domains.trips.models import Trip
 from app.domains.users.models import DriverProfile
 
 logger = logging.getLogger("goan.company")
 
-FIRST_DAY = date(2020, 1, 1)
-VOUCHER_LOCK = 7_203_911
-PAY = "company:payroll:pay"
 SEE_SALARY = "company:payroll:read"
+SET_SALARY = "company:payroll:write"
 
 
-def today() -> date:
-    return datetime.now(ZoneInfo(settings.LOCAL_TZ)).date()
-
-
-def month_days(period: str) -> tuple[date, date]:
-    first = date.fromisoformat(f"{period}-01")
-    return first, (first + timedelta(days=32)).replace(day=1)
-
-
-def month_instants(period: str) -> tuple[datetime, datetime]:
-    tz = ZoneInfo(settings.LOCAL_TZ)
-    first, after = month_days(period)
-    return (
-        datetime.combine(first, time.min, tzinfo=tz).astimezone(timezone.utc),
-        datetime.combine(after, time.min, tzinfo=tz).astimezone(timezone.utc),
+def company_profile() -> CompanyProfile:
+    return CompanyProfile(
+        name=settings.COMPANY_NAME or "GoAn",
+        tax_code=settings.COMPANY_TAX_CODE,
+        address=settings.COMPANY_ADDRESS,
+        email=settings.COMPANY_EMAIL,
+        hotline=settings.COMPANY_HOTLINE,
+        website=settings.PUBLIC_BASE_URL,
     )
 
 
-async def one_at_a_time(db: AsyncSession, key: int) -> None:
-    if db.get_bind().dialect.name == "postgresql":
-        await db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": key})
-
-
-async def next_voucher_no(db: AsyncSession, category: str, day: date) -> str:
-    await one_at_a_time(db, VOUCHER_LOCK)
-    prefix = f"{'PT' if CATEGORIES[category][0] == INCOME else 'PC'}{day:%y}-"
-    last = await db.scalar(
-        select(CompanyEntry.voucher_no)
-        .where(CompanyEntry.voucher_no.startswith(prefix))
-        .order_by(func.length(CompanyEntry.voucher_no).desc(), CompanyEntry.voucher_no.desc())
-        .limit(1)
-    )
-    return f"{prefix}{int(last.removeprefix(prefix)) + 1 if last else 1:04d}"
-
-
-def _assert_past(day: date) -> None:
-    if day > today():
-        raise AppError("Ngày ghi sổ không được sau hôm nay")
-    if day < FIRST_DAY:
-        raise AppError(f"Ngày ghi sổ phải từ {FIRST_DAY:%d/%m/%Y} trở đi")
-
-
-async def add_entry(db: AsyncSession, staff: StaffUser, body: EntryIn) -> CompanyEntry:
-    if body.category not in CATEGORIES:
-        raise AppError("Loại thu chi không có trong danh mục")
-    if body.category == SALARY:
-        raise ConflictError("Tiền lương ghi từ mục Nhân viên và lương, không gõ tay ở đây")
-    _assert_past(body.occurred_on)
-    row = CompanyEntry(
-        **body.model_dump(),
-        voucher_no=await next_voucher_no(db, body.category, body.occurred_on),
-        created_by=staff.id,
-    )
-    db.add(row)
-    await db.commit()
-    return row
-
-
-async def void_entry(
-    db: AsyncSession, staff: StaffUser, entry_id: uuid.UUID, reason: str
-) -> CompanyEntry:
-    slip = await db.scalar(select(Payslip).where(Payslip.entry_id == entry_id).with_for_update())
-    if slip is not None:
-        iam_service.assert_permission(staff, PAY)
-    row = await db.scalar(select(CompanyEntry).where(CompanyEntry.id == entry_id).with_for_update())
-    if row is None:
-        raise NotFoundError("Không tìm thấy khoản này")
-    if row.voided_at is not None:
-        raise ConflictError("Khoản này đã được huỷ rồi")
-    row.voided_at, row.voided_by, row.void_reason = datetime.now(timezone.utc), staff.id, reason
-    if slip is not None:
-        slip.entry_id = None
-    await db.commit()
-    log_event(logger, "company_entry_voided", id=str(row.id), by=str(staff.id))
-    return row
+def profit_lines(moves: list[Move]) -> tuple[list[ReportLine], list[ReportLine]]:
+    totals = dict.fromkeys(FLOW_LABELS, Decimal(0))
+    for m in moves:
+        totals[m.code] = totals.get(m.code, Decimal(0)) + m.amount
+    totals["discounts"] = -totals["discounts"]
+    income: list[ReportLine] = []
+    expense: list[ReportLine] = []
+    for code, (direction, label) in (FLOW_LABELS | CATEGORIES).items():
+        if code in totals:
+            line = ReportLine(code=code, label=label, amount=totals[code])
+            (income if direction == INCOME else expense).append(line)
+    return income, expense
 
 
 async def report(db: AsyncSession, period: str) -> CompanyReport:
     start, end = month_instants(period)
     first, after = month_days(period)
-    trips = (
+    settled = (
+        Trip.status.in_(SETTLED_TRIP_STATUSES),
+        Trip.completed_at >= start,
+        Trip.completed_at < end,
+    )
+    trips, fares, insurance = (
         await db.execute(
             select(
                 func.count(Trip.id),
                 func.coalesce(func.sum(Trip.final_fare), 0),
-                func.coalesce(func.sum(Trip.platform_commission), 0),
-                func.coalesce(func.sum(Trip.discount_amount), 0),
                 func.coalesce(func.sum(Trip.insurance_fee), 0),
-            ).where(
-                Trip.status.in_(SETTLED_TRIP_STATUSES),
-                Trip.completed_at >= start,
-                Trip.completed_at < end,
-            )
+            ).where(*settled)
         )
     ).one()
-    orders = await db.scalar(
-        select(func.coalesce(func.sum(RiderOrder.amount), 0)).where(
-            RiderOrder.status == "paid", RiderOrder.paid_at >= start, RiderOrder.paid_at < end
-        )
-    )
-    commissions = await db.scalar(
-        select(func.coalesce(func.sum(PartnerCommission.amount), 0)).where(
-            PartnerCommission.created_at >= start, PartnerCommission.created_at < end
-        )
-    )
-    bonuses = await db.scalar(
-        select(func.coalesce(func.sum(WalletTransaction.amount), 0)).where(
-            WalletTransaction.type == WalletTransactionType.INCENTIVE,
-            WalletTransaction.created_at >= start,
-            WalletTransaction.created_at < end,
-        )
-    )
-    booked = {
-        code: vnd(total)
+    income, expense = profit_lines(await flows(db, first, after))
+    outside = [
+        ReportLine(code=code, label=CATEGORIES[code][1], amount=vnd(total))
         for code, total in (
             await db.execute(
                 select(CompanyEntry.category, func.sum(CompanyEntry.amount))
                 .where(
-                    CompanyEntry.voided_at.is_(None),
+                    live,
+                    CompanyEntry.category.in_(NOT_PROFIT - {"transfer_in", "transfer_out"}),
                     CompanyEntry.occurred_on >= first,
                     CompanyEntry.occurred_on < after,
                 )
                 .group_by(CompanyEntry.category)
+                .order_by(CompanyEntry.category)
             )
         ).tuples()
-    }
-
-    income = [
-        ReportLine(code="commission", label="Hoa hồng từ chuyến", amount=vnd(trips[2])),
-        ReportLine(code="orders", label="Bán thẻ quà, hội viên", amount=vnd(orders or 0)),
     ]
-    expense = [
-        ReportLine(code="discounts", label="Voucher GoAn bù", amount=vnd(trips[3])),
-        ReportLine(
-            code="partner_commission", label="Hoa hồng cho quán", amount=vnd(commissions or 0)
-        ),
-        ReportLine(code="driver_bonus", label="Thưởng tài xế", amount=vnd(bonuses or 0)),
-    ]
-    outside = []
-    for code, (direction, label) in CATEGORIES.items():
-        if code not in booked:
-            continue
-        line = ReportLine(code=code, label=label, amount=booked[code])
-        if code in NOT_PROFIT:
-            outside.append(line)
-        else:
-            (income if direction == INCOME else expense).append(line)
     total_income = sum((x.amount for x in income), Decimal("0"))
     total_expense = sum((x.amount for x in expense), Decimal("0"))
 
@@ -222,14 +141,14 @@ async def report(db: AsyncSession, period: str) -> CompanyReport:
     )
     return CompanyReport(
         period=period,
-        trips=trips[0],
-        fares=vnd(trips[1]),
+        trips=trips,
+        fares=vnd(fares),
         income=income,
         expense=expense,
         total_income=total_income,
         total_expense=total_expense,
         profit=total_income - total_expense,
-        insurance_reserve=vnd(trips[4]),
+        insurance_reserve=vnd(insurance),
         outside=outside,
         held=HeldMoney(
             escrow=vnd(escrow or 0),
@@ -264,18 +183,22 @@ async def save_employee(
     if body.base_salary is None:
         data.pop("base_salary")
     else:
-        iam_service.assert_permission(staff, "company:payroll:write")
-    if employee_id is None:
-        row = Employee(**data)
-        db.add(row)
-    else:
-        found = await db.get(Employee, employee_id)
-        if found is None:
-            raise NotFoundError("Không tìm thấy nhân viên")
-        row = found
-        for key, value in data.items():
-            setattr(row, key, value)
-    await db.commit()
+        iam_service.assert_permission(staff, SET_SALARY)
+    if "staff_id" not in body.model_fields_set:
+        data.pop("staff_id")
+    row = Employee() if employee_id is None else await db.get(Employee, employee_id)
+    if row is None:
+        raise NotFoundError("Không tìm thấy nhân viên")
+    if data.get("staff_id", row.staff_id) != row.staff_id:
+        iam_service.assert_permission(staff, SET_SALARY)
+    for key, value in data.items():
+        setattr(row, key, value)
+    db.add(row)
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise ConflictError("Tài khoản Console này không có hoặc đã gắn với người khác") from exc
     await db.refresh(row)
     return row
 
@@ -320,9 +243,14 @@ async def save_payslip(db: AsyncSession, body: PayslipIn) -> Payslip:
 
 
 async def pay_payslip(
-    db: AsyncSession, staff: StaffUser, payslip_id: uuid.UUID, paid_on: date, net: Decimal
+    db: AsyncSession,
+    staff: StaffUser,
+    payslip_id: uuid.UUID,
+    paid_on: date,
+    net: Decimal,
+    fund_id: uuid.UUID | None = None,
 ) -> Payslip:
-    _assert_past(paid_on)
+    await lock_ledger(db)
     row = await db.scalar(select(Payslip).where(Payslip.id == payslip_id).with_for_update())
     if row is None:
         raise NotFoundError("Không tìm thấy phiếu lương")
@@ -335,17 +263,16 @@ async def pay_payslip(
     if row.net <= 0:
         raise ConflictError("Phiếu này không có tiền phải trả")
     employee = await db.get(Employee, row.employee_id)
-    entry = CompanyEntry(
-        voucher_no=await next_voucher_no(db, SALARY, paid_on),
-        occurred_on=paid_on,
+    entry = await post(
+        db,
+        staff,
         category=SALARY,
         amount=row.net,
+        occurred_on=paid_on,
         description=f"Lương tháng {row.period[5:]}/{row.period[:4]}",
+        fund=await get_fund(db, fund_id),
         counterparty=employee.full_name if employee else None,
-        created_by=staff.id,
     )
-    db.add(entry)
-    await db.flush()
     row.entry_id = entry.id
     await db.commit()
     await db.refresh(row)

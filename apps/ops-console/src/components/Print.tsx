@@ -29,7 +29,7 @@ export function inWords(value: string | number): string {
     n = rest;
   }
   const text = `${parts.join(" ")} đồng`;
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return Number(value) < 0 ? `Âm ${text}` : text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export const longDay = (iso: string) => { const [y, m, d] = iso.split("-"); return `Ngày ${d} tháng ${m} năm ${y}`; };
