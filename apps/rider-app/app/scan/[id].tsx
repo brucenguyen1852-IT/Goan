@@ -67,7 +67,7 @@ export default function Scan() {
         <Icon name="x" size={26} color={color.onColor} mono />
       </Pressable>
       <Pressable accessible={false} onPress={Keyboard.dismiss} style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 18, padding: 20 }}>
-        <Text style={{ color: color.onColor, fontFamily: font.semibold, fontSize: 19, textAlign: "center" }}>
+        <Text style={{ color: color.onColor, fontFamily: font.semibold, fontSize: 20, textAlign: "center" }}>
           {partner ? tr("Quét mã QR của quán hoặc gara") : typing ? tr("Nhập mã in dưới QR của tài xế") : tr("Quét mã QR trên điện thoại tài xế")}
         </Text>
         {typing ? null : <View style={{ width: 260, height: 260, borderRadius: 18, overflow: "hidden", borderWidth: 3, borderColor: color.paper }}>

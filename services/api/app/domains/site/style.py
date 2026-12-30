@@ -151,9 +151,9 @@ a:hover>.more-link,a:hover .more-link{color:var(--deep)}
 .svc,.svc.wide3 ul{grid-template-columns:minmax(0,1fr)}.svc.wide3 li+li{border-top:0}
 }
 @media (max-width:860px){
-.hero{height:auto;padding-bottom:264px}.hero .scene{inset:auto 0 62px;height:200px}.hero .scene .sky{mask-image:linear-gradient(transparent,#000 30%);-webkit-mask-image:linear-gradient(transparent,#000 30%)}
+.hero{--scene:clamp(132px,24vw,200px);height:auto;padding-bottom:calc(var(--scene) + 54px)}.hero .scene{inset:auto 0 62px;height:var(--scene)}.hero .scene .sky{mask-image:linear-gradient(transparent 14%,#000 42%);-webkit-mask-image:linear-gradient(transparent 14%,#000 42%)}
 .hero .scene:after{display:none}.hero .sky{object-position:80% 100%}
-.hero .wrap{padding-top:32px}.hero p{font-size:18px}.hero .car{left:24px;height:16%}
+.hero .wrap{padding-top:24px}.hero p{font-size:18px}.hero .car{left:24px;height:16%}
 .hero+.wrap .book{margin-top:-58px}
 .book{padding:6px 18px 20px}
 .book .kind{gap:22px}.book .kind button{font-size:16px}
@@ -163,7 +163,7 @@ a:hover>.more-link,a:hover .more-link{color:var(--deep)}
 .stage{height:430px}.lead .wrap{padding-top:36px;gap:20px;min-height:0}.lead .phone{margin-top:0;width:250px;aspect-ratio:390/440}
 .lead .art{width:150px;margin-bottom:28px}.lead.over .art{margin-bottom:0}
 .plate{width:220px;margin-bottom:32px}.plate img{width:176px;height:176px}
-.steps{grid-template-columns:1fr}.app{grid-template-columns:104px 1fr;gap:18px}.app img{width:104px;height:104px}.join a{padding:26px 22px}.join img{width:78px;height:78px}
+.steps{grid-template-columns:1fr}.app{grid-template-columns:minmax(0,1fr)}.app img,.apps .far{display:none}.app .button{display:block;text-align:center}.join a{padding:26px 22px}.join img{width:78px;height:78px}
 .calc{padding:26px 20px}
 }
 @media (max-width:520px){.sheet table{min-width:0}.sheet th,.sheet td{padding:12px 8px 12px 0;font-size:15px}.sheet thead th{font-size:15px}.sheet thead span{font-size:13px}.sheet tbody td{font-size:15px}.ask form{grid-template-columns:1fr}}

@@ -24,7 +24,7 @@ export function CccdScan({ open, onClose, onRead }: { open: boolean; onClose: ()
       <View style={{ flex: 1, backgroundColor: "#07131F", paddingTop: insets.top, paddingBottom: insets.bottom + 16 }}>
         <View style={{ height: 56, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Pressable accessibilityRole="button" accessibilityLabel={tr("Đóng")} onPress={onClose} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><Icon name="x" size={24} color="#FFFFFF" /></Pressable>
-          <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 18, color: "#FFFFFF" }}>{tr("Quét mã QR trên CCCD")}</Text>
+          <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 17, color: "#FFFFFF" }}>{tr("Quét mã QR trên CCCD")}</Text>
         </View>
         <View style={{ flex: 1, margin: 16, borderRadius: 22, overflow: "hidden", backgroundColor: "#12273D", justifyContent: "center" }}>
           {open && perm?.granted ? (
@@ -34,7 +34,7 @@ export function CccdScan({ open, onClose, onRead }: { open: boolean; onClose: ()
             </>
           ) : (
             <View style={{ padding: 24, gap: 16 }}>
-              <Text style={{ fontFamily: font.regular, fontSize: 16, lineHeight: 23, textAlign: "center", color: "#FFFFFF" }}>{tr("Cần quyền camera để quét mã QR.")}</Text>
+              <Text style={{ fontFamily: font.regular, fontSize: 17, lineHeight: 23, textAlign: "center", color: "#FFFFFF" }}>{tr("Cần quyền camera để quét mã QR.")}</Text>
               <Button title={tr("Cho phép camera")} onPress={() => (perm && !perm.canAskAgain ? Linking.openSettings() : ask())} />
             </View>
           )}

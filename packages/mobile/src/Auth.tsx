@@ -64,7 +64,7 @@ function CodeInput({ value, onChange, label, sms }: { value: string; onChange: (
         {[0, 1, 2, 3, 4, 5].map((i) => {
           const on = focus && i === Math.min(value.length, 5);
           return (
-            <View key={i} style={{ flex: 1, borderRadius: 14, borderWidth: on ? 2 : 1, borderColor: on ? color.primary : color.border, backgroundColor: color.paper, alignItems: "center", justifyContent: "center" }}>
+            <View key={i} style={{ flex: 1, borderRadius: 14, borderWidth: on ? 2 : 1.5, borderColor: on ? color.primary : color.disabled, backgroundColor: color.paper, alignItems: "center", justifyContent: "center" }}>
               <Text style={{ fontFamily: font.bold, fontSize: 25, color: color.text }}>{value[i] ?? ""}</Text>
             </View>
           );
@@ -72,7 +72,7 @@ function CodeInput({ value, onChange, label, sms }: { value: string; onChange: (
       </View>
       <TextInput accessibilityLabel={label} autoFocus caretHidden keyboardType="number-pad" inputMode="numeric" textContentType="oneTimeCode" autoComplete={sms ? "sms-otp" : "one-time-code"} maxLength={6} value={value}
         onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onChangeText={(v) => onChange(v.replace(/\D/g, ""))}
-        style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, color: "transparent", backgroundColor: "transparent", fontSize: 16 }} />
+        style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, color: "transparent", backgroundColor: "transparent", fontSize: 17 }} />
     </View>
   );
 }

@@ -68,7 +68,7 @@ export default function Invoices() {
               <Button title={tr("Gửi yêu cầu")} loading={busy} onPress={() => request(t)} />
               <Button variant="secondary" title={tr("Huỷ")} onPress={() => { setEditing(null); setError(null); }} />
             </View>
-          ) : <Pressable accessibilityRole="button" hitSlop={10} onPress={() => { setEditing(t.id); setError(null); }}><Text style={{ fontFamily: font.semibold, fontSize: 14.5, color: color.primaryDeep }}>{tr("Yêu cầu hoá đơn VAT")}</Text></Pressable>}
+          ) : <Pressable accessibilityRole="button" hitSlop={10} onPress={() => { setEditing(t.id); setError(null); }}><Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.primaryDeep }}>{tr("Yêu cầu hoá đơn VAT")}</Text></Pressable>}
         </Card>
       ))}
     </Screen>

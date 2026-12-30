@@ -84,7 +84,7 @@ export function SecurityScreen({ api, role }: { api: Api; role: "rider" | "drive
   ]);
 
   const phoneOk = me?.phone_verified !== false;
-  const link = (text: string) => <Text style={{ fontFamily: font.semibold, fontSize: 14.5, color: color.primaryDeep }}>{text}</Text>;
+  const link = (text: string) => <Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.primaryDeep }}>{text}</Text>;
   return (
     <Screen back>
       <H1>{tr("Đăng nhập và bảo mật")}</H1>
@@ -135,7 +135,7 @@ export function LegalScreen({ api }: { api: Api }) {
         {(["terms", "privacy"] as const).map((k) => (
           <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: k === kind }} onPress={() => { tap(); setKind(k); }}
             style={{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: k === kind ? color.paper : "transparent" }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 14.5, color: k === kind ? color.text : color.muted }}>{k === "terms" ? tr("Điều khoản") : tr("Bảo mật")}</Text>
+            <Text style={{ fontFamily: font.semibold, fontSize: 15, color: k === kind ? color.text : color.muted }}>{k === "terms" ? tr("Điều khoản") : tr("Bảo mật")}</Text>
           </Pressable>
         ))}
       </View>

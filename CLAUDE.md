@@ -212,7 +212,7 @@ Beat chỉ được chạy **một** bản, tách khỏi worker: hai bản là t
 `GOOGLE_DAILY_CAPS`, website được một phần tư; hết trần hoặc Google lỗi thì tự về nguồn cũ. Khoá nằm trong địa chỉ gọi, nên `httpx` không được ghi log mức INFO. Website chỉ dùng Google khi có `GOOGLE_MAPS_WEB_KEY`
 (bản đồ `ban-do-google.js`, CSP nới ở `layout.py`). APK dùng Google khi secret GitHub `GOOGLE_MAPS_ANDROID_KEY` có lúc build (`app.config.js` cộng thêm 10 vào `versionCode`, `maps.native.tsx` so số này với 10 vì APK cũ không có khoá mở bản đồ Google là sập).
 
-**Quán nhậu hot ở đầu trang chủ app khách** (`places/venues.py`, bảng `venue_banners`) sửa ở Console, mục Banner quán, tối đa `VENUE_BANNERS_MAX` quán. `app/data/hot_venues.json` chỉ là danh sách ban đầu do migration
+**Quán nhậu hot ở trang chủ app khách, ngay dưới nút "Đưa tôi về nhà"** (`places/venues.py`, bảng `venue_banners`) sửa ở Console, mục Banner quán, tối đa `VENUE_BANNERS_MAX` quán. `app/data/hot_venues.json` chỉ là danh sách ban đầu do migration
 nạp một lần. Ảnh GoAn tải lên (`var/venue-photos`) được dùng trước; chưa có thì hỏi ảnh Google theo `google_place_id`, phải hiện tên người chụp, không lưu ảnh lẫn link ảnh (Google trả `no-cache`), và có trần `photo` trong `GOOGLE_DAILY_CAPS` vì mỗi ảnh là hai lượt
 gọi tính tiền. Không chép số sao hay lời khen của Google. Giới thiệu quán và món ăn, không quảng cáo rượu bia; quán trả tiền thì bật `sponsored` để app ghi chữ Quảng cáo.
 
@@ -338,10 +338,11 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
   `lz(() => …)`, không thì không đổi theo ngôn ngữ và sáng/tối.
 - Biểu tượng chỉ lấy từ `Icon.tsx`. Cỡ nhỏ là bộ Phosphor (MIT, `assets/icons/svg` là bản gốc) kết xuất thành PNG một màu rồi tô bằng
   `tintColor`: không truyền `color` thì lấy màu theo `TONE_OF`, có `mono` thì theo màu chữ. Từ 26 điểm trở lên tự đổi sang hình 3D của GoAn
-  (`assets/icons/3d`), trừ khi truyền `color` hoặc `mono`; trên nền nút phải truyền `color`. Hình trên bản đồ ở `MapKit.tsx`, mảnh ghép ở `Scenery.tsx`.
+  (`assets/icons/3d`), trừ khi truyền `color` hoặc `mono`; trên nền nút phải truyền `color`. SVG gốc giữ khung `0 0 256 256` (hình chạm mép thì `-8 -8 272 272`), xuất PNG 144 điểm: thu khung lại là hình bị cắt. Icon đứng chung một lưới từ 26 điểm thì phải cùng có bản 3D. Hình trên bản đồ ở `MapKit.tsx`, mảnh ghép ở `Scenery.tsx`.
 - Màn mở app (`LogoIntro.tsx`): chưa đăng nhập thì logo thu nhỏ bay về đúng chỗ logo ở màn chào (`introTarget`), nền hai màn cùng `INTRO_DARK`; đã đăng nhập thì mờ dần.
 - Cảnh Cầu Rồng (`RoadScene.tsx`) ghép từ các lớp ảnh ở `assets/scene` (ngày, chiều, đêm) chạy bằng `Animated`; mã vẽ gốc của cảnh và icon 3D ở
   `docs/brand/nguon`. Dải cây chạy lặp đúng 390 điểm, đổi hình phải giữ bước lặp.
+- Cỡ chữ chỉ dùng 12, 13, 14, 15, 17, 20, 25, 30, 40. Viền ô nhập, radio, checkbox dùng `disabled`, chữ gợi ý dùng `hint` (đủ 3:1 và 4,5:1). Nút khẩn cấp là `variant="alarm"`.
 - Màu thương hiệu lấy từ logo: xanh dương `#1770B6` (`primary`; mảng nền lớn dùng `brand` đậm hơn một chút để chữ dễ đọc) và cam
   `#F87121` (`accent`: tuyến đường, điểm đến, tiến độ). Không đặt chữ trắng lên cam (tương phản 2,9:1). Chữ đặt lên `primary` dùng `onPrimary`: ban ngày nút xanh chữ
   trắng, ban đêm nút cam chữ đậm; nền đậm (`brand`, `danger`) dùng `onColor`. Xanh lá (`positive`) chỉ mang nghĩa tốt, xong, đang

@@ -62,11 +62,11 @@ export function tap(kind: "light" | "success" = "light") {
   ).catch(() => undefined);
 }
 
-type Variant = "primary" | "secondary" | "danger" | "go";
+type Variant = "primary" | "secondary" | "danger" | "go" | "alarm";
 export function Button({ title, onPress, variant = "primary", loading, disabled, right, ...rest }: { title: string; variant?: Variant; loading?: boolean; right?: ReactNode } & PressableProps) {
   const off = disabled || loading;
   const press = usePressScale();
-  const light = variant === "primary" || variant === "go";
+  const light = variant === "primary" || variant === "go" || variant === "alarm";
   const fg = light ? color.onPrimary : variant === "danger" ? color.danger : color.text;
   return (
     <Animated.View style={press.style}>
@@ -77,12 +77,12 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
         onPressIn={press.onPressIn}
         onPressOut={press.onPressOut}
         disabled={off}
-        style={[s.btn, s[variant], off && variant !== "danger" && s.btnOff, right ? { justifyContent: "space-between" } : null]}
+        style={[s.btn, s[variant], disabled && variant !== "danger" && s.btnOff, right ? { justifyContent: "space-between" } : null]}
         {...rest}
       >
-        {loading ? <ActivityIndicator color={fg} /> : (
+        {loading ? <ActivityIndicator color={disabled ? color.muted : fg} /> : (
           <>
-            <Text style={[s.btnText, { color: fg }, off && { color: variant === "danger" ? color.disabled : color.muted }]}>{title}</Text>
+            <Text style={[s.btnText, variant === "alarm" && s.alarmText, { color: fg }, off && { color: variant === "danger" ? color.disabled : color.muted }]}>{title}</Text>
             {right}
           </>
         )}
@@ -94,7 +94,7 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
 export function Section({ children, title, action, style }: { children: ReactNode; title?: string; action?: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={{ gap: 8 }}>
-      {title ? <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 2 }}><Text accessibilityRole="header" style={type.title}>{title}</Text>{action}</View> : null}
+      {title ? <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}><Text accessibilityRole="header" style={type.title}>{title}</Text>{action}</View> : null}
       <View style={[s.section, style]}>{children}</View>
     </View>
   );
@@ -119,7 +119,7 @@ export function ServiceTile({ title, illo, onPress }: { title: string; illo: Ill
     <View style={{ flex: 1 }}>
       <Pressy accessibilityLabel={title} onPress={onPress} style={[s.raised, { borderRadius: 18, paddingTop: 12, paddingBottom: 11, alignItems: "center", gap: 8 }]}>
         <Illo name={illo} size={52} />
-        <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 13.5, color: color.text }}>{title}</Text>
+        <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 14, color: color.text }}>{title}</Text>
       </Pressy>
     </View>
   );
@@ -145,7 +145,7 @@ export function Field({ label, error, style, ...input }: { label: string; error?
   return (
     <View style={{ gap: 6 }}>
       <Text style={s.label}>{label}</Text>
-      <TextInput accessibilityLabel={label} placeholderTextColor={color.disabled} style={[s.input, style]} {...input} />
+      <TextInput accessibilityLabel={label} placeholderTextColor={color.hint} style={[s.input, input.multiline && s.multiline, style]} {...input} />
       {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
     </View>
   );
@@ -222,18 +222,21 @@ const makeStyles = () => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.paper },
   raised: { backgroundColor: color.paper, borderRadius: radius.card, borderWidth: 1.5, borderColor: color.line, ...elevation() },
   body: { padding: space.xl, gap: space.lg, paddingBottom: space.xxl },
-  footer: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.lg, gap: space.sm, backgroundColor: color.canvas },
+  footer: { paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.lg, gap: space.sm, backgroundColor: color.canvas },
   section: { backgroundColor: color.paper, borderRadius: radius.card, borderWidth: 1.5, borderColor: color.line, paddingHorizontal: space.lg, paddingVertical: 4, ...elevation() },
   btn: { minHeight: 54, borderRadius: radius.control, paddingHorizontal: space.lg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm },
   primary: { backgroundColor: color.primary, borderWidth: 2, borderColor: color.outline },
   go: { backgroundColor: color.primary, borderWidth: 2, borderColor: color.outline },
   secondary: { backgroundColor: color.paper, borderWidth: 2, borderColor: color.border },
   danger: { backgroundColor: "transparent", minHeight: HIT },
+  alarm: { backgroundColor: color.danger, minHeight: 68 },
+  alarmText: { fontSize: 20 },
   btnOff: { backgroundColor: color.border, borderWidth: 0 },
-  btnText: { fontFamily: font.semibold, fontSize: 16, letterSpacing: -0.1, color: color.text },
+  btnText: { flexShrink: 1, textAlign: "center", fontFamily: font.semibold, fontSize: 17, letterSpacing: -0.1, color: color.text },
   label: { fontFamily: font.medium, fontSize: 14, color: color.muted },
-  input: { minHeight: 54, borderRadius: radius.control, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, paddingHorizontal: space.lg, fontSize: 16, fontFamily: font.regular, color: color.text },
-  error: { color: color.danger, fontFamily: font.semibold, fontSize: 14.5 },
+  multiline: { paddingVertical: 15, textAlignVertical: "top" },
+  input: { minHeight: 54, borderRadius: radius.control, backgroundColor: color.paper, borderWidth: 1.5, borderColor: color.disabled, paddingHorizontal: space.lg, fontSize: 17, fontFamily: font.regular, color: color.text },
+  error: { color: color.danger, fontFamily: font.semibold, fontSize: 15 },
   row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 64, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
   icoWrap: { width: 40, height: 40, borderRadius: 12, backgroundColor: color.field, alignItems: "center", justifyContent: "center" },
   plate: { borderWidth: 1.5, borderColor: color.text, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: color.paper },

@@ -267,12 +267,12 @@ function CallScreen({ name, line, clear, canShrink, onShrink, children }: { name
       </View>
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 28, zIndex: 1 }}>
         <View style={{ width: 104, height: 104, borderRadius: 52, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", marginBottom: 8 }}>
-          <Text allowFontScaling={false} style={{ fontFamily: font.bold, fontSize: 36, letterSpacing: -1, color: BLUE }}>
+          <Text allowFontScaling={false} style={{ fontFamily: font.bold, fontSize: 40, letterSpacing: -1, color: BLUE }}>
             {who.trim().split(/\s+/).slice(-2).map((w) => w[0]?.toUpperCase() ?? "").join("")}
           </Text>
         </View>
-        <Text numberOfLines={2} style={{ fontFamily: font.bold, fontSize: 27, lineHeight: 33, letterSpacing: -0.6, textAlign: "center", color: sky.ink }}>{who}</Text>
-        <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.regular, fontSize: 16, lineHeight: 23, textAlign: "center", color: sky.ink, opacity: 0.85, fontVariant: ["tabular-nums"] }}>{line}</Text>
+        <Text numberOfLines={2} style={{ fontFamily: font.bold, fontSize: 25, lineHeight: 33, letterSpacing: -0.6, textAlign: "center", color: sky.ink }}>{who}</Text>
+        <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.regular, fontSize: 17, lineHeight: 23, textAlign: "center", color: sky.ink, opacity: 0.85, fontVariant: ["tabular-nums"] }}>{line}</Text>
       </View>
       <RoadScene width={width} sky={sky} />
       <View style={{ backgroundColor: DEEP, minHeight: 158 + insets.bottom, paddingTop: 26, paddingBottom: 20 + insets.bottom, paddingHorizontal: 16, flexDirection: "row", justifyContent: "space-evenly" }}>{children}</View>
@@ -284,7 +284,7 @@ function Round({ icon, label, bg, fg = "#FFFFFF", onPress }: { icon: IconName; l
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }} style={({ pressed }) => ({ alignItems: "center", gap: 9, width: 104, opacity: pressed ? 0.75 : 1 })}>
       <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}><Icon name={icon} size={29} color={fg} mono /></View>
-      <Text numberOfLines={2} style={{ fontFamily: font.medium, fontSize: 13.5, lineHeight: 18, textAlign: "center", color: "#FFFFFF" }}>{label}</Text>
+      <Text numberOfLines={2} style={{ fontFamily: font.medium, fontSize: 14, lineHeight: 18, textAlign: "center", color: "#FFFFFF" }}>{label}</Text>
     </Pressable>
   );
 }
@@ -295,8 +295,8 @@ function SmallBar({ name, line, onPress }: { name: string | null; line: string; 
     <Pressable accessibilityRole="button" accessibilityLabel={tr("Mở lại cuộc gọi")} onPress={() => { tap(); onPress(); }}
       style={{ backgroundColor: GREEN, paddingTop: insets.top + 6, paddingBottom: 10, paddingHorizontal: 18, flexDirection: "row", alignItems: "center", gap: 10 }}>
       <Icon name="phone" size={18} color="#FFFFFF" mono />
-      <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.semibold, fontSize: 14.5, color: "#FFFFFF" }}>{name ?? tr("Đang trong cuộc gọi")}</Text>
-      <Text style={{ fontFamily: font.semibold, fontSize: 14.5, color: "#FFFFFF", fontVariant: ["tabular-nums"] }}>{line}</Text>
+      <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.semibold, fontSize: 15, color: "#FFFFFF" }}>{name ?? tr("Đang trong cuộc gọi")}</Text>
+      <Text style={{ fontFamily: font.semibold, fontSize: 15, color: "#FFFFFF", fontVariant: ["tabular-nums"] }}>{line}</Text>
     </Pressable>
   );
 }

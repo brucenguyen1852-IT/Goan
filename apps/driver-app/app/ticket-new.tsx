@@ -41,7 +41,7 @@ export default function TicketNew() {
     <Screen back footer={<Button title={tr("Gửi khiếu nại")} loading={busy} onPress={submit} />}>
       <H1>{tr("Gửi khiếu nại")}</H1>
       <ChoiceList items={CATS.map((c) => c.label)} value={pick} onChange={setPick} />
-      <Field label={tr("Chuyện gì đã xảy ra?")} value={body} onChangeText={setBody} multiline style={{ minHeight: 120, textAlignVertical: "top", paddingTop: 14 }} />
+      <Field label={tr("Chuyện gì đã xảy ra?")} value={body} onChangeText={setBody} multiline style={{ minHeight: 120 }} />
       {trip ? <Note>{tr("Yêu cầu được gắn với chuyến này để CSKH xem lộ trình GPS và tin nhắn.")}</Note> : null}
       {error ? <Note tone="danger">{error}</Note> : null}
     </Screen>

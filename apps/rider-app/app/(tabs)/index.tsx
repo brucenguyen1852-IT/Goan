@@ -50,8 +50,8 @@ function TodayVoucher({ p, onUse }: { p: Promotion; onUse: () => void }) {
       style={{ width: 272, height: 108, flexDirection: "row", borderRadius: 20, backgroundColor: color.paper, overflow: "hidden" }}>
       <View style={{ width: 99, alignItems: "center", justifyContent: "center", gap: 2, paddingHorizontal: 6 }}>
         <Text style={{ fontFamily: font.regular, fontSize: 12, color: color.muted }}>{priced ? (p.b_price_per_km != null ? tr("Km sau") : tr("Km đầu")) : tr("Giảm")}</Text>
-        <Text adjustsFontSizeToFit numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 28, letterSpacing: -0.8, color: p.usable ? color.primaryDeep : color.muted }}>{value}</Text>
-        {p.max_discount && p.percent_off ? <Text style={{ fontFamily: font.regular, fontSize: 11.5, color: color.muted }}>{tr("tối đa {0}", formatVnd(p.max_discount))}</Text> : null}
+        <Text adjustsFontSizeToFit numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 30, letterSpacing: -0.8, color: p.usable ? color.primaryDeep : color.muted }}>{value}</Text>
+        {p.max_discount && p.percent_off ? <Text style={{ fontFamily: font.regular, fontSize: 12, color: color.muted }}>{tr("tối đa {0}", formatVnd(p.max_discount))}</Text> : null}
       </View>
       <View style={[notch, { top: -8 }]} />
       <View style={[notch, { bottom: -8 }]} />
@@ -64,17 +64,16 @@ function TodayVoucher({ p, onUse }: { p: Promotion; onUse: () => void }) {
           </Text>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: 12.5, letterSpacing: 0.6, color: color.text }}>{p.code}</Text>
+          <Text style={{ fontFamily: font.semibold, fontSize: 12, letterSpacing: 0.6, color: color.text }}>{p.code}</Text>
           {p.usable
             ? <View style={{ height: 28, paddingHorizontal: 12, borderRadius: 14, backgroundColor: color.primary, justifyContent: "center" }}><Text style={{ fontFamily: font.bold, fontSize: 13, color: color.onPrimary }}>{tr("Dùng")}</Text></View>
-            : <Text numberOfLines={1} style={{ flexShrink: 1, marginLeft: 8, fontFamily: font.medium, fontSize: 11.5, color: color.muted }}>{p.reason}</Text>}
+            : <Text numberOfLines={1} style={{ flexShrink: 1, marginLeft: 8, fontFamily: font.medium, fontSize: 12, color: color.muted }}>{p.reason}</Text>}
         </View>
       </View>
     </Pressy>
   );
 }
 
-const DA_NANG = require("../../assets/da-nang-dem.jpg");
 const PHOTOS = new Map<string, VenuePhoto>();
 
 function VenueCard({ v, km, width, onPress }: { v: HotVenue; km: string | null; width: number; onPress: () => void }) {
@@ -123,8 +122,8 @@ function TakeMeHome({ home, atHome, fare, onPress }: { home: Place | null; atHom
       style={{ minHeight: 84, borderRadius: 14, backgroundColor: color.primary, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 14 }}>
       <Icon name={atHome ? "steering" : "home"} size={30} color={color.onPrimary} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontFamily: font.bold, fontSize: 21, lineHeight: 27, letterSpacing: -0.4, color: color.onPrimary }}>{title}</Text>
-        <Text numberOfLines={2} style={{ fontFamily: font.regular, fontSize: 13.5, lineHeight: 18, color: color.onPrimary, opacity: 0.85 }}>{sub}</Text>
+        <Text style={{ fontFamily: font.bold, fontSize: 20, lineHeight: 27, letterSpacing: -0.4, color: color.onPrimary }}>{title}</Text>
+        <Text numberOfLines={2} style={{ fontFamily: font.regular, fontSize: 14, lineHeight: 18, color: color.onPrimary, opacity: 0.85 }}>{sub}</Text>
       </View>
       {price ? <Text style={{ fontFamily: font.bold, fontSize: 17, color: color.onPrimary }}>{price}</Text> : <Icon name="chevron-right" size={20} color={color.onPrimary} />}
     </Pressy>
@@ -201,6 +200,7 @@ export default function Home() {
   useWeatherAt(api, here);
   const active = trips.find((t) => LIVE.includes(t.status) && !isScheduled(t));
   const unrated = trips.find((t) => t.status === "completed");
+  const rode = trips.some((t) => t.status === "completed" || t.status === "rated");
   const upcoming = trips.filter(isScheduled).sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!))[0];
   const again = trips
     .filter((t) => (t.status === "completed" || t.status === "rated") && !isErrand(t) && t.dropoff_lat != null)
@@ -224,33 +224,7 @@ export default function Home() {
     router.push("/quote");
   }
 
-  const party = upcoming ? null : (
-    <View style={[{ borderRadius: 20 }, elevation()]}>
-      <PhotoBanner width={width - 32} source={DA_NANG} credit={tr("Ảnh: {0}", "kizamaya, CC BY 2.0")} label={[tr("Tiệc tối nay?"), tr("Hẹn trước, tài xế tới đúng giờ bạn chọn")].join(" ")} onPress={() => startSearch({ later: true })}>
-        <View style={onPhoto.row}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={onPhoto.title}>{tr("Tiệc tối nay?")}</Text>
-            <Text numberOfLines={2} style={onPhoto.body}>{tr("Hẹn trước, tài xế tới đúng giờ bạn chọn")}</Text>
-          </View>
-          <Text style={onPhoto.action}>{tr("Hẹn giờ")}</Text>
-        </View>
-      </PhotoBanner>
-    </View>
-  );
   const card = venues.length > 1 ? width - 64 : width - 32;
-  const hot = (
-    <View>
-      <Text accessibilityRole="header" style={[type.title, { paddingHorizontal: 2 }]}>{tr("Quán nhậu hot tháng này")}</Text>
-      <FlatList horizontal data={venues} keyExtractor={(v) => v.id} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} showsHorizontalScrollIndicator={false} snapToInterval={card + 10} decelerationRate="fast"
-        contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 }} style={{ marginHorizontal: -16 }}
-        renderItem={({ item: v }) => (
-          <View style={[{ borderRadius: 20 }, elevation()]}>
-            <VenueCard v={v} width={card} km={pickup ? formatKm(haversineKm(pickup, v)) : null}
-              onPress={() => router.push({ pathname: "/pick-point", params: { k: "pickup", go: "1", lat: String(v.lat), lng: String(v.lng), name: v.name, address: v.address, level: "near" } })} />
-          </View>
-        )} />
-    </View>
-  );
 
   return (
     <View style={{ flex: 1, backgroundColor: color.canvas }}>
@@ -263,7 +237,7 @@ export default function Home() {
               <Text numberOfLines={1} style={{ fontFamily: font.regular, fontSize: 14, color: sky.ink, opacity: 0.85, flexShrink: 1 }}>{[greeting(sky.part === "night"), weatherLine(weather, sky.part)].filter(Boolean).join(". ")}</Text>
               <WeatherIcon sky={sky} />
             </View>
-            <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 21, lineHeight: 27, letterSpacing: -0.4, color: sky.ink }}>{name ?? tr("Bạn")}</Text>
+            <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 20, lineHeight: 27, letterSpacing: -0.4, color: sky.ink }}>{name ?? tr("Bạn")}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel={tr("Tài khoản")} onPress={() => router.push("/(tabs)/account")} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: sky.deep ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.7)", alignItems: "center", justifyContent: "center" }}>
             <Icon name="user" size={26} />
@@ -272,7 +246,7 @@ export default function Home() {
         <View style={{ paddingHorizontal: 16, paddingTop: 8, zIndex: 1 }}><WeatherCare sky={sky} /></View>
         <RoadScene width={width} sky={sky} />
       </View>
-      <View style={{ paddingHorizontal: 16, gap: 12, marginTop: upcoming && !active && !venues.length ? -16 : 12 }}>
+      <View style={{ paddingHorizontal: 16, gap: 12, marginTop: 12 }}>
         {active ? (
           <Appear>
             <BrandBanner road={false} onPress={() => router.push(`/trip/${active.id}`)} style={{ minHeight: 0, paddingVertical: 14 }}>
@@ -283,7 +257,19 @@ export default function Home() {
               </View>
             </BrandBanner>
           </Appear>
-        ) : venues.length ? hot : party}
+        ) : null}
+
+        {upcoming ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push("/(tabs)/trips")} style={{ backgroundColor: color.paper, borderRadius: 22, padding: 16, ...elevation(), flexDirection: "row", alignItems: "center", gap: 14 }}>
+            <View style={{ alignItems: "center", width: 56 }}>
+              <Text style={type.caption}>{tr("Đã hẹn")}</Text>
+              <Text style={{ fontFamily: font.bold, fontSize: 20, color: color.ink }}>{formatTime(upcoming.scheduled_at)}</Text>
+            </View>
+            <View style={{ flex: 1 }}><Text numberOfLines={1} style={type.bodyStrong}>{isErrand(upcoming) ? serviceName(upcoming) : short(upcoming.pickup_address)} → {short(tripPlace(upcoming))}</Text><Text style={type.caption}>{tr("GoAn tìm tài xế 20 phút trước giờ hẹn")}</Text></View>
+            <Icon name="chevron-right" size={18} color={color.muted} />
+          </Pressable>
+        ) : null}
+
         <View style={{ backgroundColor: color.paper, borderRadius: 20, padding: 8, ...elevation() }}>
           <TakeMeHome home={home} atHome={atHome} fare={homeFare} onPress={() => (atHome ? startSearch() : home ? go(home) : router.push({ pathname: "/search", params: { k: "home", go: "1" } }))} />
           <Pressy accessibilityRole="search" accessibilityLabel={tr("Đi nơi khác")} onPress={() => startSearch()}
@@ -292,7 +278,7 @@ export default function Home() {
             <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.semibold, fontSize: 17, color: color.text }}>{tr("Đi nơi khác")}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={tr("Hẹn giờ")} onPress={() => { tap(); startSearch({ later: true }); }} style={{ height: 40, paddingHorizontal: 12, borderRadius: 11, backgroundColor: color.paper, flexDirection: "row", alignItems: "center", gap: 6 }}>
               <Icon name="clock" size={17} />
-              <Text style={{ fontFamily: font.semibold, fontSize: 13.5, color: color.text }}>{tr("Bây giờ")}</Text>
+              <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.text }}>{tr("Bây giờ")}</Text>
             </Pressable>
           </Pressy>
           <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/search", params: { k: "pickup" } })} hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 8 }}>
@@ -307,6 +293,20 @@ export default function Home() {
           ) : null}
         </View>
 
+        {venues.length && !active ? (
+          <View>
+            <Text accessibilityRole="header" style={type.title}>{tr("Quán nhậu hot tháng này")}</Text>
+            <FlatList horizontal data={venues} keyExtractor={(v) => v.id} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} showsHorizontalScrollIndicator={false} snapToInterval={card + 10} decelerationRate="fast"
+              contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 }} style={{ marginHorizontal: -16 }}
+              renderItem={({ item: v }) => (
+                <View style={[{ borderRadius: 20 }, elevation()]}>
+                  <VenueCard v={v} width={card} km={pickup ? formatKm(haversineKm(pickup, v)) : null}
+                    onPress={() => router.push({ pathname: "/pick-point", params: { k: "pickup", go: "1", lat: String(v.lat), lng: String(v.lng), name: v.name, address: v.address, level: "near" } })} />
+                </View>
+              )} />
+          </View>
+        ) : null}
+
         {unrated && !active ? (
           <Appear>
             <Pressable accessibilityRole="button" onPress={() => router.push(`/trip/${unrated.id}`)} style={{ backgroundColor: color.paper, borderRadius: 20, padding: 16, ...elevation(), flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -317,7 +317,7 @@ export default function Home() {
           </Appear>
         ) : null}
 
-        {tripsKnown && !active ? <AskCard /> : null}
+        {rode && !active ? <AskCard /> : null}
 
         {inspectionDue && !active ? <InspectionCard due={inspectionDue} onBook={() => { tap(); setDraft({ errandType: "inspection" }); router.push("/errand"); }} onUpdate={() => { tap(); router.push("/vehicle"); }} /> : null}
 
@@ -341,13 +341,11 @@ export default function Home() {
 
         <IlloCard title={tr("Đưa xe đi việc")} subtitle={tr("Đăng kiểm, bảo dưỡng, rửa, sạc. Tài xế lấy xe và trả tận nơi.")} illo="car" onPress={() => { tap(); router.push("/errand"); }} />
 
-        {active ? null : venues.length ? party : null}
-
         {today.length ? (
           <View style={{ gap: 8 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 2 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <Text accessibilityRole="header" style={type.title}>{tr("Voucher hôm nay")}</Text>
-              <Pressable hitSlop={8} accessibilityRole="button" onPress={() => router.push("/promotions")}><Text style={{ fontFamily: font.semibold, fontSize: 13.5, color: color.primaryDeep }}>{tr("Xem tất cả")}</Text></Pressable>
+              <Pressable hitSlop={8} accessibilityRole="button" onPress={() => router.push("/promotions")}><Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.primaryDeep }}>{tr("Xem tất cả")}</Text></Pressable>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingVertical: 10 }} style={{ marginHorizontal: -16, marginVertical: -6 }}>
               {today.map((p) => <View key={p.code} style={[{ borderRadius: 20 }, elevation()]}><TodayVoucher p={p} onUse={() => { tap(); setDraft({ promoCode: p.code }); startSearch(); }} /></View>)}
@@ -355,7 +353,7 @@ export default function Home() {
           </View>
         ) : null}
 
-        <Section title={tr("Địa chỉ quen")} action={<Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push({ pathname: "/search", params: { k: "other" } })}><Text style={{ fontFamily: font.semibold, fontSize: 13.5, color: color.primaryDeep }}>{tr("Thêm")}</Text></Pressable>}>
+        <Section title={tr("Địa chỉ quen")} action={<Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push({ pathname: "/search", params: { k: "other" } })}><Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.primaryDeep }}>{tr("Thêm")}</Text></Pressable>}>
           {home ? <PlaceRow icon={home.icon ?? "home"} title={tr("Nhà")} subtitle={home.address} onPress={() => go(home)} /> : <PlaceRow icon="home" title={tr("Thêm địa chỉ nhà")} subtitle={tr("Về nhà chỉ một chạm")} onPress={() => router.push({ pathname: "/search", params: { k: "home" } })} />}
           {work ? <PlaceRow icon={work.icon ?? "briefcase"} title={tr("Công ty")} subtitle={work.address} onPress={() => go(work)} last={!favorites.length} /> : <PlaceRow icon="briefcase" title={tr("Thêm địa chỉ công ty")} subtitle={tr("Hoặc nơi bạn hay tới")} onPress={() => router.push({ pathname: "/search", params: { k: "work" } })} last={!favorites.length} />}
           {favorites.slice(0, 3).map((f, i, a) => <PlaceRow key={f.id ?? f.address} icon={f.icon ?? "map-pin"} title={f.name} subtitle={f.address} onPress={() => go(f)} last={i === a.length - 1} />)}
@@ -370,19 +368,8 @@ export default function Home() {
           </Section>
         ) : null}
 
-        {upcoming ? (
-          <Pressable accessibilityRole="button" onPress={() => router.push("/(tabs)/trips")} style={{ backgroundColor: color.paper, borderRadius: 22, padding: 16, ...elevation(), flexDirection: "row", alignItems: "center", gap: 14 }}>
-            <View style={{ alignItems: "center", width: 56 }}>
-              <Text style={type.caption}>{tr("Đã hẹn")}</Text>
-              <Text style={{ fontFamily: font.bold, fontSize: 22, color: color.ink }}>{formatTime(upcoming.scheduled_at)}</Text>
-            </View>
-            <View style={{ flex: 1 }}><Text numberOfLines={1} style={type.bodyStrong}>{isErrand(upcoming) ? serviceName(upcoming) : short(upcoming.pickup_address)} → {short(tripPlace(upcoming))}</Text><Text style={type.caption}>{tr("GoAn tìm tài xế 20 phút trước giờ hẹn")}</Text></View>
-            <Icon name="chevron-right" size={18} color={color.muted} />
-          </Pressable>
-        ) : null}
-
         {promos.length ? (
-          <Section title={tr("Mã ưu đãi của bạn")} action={<Pressable hitSlop={8} accessibilityRole="button" onPress={() => router.push("/promotions")}><Text style={{ fontFamily: font.semibold, fontSize: 13.5, color: color.primaryDeep }}>{tr("Xem tất cả")}</Text></Pressable>} style={{ backgroundColor: "transparent", paddingHorizontal: 0, flexDirection: "row", gap: 10 }}>
+          <Section title={tr("Mã ưu đãi của bạn")} action={<Pressable hitSlop={8} accessibilityRole="button" onPress={() => router.push("/promotions")}><Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.primaryDeep }}>{tr("Xem tất cả")}</Text></Pressable>} style={{ backgroundColor: "transparent", paddingHorizontal: 0, flexDirection: "row", gap: 10 }}>
             {promos.map((p) => (
               <Pressable key={p.code} accessibilityRole="button" onPress={() => { setDraft({ promoCode: p.code }); startSearch(); }} style={{ flex: 1, backgroundColor: color.paper, borderRadius: 18, padding: 14, gap: 2, ...elevation() }}>
                 <Text style={{ fontFamily: font.bold, fontSize: 15, color: color.primaryDeep }}>{promoHeadline(p)}</Text>
@@ -391,6 +378,8 @@ export default function Home() {
             ))}
           </Section>
         ) : null}
+
+        {tripsKnown && !rode && !active ? <AskCard /> : null}
       </View>
       </ScrollView>
     </View>

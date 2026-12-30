@@ -256,12 +256,12 @@ export function ChatView({ api, id: given, role, onBack }: { api: Api; id: strin
         {top}
         <Pressable disabled={!failed} accessibilityRole={failed ? "button" : undefined} onPress={() => { if (item.t === "out") { tap(); deliver(item.o); } }}
           style={{ alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "80%", marginTop: first ? 10 : 3, alignItems: mine ? "flex-end" : "flex-start", gap: 3 }}>
-          {w === "staff" && first ? <Text style={{ fontFamily: font.semibold, fontSize: 12.5, color: color.primaryDeep, marginLeft: 4 }}>{tr("CSKH GoAn")}</Text> : null}
+          {w === "staff" && first ? <Text style={{ fontFamily: font.semibold, fontSize: 12, color: color.primaryDeep, marginLeft: 4 }}>{tr("CSKH GoAn")}</Text> : null}
           {photo || attachmentId ? (
             <ChatPhoto api={api} local={photo?.uri} attachmentId={attachmentId} dim={item.t === "out"} onOpen={failed ? undefined : setZoom} />
           ) : (
             <View style={{ backgroundColor: mine ? color.brand : color.paper, opacity: item.t === "out" && !failed ? 0.7 : 1, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18, borderBottomRightRadius: mine && last ? 5 : 18, borderBottomLeftRadius: !mine && last ? 5 : 18 }}>
-              <Text selectable style={{ fontFamily: font.regular, fontSize: 16, lineHeight: 22, color: mine ? "#FFFFFF" : color.text }}>{body}</Text>
+              <Text selectable style={{ fontFamily: font.regular, fontSize: 17, lineHeight: 22, color: mine ? "#FFFFFF" : color.text }}>{body}</Text>
             </View>
           )}
           {foot ? <Text accessibilityLiveRegion={failed ? "polite" : undefined} style={{ fontFamily: font.regular, fontSize: 12, color: failed ? color.danger : color.muted, marginHorizontal: 4 }}>{foot}</Text> : null}
@@ -279,10 +279,10 @@ export function ChatView({ api, id: given, role, onBack }: { api: Api; id: strin
             <Icon name="arrow-left" size={23} color={color.text} />
           </Pressable>
           <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: support ? color.primarySoft : color.brand, alignItems: "center", justifyContent: "center" }}>
-            {support ? <Icon name="headset" size={23} /> : <Text allowFontScaling={false} style={{ fontFamily: font.semibold, fontSize: 14.5, color: "#FFFFFF" }}>{title.trim().split(/\s+/).slice(-2).map((x) => x[0]?.toUpperCase() ?? "").join("")}</Text>}
+            {support ? <Icon name="headset" size={23} /> : <Text allowFontScaling={false} style={{ fontFamily: font.semibold, fontSize: 15, color: "#FFFFFF" }}>{title.trim().split(/\s+/).slice(-2).map((x) => x[0]?.toUpperCase() ?? "").join("")}</Text>}
           </View>
           <View style={{ flex: 1 }}>
-            <Text accessibilityRole="header" numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 16.5, lineHeight: 22, letterSpacing: -0.2, color: color.text }}>{title}</Text>
+            <Text accessibilityRole="header" numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 17, lineHeight: 22, letterSpacing: -0.2, color: color.text }}>{title}</Text>
             <Text numberOfLines={1} style={[type.caption, { fontSize: 13, lineHeight: 17 }, typing && { color: color.primaryDeep }]}>{sub}</Text>
           </View>
           {contact?.phone || inApp ? (
@@ -332,7 +332,7 @@ export function ChatView({ api, id: given, role, onBack }: { api: Api; id: strin
                 </Pressable>
               ) : null}
               <TextInput accessibilityLabel={tr("Tin nhắn")} placeholder={tr("Nhập tin nhắn")} placeholderTextColor={color.muted} value={text} onChangeText={onType} multiline maxLength={2000} {...(Platform.OS === "web" ? { rows: 1 } : {})}
-                style={{ flex: 1, minHeight: 46, maxHeight: 120, borderRadius: 23, backgroundColor: color.field, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, fontFamily: font.regular, fontSize: 16, color: color.text }} />
+                style={{ flex: 1, minHeight: 46, maxHeight: 120, borderRadius: 23, backgroundColor: color.field, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, fontFamily: font.regular, fontSize: 17, color: color.text }} />
               <Pressable accessibilityRole="button" accessibilityLabel={tr("Gửi")} accessibilityState={{ disabled: !text.trim() }} disabled={!text.trim()} onPress={() => send()}
                 style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: text.trim() ? color.primary : color.field, alignItems: "center", justifyContent: "center" }}>
                 <Icon name="send" size={21} color={text.trim() ? color.onPrimary : color.disabled} mono />
@@ -354,7 +354,7 @@ function Chip({ label, on, onPress }: { label: string; on?: boolean; onPress: ()
   return (
     <Pressable accessibilityRole={on === undefined ? "button" : "radio"} accessibilityState={on === undefined ? undefined : { checked: on }} onPress={() => { tap(); onPress(); }}
       style={({ pressed }) => ({ height: 40, paddingHorizontal: 15, borderRadius: 20, justifyContent: "center", backgroundColor: on ? color.brand : on === false ? color.paper : color.field, opacity: pressed ? 0.7 : 1 })}>
-      <Text style={{ fontFamily: font.medium, fontSize: 14.5, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
+      <Text style={{ fontFamily: font.medium, fontSize: 15, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
     </Pressable>
   );
 }

@@ -42,6 +42,7 @@ function TripRun({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [paid, setPaid] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const [noQr, setNoQr] = useState(false);
   const [unpaidOpen, setUnpaidOpen] = useState(false);
   const [unpaid, setUnpaid] = useState<string | null>(null);
   const reported = useRef(false);
@@ -356,9 +357,9 @@ function TripRun({ id }: { id: string }) {
             <Text style={[type.caption, { textAlign: "center" }]}>{tr("Khách quét xong mới lái. Chưa quét thì không tính cước.")}</Text>
           </SheetCard>
         ) : null}
-        {settling ? <PayLine label={paid ? tr("Đã thu của khách") : byTransfer ? tr("Khách chuyển khoản cho bạn") : tr("Thu tiền mặt của khách")} amount={due} /> : null}
+        {settling ? <PayLine label={paid ? tr("Đã thu của khách") : byTransfer && !noQr ? tr("Khách chuyển khoản cho bạn") : tr("Thu tiền mặt của khách")} amount={due} /> : null}
         {settling && !paid && due > 0 && !byTransfer && !showQr ? <Button variant="secondary" title={tr("Khách muốn chuyển khoản")} onPress={() => setShowQr(true)} /> : null}
-        {settling && !paid && due > 0 && (byTransfer || showQr) ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="driver" onAddAccount={() => router.push("/bank")} /> : null}
+        {settling && !paid && due > 0 && (byTransfer || showQr) ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="driver" onAddAccount={() => router.push("/bank")} onMissing={setNoQr} /> : null}
         {settling && due <= 0 ? <P muted>{tr("Ưu đãi đã trả hết chuyến này, bạn không cần thu tiền.")}</P> : null}
         {!over && trip.errand_note ? <Note>{tr("Khách dặn: {0}", trip.errand_note)}</Note> : null}
         {riding && (outbound || working) ? <P muted>{tr("Khách tự trả phí cho nơi làm, bạn không ứng tiền. Chỉ dùng xe cho đúng việc này.")}</P> : null}
@@ -400,7 +401,7 @@ function TripRun({ id }: { id: string }) {
             </View>
           </SheetCard>
         ) : null}
-        {!over ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /><Text style={type.caption}>{byTransfer ? tr("Khách chuyển khoản khi tới nơi") : tr("Khách trả tiền mặt khi tới nơi")}</Text></SheetCard> : null}
+        {!over ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /><Text style={type.caption}>{byTransfer && !noQr ? tr("Khách chuyển khoản khi tới nơi") : tr("Khách trả tiền mặt khi tới nơi")}</Text></SheetCard> : null}
         {riding && !settling && !near && (!errand || !!trip.errand_left_at) ? <P muted>{tr("Kết thúc khi còn cách điểm đến dưới 300 m. Khách xuống chỗ khác thì vẫn bấm Đã tới nơi rồi chọn lý do.")}</P> : null}
         {st === "completed" || st === "rated" ? (
           <>
@@ -423,7 +424,7 @@ function TripRun({ id }: { id: string }) {
         reasons={UNPAID} value={unpaid} onChange={setUnpaid} keep={tr("Quay lại thu tiền")} confirm={tr("Kết thúc và báo GoAn")} busy={busy} onConfirm={finishUnpaid} />
       <BottomSheet open={pinOpen} onClose={() => setPinOpen(false)} title={tr("Mã của người đi")} note={tr("Hỏi người đi mã 4 số trong tin nhắn GoAn. Nhập sai 5 lần thì chuyến bị khoá.")}>
         <TextInput value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" autoFocus maxLength={4} accessibilityLabel={tr("Mã 4 số")}
-          style={{ fontFamily: font.bold, fontSize: 36, letterSpacing: 18, textAlign: "center", paddingVertical: 12, borderRadius: 16, backgroundColor: color.field, color: color.text }} />
+          style={{ fontFamily: font.bold, fontSize: 40, letterSpacing: 18, textAlign: "center", paddingVertical: 12, borderRadius: 16, backgroundColor: color.field, color: color.text }} />
         {error ? <Note tone="danger">{error}</Note> : null}
         <Button title={tr("Bắt đầu chuyến")} disabled={pin.length !== 4} loading={busy} onPress={() => run(async () => {
           await api.post(`/trips/${trip.id}/verify-pin`, { pin, ...((await reportSpot(trip.id, here, simming.current)) ?? {}) });

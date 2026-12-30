@@ -98,20 +98,20 @@ export default function Selfie() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#FFFFFF", paddingHorizontal: 24, paddingVertical: 16, justifyContent: "space-between" }}>
       <View style={{ gap: 6 }}>
-        <Text accessibilityRole="header" style={{ color: INK, fontFamily: font.bold, fontSize: 24 }}>{tr("Selfie xác minh")}</Text>
+        <Text accessibilityRole="header" style={{ color: INK, fontFamily: font.bold, fontSize: 25 }}>{tr("Selfie xác minh")}</Text>
         <Text style={{ color: SOFT, fontFamily: font.regular, fontSize: 15, lineHeight: 21 }}>
           {tr("Để khách yên tâm đúng người đã đăng ký đang cầm lái. Ảnh khớp là xoá ngay.")}
         </Text>
       </View>
       {perm && !perm.granted ? (
         <View style={{ gap: 14 }}>
-          <Text style={{ color: INK, fontFamily: font.regular, fontSize: 16, lineHeight: 23, textAlign: "center" }}>{tr("Cần quyền camera để chụp selfie.")}</Text>
+          <Text style={{ color: INK, fontFamily: font.regular, fontSize: 17, lineHeight: 23, textAlign: "center" }}>{tr("Cần quyền camera để chụp selfie.")}</Text>
           <Button title={tr("Cho phép camera")} onPress={() => (perm.canAskAgain ? ask() : Linking.openSettings())} />
         </View>
       ) : done && said ? (
         <View accessibilityLiveRegion="polite" style={{ alignItems: "center", gap: 18 }}>
           <Icon name={result?.status === "passed" ? "check-circle" : "shield"} size={72} />
-          <Text style={{ color: INK, fontFamily: font.semibold, fontSize: 18, lineHeight: 26, textAlign: "center" }}>{said.text}</Text>
+          <Text style={{ color: INK, fontFamily: font.semibold, fontSize: 17, lineHeight: 26, textAlign: "center" }}>{said.text}</Text>
         </View>
       ) : (
         <View style={{ alignItems: "center", gap: 16 }}>
@@ -121,7 +121,7 @@ export default function Selfie() {
           <View accessibilityLiveRegion="assertive" style={{ gap: 4, minHeight: 92 }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 }}>
               {step === "turn" && turn === "left" ? <Icon name="arrow-left" size={24} color={INK} /> : null}
-              <Text style={{ color: INK, fontFamily: font.bold, fontSize: 21, textAlign: "center" }}>{guide}</Text>
+              <Text style={{ color: INK, fontFamily: font.bold, fontSize: 20, textAlign: "center" }}>{guide}</Text>
               {step === "turn" && turn === "right" ? <View style={{ transform: [{ scaleX: -1 }] }}><Icon name="arrow-left" size={24} color={INK} /></View> : null}
             </View>
             <Text style={{ color: SOFT, fontFamily: font.regular, fontSize: 15, lineHeight: 21, textAlign: "center" }}>{hint}</Text>
@@ -134,7 +134,7 @@ export default function Selfie() {
         {done ? <Button title={tr("Xong")} onPress={leave} /> : (
           <>
             {perm?.granted ? <Button title={result || error ? tr("Chụp lại") : tr("Chụp selfie")} loading={step !== "ready" || !live} onPress={shoot} /> : null}
-            <Text accessibilityRole="button" onPress={step === "ready" ? leave : undefined} style={{ color: SOFT, fontFamily: font.semibold, fontSize: 16, textAlign: "center", paddingVertical: 12 }}>{tr("Để sau")}</Text>
+            <Text accessibilityRole="button" onPress={step === "ready" ? leave : undefined} style={{ color: SOFT, fontFamily: font.semibold, fontSize: 17, textAlign: "center", paddingVertical: 12 }}>{tr("Để sau")}</Text>
           </>
         )}
       </View>

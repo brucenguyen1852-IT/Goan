@@ -114,8 +114,8 @@ function OfficeTask({ icon, title, note, done, children }: { icon: "camera" | "s
       <View style={{ flexDirection: "row", gap: 12 }}>
         <Icon name={icon} size={28} />
         <View style={{ flex: 1, gap: 3 }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: 16, color: color.text }}>{title}</Text>
-          <Text style={{ fontFamily: font.regular, fontSize: 14.5, lineHeight: 21, color: color.muted }}>{note}</Text>
+          <Text style={{ fontFamily: font.semibold, fontSize: 17, color: color.text }}>{title}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: 15, lineHeight: 21, color: color.muted }}>{note}</Text>
         </View>
         {done ? <View accessibilityLabel={tr("Đã xong")} style={{ width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: color.positive }}><Icon name="check" size={15} color={color.onColor} mono /></View> : null}
       </View>
@@ -172,10 +172,10 @@ function StatusView({ app, reload, onChange, onActivated }: { app: Application; 
         {canActivate ? (
           <>
             <View style={{ padding: 16, borderRadius: 14, backgroundColor: color.field, gap: 8 }}>
-              {when ? <Text style={{ fontFamily: font.semibold, fontSize: 16, color: color.text }}>{tr("Lịch hẹn:")} {when}</Text> : <Text style={{ fontFamily: font.semibold, fontSize: 16, color: color.text }}>{tr("GoAn sẽ gọi điện hẹn lịch")}</Text>}
-              <Text style={{ fontFamily: font.regular, fontSize: 14.5, color: color.text }}>{app.office_address}</Text>
-              <Text style={{ fontFamily: font.regular, fontSize: 14.5, lineHeight: 21, color: color.muted }}>{tr("Mang CCCD, GPLX bản gốc và điện thoại có VNeID. Xong thủ tục, ký hợp đồng và lái thử, nhân viên đưa bạn mã kích hoạt 8 ký tự, dùng một lần trong 24 giờ.")}</Text>
-              {app.staff_note ? <Text style={{ fontFamily: font.medium, fontSize: 14.5, color: color.text }}>{tr("Ghi chú:")} {app.staff_note}</Text> : null}
+              {when ? <Text style={{ fontFamily: font.semibold, fontSize: 17, color: color.text }}>{tr("Lịch hẹn:")} {when}</Text> : <Text style={{ fontFamily: font.semibold, fontSize: 17, color: color.text }}>{tr("GoAn sẽ gọi điện hẹn lịch")}</Text>}
+              <Text style={{ fontFamily: font.regular, fontSize: 15, color: color.text }}>{app.office_address}</Text>
+              <Text style={{ fontFamily: font.regular, fontSize: 15, lineHeight: 21, color: color.muted }}>{tr("Mang CCCD, GPLX bản gốc và điện thoại có VNeID. Xong thủ tục, ký hợp đồng và lái thử, nhân viên đưa bạn mã kích hoạt 8 ký tự, dùng một lần trong 24 giờ.")}</Text>
+              {app.staff_note ? <Text style={{ fontFamily: font.medium, fontSize: 15, color: color.text }}>{tr("Ghi chú:")} {app.staff_note}</Text> : null}
             </View>
             <OfficeTask icon="shield" title={tr("Đối chiếu giấy tờ qua VNeID")} done={!!app.vneid_verified}
               note={app.vneid_verified ? tr("CCCD và GPLX đã khớp với VNeID.") : tr("Trước khi đến: VNeID đã lên mức 2 và có GPLX trong Ví giấy tờ. Tại văn phòng: mở mã QR định danh cho nhân viên quét. Không đưa mật khẩu hay mã OTP cho ai.")} />
@@ -205,8 +205,8 @@ function Chips({ label, items, on, onPick, many }: { label: string; items: { key
         {items.map((c) => {
           const active = on(c.key);
           return (
-            <Pressable key={c.key} accessibilityRole={many ? "checkbox" : "radio"} accessibilityLabel={c.label} accessibilityState={many ? { checked: active } : { selected: active }} onPress={() => onPick(c.key)} style={{ minWidth: 52, height: 44, paddingHorizontal: 15, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: active ? color.primary : color.border, backgroundColor: active ? color.primary : color.paper }}>
-              <Text style={{ fontFamily: font.semibold, fontSize: 14.5, color: active ? color.onPrimary : color.text }}>{c.label}</Text>
+            <Pressable key={c.key} accessibilityRole={many ? "checkbox" : "radio"} accessibilityLabel={c.label} accessibilityState={many ? { checked: active } : { selected: active }} onPress={() => onPick(c.key)} style={{ minWidth: 52, height: 44, paddingHorizontal: 15, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: active ? color.primary : color.disabled, backgroundColor: active ? color.primary : color.paper }}>
+              <Text style={{ fontFamily: font.semibold, fontSize: 15, color: active ? color.onPrimary : color.text }}>{c.label}</Text>
             </Pressable>
           );
         })}
@@ -219,7 +219,7 @@ function Steps({ at }: { at: 1 | 2 }) {
   return (
     <View accessibilityLabel={tr("Bước {0} trên 2", at)} style={{ gap: 8 }}>
       <View style={{ flexDirection: "row", gap: 6 }}>{[1, 2].map((i) => <View key={i} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i <= at ? color.accent : color.border }} />)}</View>
-      <Text style={{ fontFamily: font.medium, fontSize: 13.5, color: color.muted }}>{tr("Bước {0} trên 2", at)}</Text>
+      <Text style={{ fontFamily: font.medium, fontSize: 14, color: color.muted }}>{tr("Bước {0} trên 2", at)}</Text>
     </View>
   );
 }
@@ -420,7 +420,7 @@ function ApplicationForm({ old, onDone }: { old: Application; onDone: (a: Applic
             <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={lib ? tr("Chọn {0}", s.label) : tr("Chụp {0}", s.label)} disabled={up} onPress={() => open(s)} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 76, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: ok ? color.primary : color.border, backgroundColor: color.paper }}>
               {thumbs[s.key] ? <Image source={{ uri: thumbs[s.key] }} style={{ width: 52, height: 52, borderRadius: 10 }} accessibilityIgnoresInvertColors /> : <View style={{ width: 52, height: 52, borderRadius: 10, backgroundColor: color.field, alignItems: "center", justifyContent: "center" }}><Icon name={lib ? "image" : "camera"} size={24} /></View>}
               <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: font.semibold, fontSize: 15.5, color: color.text }}>{s.label}</Text>
+                <Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.text }}>{s.label}</Text>
                 <Text style={{ fontFamily: font.regular, fontSize: 13, color: color.muted }}>{ok ? (lib ? tr("Đã tải lên. Chạm để chọn lại") : tr("Đã tải lên. Chạm để chụp lại")) : s.hint}</Text>
               </View>
               {up ? <ActivityIndicator color={color.primary} /> : ok ? <Icon name="check-circle" size={24} color={color.positive} /> : <Icon name="chevron-right" size={18} color={color.muted} />}
@@ -442,7 +442,7 @@ function ApplicationForm({ old, onDone }: { old: Application; onDone: (a: Applic
       <Field label={tr("Họ và tên như trên CCCD")} autoComplete="name" autoCapitalize="words" value={f.full_name} onChangeText={(v) => set({ full_name: v })} />
       <Field label={tr("Số CCCD gắn chip")} keyboardType="number-pad" maxLength={14} value={f.national_id} onChangeText={(v) => set({ national_id: v })} placeholder={old.national_id_last4 ? tr("Đã có số đuôi {0}, bỏ trống để giữ", old.national_id_last4) : tr("12 chữ số")} />
       <Field label={tr("Ngày sinh")} keyboardType="number-pad" value={f.date_of_birth} onChangeText={(v) => set({ date_of_birth: typeDay(v) })} placeholder={tr("ngày/tháng/năm")} />
-      <Field label={tr("Nơi thường trú")} value={f.address} maxLength={255} multiline style={{ paddingVertical: 15 }} onChangeText={(v) => set({ address: v.replace(/\n/g, " ") })} />
+      <Field label={tr("Nơi thường trú")} value={f.address} maxLength={255} multiline onChangeText={(v) => set({ address: v.replace(/\n/g, " ") })} />
       <Chips label={tr("Hạng GPLX")} items={CLASSES.map((c) => ({ key: c, label: c }))} on={(k) => f.license_class === k} onPick={(k) => set({ license_class: k })} />
       <Field label={tr("Số GPLX")} autoCapitalize="characters" value={f.license_number} onChangeText={(v) => set({ license_number: v })} />
       <Field label={tr("Bằng lái có giá trị đến")} keyboardType="number-pad" value={f.license_expires_on} onChangeText={(v) => set({ license_expires_on: typeDay(v) })} placeholder={tr("ngày/tháng/năm")} />

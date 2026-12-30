@@ -88,7 +88,7 @@ export function PersonCard({ who, role, tripId, onChat, children }: { who: TripC
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <Avatar name={name} photo={who.photo_url} size={who.photo_url ? 60 : 48} />
         <View style={{ flex: 1, gap: 1 }}>
-          <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 16.5, letterSpacing: -0.2, color: color.text }}>{name}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 17, letterSpacing: -0.2, color: color.text }}>{name}</Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
             {who.rating_avg ? <><Icon name="star-solid" size={14} color="#E09A1A" /><Text style={{ fontFamily: font.semibold, fontSize: 13, color: color.text }}>{Number(who.rating_avg).toFixed(1).replace(".", ",")}</Text></> : null}
             <Text numberOfLines={1} style={[type.caption, { flexShrink: 1 }]}>{facts}</Text>
@@ -203,7 +203,7 @@ export function PayLine({ label, amount, discount }: { label: string; amount: st
   return (
     <SheetCard style={{ gap: 2 }}>
       <Text style={type.caption}>{label}</Text>
-      <Text style={{ fontFamily: font.bold, fontSize: 34, lineHeight: 41, letterSpacing: -1, color: color.text, fontVariant: ["tabular-nums"] }}>{formatVnd(amount)}</Text>
+      <Text style={{ fontFamily: font.bold, fontSize: 30, lineHeight: 36, letterSpacing: -1, color: color.text, fontVariant: ["tabular-nums"] }}>{formatVnd(amount)}</Text>
       {Number(discount ?? 0) > 0 ? <Text style={[type.caption, { color: color.primaryDeep }]}>{tr("Đã giảm {0}", formatVnd(discount))}</Text> : null}
     </SheetCard>
   );

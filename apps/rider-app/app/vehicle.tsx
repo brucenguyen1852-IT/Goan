@@ -48,7 +48,7 @@ export default function VehicleScreen() {
         <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: 8 }}>
           {(["auto", "manual"] as const).map((g) => (
             <Pressable key={g} accessibilityRole="radio" accessibilityState={{ checked: gearbox === g }} onPress={() => setGearbox(g)} style={{ flex: 1, minHeight: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: gearbox === g ? color.ink : color.field }}>
-              <Text style={{ fontFamily: font.semibold, fontSize: 16, color: gearbox === g ? color.paper : color.ink }}>{g === "auto" ? tr("Số tự động") : tr("Số sàn")}</Text>
+              <Text style={{ fontFamily: font.semibold, fontSize: 17, color: gearbox === g ? color.paper : color.ink }}>{g === "auto" ? tr("Số tự động") : tr("Số sàn")}</Text>
             </Pressable>
           ))}
         </View>

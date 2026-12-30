@@ -7,9 +7,9 @@ const FILL = { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } as c
 const NIGHT = "#071A30";
 export const onPhoto = {
   row: { flexDirection: "row", alignItems: "flex-end", gap: 12 },
-  title: { fontFamily: font.bold, fontSize: 19, lineHeight: 25, letterSpacing: -0.3, color: "#FFFFFF" },
-  body: { fontFamily: font.regular, fontSize: 13.5, lineHeight: 19, color: "rgba(255,255,255,0.9)" },
-  action: { fontFamily: font.bold, fontSize: 13.5, color: NIGHT, height: 32, lineHeight: 32, paddingHorizontal: 14, borderRadius: 16, overflow: "hidden", backgroundColor: "#FFFFFF" },
+  title: { fontFamily: font.bold, fontSize: 20, lineHeight: 25, letterSpacing: -0.3, color: "#FFFFFF" },
+  body: { fontFamily: font.regular, fontSize: 14, lineHeight: 19, color: "rgba(255,255,255,0.9)" },
+  action: { fontFamily: font.bold, fontSize: 14, color: NIGHT, height: 32, lineHeight: 32, paddingHorizontal: 14, borderRadius: 16, overflow: "hidden", backgroundColor: "#FFFFFF" },
 } as const;
 
 export function PhotoBanner({ source, onError, credit, badge, width, label, onPress, children }: {
@@ -26,7 +26,7 @@ export function PhotoBanner({ source, onError, credit, badge, width, label, onPr
       </View>
       <View style={{ position: "absolute", top: 8, left: 8, right: 8, flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
         {badge ? <Text style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: "hidden", backgroundColor: "#FFFFFF", fontFamily: font.semibold, fontSize: 12, color: NIGHT }}>{badge}</Text> : <View />}
-        {credit ? <Text numberOfLines={1} style={{ flexShrink: 1, alignSelf: "flex-start", paddingHorizontal: 7, paddingVertical: 2, borderRadius: 7, overflow: "hidden", backgroundColor: "rgba(7,26,48,0.62)", fontFamily: font.regular, fontSize: 11, color: "#FFFFFF" }}>{credit}</Text> : null}
+        {credit ? <Text numberOfLines={1} style={{ flexShrink: 1, alignSelf: "flex-start", paddingHorizontal: 7, paddingVertical: 2, borderRadius: 7, overflow: "hidden", backgroundColor: "rgba(7,26,48,0.62)", fontFamily: font.regular, fontSize: 12, color: "#FFFFFF" }}>{credit}</Text> : null}
       </View>
       <View style={{ padding: 14 }}>{children}</View>
     </Pressy>

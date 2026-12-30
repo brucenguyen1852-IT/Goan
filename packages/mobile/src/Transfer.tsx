@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { Image, Text, View } from "react-native";
 import type { Api } from "./api";
 import { formatVnd } from "./format";
@@ -8,16 +9,23 @@ import { SheetCard } from "./TripKit";
 import type { TripTransfer } from "./types";
 import { Button } from "./ui";
 
-export function TransferCard({ api, tripId, role, onAddAccount }: { api: Api; tripId: string; role: "rider" | "driver"; onAddAccount?: () => void }) {
+const ASK_AGAIN = 8000;
+
+export function TransferCard({ api, tripId, role, onAddAccount, onMissing }: { api: Api; tripId: string; role: "rider" | "driver"; onAddAccount?: () => void; onMissing?: (missing: boolean) => void }) {
   const [t, setT] = useState<TripTransfer | null>(null);
   const [failed, setFailed] = useState(false);
   const load = useCallback(() => {
     setFailed(false);
-    api.get<TripTransfer>(`/trips/${tripId}/transfer`).then(setT).catch(() => setFailed(true));
-  }, [api, tripId]);
-  useEffect(load, [load]);
+    api.get<TripTransfer>(`/trips/${tripId}/transfer`).then((r) => { setT(r); onMissing?.(!r.available); }).catch(() => setFailed(true));
+  }, [api, tripId, onMissing]);
+  useFocusEffect(load);
+  useFocusEffect(useCallback(() => {
+    if (role !== "rider" || !t || t.available) return;
+    const again = setInterval(load, ASK_AGAIN);
+    return () => clearInterval(again);
+  }, [role, t, load]));
 
-  if (failed) return (
+  if (failed && !t) return (
     <SheetCard style={{ gap: 10 }}>
       <Text style={type.body}>{tr("Chưa tải được mã chuyển khoản.")}</Text>
       <Button variant="secondary" title={tr("Thử lại")} onPress={load} />

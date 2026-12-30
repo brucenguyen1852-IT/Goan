@@ -5,11 +5,12 @@ import { AccessibilityInfo, Animated, AppState, Easing, Modal, Pressable, Text, 
 import { Circle } from "react-native-maps";
 import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { atErrand, headingTo, useRealtime, isErrand, serviceName, WeatherStrip, useSky, ApiError, Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, MeMarker, ZoneMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type PickupRange, useWeatherAt, type Trip, tr, Icon, elevation, StopDot } from "@goan/mobile";
+import { atErrand, headingTo, useRealtime, isErrand, serviceName, WeatherStrip, useSky, ApiError, Button, DEMO, DRIVER_DEMO_START, MAP_PROVIDER, Tag, tap, MAP_STYLE, GoMap, MeMarker, ZoneMarker, RoutePreview, around, fetchRouteInfo, type RouteInfo, Note, P, color, font, formatKm, formatVnd, haversineKm, type, type DriverProfile, type GoOnlineResponse, type HeatmapZone, type PickupRange, useWeatherAt, type Trip, type WalletTransaction, tr, Icon, elevation, StopDot } from "@goan/mobile";
 import { api } from "@/api";
 import { primeOfferAlerts } from "@/alert";
 import { offerPlace, skipOffer, takeOffer, useOfferClock } from "@/offer";
 import { useShift } from "@/shift";
+import { earned, vnDay } from "@/income";
 
 interface HomeMode { home_lat: number | null; home_lng: number | null; home_address: string | null; radius_km: number | null; uses_left: number }
 
@@ -29,6 +30,7 @@ export default function Shift() {
   const offer = waiting?.after_current ? null : waiting;
   const left = useOfferClock(offer);
   const [profile, setProfile] = useState<DriverProfile | null>(null);
+  const [today, setToday] = useState<number | null>(null);
   const [zones, setZones] = useState<HeatmapZone[]>([]);
   const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +66,7 @@ export default function Shift() {
     } catch (e) {
       setError((e as Error).message);
     }
+    api.get<WalletTransaction[]>("/drivers/me/wallet/transactions").then((t) => setToday(earned(t, vnDay()).sum)).catch(() => undefined);
     api.get<HeatmapZone[]>("/matching/heatmap").then(setZones).catch(() => undefined);
     api.get<HomeMode>("/drivers/me/home-mode").then(setHome).catch(() => undefined);
     api.get<PickupRange>("/drivers/me/pickup-range").then(setRange).catch(() => undefined);
@@ -251,10 +254,10 @@ export default function Shift() {
         )}
         {profile ? (
           <View style={{ flexDirection: "row", gap: 8 }}>
-            {[[tr("Đánh giá"), Number(profile.rating_avg).toFixed(1).replace(".", ",")], [tr("Tổng chuyến"), String(profile.total_trips)], [tr("Ký quỹ"), formatVnd(profile.escrow_balance)]].map(([k, v]) => (
-              <View key={k} style={{ flex: 1, backgroundColor: color.canvas, borderRadius: 16, padding: 12 }}>
-                <Text style={type.caption}>{k}</Text>
-                <Text style={{ fontFamily: font.bold, fontSize: 17, color: color.text }}>{v}</Text>
+            {[[tr("Hôm nay"), today == null ? "—" : formatVnd(today)], [tr("Đánh giá"), Number(profile.rating_avg).toFixed(1).replace(".", ",")], [tr("Số chuyến"), String(profile.total_trips)]].map(([k, v], i) => (
+              <View key={k} style={{ flex: i ? 1 : 1.35, backgroundColor: color.canvas, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 10 }}>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={type.caption}>{k}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: font.bold, fontSize: 17, color: color.text }}>{v}</Text>
               </View>
             ))}
           </View>
@@ -332,7 +335,7 @@ export default function Shift() {
       <Modal visible={qrOpen} animationType="fade" onRequestClose={() => setQrOpen(false)}>
         <SafeAreaView style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 20, padding: 24 }}>
           {qrToken ? <QRCode value={qrToken} size={260} /> : null}
-          <Text selectable style={{ fontFamily: font.bold, fontSize: 18, letterSpacing: 0.8, textAlign: "center", color: color.ink }}>{qrToken?.slice(0, 16)}{"\n"}{qrToken?.slice(16)}</Text>
+          <Text selectable style={{ fontFamily: font.bold, fontSize: 17, letterSpacing: 0.8, textAlign: "center", color: color.ink }}>{qrToken?.slice(0, 16)}{"\n"}{qrToken?.slice(16)}</Text>
           <P muted>{tr("Đưa khách quét khi đã gặp khách và nhận chìa khoá. Không chụp hay gửi mã cho người khác.")}</P>
           <Pressable accessibilityRole="button" accessibilityLabel={tr("Đóng")} onPress={() => setQrOpen(false)} style={{ minHeight: 48, paddingHorizontal: 24, borderRadius: 24, backgroundColor: color.field, justifyContent: "center" }}>
             <Icon name="x" size={22} />

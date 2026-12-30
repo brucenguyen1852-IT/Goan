@@ -37,6 +37,7 @@ export default function TripScreen() {
   const [showPay, setShowPay] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const [noQr, setNoQr] = useState(false);
   const [handovers, setHandovers] = useState<Handover[]>([]);
   const [passenger, setPassenger] = useState<{ passenger_name: string | null; pin: string | null } | null>(null);
   const mounted = useRef(true);
@@ -218,8 +219,8 @@ export default function TripScreen() {
         {riding && errand && !trip.errand_left_at ? <Note>{tr("Phí của gara hoặc trạm: bạn chuyển thẳng cho họ. Tài xế không ứng tiền thay bạn.")}</Note> : null}
         {st === "no_driver_found" && !errand ? <RideBack title={tr("Đang vội?")} note={tr("Gọi taxi về trước, gửi xe lại quán. Đã uống thì đừng tự lái.")} /> : null}
 
-        {settling && due > 0 ? <PayLine label={byTransfer ? tr("Chuyển khoản cho tài xế") : tr("Trả tài xế tiền mặt")} amount={due} /> : null}
-        {settling && due > 0 && (byTransfer || showQr) ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="rider" /> : null}
+        {settling && due > 0 ? <PayLine label={byTransfer && !noQr ? tr("Chuyển khoản cho tài xế") : tr("Trả tài xế tiền mặt")} amount={due} /> : null}
+        {settling && due > 0 && (byTransfer || showQr) ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="rider" onMissing={setNoQr} /> : null}
         {settling && due > 0 && !byTransfer && !showQr ? <Button variant="secondary" title={tr("Muốn chuyển khoản? Xem mã QR")} onPress={() => setShowQr(true)} /> : null}
 
         {forOther && passenger?.pin && (searching || coming || arrived) ? (
@@ -283,20 +284,20 @@ export default function TripScreen() {
                   {(stars >= 4 ? RATE_TAGS : []).map((t) => {
                     const on = tags.includes(t);
                     return (
-                      <Pressable key={t} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => { tap(); setTags(on ? tags.filter((x) => x !== t) : [...tags, t]); }} style={{ minHeight: 38, paddingHorizontal: 14, borderRadius: 19, justifyContent: "center", borderWidth: 1, borderColor: on ? color.primary : color.border, backgroundColor: on ? color.primarySoft : color.paper }}>
+                      <Pressable key={t} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => { tap(); setTags(on ? tags.filter((x) => x !== t) : [...tags, t]); }} style={{ minHeight: 38, paddingHorizontal: 14, borderRadius: 19, justifyContent: "center", borderWidth: 1, borderColor: on ? color.primary : color.disabled, backgroundColor: on ? color.primarySoft : color.paper }}>
                         <Text style={{ fontFamily: font.medium, fontSize: 14, color: on ? color.primaryDeep : color.text }}>{t}</Text>
                       </Pressable>
                     );
                   })}
                 </View>
-                <TextInput accessibilityLabel={tr("Góp ý thêm")} placeholder={stars >= 4 ? tr("Góp ý thêm (không bắt buộc)") : tr("Điều gì chưa ổn?")} placeholderTextColor={color.muted} value={comment} onChangeText={setComment} style={s.input} />
+                <TextInput accessibilityLabel={tr("Góp ý thêm")} placeholder={stars >= 4 ? tr("Góp ý thêm (không bắt buộc)") : tr("Điều gì chưa ổn?")} placeholderTextColor={color.hint} value={comment} onChangeText={setComment} style={s.input} />
               </>
             ) : null}
           </SheetCard>
         ) : null}
 
         {done && trip.final_fare ? <PayLine label={tr("Tiền chuyến đi")} amount={paidAmount(trip)} discount={trip.discount_amount} /> : null}
-        {done && !showPay && paidAmount(trip) > 0 ? <Button variant="secondary" title={tr("Chưa trả tài xế? Xem mã chuyển khoản")} onPress={() => setShowPay(true)} /> : null}
+        {done && !showPay && paidAmount(trip) > 0 ? <Button variant="secondary" title={tr("Chưa trả? Xem mã chuyển khoản")} onPress={() => setShowPay(true)} /> : null}
         {done && showPay ? <TransferCard api={api} tripId={trip.id} role="rider" /> : null}
 
         {st === "rated" && driver?.name && !forOther ? (

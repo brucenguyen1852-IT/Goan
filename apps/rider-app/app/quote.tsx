@@ -147,7 +147,7 @@ export default function Quote() {
                   const on = when?.getTime() === d.getTime();
                   return (
                     <Pressable key={d.getTime()} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { tap(); setSlot(d); }}
-                      style={{ width: 72, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.ink : color.paper, borderWidth: on ? 0 : 1, borderColor: color.border }}>
+                      style={{ width: 72, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.ink : color.paper, borderWidth: on ? 0 : 1, borderColor: color.disabled }}>
                       <Text style={{ fontFamily: font.semibold, fontSize: 15, color: on ? color.paper : color.text }}>{formatTime(d.toISOString())}</Text>
                     </Pressable>
                   );
@@ -160,7 +160,7 @@ export default function Quote() {
             <Illo name="car" size={50} />
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Text style={{ fontFamily: font.bold, fontSize: 16.5, color: color.text }}>{tr("GoAn Lái hộ")}</Text>
+                <Text style={{ fontFamily: font.bold, fontSize: 17, color: color.text }}>{tr("GoAn Lái hộ")}</Text>
                 {est?.fare_kind === "promo" ? <View style={{ backgroundColor: color.primarySoft, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ fontFamily: font.semibold, fontSize: 12, color: color.primaryDeep }}>{tr("Giá ưu đãi")}</Text></View> : null}
               </View>
               <Text style={type.caption}>{est ? (when ? tr("Đón lúc {0} · {1}", formatTime(when.toISOString()), formatKm(est.distance_km)) : tr("{0} · về tới khoảng {1}", formatKm(est.distance_km), eta)) : tr("Đang tính giá…")}</Text>

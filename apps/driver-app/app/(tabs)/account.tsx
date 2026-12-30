@@ -69,12 +69,12 @@ export default function Account() {
           { icon: "medal", label: tr("Thưởng"), onPress: () => router.push("/incentives") },
           { icon: "ticket", label: tr("Voucher"), onPress: () => router.push("/vouchers") },
           { icon: "file-text", label: tr("Hợp đồng hợp tác"), onPress: () => router.push("/contract") },
-          { icon: "shield", label: tr("Vi phạm"), onPress: () => router.push("/violations") },
+          { icon: "alert-triangle", label: tr("Vi phạm"), onPress: () => router.push("/violations") },
         ]} />
 
         <BrandBanner accessibilityLabel={tr("Mã QR cho quán, gara")} onPress={() => router.push("/qr-points")}>
           <Text style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 22, color: color.onColor }}>{tr("Đưa mã QR cho quán, gara quen")}</Text>
-          <Text style={{ fontFamily: font.medium, fontSize: 13.5, lineHeight: 19, color: "rgba(255,255,255,0.88)" }}>{tr("Khách quét mã của bạn, bạn được mời trước.")}</Text>
+          <Text style={{ fontFamily: font.medium, fontSize: 14, lineHeight: 19, color: "rgba(255,255,255,0.88)" }}>{tr("Khách quét mã của bạn, bạn được mời trước.")}</Text>
         </BrandBanner>
 
         <MenuGroup title={tr("Hỗ trợ và hợp tác")}>

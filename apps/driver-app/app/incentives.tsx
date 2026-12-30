@@ -27,7 +27,7 @@ export default function IncentivesScreen() {
                 <Text style={[type.title, { fontSize: 17 }]}>{p.title}</Text>
                 <Text style={type.caption}>{p.description}</Text>
               </View>
-              <Text style={{ fontFamily: font.bold, fontSize: 18, color: done ? color.primaryDeep : color.ink }}>+{formatVnd(p.reward)}</Text>
+              <Text style={{ fontFamily: font.bold, fontSize: 17, color: done ? color.primaryDeep : color.ink }}>+{formatVnd(p.reward)}</Text>
             </View>
             <View style={{ height: 8, borderRadius: 4, backgroundColor: done ? color.paper : color.field, overflow: "hidden" }}>
               <View style={{ height: 8, width: `${pct * 100}%`, backgroundColor: color.accent, borderRadius: 4 }} />

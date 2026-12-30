@@ -56,7 +56,7 @@ function Item({ focused, icon, label, badge, peak, onPress }: { focused: boolean
     <Pressable accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={badge ? tr("{0}, {1} tin chưa đọc", label, badge) : label} onPress={onPress}
       style={{ flex: 1, height: peak + BASE, alignItems: "center", paddingTop: peak + SINK - DRAW / 2 }}>
       <View style={{ width: DRAW, height: DRAW, alignItems: "center", justifyContent: "center" }}><Icon name={icon} size={DRAW * 0.94} mono color={focused ? (scheme() === "dark" ? "#5DB2F7" : color.primary) : color.disabled} /><Badge n={badge} /></View>
-      <Text numberOfLines={1} style={{ marginTop: 10, fontFamily: focused ? font.bold : font.medium, fontSize: 11.5, lineHeight: 16, color: focused ? color.ink : color.muted }}>{label}</Text>
+      <Text numberOfLines={1} style={{ marginTop: 10, fontFamily: focused ? font.bold : font.medium, fontSize: 12, lineHeight: 16, color: focused ? color.ink : color.muted }}>{label}</Text>
     </Pressable>
   );
 }
@@ -65,7 +65,7 @@ export function Badge({ n }: { n: number }) {
   if (!n) return null;
   return (
     <View pointerEvents="none" style={{ position: "absolute", top: -5, left: "62%", minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: color.danger, alignItems: "center", justifyContent: "center" }}>
-      <Text allowFontScaling={false} style={{ fontFamily: font.bold, fontSize: 11, lineHeight: 14, color: scheme() === "dark" ? "#0B1B2C" : "#FFFFFF" }}>{n > 9 ? "9+" : n}</Text>
+      <Text allowFontScaling={false} style={{ fontFamily: font.bold, fontSize: 12, lineHeight: 14, color: scheme() === "dark" ? "#0B1B2C" : "#FFFFFF" }}>{n > 9 ? "9+" : n}</Text>
     </View>
   );
 }

@@ -40,7 +40,7 @@ export default function Membership() {
       {plan ? (
         <>
           <BrandBanner>
-            <Text style={{ fontFamily: font.bold, fontSize: 26, lineHeight: 32, color: color.onColor }}>{tr("Giảm {0}% mỗi chuyến", plan.percent)}</Text>
+            <Text style={{ fontFamily: font.bold, fontSize: 25, lineHeight: 32, color: color.onColor }}>{tr("Giảm {0}% mỗi chuyến", plan.percent)}</Text>
             <Text style={{ fontFamily: font.medium, fontSize: 14, color: "rgba(255,255,255,0.88)" }}>{tr("{0} cho {1} ngày", formatVnd(plan.price), plan.days)}</Text>
           </BrandBanner>
           {mine ? (

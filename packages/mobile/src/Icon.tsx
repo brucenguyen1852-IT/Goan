@@ -80,10 +80,18 @@ const GLYPHS = {
 } satisfies Record<string, ImageSourcePropType>;
 
 const SOLID_ART = {
+  "alert-triangle": require("../assets/icons/3d/alert-triangle.png"),
   "calendar": require("../assets/icons/3d/calendar.png"),
+  "camera": require("../assets/icons/3d/camera.png"),
   "car": require("../assets/icons/3d/car.png"),
+  "car-front": require("../assets/icons/3d/car-front.png"),
+  "car-left": require("../assets/icons/3d/car-left.png"),
+  "car-rear": require("../assets/icons/3d/car-rear.png"),
+  "car-right": require("../assets/icons/3d/car-right.png"),
+  "clock": require("../assets/icons/3d/clock.png"),
   "credit-card": require("../assets/icons/3d/credit-card.png"),
   "file-text": require("../assets/icons/3d/file-text.png"),
+  "gauge": require("../assets/icons/3d/gauge.png"),
   "gift": require("../assets/icons/3d/gift.png"),
   "home": require("../assets/icons/3d/home.png"),
   "list": require("../assets/icons/3d/list.png"),
@@ -92,17 +100,21 @@ const SOLID_ART = {
   "medal-member": require("../assets/icons/3d/medal-member.png"),
   "medal-silver": require("../assets/icons/3d/medal-silver.png"),
   "message-circle": require("../assets/icons/3d/message-circle.png"),
+  "qr": require("../assets/icons/3d/qr.png"),
   "search": require("../assets/icons/3d/search.png"),
+  "seat": require("../assets/icons/3d/seat.png"),
   "shield": require("../assets/icons/3d/shield.png"),
+  "star-solid": require("../assets/icons/3d/star-solid.png"),
   "steering": require("../assets/icons/3d/steering.png"),
   "steering-dk": require("../assets/icons/3d/steering-dk.png"),
   "ticket": require("../assets/icons/3d/ticket.png"),
+  "user-plus": require("../assets/icons/3d/user-plus.png"),
   "users": require("../assets/icons/3d/users.png"),
   "wallet": require("../assets/icons/3d/wallet.png"),
 } satisfies Record<string, ImageSourcePropType>;
 
 type Glyph = keyof typeof GLYPHS;
-export type IconName = Glyph | "medal" | "medal-member" | "medal-silver" | "medal-diamond";
+export type IconName = Glyph | Exclude<keyof typeof SOLID_ART, "steering-dk">;
 
 const TONES = {
   blue: ["#1770B6", "#5DB2F7"],
@@ -137,7 +149,7 @@ export function Icon({ name, size = 22, color, mono, style }: { name: IconName; 
   const picture = color || mono ? undefined : art(name, size);
   const tone = TONE_OF[name];
   const tint = color ?? (tone && !mono ? TONES[tone][scheme() === "dark" ? 1 : 0] : palette.text);
-  const draw = mono ? size : Math.round(size * (picture ? 1.22 : 1.1));
+  const draw = Math.round(size * (picture ? 1.22 : mono ? 1.1 : 1.21));
   return (
     <Image source={picture ?? GLYPHS[name as Glyph] ?? SOLID_ART.medal} fadeDuration={0} resizeMode="contain"
       accessible={false} accessibilityElementsHidden importantForAccessibility="no"

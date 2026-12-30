@@ -42,7 +42,7 @@ export function AccountHeader({ name, photo, phone, tier, tierIcon = "medal", on
         {photo === undefined ? <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: color.paper, borderWidth: 2, borderColor: color.border, alignItems: "center", justifyContent: "center" }}><Icon name="user" size={38} /></View> : <Avatar name={name} photo={photo} size={62} />}
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Text accessibilityRole="header" numberOfLines={1} style={[type.display, { fontSize: 23, lineHeight: 29, flexShrink: 1 }]}>{name}</Text>
+            <Text accessibilityRole="header" numberOfLines={1} style={[type.display, { fontSize: 25, lineHeight: 31, flexShrink: 1 }]}>{name}</Text>
             <Icon name="chevron-right" size={18} color={color.muted} />
           </View>
           <Text style={[type.body, { color: color.muted }]}>{maskPhone(phone)}</Text>
@@ -50,7 +50,7 @@ export function AccountHeader({ name, photo, phone, tier, tierIcon = "medal", on
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={tierIcon.startsWith("medal") ? tr("Hạng {0}", tier) : tier} hitSlop={6} onPress={() => { tap(); onTier(); }}
         style={({ pressed }) => [{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 7, height: 38, borderRadius: 19, paddingLeft: 10, paddingRight: 14, backgroundColor: color.paper }, elevation(), pressed && { opacity: 0.7 }]}>
-        <Icon name={tierIcon} size={22} /><Text style={{ fontFamily: font.semibold, fontSize: 14.5, color: color.text }}>{tier}</Text>
+        <Icon name={tierIcon} size={22} /><Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.text }}>{tier}</Text>
       </Pressable>
     </View>
   );
@@ -65,12 +65,12 @@ export function RankCard({ rank, km, onPress }: { rank: Rank | null; km: number;
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <View style={{ flex: 1, gap: 1 }}>
           <Text style={type.caption}>{tr("GoAn đã đưa bạn về nhà")}</Text>
-          <Text style={{ fontFamily: font.bold, fontSize: 40, lineHeight: 48, letterSpacing: -1, color: color.primaryDeep }}>{rank?.trips ?? 0}<Text style={{ fontSize: 18, letterSpacing: 0 }}> {tr("chuyến")}</Text></Text>
+          <Text style={{ fontFamily: font.bold, fontSize: 40, lineHeight: 48, letterSpacing: -1, color: color.primaryDeep }}>{rank?.trips ?? 0}<Text style={{ fontSize: 17, letterSpacing: 0 }}> {tr("chuyến")}</Text></Text>
           <Text style={type.body}>{km > 0 ? tr("{0} km trong 12 tháng qua", km.toLocaleString("vi-VN")) : tr("trong 12 tháng qua")}</Text>
         </View>
         <View style={{ alignItems: "center" }}>
           <Icon name={tierMedal(rank?.tier ?? "member")} size={92} />
-          <View style={{ marginTop: -8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 3, backgroundColor: color.sun }}><Text style={{ fontFamily: font.bold, fontSize: 13.5, color: "#1D2F28" }}>{tierName(rank)}</Text></View>
+          <View style={{ marginTop: -8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 3, backgroundColor: color.sun }}><Text style={{ fontFamily: font.bold, fontSize: 14, color: "#1D2F28" }}>{tierName(rank)}</Text></View>
         </View>
       </View>
       <View style={{ gap: 7 }}>
@@ -90,12 +90,12 @@ export function DriverCard({ profile, onPress }: { profile: DriverProfile | null
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <View style={{ flex: 1, gap: 1 }}>
           <Text style={type.caption}>{tr("Bạn đã đưa khách về nhà")}</Text>
-          <Text style={{ fontFamily: font.bold, fontSize: 40, lineHeight: 48, letterSpacing: -1, color: color.primaryDeep }}>{profile?.total_trips ?? 0}<Text style={{ fontSize: 18, letterSpacing: 0 }}> {tr("chuyến")}</Text></Text>
+          <Text style={{ fontFamily: font.bold, fontSize: 40, lineHeight: 48, letterSpacing: -1, color: color.primaryDeep }}>{profile?.total_trips ?? 0}<Text style={{ fontSize: 17, letterSpacing: 0 }}> {tr("chuyến")}</Text></Text>
           <Text style={type.body}>{profile?.fraud_strikes ? tr("{0}/3 lần vi phạm", profile.fraud_strikes) : tr("Chưa có vi phạm nào")}</Text>
         </View>
         <View style={{ alignItems: "center" }}>
           <Icon name="steering" size={92} />
-          <View style={{ marginTop: -8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 3, backgroundColor: color.sun }}><Text style={{ fontFamily: font.bold, fontSize: 13.5, color: "#1D2F28" }}>{Number(profile?.rating_avg ?? 5).toFixed(1).replace(".", ",")} ★</Text></View>
+          <View style={{ marginTop: -8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 3, backgroundColor: color.sun }}><Text style={{ fontFamily: font.bold, fontSize: 14, color: "#1D2F28" }}>{Number(profile?.rating_avg ?? 5).toFixed(1).replace(".", ",")} ★</Text></View>
         </View>
       </View>
       <View style={{ gap: 7 }}>

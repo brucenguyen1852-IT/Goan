@@ -19,14 +19,14 @@ export function WelcomeScreen({ api, title, badge, signUp, onStart }: { api: Api
     <View style={{ flex: 1, backgroundColor: INTRO_DARK }}>
       <SafeAreaView style={{ flex: 1, paddingHorizontal: 24, paddingBottom: 14 }}>
         <View style={{ height: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: 16, color: "#FFFFFF" }}>{badge ?? ""}</Text>
+          <Text style={{ fontFamily: font.semibold, fontSize: 17, color: "#FFFFFF" }}>{badge ?? ""}</Text>
           <LangButton onDark />
         </View>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingBottom: 24 }}>
           <Image ref={introTarget} source={LOGO.fullDark} accessibilityLabel={tr("GoAn — Lái hộ an toàn, về nhà an tâm")} resizeMode="contain" style={{ width: 212, height: 224 }} />
         </View>
-        <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 28, lineHeight: 35, letterSpacing: -0.6, color: "#FFFFFF", marginBottom: 6 }}>{title}</Text>
-        <Text style={{ fontFamily: font.regular, fontSize: 15.5, lineHeight: 22, color: "#C3D0DD", marginBottom: 18 }}>{tr("Vào bằng Gmail hoặc số điện thoại")}</Text>
+        <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 30, lineHeight: 36, letterSpacing: -0.6, color: "#FFFFFF", marginBottom: 6 }}>{title}</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: "#C3D0DD", marginBottom: 18 }}>{tr("Vào bằng Gmail hoặc số điện thoại")}</Text>
         <View style={{ gap: 12 }}>
           <Pressy accessibilityLabel={signUp} onPress={() => onStart("signup", by)} style={[button, { backgroundColor: "#FB8A45" }]}>
             <Text style={[label, { color: "#2A1303" }]}>{signUp}</Text>

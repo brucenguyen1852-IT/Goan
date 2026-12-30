@@ -40,7 +40,7 @@ export default function ViolationsScreen() {
       <H1>{tr("Vi phạm")}</H1>
       <View style={{ backgroundColor: strikes >= max - 1 && strikes > 0 ? color.roseSoft : color.paper, borderRadius: 22, padding: 16, gap: 8 }}>
         <Text style={type.caption}>{tr("Vi phạm đã xác nhận")}</Text>
-        <Text style={{ fontFamily: font.bold, fontSize: 28, color: strikes ? color.danger : color.ink }}>{strikes}/{max}</Text>
+        <Text style={{ fontFamily: font.bold, fontSize: 30, color: strikes ? color.danger : color.ink }}>{strikes}/{max}</Text>
         <View style={{ flexDirection: "row", gap: 6 }}>
           {Array.from({ length: max }, (_, i) => (
             <View key={i} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i < strikes ? color.danger : color.line }} />
@@ -74,7 +74,7 @@ export default function ViolationsScreen() {
           <View style={{ backgroundColor: color.paper, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, gap: 12 }}>
             <Text style={type.title}>{tr("Khiếu nại:")} {target?.title}</Text>
             <P muted>{tr("Trình bày điều đã xảy ra. Có ảnh hoặc bằng chứng thì gửi tiếp trong cuộc trò chuyện CSKH sau khi tạo khiếu nại.")}</P>
-            <Field label={tr("Lý do (ít nhất 10 ký tự)")} value={reason} onChangeText={setReason} multiline style={{ minHeight: 100, textAlignVertical: "top" }} />
+            <Field label={tr("Lý do (ít nhất 10 ký tự)")} value={reason} onChangeText={setReason} multiline style={{ minHeight: 100 }} />
             <Button title={tr("Gửi khiếu nại")} loading={busy} disabled={reason.trim().length < 10} onPress={appeal} />
             <Button variant="secondary" title={tr("Để sau")} onPress={() => setTarget(null)} />
           </View>

@@ -31,7 +31,7 @@ export function VoucherCard({ p, children, note }: { p: Promotion; children?: Re
       <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
         <Illo name="ticket" size={44} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ fontFamily: font.bold, fontSize: 16, color: color.text }}>{promoHeadline(p)}</Text>
+          <Text style={{ fontFamily: font.bold, fontSize: 17, color: color.text }}>{promoHeadline(p)}</Text>
           <Text style={type.bodyStrong}>{p.title}</Text>
         </View>
       </View>
@@ -155,7 +155,7 @@ export function VoucherCenter({ api, onUse }: { api: Api; onUse?: (code: string)
 function Pill({ text, ok }: { text: string; ok?: boolean }) {
   return (
     <View style={{ borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: ok ? color.primarySoft : color.field }}>
-      <Text style={{ fontFamily: font.semibold, fontSize: 12.5, color: ok ? color.primaryDeep : color.muted }}>{text}</Text>
+      <Text style={{ fontFamily: font.semibold, fontSize: 12, color: ok ? color.primaryDeep : color.muted }}>{text}</Text>
     </View>
   );
 }

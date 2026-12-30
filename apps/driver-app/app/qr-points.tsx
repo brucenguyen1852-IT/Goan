@@ -45,7 +45,7 @@ export default function QrPoints() {
           </Card>
         </Pressable>
       ))}
-      {list && !list.length && !error ? <Empty illo="shield" title={tr("Chưa có mã nào. Bắt đầu với quán bạn hay đứng chờ khách.")} /> : null}
+      {list && !list.length && !error ? <Empty illo="qr" title={tr("Chưa có mã nào. Bắt đầu với quán bạn hay đứng chờ khách.")} /> : null}
       <BottomSheet open={!!big} onClose={() => setBig(null)} title={big?.name ?? ""} note={big?.address ?? undefined}>
         {big ? (
           <>
@@ -108,7 +108,7 @@ function AddPoint({ onBack, onDone }: { onBack: () => void; onDone: (p: QrPoint)
 
   const way = (icon: IconName, label: string, onPress: () => void) => (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, opacity: pressed ? 0.6 : 1 })}>
-      <Icon name={icon} size={22} /><Text style={{ fontFamily: font.semibold, fontSize: 15.5, color: color.primaryDeep }}>{label}</Text>
+      <Icon name={icon} size={22} /><Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.primaryDeep }}>{label}</Text>
     </Pressable>
   );
   async function open(h: PlaceHint) {

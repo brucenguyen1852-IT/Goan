@@ -161,8 +161,8 @@ export function ZoneMarker({ at, name, note }: { at: Pt; name: string; note: str
       <View style={{ maxWidth: 190, flexDirection: "row", alignItems: "center", gap: 7, backgroundColor: color.paper, borderRadius: 10, paddingLeft: 6, paddingRight: 10, paddingVertical: 5, borderWidth: 1, borderColor: color.border }}>
         <Icon name="demand" size={23} />
         <View style={{ flexShrink: 1 }}>
-          <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 12.5, color: color.text }}>{name}</Text>
-          <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: font.medium, fontSize: 11.5, color: color.primaryDeep }}>{note}</Text>
+          <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 12, color: color.text }}>{name}</Text>
+          <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: font.medium, fontSize: 12, color: color.primaryDeep }}>{note}</Text>
         </View>
       </View>
     </GoMarker>

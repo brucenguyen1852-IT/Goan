@@ -47,11 +47,11 @@ function TripCard({ t, onOpen, onRebook, onCancel }: { t: Trip; onOpen: () => vo
         <View style={{ flex: 1, gap: 10, minWidth: 0 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <StopDot kind="pickup" />
-            <Text numberOfLines={1} style={[type.body, { flex: 1, fontSize: 16 }]}>{short(t.pickup_address)}</Text>
+            <Text numberOfLines={1} style={[type.body, { flex: 1, fontSize: 17 }]}>{short(t.pickup_address)}</Text>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <StopDot kind="dropoff" />
-            <Text numberOfLines={1} style={[type.body, { flex: 1, fontSize: 16 }]}>{short(tripPlace(t))}</Text>
+            <Text numberOfLines={1} style={[type.body, { flex: 1, fontSize: 17 }]}>{short(tripPlace(t))}</Text>
           </View>
         </View>
         <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: color.primarySoft, alignItems: "center", justifyContent: "center" }}>
@@ -59,14 +59,14 @@ function TripCard({ t, onOpen, onRebook, onCancel }: { t: Trip; onOpen: () => vo
         </View>
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontFamily: font.bold, fontSize: 19, letterSpacing: -0.3, color: isCancelled(t) && !Number(t.cancellation_fee) ? color.muted : color.text }}>{amount}</Text>
+        <Text style={{ fontFamily: font.bold, fontSize: 20, letterSpacing: -0.3, color: isCancelled(t) && !Number(t.cancellation_fee) ? color.muted : color.text }}>{amount}</Text>
         {sched ? (
           <Pressable accessibilityRole="button" hitSlop={6} onPress={() => { tap(); onCancel(); }} style={{ height: 38, paddingHorizontal: 16, borderRadius: 19, borderWidth: 1, borderColor: color.border, justifyContent: "center" }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 14.5, color: color.danger }}>{tr("Huỷ hẹn")}</Text>
+            <Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.danger }}>{tr("Huỷ hẹn")}</Text>
           </Pressable>
         ) : (isDone(t) || isCancelled(t)) && t.dropoff_lat != null ? (
           <Pressable accessibilityRole="button" hitSlop={6} onPress={() => { tap(); onRebook(); }} style={{ height: 38, paddingHorizontal: 16, borderRadius: 19, borderWidth: 1, borderColor: color.border, justifyContent: "center" }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 14.5, color: color.text }}>{tr("Đặt lại")}</Text>
+            <Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.text }}>{tr("Đặt lại")}</Text>
           </Pressable>
         ) : null}
       </View>

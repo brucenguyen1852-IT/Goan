@@ -62,9 +62,9 @@ export default function Bank() {
       <H1>{tr("Tài khoản nhận tiền")}</H1>
       <P muted>{tr("Xong chuyến, app hiện mã đúng số tiền để khách quét và chuyển thẳng cho bạn. Tiền rút từ ví GoAn cũng về đây.")}</P>
       <View style={{ gap: 6 }}>
-        <Text style={{ fontFamily: font.semibold, fontSize: 14.5, color: color.text }}>{tr("Ngân hàng")}</Text>
+        <Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.text }}>{tr("Ngân hàng")}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={tr("Chọn ngân hàng")} onPress={() => { tap(); setQ(""); setPicking(true); }}
-          style={({ pressed }) => ({ minHeight: 54, borderRadius: 14, borderWidth: 1, borderColor: color.border, backgroundColor: color.paper, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 10, opacity: pressed ? 0.7 : 1 })}>
+          style={({ pressed }) => ({ minHeight: 54, borderRadius: 14, borderWidth: 1.5, borderColor: color.disabled, backgroundColor: color.paper, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 10, opacity: pressed ? 0.7 : 1 })}>
           <Text style={[type.bodyStrong, { flex: 1, color: bank ? color.text : color.muted }]}>{bank ?? tr("Chọn ngân hàng")}</Text>
           <Icon name="chevron-down" size={18} color={color.muted} />
         </Pressable>

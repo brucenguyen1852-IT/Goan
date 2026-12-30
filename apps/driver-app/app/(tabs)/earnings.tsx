@@ -1,25 +1,18 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
-import { Button, Card, Empty, Field, H1, Note, P, Row, Screen, Section, Illo, color, font, formatDate, formatTime, formatVnd, parseServerDate, type, type DriverProfile, type EscrowSummary, type Wallet, type WalletTransaction, tr, lz, uuid, Icon } from "@goan/mobile";
+import { Button, Card, Empty, Field, H1, Note, P, Row, Screen, Section, Illo, color, font, formatDate, formatTime, formatVnd, type, type DriverProfile, type EscrowSummary, type Wallet, type WalletTransaction, tr, lz, uuid, Icon } from "@goan/mobile";
 import { api } from "@/api";
+import { DAY, earned, vnDay } from "@/income";
 
 const TX: Record<WalletTransaction["type"], string> = lz(() => ({ trip_payout: tr("Thu nhập chuyến"), escrow_hold: tr("Trích ký quỹ"), payout_withdrawal: tr("Rút tiền"), incentive: tr("Thưởng chương trình"), cash_collected: tr("Tiền khách trả bạn"), debt_settlement: tr("Nộp tiền cho GoAn") }));
 const OUT: WalletTransaction["type"][] = ["payout_withdrawal", "escrow_hold", "cash_collected"];
 
-const DAY = 86_400_000;
-const VN = 7 * 3_600_000;
 const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
 function Week({ txs }: { txs: WalletTransaction[] }) {
-  const today = Math.floor((Date.now() + VN) / DAY);
-  const days = Array.from({ length: 7 }, (_, i) => ({ day: today - 6 + i, sum: 0, trips: 0 }));
-  for (const t of txs) {
-    if (t.type !== "trip_payout") continue;
-    const d = Math.floor((parseServerDate(t.created_at).getTime() + VN) / DAY);
-    const slot = days.find((x) => x.day === d);
-    if (slot) { slot.sum += Number(t.amount); slot.trips += 1; }
-  }
+  const today = vnDay();
+  const days = Array.from({ length: 7 }, (_, i) => earned(txs, today - 6 + i));
   const max = Math.max(1, ...days.map((d) => d.sum));
   const week = days.reduce((a, d) => a + d.sum, 0);
   const trips = days.reduce((a, d) => a + d.trips, 0);
@@ -29,12 +22,12 @@ function Week({ txs }: { txs: WalletTransaction[] }) {
       <View style={{ flexDirection: "row", gap: 8 }}>
         <View style={{ flex: 1, backgroundColor: color.canvas, borderRadius: 16, padding: 12 }}>
           <Text style={type.caption}>{tr("Hôm nay")}</Text>
-          <Text style={{ fontFamily: font.bold, fontSize: 19, color: color.ink }}>{formatVnd(last.sum)}</Text>
+          <Text style={{ fontFamily: font.bold, fontSize: 20, color: color.ink }}>{formatVnd(last.sum)}</Text>
           <Text style={type.caption}>{last.trips} {tr("chuyến")}</Text>
         </View>
         <View style={{ flex: 1, backgroundColor: color.canvas, borderRadius: 16, padding: 12 }}>
           <Text style={type.caption}>{tr("7 ngày")}</Text>
-          <Text style={{ fontFamily: font.bold, fontSize: 19, color: color.ink }}>{formatVnd(week)}</Text>
+          <Text style={{ fontFamily: font.bold, fontSize: 20, color: color.ink }}>{formatVnd(week)}</Text>
           <Text style={type.caption}>{trips} {tr("chuyến")}</Text>
         </View>
       </View>
@@ -47,7 +40,7 @@ function Week({ txs }: { txs: WalletTransaction[] }) {
               <View style={{ width: "100%", height: 90, justifyContent: "flex-end" }}>
                 <View style={{ height: Math.max(3, (d.sum / max) * 90), borderRadius: 6, backgroundColor: isToday ? color.accent : d.sum ? color.ink : color.line }} />
               </View>
-              <Text style={[type.caption, { fontSize: 12.5, color: isToday ? color.primaryDeep : color.muted }]}>{isToday ? "Nay" : wd}</Text>
+              <Text style={[type.caption, { fontSize: 12, color: isToday ? color.primaryDeep : color.muted }]}>{isToday ? "Nay" : wd}</Text>
             </View>
           );
         })}
@@ -117,10 +110,10 @@ export default function Earnings() {
         {debt > 0 ? (
           <>
             <Text style={{ color: "rgba(255,255,255,0.88)", fontFamily: font.regular, fontSize: 14, lineHeight: 20, paddingRight: 84 }}>{tr("Phần cần nộp lại GoAn từ các chuyến thu tiền mặt")}</Text>
-            <Text style={{ color: "#FFFFFF", fontFamily: font.bold, fontSize: 38, letterSpacing: -1 }}>{formatVnd(debt)}</Text>
+            <Text style={{ color: "#FFFFFF", fontFamily: font.bold, fontSize: 40, letterSpacing: -1 }}>{formatVnd(debt)}</Text>
             <Text style={{ color: "rgba(255,255,255,0.88)", fontFamily: font.regular, fontSize: 14, lineHeight: 20, paddingRight: 84 }}>{tr("Vượt 500.000đ sẽ tạm ngưng nhận chuyến.")}</Text>
             <Pressable accessibilityRole="button" onPress={() => router.push("/debt")} style={{ marginTop: 8, minHeight: 52, borderRadius: 16, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" }}>
-              <Text style={{ fontFamily: font.bold, fontSize: 16.5, color: "#0B3A63" }}>{tr("Nộp bằng mã QR ngân hàng")}</Text>
+              <Text style={{ fontFamily: font.bold, fontSize: 17, color: "#0B3A63" }}>{tr("Nộp bằng mã QR ngân hàng")}</Text>
             </Pressable>
           </>
         ) : (

@@ -48,7 +48,7 @@ export function WeatherStrip({ sky }: { sky: Sky }) {
     <View style={{ alignSelf: "flex-start", maxWidth: "100%", flexDirection: "row", alignItems: "center", gap: 9, borderRadius: 21, paddingLeft: 12, paddingRight: 15, paddingVertical: 8, backgroundColor: color.paper, ...elevation() }}>
       <Text style={{ fontFamily: font.bold, fontSize: 15, color: color.text }}>{weather?.temp_c}°</Text>
       <WeatherIcon sky={sky} size={24} />
-      <Text style={{ flexShrink: 1, fontFamily: font.medium, fontSize: 13.5, lineHeight: 18, color: color.text }}>{text}</Text>
+      <Text style={{ flexShrink: 1, fontFamily: font.medium, fontSize: 14, lineHeight: 18, color: color.text }}>{text}</Text>
     </View>
   );
 }

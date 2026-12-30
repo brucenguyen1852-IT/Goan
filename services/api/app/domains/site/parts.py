@@ -132,4 +132,4 @@ def apps() -> str:
         )
     )
     return f"""<section class="apps" id="tai-app"><div class="wrap"><h2 class="big">Tải app GoAn</h2>
-<p class="quiet">Đang xem trên máy tính thì đưa camera điện thoại vào mã. Bản cho iPhone đang hoàn thiện.</p><div class="two">{rows}</div></div></section>"""
+<p class="quiet"><span class="far">Đang xem trên máy tính thì đưa camera điện thoại vào mã. </span>Bản cho iPhone đang hoàn thiện.</p><div class="two">{rows}</div></div></section>"""

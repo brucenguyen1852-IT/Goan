@@ -63,13 +63,13 @@ export default function ContractScreen() {
       {c.sections.map((s) => (
         <View key={s.heading} style={{ gap: 6 }}>
           <Text style={[type.title, { fontSize: 17 }]}>{s.heading}</Text>
-          <Text style={[type.body, { fontSize: 15.5, lineHeight: 23 }]}>{s.body}</Text>
+          <Text style={[type.body, { fontSize: 15, lineHeight: 23 }]}>{s.body}</Text>
         </View>
       ))}
       {!c.signed ? (
         <View style={{ gap: 8, marginTop: 8 }}>
           <Field label={tr("Ký tên: gõ đúng họ tên \"{0}\"", me?.full_name ?? "")} value={name} onChangeText={setName} autoCapitalize="words" placeholder={tr("Họ và tên")} />
-          <Text style={{ fontFamily: font.semibold, fontSize: 22, color: color.ink, minHeight: 30, fontStyle: "italic" }}>{name}</Text>
+          <Text style={{ fontFamily: font.semibold, fontSize: 20, color: color.ink, minHeight: 30, fontStyle: "italic" }}>{name}</Text>
         </View>
       ) : null}
       {error ? <Note tone="danger">{error}</Note> : null}

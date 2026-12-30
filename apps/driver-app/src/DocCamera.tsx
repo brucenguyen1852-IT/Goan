@@ -97,11 +97,11 @@ function Shooter({ shot, onClose, onSend }: { shot: Shot; onClose: () => void; o
     <View style={{ flex: 1, backgroundColor: face ? "#FFFFFF" : "#07131F", paddingTop: insets.top, paddingBottom: insets.bottom + 16 }}>
       <View style={{ height: 56, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Pressable accessibilityRole="button" accessibilityLabel={tr("Đóng")} onPress={onClose} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><Icon name="x" size={24} color={ink} /></Pressable>
-        <Text accessibilityRole="header" style={{ flex: 1, fontFamily: font.bold, fontSize: 19, color: ink }}>{shot.label}</Text>
+        <Text accessibilityRole="header" style={{ flex: 1, fontFamily: font.bold, fontSize: 20, color: ink }}>{shot.label}</Text>
       </View>
       {perm && !perm.granted ? (
         <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 16 }}>
-          <Text style={{ fontFamily: font.regular, fontSize: 16, lineHeight: 23, textAlign: "center", color: ink }}>{tr("Cần quyền camera để chụp giấy tờ và chân dung.")}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: 17, lineHeight: 23, textAlign: "center", color: ink }}>{tr("Cần quyền camera để chụp giấy tờ và chân dung.")}</Text>
           <Button title={tr("Cho phép camera")} onPress={() => (perm.canAskAgain ? ask() : Linking.openSettings())} />
         </View>
       ) : (
@@ -116,7 +116,7 @@ function Shooter({ shot, onClose, onSend }: { shot: Shot; onClose: () => void; o
               <View pointerEvents="none" style={{ ...FILL, borderWidth: 4, borderRadius: frame.borderRadius, borderColor: code || read ? "#3DBE7B" : face ? "#1770B6" : "#FB8A45" }} />
             </View>
             <View accessibilityLiveRegion="polite" style={{ gap: 6, paddingHorizontal: 24, minHeight: 104 }}>
-              <Text style={{ fontFamily: font.bold, fontSize: 19, lineHeight: 26, textAlign: "center", color: ink }}>{said}</Text>
+              <Text style={{ fontFamily: font.bold, fontSize: 20, lineHeight: 26, textAlign: "center", color: ink }}>{said}</Text>
               <Text style={{ fontFamily: font.regular, fontSize: 15, lineHeight: 22, textAlign: "center", color: soft }}>{more}</Text>
             </View>
           </View>
@@ -124,7 +124,7 @@ function Shooter({ shot, onClose, onSend }: { shot: Shot; onClose: () => void; o
             {error ? <Note tone="danger">{error}</Note> : null}
             <Button title={uri ? tr("Dùng ảnh này") : tr("Chụp")} loading={busy !== null || (!uri && !live)} onPress={uri ? send : shoot} />
             <Pressable accessibilityRole="button" disabled={!uri || busy !== null} onPress={again} style={{ minHeight: 48, alignItems: "center", justifyContent: "center", opacity: uri && busy === null ? 1 : 0 }}>
-              <Text style={{ fontFamily: font.semibold, fontSize: 16, color: ink }}>{tr("Chụp lại")}</Text>
+              <Text style={{ fontFamily: font.semibold, fontSize: 17, color: ink }}>{tr("Chụp lại")}</Text>
             </Pressable>
           </View>
         </>
