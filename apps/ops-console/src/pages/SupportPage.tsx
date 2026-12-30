@@ -495,7 +495,7 @@ function CannedBox({ rows, onClose, onSaved }: { rows: Canned[]; onClose: () => 
     }
   }
   return (
-    <Modal title="Mẫu trả lời" onClose={onClose} wide>
+    <Modal wide plain={!f.title && !f.body && !f.shortcut} title="Mẫu trả lời" onClose={onClose}>
       {rows.length ? (
         <ul className="plain canned">
           {rows.map((c) => (

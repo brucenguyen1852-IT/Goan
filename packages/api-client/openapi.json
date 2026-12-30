@@ -1311,6 +1311,118 @@
         "title": "AttachmentOut",
         "type": "object"
       },
+      "AttendanceOut": {
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/AttendancePerson"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "people"
+        ],
+        "title": "AttendanceOut",
+        "type": "object"
+      },
+      "AttendancePerson": {
+        "properties": {
+          "department": {
+            "title": "Department",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "left_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left On"
+          },
+          "marks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MarkOut"
+            },
+            "title": "Marks",
+            "type": "array"
+          },
+          "paid_months": {
+            "default": [],
+            "description": "Tháng đã trả lương, không sửa công",
+            "items": {
+              "type": "string"
+            },
+            "title": "Paid Months",
+            "type": "array"
+          },
+          "position": {
+            "title": "Position",
+            "type": "string"
+          },
+          "start_on": {
+            "format": "date",
+            "title": "Start On",
+            "type": "string"
+          },
+          "waiting": {
+            "default": [],
+            "description": "Đơn nghỉ chờ duyệt",
+            "items": {
+              "$ref": "#/components/schemas/LeaveWaiting"
+            },
+            "title": "Waiting",
+            "type": "array"
+          },
+          "workdays": {
+            "default": [],
+            "description": "Ngày phải đi làm theo lịch của tháng đó",
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Workdays",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "full_name",
+          "department",
+          "position",
+          "start_on",
+          "left_on"
+        ],
+        "title": "AttendancePerson",
+        "type": "object"
+      },
       "AudienceOut": {
         "properties": {
           "agreed": {
@@ -2033,6 +2145,37 @@
         "title": "BillIn",
         "type": "object"
       },
+      "BillInvoice": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice No"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "invoice_no"
+        ],
+        "title": "BillInvoice",
+        "type": "object"
+      },
       "BillOut": {
         "properties": {
           "adjusts_id": {
@@ -2089,6 +2232,17 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "invoice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillInvoice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Hoá đơn điện tử đang gắn, có rồi thì không lập thêm"
           },
           "invoice_no": {
             "anyOf": [
@@ -3702,6 +3856,39 @@
         "title": "ColleagueOut",
         "type": "object"
       },
+      "CommissionIn": {
+        "properties": {
+          "period": {
+            "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+            "title": "Period",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period"
+        ],
+        "title": "CommissionIn",
+        "type": "object"
+      },
+      "CommissionOut": {
+        "properties": {
+          "made": {
+            "title": "Made",
+            "type": "integer"
+          },
+          "skipped": {
+            "description": "Tài xế không có phí hoặc đã có bản của tháng này",
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "made",
+          "skipped"
+        ],
+        "title": "CommissionOut",
+        "type": "object"
+      },
       "CommissionPaidRequest": {
         "properties": {
           "amount": {
@@ -4238,6 +4425,55 @@
           "ends_at"
         ],
         "title": "CopyIn",
+        "type": "object"
+      },
+      "Correction": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice No"
+          },
+          "kind": {
+            "enum": [
+              "adjust",
+              "replace"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "draft",
+              "sending",
+              "issued",
+              "failed",
+              "unsure",
+              "adjusted",
+              "replaced"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "invoice_no",
+          "state"
+        ],
+        "title": "Correction",
         "type": "object"
       },
       "CreateTicketRequest": {
@@ -5484,11 +5720,52 @@
             "title": "Department",
             "type": "string"
           },
+          "dependants": {
+            "default": 0,
+            "description": "Bỏ trống là giữ số đang có",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Dependants",
+            "type": "integer"
+          },
           "full_name": {
             "maxLength": 120,
             "minLength": 2,
             "title": "Full Name",
             "type": "string"
+          },
+          "insurance_exempt": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pension",
+                  "elsewhere"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Đang hưởng lương hưu, hoặc đã đóng bảo hiểm ở công ty khác",
+            "title": "Insurance Exempt"
+          },
+          "insurance_salary": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lương đóng bảo hiểm; null là theo mức lương, bỏ trống là giữ",
+            "title": "Insurance Salary"
           },
           "left_on": {
             "anyOf": [
@@ -5532,6 +5809,19 @@
             "title": "Position",
             "type": "string"
           },
+          "seen": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`updated_at` của bản người sửa đang xem",
+            "title": "Seen"
+          },
           "staff_id": {
             "anyOf": [
               {
@@ -5548,6 +5838,32 @@
           "start_on": {
             "format": "date",
             "title": "Start On",
+            "type": "string"
+          },
+          "tax_commitment": {
+            "default": false,
+            "description": "Đã nộp cam kết 08/CK-TNCN",
+            "title": "Tax Commitment",
+            "type": "boolean"
+          },
+          "terms_from": {
+            "anyOf": [
+              {
+                "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Hợp đồng, lương mới áp dụng từ tháng nào. Không đổi mức mà gửi tháng khác là dời lần đổi gần nhất sang tháng đó; bỏ trống là tháng này",
+            "title": "Terms From"
+          },
+          "work_week": {
+            "default": "1111110",
+            "description": "Thứ hai tới chủ nhật, 1 là đi làm",
+            "pattern": "^[01]{7}$",
+            "title": "Work Week",
             "type": "string"
           }
         },
@@ -5599,6 +5915,10 @@
             "title": "Department",
             "type": "string"
           },
+          "dependants": {
+            "title": "Dependants",
+            "type": "integer"
+          },
           "files": {
             "default": 0,
             "title": "Files",
@@ -5612,6 +5932,28 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "insurance_exempt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance Exempt"
+          },
+          "insurance_salary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance Salary"
           },
           "left_on": {
             "anyOf": [
@@ -5667,11 +6009,37 @@
             "format": "date",
             "title": "Start On",
             "type": "string"
+          },
+          "tax_commitment": {
+            "title": "Tax Commitment",
+            "type": "boolean"
+          },
+          "terms_since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mức đang ghi áp dụng từ tháng này",
+            "title": "Terms Since"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "work_week": {
+            "title": "Work Week",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "created_at",
+          "updated_at",
           "full_name",
           "department",
           "position",
@@ -5682,7 +6050,12 @@
           "left_on",
           "base_salary",
           "note",
-          "staff_id"
+          "staff_id",
+          "insurance_salary",
+          "dependants",
+          "insurance_exempt",
+          "tax_commitment",
+          "work_week"
         ],
         "title": "EmployeeOut",
         "type": "object"
@@ -8525,6 +8898,1066 @@
         "title": "IncentivesOut",
         "type": "object"
       },
+      "InvoiceEdit": {
+        "properties": {
+          "bill_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Id"
+          },
+          "buyer_address": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Address"
+          },
+          "buyer_company": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Company"
+          },
+          "buyer_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Email"
+          },
+          "buyer_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Name"
+          },
+          "buyer_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Phone"
+          },
+          "buyer_tax_code": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{10}(-\\d{3})?$|^\\d{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Tax Code"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceLine"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "paid": {
+            "default": false,
+            "title": "Paid",
+            "type": "boolean"
+          },
+          "seen": {
+            "description": "`version` của bản đang mở để sửa",
+            "maxLength": 64,
+            "title": "Seen",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lines",
+          "seen"
+        ],
+        "title": "InvoiceEdit",
+        "type": "object"
+      },
+      "InvoiceFix": {
+        "properties": {
+          "agreement_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Name"
+          },
+          "agreement_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement On"
+          },
+          "increase": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Điều chỉnh tăng hay giảm",
+            "title": "Increase"
+          },
+          "lines": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/InvoiceLine"
+                },
+                "maxItems": 50,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Điều chỉnh: chỉ ghi phần chênh lệch",
+            "title": "Lines"
+          },
+          "reason": {
+            "maxLength": 225,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "way": {
+            "enum": [
+              "adjust",
+              "replace"
+            ],
+            "title": "Way",
+            "type": "string"
+          }
+        },
+        "required": [
+          "way",
+          "reason"
+        ],
+        "title": "InvoiceFix",
+        "type": "object"
+      },
+      "InvoiceIn": {
+        "properties": {
+          "bill_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Id"
+          },
+          "buyer_address": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Address"
+          },
+          "buyer_company": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Company"
+          },
+          "buyer_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Email"
+          },
+          "buyer_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Name"
+          },
+          "buyer_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Phone"
+          },
+          "buyer_tax_code": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{10}(-\\d{3})?$|^\\d{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Tax Code"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceLine"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "paid": {
+            "default": false,
+            "title": "Paid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "title": "InvoiceIn",
+        "type": "object"
+      },
+      "InvoiceLine": {
+        "properties": {
+          "name": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "unit": {
+            "default": "lần",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Unit",
+            "type": "string"
+          },
+          "vat_rate": {
+            "anyOf": [
+              {
+                "enum": [
+                  0,
+                  5,
+                  8,
+                  10
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vat Rate"
+          }
+        },
+        "required": [
+          "name",
+          "quantity",
+          "price"
+        ],
+        "title": "InvoiceLine",
+        "type": "object"
+      },
+      "InvoiceLineOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "vat_rate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vat Rate"
+          }
+        },
+        "required": [
+          "name",
+          "unit",
+          "quantity",
+          "price",
+          "vat_rate"
+        ],
+        "title": "InvoiceLineOut",
+        "type": "object"
+      },
+      "InvoiceList": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Số hoá đơn từng trạng thái, chưa lọc `state`",
+            "title": "Counts",
+            "type": "object"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "description": "Số hoá đơn khớp bộ lọc, mọi trang cộng lại",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "counts"
+        ],
+        "title": "InvoiceList",
+        "type": "object"
+      },
+      "InvoiceOut": {
+        "properties": {
+          "accepted": {
+            "description": "S-Invoice đã nhận nhưng chưa trả số",
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "agreement_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Name"
+          },
+          "agreement_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement On"
+          },
+          "amount": {
+            "description": "Tiền trước thuế",
+            "title": "Amount",
+            "type": "string"
+          },
+          "bill_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Id"
+          },
+          "buyer_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Address"
+          },
+          "buyer_company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Company"
+          },
+          "buyer_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Email"
+          },
+          "buyer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Name"
+          },
+          "buyer_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Phone"
+          },
+          "buyer_tax_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Tax Code"
+          },
+          "buyer_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer User Id"
+          },
+          "can_edit": {
+            "description": "`failed` mà không sửa được là bản chỉ tra không ra",
+            "readOnly": true,
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "corrections": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Correction"
+            },
+            "title": "Corrections",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "increase": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Increase"
+          },
+          "invoice_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice No"
+          },
+          "issued_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued At"
+          },
+          "kind": {
+            "enum": [
+              "original",
+              "adjust",
+              "replace"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "original_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Id"
+          },
+          "original_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original No"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "boolean"
+          },
+          "reservation_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reservation Code"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "sent_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent By"
+          },
+          "sent_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent By Name"
+          },
+          "series": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series"
+          },
+          "settled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled At"
+          },
+          "settled_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled By"
+          },
+          "settled_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled By Name"
+          },
+          "settled_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled Reason"
+          },
+          "source_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Key"
+          },
+          "state": {
+            "default": "draft",
+            "enum": [
+              "draft",
+              "sending",
+              "issued",
+              "failed",
+              "unsure",
+              "adjusted",
+              "replaced"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "sending",
+              "issued",
+              "failed",
+              "unsure"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tax_code_given": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Code Given"
+          },
+          "template_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Code"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Dòng ghi chú in trên hoá đơn điều chỉnh, thay thế, gồm cả lý do",
+            "title": "Text"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          },
+          "transaction_uuid": {
+            "format": "uuid",
+            "title": "Transaction Uuid",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "vat_amount": {
+            "title": "Vat Amount",
+            "type": "string"
+          },
+          "version": {
+            "default": "",
+            "description": "Dấu của nội dung, gửi lại ở `seen` khi sửa, gửi",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "status",
+          "kind",
+          "original_id",
+          "increase",
+          "buyer_name",
+          "buyer_company",
+          "buyer_tax_code",
+          "buyer_address",
+          "buyer_email",
+          "buyer_phone",
+          "buyer_user_id",
+          "lines",
+          "amount",
+          "vat_amount",
+          "total",
+          "paid",
+          "note",
+          "bill_id",
+          "source_key",
+          "agreement_name",
+          "agreement_on",
+          "transaction_uuid",
+          "template_code",
+          "series",
+          "invoice_no",
+          "reservation_code",
+          "tax_code_given",
+          "issued_at",
+          "sent_at",
+          "error",
+          "accepted",
+          "created_by",
+          "sent_by",
+          "settled_by",
+          "settled_at",
+          "settled_reason",
+          "updated_at",
+          "can_edit"
+        ],
+        "title": "InvoiceOut",
+        "type": "object"
+      },
+      "InvoiceSend": {
+        "properties": {
+          "seen": {
+            "description": "`version` của bản người bấm đang nhìn thấy",
+            "maxLength": 64,
+            "title": "Seen",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seen"
+        ],
+        "title": "InvoiceSend",
+        "type": "object"
+      },
+      "InvoiceSettle": {
+        "properties": {
+          "invoice_no": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Số đọc trên trang S-Invoice, trống là ở đó không có hoá đơn này",
+            "title": "Invoice No"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "InvoiceSettle",
+        "type": "object"
+      },
+      "InvoiceStatus": {
+        "properties": {
+          "form": {
+            "description": "Mẫu số mà cách tính thuế GTGT năm nay đòi hỏi",
+            "enum": [
+              "1",
+              "2"
+            ],
+            "title": "Form",
+            "type": "string"
+          },
+          "missing": {
+            "description": "Còn thiếu gì thì chưa gửi được; trống là gửi được",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "provider": {
+            "default": "S-Invoice",
+            "title": "Provider",
+            "type": "string"
+          },
+          "series": {
+            "title": "Series",
+            "type": "string"
+          },
+          "template": {
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "template",
+          "series",
+          "form",
+          "missing"
+        ],
+        "title": "InvoiceStatus",
+        "type": "object"
+      },
       "LeadEdit": {
         "properties": {
           "address": {
@@ -8843,6 +10276,36 @@
         "title": "LeadOut",
         "type": "object"
       },
+      "LeaveWaiting": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "string"
+          },
+          "from_on": {
+            "format": "date",
+            "title": "From On",
+            "type": "string"
+          },
+          "leave_kind": {
+            "title": "Leave Kind",
+            "type": "string"
+          },
+          "to_on": {
+            "format": "date",
+            "title": "To On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_on",
+          "to_on",
+          "days",
+          "leave_kind"
+        ],
+        "title": "LeaveWaiting",
+        "type": "object"
+      },
       "LegalOut": {
         "properties": {
           "sections": {
@@ -9051,6 +10514,124 @@
         "title": "MapSpot",
         "type": "object"
       },
+      "MarkIn": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "employee_id": {
+            "format": "uuid",
+            "title": "Employee Id",
+            "type": "string"
+          },
+          "leave": {
+            "anyOf": [
+              {
+                "enum": [
+                  "paid",
+                  "unpaid",
+                  "sick",
+                  "holiday"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Phần còn lại của ngày là nghỉ gì",
+            "title": "Leave"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "worked": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "multipleOf": 0.5,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Phần ngày đi làm: 0, 0.5 hoặc 1; null là xoá ô",
+            "title": "Worked"
+          }
+        },
+        "required": [
+          "employee_id",
+          "day",
+          "worked"
+        ],
+        "title": "MarkIn",
+        "type": "object"
+      },
+      "MarkOut": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "from_request": {
+            "description": "Ghi từ đơn nghỉ đã duyệt",
+            "title": "From Request",
+            "type": "boolean"
+          },
+          "leave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leave"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "worked": {
+            "title": "Worked",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "worked",
+          "leave",
+          "note",
+          "from_request"
+        ],
+        "title": "MarkOut",
+        "type": "object"
+      },
       "MarkReadRequest": {
         "properties": {
           "message_id": {
@@ -9151,6 +10732,37 @@
           "places"
         ],
         "title": "MarketingReport",
+        "type": "object"
+      },
+      "MarksIn": {
+        "properties": {
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/MarkIn"
+            },
+            "maxItems": 400,
+            "minItems": 1,
+            "title": "Marks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "marks"
+        ],
+        "title": "MarksIn",
+        "type": "object"
+      },
+      "MarksSaved": {
+        "properties": {
+          "saved": {
+            "title": "Saved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "saved"
+        ],
+        "title": "MarksSaved",
         "type": "object"
       },
       "MatchTransferRequest": {
@@ -9300,6 +10912,161 @@
           "profit"
         ],
         "title": "MonthTotal",
+        "type": "object"
+      },
+      "MyWork": {
+        "properties": {
+          "contract_ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Ends On"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "department": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "leave_left": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leave Left"
+          },
+          "leave_total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Phép cả năm của `period`",
+            "title": "Leave Total"
+          },
+          "leave_used": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leave Used"
+          },
+          "linked": {
+            "description": "Tài khoản đã gắn với hồ sơ nhân viên",
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "marks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MarkOut"
+            },
+            "title": "Marks",
+            "type": "array"
+          },
+          "paid_days": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Days"
+          },
+          "payslips": {
+            "default": [],
+            "description": "Chỉ phiếu đã trả, mới nhất trước",
+            "items": {
+              "$ref": "#/components/schemas/PayslipOut"
+            },
+            "title": "Payslips",
+            "type": "array"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "standard_days": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Standard Days"
+          },
+          "start_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start On"
+          }
+        },
+        "required": [
+          "linked"
+        ],
+        "title": "MyWork",
         "type": "object"
       },
       "NightTotal": {
@@ -11763,6 +13530,83 @@
         "title": "PastTicketOut",
         "type": "object"
       },
+      "PayCalc": {
+        "properties": {
+          "base": {
+            "description": "Mức đóng BHXH, BHYT, tai nạn lao động, công đoàn",
+            "title": "Base",
+            "type": "string"
+          },
+          "bhtn_base": {
+            "title": "Bhtn Base",
+            "type": "string"
+          },
+          "insured": {
+            "title": "Insured",
+            "type": "boolean"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PayLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "pay_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ngày trả do người lập phiếu chọn; trống là tính như trả hôm nay",
+            "title": "Pay On"
+          },
+          "rates_from": {
+            "format": "date",
+            "title": "Rates From",
+            "type": "string"
+          },
+          "tax": {
+            "enum": [
+              "progressive",
+              "flat",
+              "commitment",
+              "none"
+            ],
+            "title": "Tax",
+            "type": "string"
+          },
+          "taxable": {
+            "description": "Số đem nhân thuế suất: đã trừ bảo hiểm và gia cảnh khi `tax` là `progressive`",
+            "title": "Taxable",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rates_from",
+          "pay_on",
+          "insured",
+          "tax",
+          "base",
+          "bhtn_base",
+          "lines",
+          "taxable",
+          "notes"
+        ],
+        "title": "PayCalc",
+        "type": "object"
+      },
       "PayFrom": {
         "properties": {
           "fund_id": {
@@ -11781,6 +13625,51 @@
           "paid_on"
         ],
         "title": "PayFrom",
+        "type": "object"
+      },
+      "PayLine": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "code": {
+            "enum": [
+              "bhxh",
+              "tnld",
+              "bhyt",
+              "bhtn",
+              "union"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "payer": {
+            "enum": [
+              "worker",
+              "company"
+            ],
+            "title": "Payer",
+            "type": "string"
+          },
+          "rate": {
+            "description": "Phần trăm",
+            "title": "Rate",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "rate",
+          "amount",
+          "payer"
+        ],
+        "title": "PayLine",
         "type": "object"
       },
       "PayRequest": {
@@ -11957,6 +13846,219 @@
         "title": "PayoutPaidRequest",
         "type": "object"
       },
+      "PayrollBuilt": {
+        "properties": {
+          "made": {
+            "title": "Made",
+            "type": "integer"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/PayrollSkipped"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "updated": {
+            "description": "Số phiếu chưa trả có số thay đổi",
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "made",
+          "updated",
+          "skipped"
+        ],
+        "title": "PayrollBuilt",
+        "type": "object"
+      },
+      "PayrollOut": {
+        "properties": {
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "rates": {
+            "description": "Đã có mức bảo hiểm và thuế chính thức của tháng này",
+            "title": "Rates",
+            "type": "boolean"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PayrollRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/PayrollTotals"
+          }
+        },
+        "required": [
+          "period",
+          "rates",
+          "rows",
+          "totals"
+        ],
+        "title": "PayrollOut",
+        "type": "object"
+      },
+      "PayrollRow": {
+        "properties": {
+          "base_salary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Salary"
+          },
+          "department": {
+            "title": "Department",
+            "type": "string"
+          },
+          "employee_id": {
+            "format": "uuid",
+            "title": "Employee Id",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "left_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left On"
+          },
+          "paid_days": {
+            "title": "Paid Days",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "slip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayslipOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stale": {
+            "description": "Phiếu chưa trả khác với số máy tính ra lúc này",
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "standard_days": {
+            "title": "Standard Days",
+            "type": "string"
+          },
+          "unmarked": {
+            "description": "Ngày làm việc đã qua mà chưa chấm công",
+            "title": "Unmarked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "employee_id",
+          "full_name",
+          "department",
+          "position",
+          "left_on",
+          "base_salary",
+          "standard_days",
+          "paid_days",
+          "unmarked",
+          "slip",
+          "stale",
+          "problem"
+        ],
+        "title": "PayrollRow",
+        "type": "object"
+      },
+      "PayrollSkipped": {
+        "properties": {
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name",
+          "why"
+        ],
+        "title": "PayrollSkipped",
+        "type": "object"
+      },
+      "PayrollTotals": {
+        "properties": {
+          "employer_insurance": {
+            "title": "Employer Insurance",
+            "type": "string"
+          },
+          "gross": {
+            "title": "Gross",
+            "type": "string"
+          },
+          "income_tax": {
+            "title": "Income Tax",
+            "type": "string"
+          },
+          "insurance": {
+            "title": "Insurance",
+            "type": "string"
+          },
+          "net": {
+            "title": "Net",
+            "type": "string"
+          },
+          "union_fee": {
+            "title": "Union Fee",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gross",
+          "net",
+          "insurance",
+          "income_tax",
+          "employer_insurance",
+          "union_fee"
+        ],
+        "title": "PayrollTotals",
+        "type": "object"
+      },
       "PayslipIn": {
         "properties": {
           "allowance": {
@@ -12001,13 +14103,15 @@
               },
               {
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
-            "default": "0",
-            "description": "Phần công ty đóng, kế toán tính",
+            "description": "Phần công ty đóng; bỏ trống là máy tính",
             "title": "Employer Insurance"
           },
-          "income_tax": {
+          "exempt_pay": {
             "anyOf": [
               {
                 "maximum": 100000000000.0,
@@ -12019,7 +14123,24 @@
               }
             ],
             "default": "0",
-            "description": "Thuế thu nhập cá nhân, kế toán tính",
+            "description": "Làm thêm giờ, ca đêm, tiền ăn: không tính thuế",
+            "title": "Exempt Pay"
+          },
+          "income_tax": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Thuế thu nhập cá nhân; bỏ trống là máy tính",
             "title": "Income Tax"
           },
           "insurance": {
@@ -12031,10 +14152,12 @@
               },
               {
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
-            "default": "0",
-            "description": "Phần người lao động đóng, kế toán tính",
+            "description": "Phần người lao động đóng; bỏ trống là máy tính",
             "title": "Insurance"
           },
           "note": {
@@ -12048,6 +14171,19 @@
               }
             ],
             "title": "Note"
+          },
+          "pay_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ngày trả, chỉ đổi thuế của người đã nghỉ việc; bỏ trống là hôm nay",
+            "title": "Pay On"
           },
           "period": {
             "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
@@ -12065,9 +14201,30 @@
               },
               {
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
+            "description": "Bỏ trống là đếm theo lịch làm việc trong tuần",
             "title": "Standard Days"
+          },
+          "union_fee": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kinh phí công đoàn; bỏ trống là máy tính",
+            "title": "Union Fee"
           },
           "work_days": {
             "anyOf": [
@@ -12079,16 +14236,18 @@
               },
               {
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
+            "description": "Bỏ trống là lấy từ bảng chấm công",
             "title": "Work Days"
           }
         },
         "required": [
           "employee_id",
-          "period",
-          "standard_days",
-          "work_days"
+          "period"
         ],
         "title": "PayslipIn",
         "type": "object"
@@ -12102,6 +14261,17 @@
           "base_salary": {
             "title": "Base Salary",
             "type": "string"
+          },
+          "calc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayCalc"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Máy tính ra sao; trống khi chưa có mức chính thức"
           },
           "created_at": {
             "format": "date-time",
@@ -12126,6 +14296,10 @@
             "title": "Employer Insurance",
             "type": "string"
           },
+          "exempt_pay": {
+            "title": "Exempt Pay",
+            "type": "string"
+          },
           "gross": {
             "title": "Gross",
             "type": "string"
@@ -12142,6 +14316,14 @@
           "insurance": {
             "title": "Insurance",
             "type": "string"
+          },
+          "manual": {
+            "description": "Tên các số do người gõ, máy không tính lại",
+            "items": {
+              "type": "string"
+            },
+            "title": "Manual",
+            "type": "array"
           },
           "net": {
             "title": "Net",
@@ -12178,6 +14360,10 @@
             "title": "Standard Days",
             "type": "string"
           },
+          "union_fee": {
+            "title": "Union Fee",
+            "type": "string"
+          },
           "voucher_no": {
             "anyOf": [
               {
@@ -12203,15 +14389,183 @@
           "standard_days",
           "work_days",
           "allowance",
+          "exempt_pay",
           "insurance",
           "income_tax",
           "deduction",
           "employer_insurance",
+          "union_fee",
           "gross",
           "net",
+          "calc",
+          "manual",
           "note"
         ],
         "title": "PayslipOut",
+        "type": "object"
+      },
+      "PayslipPreview": {
+        "properties": {
+          "allowance": {
+            "title": "Allowance",
+            "type": "string"
+          },
+          "base_salary": {
+            "title": "Base Salary",
+            "type": "string"
+          },
+          "calc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayCalc"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Máy tính ra sao; trống khi chưa có mức chính thức"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "deduction": {
+            "title": "Deduction",
+            "type": "string"
+          },
+          "employee_id": {
+            "format": "uuid",
+            "title": "Employee Id",
+            "type": "string"
+          },
+          "employee_name": {
+            "default": "",
+            "title": "Employee Name",
+            "type": "string"
+          },
+          "employer_insurance": {
+            "title": "Employer Insurance",
+            "type": "string"
+          },
+          "exempt_pay": {
+            "title": "Exempt Pay",
+            "type": "string"
+          },
+          "gross": {
+            "title": "Gross",
+            "type": "string"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "income_tax": {
+            "title": "Income Tax",
+            "type": "string"
+          },
+          "insurance": {
+            "title": "Insurance",
+            "type": "string"
+          },
+          "manual": {
+            "description": "Tên các số do người gõ, máy không tính lại",
+            "items": {
+              "type": "string"
+            },
+            "title": "Manual",
+            "type": "array"
+          },
+          "net": {
+            "title": "Net",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "standard_days": {
+            "title": "Standard Days",
+            "type": "string"
+          },
+          "union_fee": {
+            "title": "Union Fee",
+            "type": "string"
+          },
+          "voucher_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voucher No"
+          },
+          "work_days": {
+            "title": "Work Days",
+            "type": "string"
+          }
+        },
+        "required": [
+          "employee_id",
+          "period",
+          "base_salary",
+          "standard_days",
+          "work_days",
+          "allowance",
+          "exempt_pay",
+          "insurance",
+          "income_tax",
+          "deduction",
+          "employer_insurance",
+          "union_fee",
+          "gross",
+          "net",
+          "calc",
+          "manual",
+          "note"
+        ],
+        "title": "PayslipPreview",
         "type": "object"
       },
       "PendingOffer": {
@@ -29514,6 +31868,110 @@
         ]
       }
     },
+    "/api/v1/ops/company/attendance": {
+      "get": {
+        "description": "Bảng chấm công của mọi người làm việc trong khoảng ngày, tối đa 42 ngày, kèm đơn nghỉ chờ duyệt.",
+        "operationId": "read_attendance_api_v1_ops_company_attendance_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Start",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "End",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Attendance",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "put": {
+        "description": "Chấm hoặc xoá nhiều ô một lượt; một ô sai thì không ô nào được lưu. Tháng đã trả lương thì khoá.",
+        "operationId": "save_attendance_api_v1_ops_company_attendance_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarksIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarksSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Attendance",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
     "/api/v1/ops/company/bank-lines/{line_id}": {
       "put": {
         "description": "Khớp với một phiếu, bỏ qua kèm lý do, hoặc gửi trống cả hai để gỡ ra.",
@@ -31157,6 +33615,610 @@
         ]
       }
     },
+    "/api/v1/ops/company/invoices": {
+      "get": {
+        "description": "Mới nhất trước. Tháng tính theo ngày xuất, chưa xuất thì theo ngày soạn. Đang gửi quá 3 phút hiện là chưa rõ.\nLọc `draft` gồm cả bản bị từ chối, `issued` gồm mọi bản đã xuất kể cả đã điều chỉnh, thay thế.",
+        "operationId": "list_invoices_api_v1_ops_company_invoices_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "draft",
+                    "sending",
+                    "issued",
+                    "failed",
+                    "unsure",
+                    "adjusted",
+                    "replaced"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period"
+            }
+          },
+          {
+            "description": "Tên, mã số thuế, số hoá đơn, không cần dấu; hoặc đúng tổng tiền",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Tên, mã số thuế, số hoá đơn, không cần dấu; hoặc đúng tổng tiền",
+              "maxLength": 100,
+              "pattern": "^[^\\x00]*$",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Invoices",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "post": {
+        "description": "Soạn hoá đơn nháp, chưa gửi đi đâu. Tiền do máy chủ tính.",
+        "operationId": "add_invoice_api_v1_ops_company_invoices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Invoice",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/invoices/from-commission": {
+      "post": {
+        "description": "Soạn nháp hoá đơn phí nền tảng, mỗi tài xế một bản cho một tháng đã hết. Bấm lại không tạo trùng.",
+        "operationId": "invoices_from_commission_api_v1_ops_company_invoices_from_commission_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommissionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommissionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Invoices From Commission",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/invoices/status": {
+      "get": {
+        "description": "Đã gửi hoá đơn điện tử được chưa, còn thiếu gì.",
+        "operationId": "invoice_status_api_v1_ops_company_invoices_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Invoice Status",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/invoices/{invoice_id}": {
+      "delete": {
+        "description": "Xoá bản chưa xuất. Bản tra không ra thì hỏi lại S-Invoice ngay lúc xoá, có rồi thì báo 409.",
+        "operationId": "delete_invoice_api_v1_ops_company_invoices__invoice_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invoice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Invoice",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "put": {
+        "description": "Sửa bản nháp hoặc bản S-Invoice từ chối rõ ràng. `seen` khác `version` đang lưu thì báo 409.",
+        "operationId": "edit_invoice_api_v1_ops_company_invoices__invoice_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invoice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Invoice",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/invoices/{invoice_id}/check": {
+      "post": {
+        "description": "Hỏi S-Invoice xem hoá đơn chưa rõ đã được lập hay chưa. Không gửi lại.",
+        "operationId": "check_invoice_api_v1_ops_company_invoices__invoice_id__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invoice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check Invoice",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/invoices/{invoice_id}/fix": {
+      "post": {
+        "description": "Soạn bản điều chỉnh hoặc thay thế cho hoá đơn đã xuất.",
+        "operationId": "fix_invoice_api_v1_ops_company_invoices__invoice_id__fix_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invoice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceFix"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Fix Invoice",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/invoices/{invoice_id}/pdf": {
+      "get": {
+        "description": "Bản PDF lấy thẳng từ S-Invoice.",
+        "operationId": "invoice_pdf_api_v1_ops_company_invoices__invoice_id__pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invoice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Invoice Pdf",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/invoices/{invoice_id}/send": {
+      "post": {
+        "description": "Xuất hoá đơn thật, có thể mất gần hai phút. Trả 200 cả khi S-Invoice không nhận: xem `state` và `error`.",
+        "operationId": "send_invoice_api_v1_ops_company_invoices__invoice_id__send_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invoice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceSend"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Invoice",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/invoices/{invoice_id}/settle": {
+      "post": {
+        "description": "Boss chốt tay sau khi xem trang S-Invoice: thấy hoá đơn thì ghi số, không thấy thì để trống số.",
+        "operationId": "settle_invoice_api_v1_ops_company_invoices__invoice_id__settle_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invoice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceSettle"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Settle Invoice",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
     "/api/v1/ops/company/leads": {
       "get": {
         "description": "Nơi tới hẹn gọi lại đứng trước.",
@@ -32574,6 +35636,55 @@
         ]
       }
     },
+    "/api/v1/ops/company/me": {
+      "get": {
+        "description": "Công, phép và phiếu lương đã trả của chính người đang đăng nhập.",
+        "operationId": "my_work_api_v1_ops_company_me_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyWork"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Work",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
     "/api/v1/ops/company/nights": {
       "get": {
         "description": "Số chuyến và tiền GoAn giữ lại từng ngày, ngày bắt đầu lúc 6 giờ sáng.",
@@ -32624,6 +35735,104 @@
           }
         ],
         "summary": "Company Nights",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/payroll": {
+      "get": {
+        "description": "Bảng lương một tháng: công, phiếu của từng người, phiếu nào đã cũ và ai còn vướng gì.",
+        "operationId": "read_payroll_api_v1_ops_company_payroll_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayrollOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Payroll",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/payroll/{period}/build": {
+      "post": {
+        "description": "Lập phiếu cho người chưa có và tính lại phiếu chưa trả. Số gõ tay, phụ cấp, khoản trừ giữ nguyên.",
+        "operationId": "build_payroll_api_v1_ops_company_payroll__period__build_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayrollBuilt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Build Payroll",
         "tags": [
           "ops-company"
         ]
@@ -32681,7 +35890,7 @@
         ]
       },
       "put": {
-        "description": "Lập hoặc sửa phiếu lương chưa trả. Bảo hiểm và thuế do kế toán tính rồi nhập.",
+        "description": "Lập hoặc sửa phiếu lương chưa trả. Số bỏ trống thì máy tính, số gõ vào thì giữ đúng số đó.",
         "operationId": "save_payslip_api_v1_ops_company_payslips_put",
         "requestBody": {
           "content": {
@@ -32721,6 +35930,53 @@
           }
         ],
         "summary": "Save Payslip",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/payslips/preview": {
+      "post": {
+        "description": "Tính thử một phiếu lương, không lưu.",
+        "operationId": "preview_payslip_api_v1_ops_company_payslips_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayslipIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayslipPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview Payslip",
         "tags": [
           "ops-company"
         ]

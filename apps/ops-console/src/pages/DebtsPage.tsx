@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Badge, Button, Empty, ErrorText, Table } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
@@ -14,7 +14,7 @@ import { PayBox, Vat } from "./money";
 interface Debt { kind: "bill" | "driver_debt" | "advance" | "driver_wallet" | "payout" | "escrow" | "partner" | "loose"; id: string | null; name: string; detail: string; amount: string; due_on: string | null; overdue: boolean }
 interface Board { owed_to_us: Debt[]; we_owe: Debt[]; total_owed_to_us: string; total_we_owe: string }
 type Way = "receivable" | "payable";
-interface Bill { id: string; direction: Way; counterparty: string; description: string; label: string; amount: string; vat_rate: string | null; invoice_no: string | null; issued_on: string; due_on: string | null; voided_at: string | null; void_reason: string | null; adjusts_id: string | null; paid: string; left: string; overdue: boolean }
+interface Bill { id: string; direction: Way; invoice: { id: string; state: string; invoice_no: string | null } | null; counterparty: string; description: string; label: string; amount: string; vat_rate: string | null; invoice_no: string | null; issued_on: string; due_on: string | null; voided_at: string | null; void_reason: string | null; adjusts_id: string | null; paid: string; left: string; overdue: boolean }
 
 const VIEWS = { "": "Tất cả", "hoa-don": "Hoá đơn", "tai-xe": "Tài xế nộp tiền" };
 const GO: Partial<Record<Debt["kind"], (d: Debt) => string>> = {
@@ -73,6 +73,7 @@ function Everything() {
 
 function Bills() {
   const { can } = useAuth();
+  const go = useNavigate();
   const ask = useAsk();
   const write = can("company:ledger:write");
   const [unpaid, setUnpaid] = useState(true);
@@ -98,16 +99,16 @@ function Bills() {
       {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.length ? (
         <p className="card hm-none">{unpaid ? "Không có hoá đơn nào chưa trả." : "Chưa ghi hoá đơn nào."} Mua chịu, thuê trả sau hay bán chưa thu tiền thì ghi ở đây, tới hạn GoAn nhắc.</p>
       ) : (
-        <div className="card hm-table">
+        <div className="card hm-table stack">
           <Table head={["Bên kia", "Nội dung", "Hạn", "Số tiền", "Còn lại", ""]}>
             {data.map((b) => (
               <tr key={b.id} className={b.voided_at || b.adjusts_id || fixed.has(b.id) ? "dim" : ""}>
                 <td><b>{b.counterparty}</b><div className="small muted">{b.direction === "payable" ? "GoAn phải trả" : "GoAn phải thu"}</div></td>
                 <td className="wrap">{b.voided_at ? <s>{b.description}</s> : b.description}<div className="small muted">{[b.label, b.invoice_no ? `hoá đơn ${b.invoice_no}` : "", b.vat_rate ? `thuế ${Number(b.vat_rate)}%` : ""].filter(Boolean).join(", ")}</div></td>
-                <td className="nowrap">{b.due_on ? day(b.due_on) : <span className="muted">Không có</span>}{b.overdue ? <div><Badge kind="bad">Quá hạn {-daysLeft(b.due_on!)} ngày</Badge></div> : null}</td>
-                <td className="nowrap">{vnd(b.amount)}</td>
-                <td className="nowrap"><b>{vnd(b.left)}</b></td>
-                <td>{b.voided_at ? <span title={b.void_reason ?? ""}><Badge>Đã huỷ</Badge></span> : b.adjusts_id ? <Badge>Điều chỉnh</Badge> : fixed.has(b.id) ? <Badge>Đã điều chỉnh</Badge> : Number(b.left) === 0 ? <Badge kind="ok">Xong</Badge> : write && Number(b.left) > 0 ? <div className="actions one-line"><Button kind="primary" onClick={() => setBox({ pay: b })}>{b.direction === "payable" ? "Trả tiền" : "Đã thu"}</Button>{Number(b.paid) ? null : <Button disabled={busy} onClick={() => void drop(b)}>Huỷ</Button>}</div> : null}</td>
+                <td className="nowrap" data-l="Hạn">{b.due_on ? day(b.due_on) : <span className="muted">Không có</span>}{b.overdue ? <div><Badge kind="bad">Quá hạn {-daysLeft(b.due_on!)} ngày</Badge></div> : null}</td>
+                <td className="nowrap" data-l="Số tiền">{vnd(b.amount)}</td>
+                <td className="nowrap" data-l="Còn lại"><b>{vnd(b.left)}</b></td>
+                <td>{b.voided_at ? <span title={b.void_reason ?? ""}><Badge>Đã huỷ</Badge></span> : b.adjusts_id ? <Badge>Điều chỉnh</Badge> : fixed.has(b.id) ? <Badge>Đã điều chỉnh</Badge> : Number(b.left) === 0 ? <Badge kind="ok">Xong</Badge> : write && Number(b.left) > 0 ? <div className="actions one-line"><Button kind="primary" onClick={() => setBox({ pay: b })}>{b.direction === "payable" ? "Trả tiền" : "Đã thu"}</Button>{b.direction !== "receivable" ? null : b.invoice ? <Button onClick={() => go(`/invoices${b.invoice!.invoice_no ? "" : b.invoice!.state === "unsure" ? "?xem=unsure" : "?xem=draft"}`)}>Xem hoá đơn</Button> : b.invoice_no ? null : <Button onClick={() => go(`/invoices?khoan=${b.id}`)}>Lập hoá đơn</Button>}{Number(b.paid) ? null : <Button disabled={busy} onClick={() => void drop(b)}>Huỷ</Button>}</div> : null}</td>
               </tr>
             ))}
           </Table>
@@ -115,7 +116,7 @@ function Bills() {
       )}
       {box && "add" in box ? <BillForm way={box.add} onClose={() => setBox(null)} onDone={done} /> : null}
       {box && "pay" in box ? (
-        <PayBox title={box.pay.direction === "payable" ? `Trả ${box.pay.counterparty}` : `Thu của ${box.pay.counterparty}`} amount={box.pay.left} edit fundLabel={box.pay.direction === "payable" ? "Trả từ quỹ" : "Vào quỹ"} kinds={["bank", "cash"]} save="Ghi sổ" onClose={() => setBox(null)}
+        <PayBox title={box.pay.direction === "payable" ? `Trả ${box.pay.counterparty}` : `Thu của ${box.pay.counterparty}`} amount={box.pay.left} edit into={box.pay.direction !== "payable"} fundLabel={box.pay.direction === "payable" ? "Trả từ quỹ" : "Vào quỹ"} kinds={["bank", "cash"]} save="Ghi sổ" onClose={() => setBox(null)}
           onSend={async (p, key) => { await api.post(`/ops/company/bills/${box.pay.id}/pay`, { amount: p.amount, paid_on: p.paid_on, fund_id: p.fund_id }, key); toast(box.pay.direction === "payable" ? "Đã ghi phiếu chi" : "Đã ghi phiếu thu"); done(); }}>
           <p>{box.pay.description}</p>
           <p className="muted">Còn {vnd(box.pay.left)}. Trả một phần thì sửa số tiền.</p>

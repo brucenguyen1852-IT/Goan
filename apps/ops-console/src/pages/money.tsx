@@ -47,19 +47,23 @@ interface PayProps {
   kinds?: FundKind[];
   fundLabel?: string;
   save: string;
+  into?: boolean;
   most?: { amount: string; why: string };
+  on?: string;
   onSend: (p: Paid, key: string) => Promise<unknown>;
   onClose: () => void;
 }
 
-export function PayBox({ title, children, amount, edit, note, kinds, fundLabel = "Trả từ quỹ", save, most, onSend, onClose }: PayProps) {
+export function PayBox({ title, children, amount, edit, note, kinds, fundLabel = "Trả từ quỹ", save, into, most, on, onSend, onClose }: PayProps) {
   const { data, error: failed } = useFunds();
   const funds = usable(data, kinds);
-  const [f, setF] = useState<Paid>({ amount: String(Math.round(Number(amount)) || ""), fund_id: "", paid_on: today(), note: "" });
+  const [f, setF] = useState<Paid>({ amount: String(Math.round(Number(amount)) || ""), fund_id: "", paid_on: on ?? today(), note: "" });
   const paid = { ...f, fund_id: f.fund_id || funds[0]?.id || "" };
   const key = useOnceKey(paid);
   const { busy, error, send } = useSend(() => undefined);
   const over = most ? Number(f.amount) - Math.round(Number(most.amount)) : 0;
+  const fund = funds.find((x) => x.id === paid.fund_id);
+  const short = into || !fund ? 0 : Number(f.amount) - Number(fund.balance);
   return (
     <Modal title={title} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); void send(() => onSend(paid, key)); }}>
@@ -71,6 +75,7 @@ export function PayBox({ title, children, amount, edit, note, kinds, fundLabel =
         </div>
         {note ? <label>{note}<input required minLength={3} maxLength={300} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label> : null}
         {over > 0 ? <label key={f.amount} className="inline warn"><input type="checkbox" required />Nhiều hơn {vnd(over)} so với số đang nợ. {most!.why}</label> : null}
+        {short > 0 ? <p className="hint warn-text">{fund!.name} đang thiếu {vnd(short)} so với khoản này, ghi xong quỹ sẽ âm. Xem lại đã ghi đủ tiền vào quỹ chưa.</p> : null}
         <ErrorText>{failed}</ErrorText>
         <FormEnd busy={busy || !paid.fund_id} error={error} onClose={onClose} save={save} />
       </form>

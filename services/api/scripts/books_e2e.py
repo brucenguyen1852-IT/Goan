@@ -171,9 +171,11 @@ async def admin(query: str) -> None:
     await server.dispose()
 
 
-def serve(port: int, env: dict, log: Path) -> subprocess.Popen:
+def serve(
+    port: int, env: dict, log: Path, app: tuple[str, ...] = ("uvicorn", "app.main:app")
+) -> subprocess.Popen:
     with log.open("w") as out:
-        command = [sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(port)]
+        command = [sys.executable, "-m", *app, "--port", str(port)]
         server = subprocess.Popen(command, env=env, stdout=out, stderr=out)
     for _ in range(60):
         time.sleep(0.5)
@@ -185,12 +187,12 @@ def serve(port: int, env: dict, log: Path) -> subprocess.Popen:
     return server
 
 
-def outer() -> int:
+def outer(script: str, *app: str) -> int:
     url = make_url(settings.DATABASE_URL)
     if settings.ENV != "dev" or url.get_backend_name() != "postgresql":
         print("Bài này tự dựng một cơ sở dữ liệu riêng, cần ENV=dev và DATABASE_URL là Postgres")
         return 2
-    name = f"goan_books_{secrets.token_hex(4)}"
+    name = f"{url.database}_{script}_{secrets.token_hex(4)}"
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", int(os.environ.get("BOOKS_PORT", "0"))))
         port = probe.getsockname()[1]
@@ -205,8 +207,8 @@ def outer() -> int:
     asyncio.run(admin(f"CREATE DATABASE {name}"))
     try:
         subprocess.run([sys.executable, "-m", "scripts.init_db"], env=env, check=True)
-        server = serve(port, env, log)
-        code = subprocess.run([sys.executable, "-m", "scripts.books_e2e"], env=env).returncode
+        server = serve(port, env, log, app)
+        code = subprocess.run([sys.executable, "-m", f"scripts.{script}"], env=env).returncode
         errors = [x for x in log.read_text().splitlines() if " 500 " in x]
         if errors:
             print("\n".join(errors[:10]), f"\nNhật ký máy chủ: {log}")
@@ -507,6 +509,7 @@ def play(year: int, who: dict, funds: dict, employee: str) -> dict:
                 "income_tax": "0",
                 "deduction": "0",
                 "employer_insurance": "0",
+                "union_fee": "0",
             },
         )
     )
@@ -1801,6 +1804,7 @@ def corners(who: dict, funds: dict, made: dict, employee: str) -> None:
         "insurance": "0",
         "income_tax": "0",
         "employer_insurance": "0",
+        "union_fee": "0",
     }
     seen = ok(accountant.put("/payslips", json=slip))
     ok(accountant.put("/payslips", json=slip | {"allowance": "100000"}))
@@ -1894,4 +1898,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main() if os.environ.get("BOOKS_INNER") else outer())
+    inner = os.environ.get("BOOKS_INNER")
+    sys.exit(main() if inner else outer("books_e2e", "uvicorn", "app.main:app"))

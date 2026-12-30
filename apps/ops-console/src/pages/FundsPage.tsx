@@ -149,7 +149,7 @@ function Statements({ fund, banks, onPick, write, onChange }: { fund: Fund; bank
       {!lines.data ? (lines.error ? null : <Empty>Đang tải…</Empty>) : !lines.data.length ? (
         <p className="card hm-none">{left ? "Không còn dòng nào phải khớp. Mỗi tuần tải sao kê từ app ngân hàng (Excel hoặc CSV) rồi nhập vào đây, GoAn tự khớp với phiếu trên sổ và chỉ ra khoản còn thiếu." : "Tháng này chưa nhập sao kê."}</p>
       ) : (
-        <div className="card hm-table">
+        <div className="card hm-table stack">
           <Table head={["Ngày", "Nội dung trên sao kê", "Số tiền", ""]}>
             {lines.data.map((l) => (
               <tr key={l.id}>

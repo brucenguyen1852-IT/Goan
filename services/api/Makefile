@@ -1,4 +1,4 @@
-.PHONY: install dev lint fmt type check migrate seed openapi smoke audit chain signup marketing fleet books \
+.PHONY: install dev lint fmt type check migrate seed openapi smoke audit chain signup marketing fleet books payroll invoices \
 	secrets-init secrets-new secrets-edit secrets-decrypt secrets-add-key secrets-check
 
 install:
@@ -52,6 +52,13 @@ fleet:
 # Sổ sách: dựng bốn năm công ty qua API, so với số tính tay và SQL thô, khoá sổ, sao kê, đề xuất. Tự dựng cơ sở dữ liệu và máy chủ riêng rồi dọn.
 books:
 	python -m scripts.books_e2e
+
+# Chấm công và lương: từng nấc thuế, trần, sàn, nghỉ phép, khoá tháng, so với số tính tay. Tự dựng cơ sở dữ liệu và máy chủ có đồng hồ chỉnh được.
+payroll:
+	python -m scripts.payroll_e2e
+
+invoices:
+	python -m scripts.invoice_e2e
 
 # Quét ngang toàn bộ bề mặt API: mọi endpoint, mọi vai trò, cả trường hợp phải bị từ chối.
 audit:

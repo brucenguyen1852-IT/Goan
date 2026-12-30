@@ -219,7 +219,7 @@ function CampaignForm({ row, onClose, onDone }: { row: Campaign | null; onClose:
   }
 
   return (
-    <Modal title={row ? "Sửa tin" : "Soạn tin gửi khách"} wide onClose={() => void close()}>
+    <Modal plain wide title={row ? "Sửa tin" : "Soạn tin gửi khách"} onClose={() => void close()}>
       <form className="mk-c-modal" onSubmit={(e) => { e.preventDefault(); save(); }}>
         {row?.state === "pending" ? <p className="mk-c-note">Tin đang chờ duyệt. Lưu sửa đổi thì tin về bản nháp, phải trình lại.</p> : null}
         {row?.state === "rejected" && row.review_note ? <p className="mk-c-note">Boss trả lại: {row.review_note}</p> : null}

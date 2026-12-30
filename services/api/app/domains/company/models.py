@@ -1,6 +1,7 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import (
     JSON,
@@ -12,6 +13,7 @@ from sqlalchemy import (
     Index,
     Integer,
     Numeric,
+    SmallInteger,
     String,
     Table,
     Text,
@@ -123,6 +125,58 @@ class CompanyEntry(Base, TimestampMixin):
     source_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
 
 
+class CompanyInvoice(Base, TimestampMixin):
+    __tablename__ = "company_invoices"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    status: Mapped[str] = mapped_column(String(8), nullable=False)
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    original_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("company_invoices.id"), nullable=True, index=True
+    )
+    increase: Mapped[bool | None] = mapped_column(nullable=True)
+    buyer_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    buyer_company: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    buyer_tax_code: Mapped[str | None] = mapped_column(String(14), nullable=True)
+    buyer_address: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    buyer_email: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    buyer_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    buyer_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id"), nullable=True, index=True
+    )
+    lines: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
+    vat_amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
+    total: Mapped[Decimal] = mapped_column(Money, nullable=False)
+    paid: Mapped[bool] = mapped_column(nullable=False)
+    note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    bill_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("company_bills.id"), nullable=True, index=True
+    )
+    source_key: Mapped[str | None] = mapped_column(String(80), nullable=True, unique=True)
+    agreement_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    agreement_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    transaction_uuid: Mapped[uuid.UUID] = mapped_column(
+        Uuid, default=uuid.uuid4, nullable=False, unique=True
+    )
+    template_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    series: Mapped[str | None] = mapped_column(String(25), nullable=True)
+    invoice_no: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    reservation_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    tax_code_given: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    issued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    maybe_sent: Mapped[bool] = mapped_column(default=False, nullable=False)
+    accepted: Mapped[bool] = mapped_column(default=False, nullable=False)
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_by: Mapped[uuid.UUID | None] = _staff_fk()
+    sent_by: Mapped[uuid.UUID | None] = _staff_fk()
+    settled_by: Mapped[uuid.UUID | None] = _staff_fk()
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    settled_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+
 class CompanyPeriodEvent(Base):
     __tablename__ = "company_period_events"
     __table_args__ = (Index("ix_company_period_events_period", "period", "created_at"),)
@@ -184,6 +238,12 @@ class Employee(Base, TimestampMixin):
     staff_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("staff_users.id"), nullable=True, unique=True
     )
+    insurance_salary: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    dependants: Mapped[int] = mapped_column(SmallInteger, default=0, nullable=False)
+    insurance_exempt: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    tax_commitment: Mapped[bool] = mapped_column(default=False, nullable=False)
+    work_week: Mapped[str] = mapped_column(String(7), default="1111110", nullable=False)
+    past_terms: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
 
 
 class EmployeeLeave(Base, TimestampMixin):
@@ -200,6 +260,26 @@ class EmployeeLeave(Base, TimestampMixin):
     request_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("approval_requests.id"), nullable=False, unique=True
     )
+
+
+class AttendanceDay(Base, TimestampMixin):
+    __tablename__ = "attendance_days"
+    __table_args__ = (UniqueConstraint("employee_id", "day", name="uq_attendance_day"),)
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    employee_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("employees.id"), nullable=False)
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    worked: Mapped[Decimal] = mapped_column(Numeric(2, 1), nullable=False)
+    leave: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    note: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    recorded_by: Mapped[uuid.UUID | None] = _staff_fk()
+    leave_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("employee_leaves.id"), nullable=True, index=True
+    )
+
+    @property
+    def from_request(self) -> bool:
+        return self.leave_id is not None
 
 
 class Payslip(Base, TimestampMixin):
@@ -223,6 +303,10 @@ class Payslip(Base, TimestampMixin):
     entry_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("company_entries.id"), nullable=True, unique=True
     )
+    exempt_pay: Mapped[Decimal] = mapped_column(Money, default=Decimal(0), nullable=False)
+    union_fee: Mapped[Decimal] = mapped_column(Money, default=Decimal(0), nullable=False)
+    calc: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    manual: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
 
 
 class CompanyDocument(Base, TimestampMixin):

@@ -66,11 +66,11 @@ export function useSend(onDone: () => unknown) {
   return { busy, error, send };
 }
 
-export const useMonth = () => {
+export const useMonth = (usual = today().slice(0, 7)) => {
   const [params, setParams] = useSearchParams();
   const asked = params.get("thang") ?? "";
   const pick = (month: string) => setParams((p) => { p.set("thang", month); return p; }, { replace: true });
-  return [/^20[2-9]\d-(0[1-9]|1[0-2])$/.test(asked) && asked <= today().slice(0, 7) ? asked : today().slice(0, 7), pick] as const;
+  return [/^20[2-9]\d-(0[1-9]|1[0-2])$/.test(asked) && asked <= today().slice(0, 7) ? asked : usual, pick] as const;
 };
 
 export function MonthPick({ value, onChange }: { value: string; onChange: (v: string) => void }) {

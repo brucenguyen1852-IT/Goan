@@ -11,7 +11,7 @@ import { CountsProvider, useLiveCounts, type Counts } from "@/counts";
 import { ROLE_LABEL, message } from "@/lib";
 import { calm } from "@/live/gl";
 import { LoginPage } from "@/pages/LoginPage";
-import { Requests } from "@/pages/RequestsPage";
+import { Mine } from "@/pages/payroll/Mine";
 import { PAGES, TITLED, hereRoom, hostsByRoom, keepRoom, pathsOf, roomById, roomsFor, tabAt, type Room, type RoomId } from "@/rooms";
 
 const IS_PROD = !["localhost", "127.0.0.1"].includes(window.location.hostname) && !/^192\.168\.|^10\.|\.localhost$/.test(window.location.hostname);
@@ -105,7 +105,7 @@ export function App() {
       <Band room={room} many={rooms.length > 1} current={tab?.to} counts={counts} host={location.host} name={me.full_name} onRooms={() => setBox("rooms")} onJump={() => setBox("jump")}>
         <b>{me.full_name}</b>
         <p>{me.roles.map((r) => ROLE_LABEL[r] ?? r).join(", ") || "Chưa gán vai trò"}</p>
-        <button type="button" className="btn" onClick={() => { document.querySelector<HTMLElement>(".band-btn.me")?.focus(); setBox("mine"); }}>Đề xuất của tôi</button>
+        <button type="button" className="btn" onClick={() => { document.querySelector<HTMLElement>(".band-btn.me")?.focus(); setBox("mine"); }}>Hồ sơ của tôi</button>
         <button type="button" className="btn" onClick={() => { document.querySelector<HTMLElement>(".band-btn.me")?.focus(); setBox("password"); }}>Đổi mật khẩu</button>
         <button type="button" className="btn" onClick={() => void logout()}>Đăng xuất</button>
       </Band>
@@ -119,7 +119,7 @@ export function App() {
       </main>
       {box === "rooms" ? <Picker rooms={rooms} counts={counts} onPick={enter} onClose={() => setBox(null)} /> : null}
       {box === "jump" ? <JumpBox rooms={rooms} first={room} onOpen={enter} onClose={() => setBox(null)} /> : null}
-      {box === "mine" ? <Modal title="Đề xuất của tôi" wide onClose={() => setBox(null)}><Requests mine /></Modal> : null}
+      {box === "mine" ? <Mine onClose={() => setBox(null)} /> : null}
       {box === "password" ? <PasswordBox onClose={() => setBox(null)} onDone={() => void logout()} /> : null}
       {door ? <div className="door" data-room={door.room.id} role="status" style={{ "--x": `${door.x}px`, "--y": `${door.y}px` } as CSSProperties}><img src={icon(door.room.id)} alt="" />{door.room.name}<small>{door.host}</small></div> : null}
     </CountsProvider>
@@ -203,7 +203,7 @@ function JumpBox({ rooms, first, onOpen, onClose }: { rooms: Room[]; first: Room
   const all = [first, ...rooms.filter((r) => r !== first)].flatMap((r) => r.tabs.map((t) => ({ room: r, tab: t })));
   const found = all.filter(({ room, tab }) => plain(`${tab.label} ${room.name}`).includes(plain(q.trim())));
   return (
-    <Modal title="Tìm mục" onClose={onClose}>
+    <Modal plain title="Tìm mục" onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); const hit = found[0]; if (hit) onOpen(hit.room, hit.tab.to); }}>
         <input type="search" autoFocus aria-label="Tên mục" placeholder="Ví dụ: thu chi, voucher, tài xế" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="jump-list">
@@ -230,7 +230,7 @@ function PasswordBox({ onClose, onDone }: { onClose: () => void; onDone: () => v
     }
   }
   return (
-    <Modal title="Đổi mật khẩu" onClose={state.done ? onDone : onClose}>
+    <Modal plain={state.done} title="Đổi mật khẩu" onClose={state.done ? onDone : onClose}>
       {state.done ? <><p>Đã đổi. Mọi máy đang mở Console bằng tài khoản này phải đăng nhập lại.</p><footer><button className="btn btn-primary" onClick={onDone}>Đăng nhập lại</button></footer></> : (
         <form onSubmit={submit}>
           <label>Mật khẩu đang dùng<input type="password" autoComplete="current-password" value={f.current_password} onChange={set("current_password")} required /></label>

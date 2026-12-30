@@ -64,7 +64,12 @@ READ = {
     "books?year=2026": BOOKKEEPERS,
     "books/b02?year=2026": BOOKKEEPERS,
     "books/b02.xlsx?year=2026": BOOKKEEPERS,
+    "attendance?start=2026-01-01&end=2026-01-31": {"super_admin", "accountant", "hr"},
+    "payroll": BOOKKEEPERS,
+    "me": set(ROLES),
     "requests": set(ROLES),
+    "invoices": BOOKKEEPERS,
+    "invoices/status": BOOKKEEPERS,
     "../approvals": set(ROLES),
 }
 WRITE = {
@@ -80,10 +85,25 @@ WRITE = {
     ("POST", "/funds/{id}/statement"): BOOKKEEPERS,
     ("PUT", "/bank-lines/{id}"): BOOKKEEPERS,
     ("POST", "/bank-lines/{id}/entry"): BOOKKEEPERS,
+    ("PUT", "/attendance"): {"super_admin", "accountant", "hr"},
+    ("POST", "/payroll/2020-13/build"): BOOKKEEPERS,
+    ("PUT", "/payslips"): BOOKKEEPERS,
+    ("POST", "/payslips/preview"): BOOKKEEPERS,
+    ("POST", "/payslips/{id}/pay"): {"super_admin"},
+    ("DELETE", "/payslips/{id}"): BOOKKEEPERS,
     ("POST", "/requests"): set(ROLES),
     ("POST", "/requests/{id}/approve"): {"super_admin"},
     ("POST", "/requests/{id}/reject"): {"super_admin"},
     ("POST", "/requests/{id}/pay"): BOOKKEEPERS,
+    ("POST", "/invoices"): BOOKKEEPERS,
+    ("POST", "/invoices/from-commission"): BOOKKEEPERS,
+    ("PUT", "/invoices/{id}"): BOOKKEEPERS,
+    ("DELETE", "/invoices/{id}"): BOOKKEEPERS,
+    ("POST", "/invoices/{id}/fix"): BOOKKEEPERS,
+    ("POST", "/invoices/{id}/send"): BOOKKEEPERS,
+    ("POST", "/invoices/{id}/check"): BOOKKEEPERS,
+    ("POST", "/invoices/{id}/settle"): {"super_admin"},
+    ("GET", "/invoices/{id}/pdf"): BOOKKEEPERS,
     ("POST", "../finance/payouts/{id}/paid"): BOOKKEEPERS,
 }
 results: list[bool] = []
@@ -402,11 +422,13 @@ def main() -> int:
     salary = {**person, "base_salary": "9000000"}
     url = f"/employees/{employee}"
     check("Nhân sự không đặt được lương", hr.put(url, json=salary).status_code == 403)
-    accountant.put(url, json=salary)
-    hidden = hr.put(url, json=person).json()["base_salary"]
-    kept = next(p for p in boss.get("/employees").json() if p["id"] == employee)["base_salary"]
+    accountant.put(url, json=salary | {"insurance_salary": "8000000"})
+    money = ("base_salary", "insurance_salary")
+    hidden = hr.put(url, json=person).json()
+    kept = next(p for p in boss.get("/employees").json() if p["id"] == employee)
     check(
-        "Nhân sự sửa hồ sơ: không thấy và không làm mất lương", (hidden, kept) == (None, "9000000")
+        "Nhân sự sửa hồ sơ: không thấy và không làm mất lương",
+        [[p[k] for k in money] for p in (hidden, kept)] == [[None, None], ["9000000", "8000000"]],
     )
 
     slip = accountant.put(
@@ -421,6 +443,7 @@ def main() -> int:
             "income_tax": "0",
             "deduction": "100000",
             "employer_insurance": "1935000",
+            "union_fee": "0",
         },
     ).json()
     check("Tính lương", (slip["gross"], slip["net"]) == ("5000000", "3955000"), slip["net"])

@@ -138,7 +138,7 @@ export function Requests({ mine = false }: { mine?: boolean }) {
       ) : null}
       {box?.way === "spend" && box.r && pot ? <EntryForm way="out" advance={{ request: box.r.id, fund: pot, payee: box.r.payee, left: box.r.left }} onClose={() => setBox(null)} onDone={(e) => { toast(`Đã ghi phiếu ${e.voucher_no}`); close(); }} /> : null}
       {box?.way === "back" && box.r && pot ? (
-        <PayBox title={`${box.r.payee} trả lại tiền thừa`} amount={box.r.left} edit kinds={["cash", "bank"]} fundLabel="Vào quỹ" save="Đã nhận" onClose={() => setBox(null)}
+        <PayBox title={`${box.r.payee} trả lại tiền thừa`} amount={box.r.left} edit kinds={["cash", "bank"]} into fundLabel="Vào quỹ" save="Đã nhận" onClose={() => setBox(null)}
           onSend={async (p, key) => { await api.post("/ops/company/transfers", { from_fund_id: pot.id, to_fund_id: p.fund_id, amount: p.amount, occurred_on: p.paid_on, request_id: box.r!.id }, key); toast("Đã ghi nhận tiền thừa"); close(); }} />
       ) : null}
       {box?.way === "files" && box.r ? <FilesBox kind="request" id={box.r.id} title={`Tệp kèm đề xuất ${KIND[box.r.kind].toLowerCase()}`} write={box.r.mine && box.r.state === "pending"} hint={box.r.mine && box.r.state === "pending" ? "Đề xuất đã gửi. Kèm báo giá, hoá đơn hay giấy khám bệnh thì sếp duyệt nhanh hơn, không có thì bấm Xong." : undefined} onClose={close} /> : null}
@@ -196,7 +196,8 @@ function RequestForm({ onClose, onDone }: { onClose: () => void; onDone: (r: Req
   const { me } = useAuth();
   const [f, setF] = useState({ kind: "expense" as Kind, reason: "", amount: "", payee: "", category: "office", needed_on: "", from_on: today(), to_on: today(), days: "", leave_kind: "paid" });
   const leave = f.kind === "leave";
-  const most = Math.max(1, Math.round((Date.parse(f.to_on) - Date.parse(f.from_on)) / 86_400_000) + 1) || 1;
+  const whole = Math.max(1, Math.round((Date.parse(f.to_on) - Date.parse(f.from_on)) / 86_400_000) + 1) || 1;
+  const most = Math.max(1, Array.from({ length: Math.min(whole, 366) }, (_, n) => new Date(Date.parse(f.from_on) + n * 86_400_000).getUTCDay()).filter(Boolean).length);
   const body = leave
     ? { kind: f.kind, reason: f.reason, from_on: f.from_on, to_on: f.to_on, days: f.days || String(most), leave_kind: f.leave_kind }
     : { kind: f.kind, reason: f.reason, amount: f.amount, payee: f.payee || (f.kind === "advance" ? me?.full_name : ""), needed_on: orNull(f.needed_on), ...(f.kind === "advance" ? {} : { category: f.category }) };
@@ -212,7 +213,7 @@ function RequestForm({ onClose, onDone }: { onClose: () => void; onDone: (r: Req
           <div className="form-2">
             <label>Nghỉ từ ngày<input type="date" required value={f.from_on} onChange={(e) => setF({ ...f, from_on: e.target.value, to_on: e.target.value > f.to_on ? e.target.value : f.to_on, days: "" })} /></label>
             <label>Tới hết ngày<input type="date" required min={f.from_on} value={f.to_on} onChange={(e) => setF({ ...f, to_on: e.target.value, days: "" })} /></label>
-            <label>Số ngày nghỉ<input type="number" required min={0.5} max={most} step={0.5} value={f.days || most} onChange={(e) => setF({ ...f, days: e.target.value })} /></label>
+            <label>Số ngày nghỉ<input type="number" required min={0.5} max={whole} step={0.5} value={f.days || most} onChange={(e) => setF({ ...f, days: e.target.value })} /><span className="hint">Không đếm chủ nhật.</span></label>
             <Pick label="Loại nghỉ" value={f.leave_kind} options={LEAVE} onChange={(leave_kind) => setF({ ...f, leave_kind })} />
           </div>
         ) : (

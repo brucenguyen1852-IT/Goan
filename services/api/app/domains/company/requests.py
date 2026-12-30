@@ -10,7 +10,7 @@ from app.core.exceptions import ConflictError, NotFoundError
 from app.domains.approvals import service as approvals
 from app.domains.approvals.constants import COMPANY_KINDS, ApprovalKind, ApprovalStatus
 from app.domains.approvals.models import ApprovalRequest
-from app.domains.company import files
+from app.domains.company import attendance, files
 from app.domains.company.constants import CATEGORIES
 from app.domains.company.ledger import get_fund, live, lock_ledger, move, post, signed, today
 from app.domains.company.models import CompanyEntry, CompanyFund, Employee, EmployeeLeave
@@ -182,16 +182,17 @@ async def approve(
             raise ConflictError("Đơn nghỉ không có khoản chi")
         data = row.payload or {}
         employee = await _employee_of(db, row.requested_by)
-        db.add(
-            EmployeeLeave(
-                employee_id=employee.id,
-                from_on=date.fromisoformat(data["from_on"]),
-                to_on=date.fromisoformat(data["to_on"]),
-                days=Decimal(data["days"]),
-                kind=data["leave_kind"],
-                request_id=row.id,
-            )
+        leave = EmployeeLeave(
+            employee_id=employee.id,
+            from_on=date.fromisoformat(data["from_on"]),
+            to_on=date.fromisoformat(data["to_on"]),
+            days=Decimal(data["days"]),
+            kind=data["leave_kind"],
+            request_id=row.id,
         )
+        db.add(leave)
+        await db.flush()
+        await attendance.mark_leave(db, staff, employee, leave)
     elif body.fund_id is not None:
         await _pay(db, staff, row, body.fund_id, body.paid_on)
     await db.commit()

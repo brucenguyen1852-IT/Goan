@@ -79,7 +79,7 @@ export function PostForm({ post, channels, onClose, onSaved }: { post: Post | nu
 
   return (
     <>
-      <Modal title={post ? "Sửa bài" : "Soạn bài"} wide onClose={() => void close()}>
+      <Modal plain wide title={post ? "Sửa bài" : "Soạn bài"} onClose={() => void close()}>
         <form className="mk-p mk-p-form" onSubmit={(e) => e.preventDefault()}>
           <div className="mk-p-two">
             <div className="mk-p-fields">

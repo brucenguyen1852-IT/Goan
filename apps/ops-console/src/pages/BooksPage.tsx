@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Badge, Button, Empty, ErrorText } from "@goan/ui";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
@@ -22,7 +22,8 @@ const monthOf = (period: string, seen: string) => `${Number(period.slice(5))}${p
 
 export function BooksPage() {
   const now = today();
-  const [asked, setYear] = useState<number | null>(null);
+  const [params] = useSearchParams();
+  const [asked, setYear] = useState<number | null>(() => { const y = Number(params.get("nam")); return y >= 2024 && y <= Number(now.slice(0, 4)) ? y : null; });
   const start = useData<Period[]>("/ops/company/periods");
   const first = Number(start.data?.[0]?.period.slice(0, 4) ?? 0);
   const found = asked ?? first;

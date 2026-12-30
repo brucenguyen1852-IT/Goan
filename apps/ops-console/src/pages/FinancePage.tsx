@@ -64,7 +64,7 @@ export function FinancePage() {
         )}
       </Card>
       {editing ? (
-        <PayBox title={`${editing.full_name} nộp tiền`} amount={editing.owes} edit note="Cách nộp, người nhận" kinds={["cash", "bank"]} fundLabel="Vào quỹ" save="Đã nhận tiền" most={{ amount: editing.owes, why: "Phần dư vào ví tài xế. Tôi đã đếm lại và nhận đúng số này." }} onClose={() => setEditing(null)}
+        <PayBox title={`${editing.full_name} nộp tiền`} amount={editing.owes} edit note="Cách nộp, người nhận" kinds={["cash", "bank"]} into fundLabel="Vào quỹ" save="Đã nhận tiền" most={{ amount: editing.owes, why: "Phần dư vào ví tài xế. Tôi đã đếm lại và nhận đúng số này." }} onClose={() => setEditing(null)}
           onSend={async (p, key) => { await api.post(`/ops/finance/drivers/${editing.driver_id}/settle`, p, key); toast(`Đã ghi ${vnd(p.amount)} của ${editing.full_name}`); setEditing(null); await load(); }}>
           <p>Đang nợ {vnd(editing.owes)}. Chỉ bấm khi đã cầm tiền hoặc tiền đã về tài khoản. Ghi rồi không huỷ được vì tiền vào thẳng ví tài xế.</p>
         </PayBox>

@@ -8,6 +8,7 @@ import { DriversPage } from "@/pages/DriversPage";
 import { FilesPage } from "@/pages/FilesPage";
 import { FundsPage } from "@/pages/FundsPage";
 import { FleetPage } from "@/pages/FleetPage";
+import { InvoicesPage } from "@/pages/InvoicesPage";
 import { LeadsPage } from "@/pages/LeadsPage";
 import { LedgerPage } from "@/pages/LedgerPage";
 import { MarketingPage } from "@/pages/MarketingPage";
@@ -48,6 +49,7 @@ export const PAGES: Record<string, { permission?: string | string[]; element: Re
   "/drivers": { permission: "driver:profile:read", element: <DriversPage /> },
   "/funds": { permission: "company:ledger:read", element: <FundsPage /> },
   "/debts": { permission: "company:ledger:read", element: <DebtsPage /> },
+  "/invoices": { permission: "company:ledger:read", element: <InvoicesPage /> },
   "/books": { permission: "company:ledger:read", element: <BooksPage /> },
   "/requests": { permission: "company:ledger:read", element: <RequestsPage /> },
   "/risk": { permission: "risk:queue:read", element: <RiskPage /> },
@@ -67,7 +69,7 @@ export const PAGES: Record<string, { permission?: string | string[]; element: Re
   "/system": { permission: "iam:staff:read", element: <SystemPage /> },
 };
 
-export const TITLED = new Set(["/overview", "/accounting", "/people", "/sales", "/funds", "/books", "/marketing?tab=posts"]);
+export const TITLED = new Set(["/overview", "/accounting", "/people", "/sales", "/funds", "/books", "/payroll", "/marketing?tab=posts"]);
 
 export type RoomId = "dieuhanh" | "tongdai" | "ketoan" | "nhansu" | "kinhdoanh" | "marketing";
 export interface Tab { to: string; label: string }
@@ -83,7 +85,7 @@ const ROOMS: Room[] = [
     ["/fleet", "Trực ca"], ["/trips", "Chuyến đi"], ["/support", "Hỗ trợ"], ["/safety", "SOS"], ["/customers", "Khách hàng"], ["/pilot-otp", "Mã đăng nhập"], ["/tasks", "Việc của phòng"],
   ]),
   room("ketoan", "Kế toán", "Thu chi, công nợ, lương, chứng từ", "company:ledger:write", [
-    ["/accounting", "Hôm nay"], ["/ledger", "Thu chi"], ["/funds", "Quỹ"], ["/debts", "Công nợ"], ["/payroll", "Lương"], ["/books", "Sổ sách"], ["/requests", "Đề xuất"], ["/qr-points", "Hoa hồng quán"], ["/documents", "Giấy tờ"], ["/files", "Kho tệp"], ["/tasks", "Việc của phòng"],
+    ["/accounting", "Hôm nay"], ["/ledger", "Thu chi"], ["/funds", "Quỹ"], ["/debts", "Công nợ"], ["/invoices", "Hoá đơn"], ["/payroll", "Lương"], ["/books", "Sổ sách"], ["/requests", "Đề xuất"], ["/qr-points", "Hoa hồng quán"], ["/documents", "Giấy tờ"], ["/files", "Kho tệp"], ["/tasks", "Việc của phòng"],
   ]),
   room("nhansu", "Nhân sự", "Tuyển tài xế, nhân viên, giấy tờ", "driver:profile:approve", [
     ["/people", "Hôm nay"], ["/registrations", "Duyệt tài xế"], ["/drivers", "Tài xế"], ["/payroll", "Nhân viên"], ["/documents", "Giấy tờ"], ["/files", "Kho tệp"], ["/support", "Hỗ trợ tài xế"], ["/tasks", "Việc của phòng"],

@@ -36,6 +36,8 @@ Backend chạy trong `services/api` với venv đã kích hoạt (`source .venv/
 | Marketing: đo kênh, đăng bài, gửi khách | `make -C services/api marketing` — cần server đang chạy, dùng Facebook giả trên máy |
 | Bản đồ trực tiếp, đổi tài xế, chuyển phòng | `make -C services/api fleet` — cần server chạy với `CONSOLE_HOSTS=a.goan.test,b.goan.test`, tự mở tiến trình thứ hai |
 | Sổ kế toán: quỹ, công nợ, khoá sổ, đề xuất | `make -C services/api books` — cần Postgres, tự dựng cơ sở dữ liệu và máy chủ riêng rồi xoá |
+| Chấm công, bảo hiểm, thuế, phiếu lương | `make -C services/api payroll` — cần Postgres, máy chủ riêng có đồng hồ chỉnh được |
+| Hoá đơn điện tử với S-Invoice giả | `make -C services/api invoices` — cần Postgres, tự dựng và tự dọn |
 | Rà soát ngang API | `make -C services/api audit` — mọi endpoint, mọi vai trò, cả trường hợp phải bị từ chối |
 | Frontend | `pnpm build` · `pnpm typecheck` (turbo, từ thư mục gốc). `src/generated/` không commit nên clone mới phải chạy `pnpm --filter @goan/api-client generate` trước |
 | Một app | `pnpm --filter @goan/ops-console dev` (tương tự `rider-app`, `driver-app`) |
@@ -248,7 +250,7 @@ vào `actor_staff_id` (khác khoá ngoại với `actor_id`); trường mật kh
 
 **Quản lý công ty** (`domains/company`, `/ops/company/*`): sổ thu chi chỉ ghi khoản hệ thống không tự biết; hoa hồng chuyến, voucher, hoa hồng quán,
 thưởng tài xế do `report()` tự cộng, ghi tay nữa là tính hai lần. Dòng sổ không sửa được, chỉ huỷ rồi ghi lại. Trả phiếu lương (chỉ Boss) tự sinh dòng `salary`,
-huỷ dòng đó thì phiếu về chưa trả. Bảo hiểm xã hội và thuế trên phiếu là số kế toán gõ, máy không tự tính. Phòng ban gắn với quyền ở `company/constants.py`, không gắn với
+huỷ dòng đó thì phiếu về chưa trả. Phòng ban gắn với quyền ở `company/constants.py`, không gắn với
 tên vai trò. Nhân sự giữ hồ sơ nhân viên nhưng không thấy lương. Giấy tờ sắp hết hạn nhắc qua email mỗi sáng (`remind_company_papers`).
 Số phiếu (`PT26-0001`, `PC26-0001`) cấp trong `next_voucher_no()` dưới khoá advisory, theo năm của ngày ghi sổ. Phiếu in và báo cáo có logo do trình duyệt in ra PDF (`components/Print.tsx`).
 
@@ -256,6 +258,14 @@ Số phiếu (`PT26-0001`, `PC26-0001`) cấp trong `next_voucher_no()` dưới 
 ngân hàng, trả hoa hồng quán, rút ví) tự thành phiếu có `source`, ghi tay nữa là tính hai lần. Mọi đường ghi sổ gọi `lock_ledger()` **trước** khi khoá dòng nào khác, không thì hai người cùng bấm là khoá chéo. Tháng đã khoá (`assert_open`) không ghi, không huỷ,
 không xoá chứng từ; sửa bằng phiếu hoặc hoá đơn điều chỉnh âm ghi hôm nay (`adjusts_id`), chỉ Boss mở lại. Cách tính thuế khai theo năm, chưa có người chốt thì sổ in ra ghi rõ là bản xem trước. Báo cáo B01 tự tính `gap`: khác 0 là có tiền đi mà không có phiếu, tìm cho ra chứ đừng thêm dòng bù.
 Thêm một đường tiền mới thì phải có phiếu và có trong `make books`. **Đề xuất** (`requests.py`) dùng lại `domains/approvals`: ai cũng gửi được từ ảnh đại diện, chỉ Boss duyệt, không ai duyệt đề xuất của mình; tạm ứng là chuyển tiền sang quỹ Tiền tạm ứng, chi bằng phiếu của quỹ đó.
+
+**Chấm công và lương** (`company/{attendance,payroll_rules,payroll}.py`): mỗi ô công là `worked` phần đi làm, phần còn lại là `leave`; duyệt đơn nghỉ tự ghi ô. Mức bảo hiểm, thuế nằm ở `payroll_rules.RATES` theo khoảng ngày:
+năm mới phải thêm mức có văn bản, tháng ngoài bảng thì máy không tính và người gõ đủ bốn số. Số người gõ có tên trong `payslips.manual` và không bao giờ bị tính lại. Phiếu chưa trả mà công hay hồ sơ đã đổi (`stale`) thì không trả được, lập lại trước;
+tháng đã trả thì khoá công. Mọi đường ghi công và phiếu gọi `lock_ledger()` trước. Hợp đồng, lương, tuần làm việc đổi theo tháng: hồ sơ giữ mức mới nhất, mức cũ nằm ở `past_terms`, nên mọi chỗ tính cho một tháng phải lấy qua `terms_at(person, period)`, không đọc thẳng hồ sơ. Gửi `terms_from` mà không đổi mức là dời lần đổi gần nhất sang tháng đó. Trả sau `left_on` thì thuế là 10% một lần, vì vậy số trên phiếu phụ thuộc ngày trả (`pay_on`, lưu trong `calc`). Nhân sự không thấy lương thì cũng không được dò ra: gửi trường lương là 403 dù số đúng hay sai. `/ops/company/me` chỉ trả dữ liệu của chính người gọi. Đổi phần này thì chạy `make payroll`.
+
+**Hoá đơn điện tử** (`company/invoices.py`, `integrations/einvoice.py`): API S-Invoice, tắt tới khi chạy `deploy/set-einvoice.sh`. Hoá đơn đã xuất thì luật không cho huỷ, chỉ điều chỉnh hoặc thay thế (Nghị định 254/2026, Thông tư 91/2026), đừng thêm nút huỷ. Dòng chuyển `sending` và commit **trước** khi gọi; `transaction_uuid` không bao giờ đổi;
+không rõ kết quả thì thành `unsure` chờ người bấm Kiểm tra, **không bao giờ tự gửi lại**; gửi lại thì hỏi lần trước đã. Chỉ lời từ chối có mã nghiệp vụ, lỗi trước lúc gửi, hoặc tra ra rỗng sau 15 phút từ lúc gửi xong mới là `failed`; loại tra ra rỗng còn cờ `maybe_sent`: gửi lại y nguyên được, sửa thì không, xoá thì hỏi lại ngay lúc xoá.
+S-Invoice nhận mà chưa trả số (`accepted`) thì máy không bao giờ kết luận là hỏng. Hỏi không ra thì Boss xem trang S-Invoice rồi chốt tay (`/settle`, quyền `company:invoice:settle`): máy hỏi S-Invoice lần nữa trước khi ghi, chốt là không có phải đủ 15 phút, số gõ tay (`settled_at`) sửa lại được, S-Invoice cấp trùng số đó cho tờ khác thì tờ gõ tay về `unsure`. `maybe_sent` chỉ mất khi hoá đơn đã xuất, lần gửi lại bị từ chối không xoá cờ của lần trước. Một khoản phải thu chỉ có một hoá đơn gốc còn sống. Sửa và gửi phải kèm `seen` bằng `version` đang xem. Thuế từng dòng chốt lúc soạn, nằm trong `lines[].vat`. Chưa chốt cách tính thuế của năm thì không gửi được. Chưa chạy thật với S-Invoice lần nào: hoá đơn đầu tiên phải mở PDF so từng dòng.
 
 **Kho tệp công ty** (`company/files.py`): PDF, ảnh gắn vào khoản thu chi, giấy tờ, nhân viên, tài xế hoặc nơi chào mời; quyền theo loại ở `ACCESS`, tệp của đề xuất chỉ người gửi thêm bớt được khi còn chờ duyệt, hồ sơ nhân viên đòi quyền xem lương
 vì hợp đồng ghi lương. Tệp nằm ở `var/private/company`, không có trong bản dump DB, chỉ `deploy/pull-backup.sh` mới chép. Loại hồ sơ mới của người dùng thì thêm vào `erase()`.

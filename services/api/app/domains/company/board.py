@@ -10,13 +10,14 @@ from app.core.constants import SETTLED_TRIP_STATUSES
 from app.core.timeutil import ensure_utc
 from app.domains.approvals.constants import COMPANY_KINDS, ApprovalStatus
 from app.domains.approvals.models import ApprovalRequest
-from app.domains.company import bills, ledger, periods, requests, service
+from app.domains.company import attendance, bills, invoices, ledger, periods, requests, service
 from app.domains.company.marketing import base as marketing
 from app.domains.company.marketing import posts
 from app.domains.company.models import (
     CompanyBill,
     CompanyDocument,
     CompanyEntry,
+    CompanyInvoice,
     CompanyLead,
     CompanyTask,
     Employee,
@@ -177,6 +178,15 @@ async def waiting(db: AsyncSession, staff: StaffUser) -> list[TodayItem]:
             CompanyEntry.occurred_on >= month,
             *periods.no_file(),
         )
+        await add(
+            "invoices",
+            "Hoá đơn chưa rõ đã xuất hay chưa",
+            "/invoices?xem=unsure",
+            CompanyInvoice,
+            invoices.unclear(),
+        )
+        if not out[-1].count:
+            out.pop()
     if can("company:payroll:write"):
         await add(
             "payslips_missing",
@@ -212,10 +222,19 @@ async def waiting(db: AsyncSession, staff: StaffUser) -> list[TodayItem]:
         await add(
             "contracts",
             f"Hợp đồng lao động hết hạn trong {SOON_DAYS} ngày",
-            "/payroll",
+            "/payroll?xem=ho-so",
             Employee,
             Employee.left_on.is_(None),
             Employee.contract_ends_on <= soon,
+        )
+    if can("company:staff:write") and (days := await attendance.gaps(db)):
+        out.append(
+            TodayItem(
+                code="attendance",
+                label=f"Ngày công tháng {days[0]:%m} chưa chấm",
+                count=len(days),
+                to=f"/payroll?xem=cong&tuan={days[0]}",
+            )
         )
     return out
 

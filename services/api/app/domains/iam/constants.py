@@ -42,6 +42,7 @@ PERMISSIONS: dict[str, str] = {
     "company:ledger:read": "Xem sổ thu chi và lãi lỗ của công ty",
     "company:ledger:write": "Ghi và huỷ khoản thu chi của công ty",
     "company:period:reopen": "Mở lại tháng kế toán đã khoá sổ",
+    "company:invoice:settle": "Chốt tay hoá đơn điện tử chưa rõ đã xuất hay chưa",
     "company:request:approve": "Duyệt đề xuất chi, mua, tạm ứng, nghỉ phép của nhân viên",
     "company:staff:read": "Xem hồ sơ nhân viên công ty (không kèm lương)",
     "company:staff:write": "Thêm, sửa hồ sơ nhân viên công ty",

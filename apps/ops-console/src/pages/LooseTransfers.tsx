@@ -77,7 +77,7 @@ export function LooseTransfers({ onChange }: { onChange: () => void }) {
         </PayBox>
       ) : null}
       {open?.way === "keep" ? (
-        <PayBox title={`Giữ ${vnd(open.row.amount)} cho công ty`} amount={open.row.amount} note="Tiền này từ đâu" kinds={["bank"]} fundLabel="Đang nằm ở" save="Ghi sổ" onClose={() => setOpen(null)}
+        <PayBox title={`Giữ ${vnd(open.row.amount)} cho công ty`} amount={open.row.amount} note="Tiền này từ đâu" kinds={["bank"]} into fundLabel="Đang nằm ở" save="Ghi sổ" onClose={() => setOpen(null)}
           onSend={async (p) => { await api.post(`/ops/finance/loose-transfers/${open.row.id}/close`, { note: p.note, returned: false, category, fund_id: p.fund_id, paid_on: p.paid_on }); await closed(); }}>
           <p>{open.row.content}</p>
           <Pick label="Ghi là" value={category} options={IN} onChange={setCategory} />

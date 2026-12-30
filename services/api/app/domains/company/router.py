@@ -20,8 +20,8 @@ from app.domains.company.models import (
     CompanyLead,
     CompanyTask,
     Employee,
-    Payslip,
 )
+from app.domains.company.payroll_rules import OPEN_TERMS, TERMS, terms_since
 from app.domains.company.schemas import (
     PERIOD,
     AccountOut,
@@ -39,9 +39,6 @@ from app.domains.company.schemas import (
     LeadOut,
     MonthTotal,
     NightTotal,
-    PayRequest,
-    PayslipIn,
-    PayslipOut,
     TaskBoard,
     TaskIn,
     TaskOut,
@@ -57,7 +54,6 @@ LEDGER_READ = "company:ledger:read"
 LEDGER_WRITE = "company:ledger:write"
 STAFF_READ = "company:staff:read"
 STAFF_WRITE = "company:staff:write"
-PAYROLL_WRITE = "company:payroll:write"
 DOCUMENT_READ = "company:document:read"
 DOCUMENT_WRITE = "company:document:write"
 LEAD_WRITE = "company:lead:write"
@@ -190,8 +186,10 @@ async def void_entry(
 
 def _employee_out(row: Employee, staff: StaffUser) -> EmployeeOut:
     out = EmployeeOut.model_validate(row)
-    if not iam_service.has_permission(staff, service.SEE_SALARY):
-        out.base_salary = None
+    see = iam_service.has_permission(staff, service.SEE_SALARY)
+    out.terms_since = terms_since(row, TERMS if see else OPEN_TERMS)
+    if not see:
+        out.base_salary = out.insurance_salary = None
     return out
 
 
@@ -241,63 +239,6 @@ async def list_accounts(
             select(StaffUser).where(StaffUser.is_active.is_(True)).order_by(StaffUser.full_name)
         )
     )
-
-
-async def _payslips_out(db: AsyncSession, rows: list[Payslip]) -> list[PayslipOut]:
-    found = await db.execute(
-        select(Payslip.id, Employee.full_name, CompanyEntry.occurred_on, CompanyEntry.voucher_no)
-        .join(Employee, Employee.id == Payslip.employee_id)
-        .outerjoin(CompanyEntry, CompanyEntry.id == Payslip.entry_id)
-        .where(Payslip.id.in_([r.id for r in rows]))
-    )
-    extra = {i: rest for i, *rest in found}
-    out = []
-    for r in rows:
-        item = PayslipOut.model_validate(r)
-        item.employee_name, item.paid_on, item.voucher_no = extra[r.id]
-        out.append(item)
-    return sorted(out, key=lambda x: x.employee_name)
-
-
-@router.get("/payslips", response_model=list[PayslipOut])
-async def list_payslips(
-    period: str = Query(pattern=PERIOD),
-    db: AsyncSession = Depends(get_db),
-    _: StaffUser = Depends(require_permission(service.SEE_SALARY)),
-) -> list[PayslipOut]:
-    rows = list(await db.scalars(select(Payslip).where(Payslip.period == period)))
-    return await _payslips_out(db, rows)
-
-
-@router.put("/payslips", response_model=PayslipOut)
-async def save_payslip(
-    body: PayslipIn,
-    db: AsyncSession = Depends(get_db),
-    _: StaffUser = Depends(require_permission(PAYROLL_WRITE)),
-) -> PayslipOut:
-    """Lập hoặc sửa phiếu lương chưa trả. Bảo hiểm và thuế do kế toán tính rồi nhập."""
-    return (await _payslips_out(db, [await service.save_payslip(db, body)]))[0]
-
-
-@router.post("/payslips/{payslip_id}/pay", response_model=PayslipOut)
-async def pay_payslip(
-    payslip_id: uuid.UUID,
-    body: PayRequest,
-    db: AsyncSession = Depends(get_db),
-    staff: StaffUser = Depends(require_permission(ledger.PAY)),
-) -> PayslipOut:
-    """Ghi nhận đã chuyển lương. Hệ thống không tự chuyển tiền, chỉ ghi một khoản chi vào sổ."""
-    row = await service.pay_payslip(db, staff, payslip_id, body.paid_on, body.net, body.fund_id)
-    return (await _payslips_out(db, [row]))[0]
-
-
-@router.delete("/payslips/{payslip_id}", status_code=204, response_model=None)
-async def delete_payslip(
-    payslip_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
-    _: StaffUser = Depends(require_permission(PAYROLL_WRITE)),
-) -> None:
-    await service.delete_payslip(db, payslip_id)
 
 
 @router.get("/documents", response_model=list[DocumentOut])

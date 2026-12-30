@@ -1,6 +1,5 @@
-import logging
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy import case, func, select
@@ -10,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.core.constants import SETTLED_TRIP_STATUSES
 from app.core.exceptions import AppError, ConflictError, NotFoundError, PermissionDeniedError
-from app.core.logging import log_event
 from app.core.money import vnd
+from app.core.timeutil import ensure_utc
 from app.domains.company.constants import (
     CATEGORIES,
     DEPARTMENTS,
@@ -19,17 +18,13 @@ from app.domains.company.constants import (
     FLOW_LABELS,
     INCOME,
     NOT_PROFIT,
-    SALARY,
     STARTER_TASKS,
 )
 from app.domains.company.flows import Move, flows
 from app.domains.company.ledger import (
-    get_fund,
     live,
-    lock_ledger,
     month_days,
     month_instants,
-    post,
     today,
 )
 from app.domains.company.models import (
@@ -37,15 +32,14 @@ from app.domains.company.models import (
     CompanyEntry,
     CompanyTask,
     Employee,
-    Payslip,
 )
+from app.domains.company.payroll_rules import OPEN_TERMS, TERMS, change_terms, terms_since
 from app.domains.company.schemas import (
     CompanyProfile,
     CompanyReport,
     EmployeeIn,
     HeldMoney,
     MonthTotal,
-    PayslipIn,
     ReportLine,
     TaskIn,
 )
@@ -56,10 +50,10 @@ from app.domains.payments.models import DriverWallet
 from app.domains.trips.models import Trip
 from app.domains.users.models import DriverProfile
 
-logger = logging.getLogger("goan.company")
-
 SEE_SALARY = "company:payroll:read"
 SET_SALARY = "company:payroll:write"
+SECRET_TERMS = tuple(k for k in TERMS if k not in OPEN_TERMS)
+PAY_TERMS = ("staff_id", "insurance_salary", "dependants", "insurance_exempt", "tax_commitment")
 
 
 def company_profile() -> CompanyProfile:
@@ -179,18 +173,34 @@ async def trend(db: AsyncSession, months: int) -> list[MonthTotal]:
 async def save_employee(
     db: AsyncSession, staff: StaffUser, body: EmployeeIn, employee_id: uuid.UUID | None = None
 ) -> Employee:
-    data = body.model_dump()
+    data = body.model_dump(exclude={"terms_from", "seen"})
+    this_month = f"{today():%Y-%m}"
+    if (body.terms_from or "") > f"{month_days(this_month)[1]:%Y-%m}":
+        raise AppError("Mức mới chỉ đặt trước được tới tháng sau")
     if body.base_salary is None:
         data.pop("base_salary")
+    if body.base_salary is not None or "insurance_salary" in body.model_fields_set:
+        iam_service.assert_permission(staff, SET_SALARY)
+    for key in {*PAY_TERMS, "work_week"} - body.model_fields_set:
+        data.pop(key)
+    if employee_id is None:
+        row = Employee(**{k: EmployeeIn.model_fields[k].default for k in PAY_TERMS})
     else:
+        found = await db.get(Employee, employee_id, with_for_update=True)
+        if found is None:
+            raise NotFoundError("Không tìm thấy nhân viên")
+        row = found
+        if body.seen and ensure_utc(row.updated_at) != ensure_utc(body.seen):
+            raise ConflictError("Hồ sơ này vừa được người khác sửa. Tải lại trang rồi sửa lại")
+    if any(k in data and data[k] != getattr(row, k) for k in PAY_TERMS):
         iam_service.assert_permission(staff, SET_SALARY)
-    if "staff_id" not in body.model_fields_set:
-        data.pop("staff_id")
-    row = Employee() if employee_id is None else await db.get(Employee, employee_id)
-    if row is None:
-        raise NotFoundError("Không tìm thấy nhân viên")
-    if data.get("staff_id", row.staff_id) != row.staff_id:
-        iam_service.assert_permission(staff, SET_SALARY)
+    changed = {k: data[k] for k in TERMS if k in data and data[k] != getattr(row, k)}
+    last = row.past_terms[-1]["before"] if row.past_terms else ""
+    if employee_id is not None and (changed or (last and body.terms_from not in (None, last))):
+        if not changed and terms_since(row, SECRET_TERMS) == last:
+            iam_service.assert_permission(staff, SET_SALARY)
+        month = body.terms_from or this_month
+        row.past_terms = change_terms(row, changed, month, body.start_on)
     for key, value in data.items():
         setattr(row, key, value)
     db.add(row)
@@ -201,93 +211,6 @@ async def save_employee(
         raise ConflictError("Tài khoản Console này không có hoặc đã gắn với người khác") from exc
     await db.refresh(row)
     return row
-
-
-async def save_payslip(db: AsyncSession, body: PayslipIn) -> Payslip:
-    employee = await db.get(Employee, body.employee_id)
-    if employee is None:
-        raise NotFoundError("Không tìm thấy nhân viên")
-    if employee.base_salary is None:
-        raise ConflictError("Nhân viên này chưa có mức lương. Sửa hồ sơ trước")
-    first, after = month_days(body.period)
-    if first > today():
-        raise AppError("Chưa tới tháng này")
-    if employee.start_on >= after or (employee.left_on and employee.left_on < first):
-        raise ConflictError(f"{employee.full_name} không làm việc trong tháng này")
-
-    gross = vnd(employee.base_salary * body.work_days / body.standard_days) + body.allowance
-    net = gross - body.insurance - body.income_tax - body.deduction
-    if net < 0:
-        raise ConflictError("Các khoản trừ lớn hơn lương. Kiểm tra lại số")
-
-    row = await db.scalar(
-        select(Payslip)
-        .where(Payslip.employee_id == employee.id, Payslip.period == body.period)
-        .with_for_update()
-    )
-    if row is None:
-        row = Payslip(employee_id=employee.id, period=body.period)
-        db.add(row)
-    elif row.entry_id is not None:
-        raise ConflictError("Phiếu này đã trả lương. Huỷ khoản chi trong sổ trước khi sửa")
-    for key, value in body.model_dump(exclude={"employee_id", "period"}).items():
-        setattr(row, key, value)
-    row.base_salary, row.gross, row.net = employee.base_salary, gross, net
-    try:
-        await db.commit()
-    except IntegrityError as exc:
-        await db.rollback()
-        raise ConflictError("Phiếu lương tháng này vừa được người khác tạo") from exc
-    await db.refresh(row)
-    return row
-
-
-async def pay_payslip(
-    db: AsyncSession,
-    staff: StaffUser,
-    payslip_id: uuid.UUID,
-    paid_on: date,
-    net: Decimal,
-    fund_id: uuid.UUID | None = None,
-) -> Payslip:
-    await lock_ledger(db)
-    row = await db.scalar(select(Payslip).where(Payslip.id == payslip_id).with_for_update())
-    if row is None:
-        raise NotFoundError("Không tìm thấy phiếu lương")
-    if row.entry_id is not None:
-        raise ConflictError("Phiếu này đã trả rồi")
-    if row.net != net:
-        raise ConflictError("Số trên phiếu vừa thay đổi. Tải lại trang rồi kiểm tra lại")
-    if paid_on < month_days(row.period)[0]:
-        raise ConflictError("Ngày trả lương không được trước tháng tính lương")
-    if row.net <= 0:
-        raise ConflictError("Phiếu này không có tiền phải trả")
-    employee = await db.get(Employee, row.employee_id)
-    entry = await post(
-        db,
-        staff,
-        category=SALARY,
-        amount=row.net,
-        occurred_on=paid_on,
-        description=f"Lương tháng {row.period[5:]}/{row.period[:4]}",
-        fund=await get_fund(db, fund_id),
-        counterparty=employee.full_name if employee else None,
-    )
-    row.entry_id = entry.id
-    await db.commit()
-    await db.refresh(row)
-    log_event(logger, "payslip_paid", payslip_id=str(row.id), by=str(staff.id))
-    return row
-
-
-async def delete_payslip(db: AsyncSession, payslip_id: uuid.UUID) -> None:
-    row = await db.scalar(select(Payslip).where(Payslip.id == payslip_id).with_for_update())
-    if row is None:
-        raise NotFoundError("Không tìm thấy phiếu lương")
-    if row.entry_id is not None:
-        raise ConflictError("Phiếu đã trả lương thì không xoá được")
-    await db.delete(row)
-    await db.commit()
 
 
 def departments_of(staff: StaffUser) -> list[str]:

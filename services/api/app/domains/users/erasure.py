@@ -149,7 +149,17 @@ async def erase(db: AsyncSession, user: User) -> None:
         .values(passenger_name=None, passenger_phone=None, passenger_pin=None)
     )
     from app.domains.company import files as company_files
+    from app.domains.company.models import CompanyInvoice
 
+    mine = CompanyInvoice.buyer_user_id == user.id
+    await db.execute(
+        delete(CompanyInvoice).where(
+            mine,
+            CompanyInvoice.status.in_(("draft", "failed")),
+            CompanyInvoice.maybe_sent.is_(False),
+        )
+    )
+    await db.execute(update(CompanyInvoice).where(mine).values(buyer_email=None, buyer_phone=None))
     left_files = await company_files.drop_all(db, "driver", user.id)
     await db.commit()
     for path in left_files:

@@ -178,6 +178,29 @@ App Secret chỉ dùng để đổi khoá, không lưu lại. Khoá của trang 
 Đăng một bài thử, rồi xem trang bằng tài khoản **không** có vai trò gì trong ứng dụng. Không thấy bài thì ứng dụng chưa ở chế độ Live,
 hoặc Meta đòi duyệt quyền `pages_manage_posts` cho ứng dụng này; khi đó cứ đăng tay cho tới khi duyệt xong.
 
+## Hoá đơn điện tử (S-Invoice của Viettel)
+
+Nối xong thì Kế toán xuất hoá đơn ngay ở Console. Hoá đơn gửi đi là hoá đơn thật, không huỷ được, chỉ điều chỉnh hoặc thay thế.
+
+1. Mua gói S-Invoice, đăng ký sử dụng hoá đơn với cơ quan thuế và lập mẫu, ký hiệu trên trang của Viettel. Cách tính thuế GTGT theo
+   tỷ lệ dùng hoá đơn bán hàng (mẫu số 2), theo khấu trừ dùng hoá đơn GTGT (mẫu số 1).
+2. Xin Viettel tài khoản gọi API và mở địa chỉ IP của máy chủ này. IP chưa mở thì đăng nhập bị từ chối dù đúng mật khẩu.
+3. Chữ ký số phải là loại ký trên máy chủ (HSM hoặc ký từ xa đã gắn vào S-Invoice). USB token cắm ở máy kế toán không ký được từ máy chủ.
+4. Ở Console, xác nhận cách tính thuế của năm nay, rồi chạy lệnh dưới. Lệnh chỉ đăng nhập và xem mẫu, không lập hoá đơn nào.
+
+```
+ssh -t root@MAY_CHU bash /opt/goan/deploy/set-einvoice.sh
+```
+
+Gửi mà mất mạng, hoặc S-Invoice đã nhận nhưng chưa trả số, thì hoá đơn ghi **chưa rõ**: bấm Kiểm tra, đừng lập cái khác. S-Invoice thường
+cấp số sau 30 tới 90 giây. Hỏi mà không thấy trong 15 phút từ lúc gửi xong thì Console mới cho gửi lại y nguyên hoặc xoá. Hỏi mãi không ra thì Boss mở
+trang S-Invoice xem tận nơi rồi chốt tay ở Console: có hoá đơn thì ghi số, không có thì phải đủ 15 phút từ lúc gửi, kèm lý do. Gõ nhầm số thì Boss mở Chi tiết, bấm Sửa số đã gõ tay.
+
+**Hoá đơn thật đầu tiên phải mở PDF so từng dòng**: tên, mã số thuế, đơn giá, thuế, tổng tiền. Hoá đơn bán hàng theo cách trực tiếp
+(mẫu số 2, gửi `taxPercentage` là -2) chưa thử được với máy chủ thật của Viettel. Hoá đơn điều chỉnh, thay thế đầu tiên cũng vậy.
+
+Sang năm mới ký hiệu đổi theo năm (C27… thành C28…) thì chạy lại lệnh. Tắt: đặt `EINVOICE_PROVIDER=off` rồi khởi động lại `api`.
+
 ## Cuộc gọi trong app (coturn)
 
 Tiếng và hình (gọi video từ Console tới app tài xế) đi thẳng giữa hai máy; khi nhà mạng chặn nối thẳng (thường gặp ở 4G) thì đi vòng qua

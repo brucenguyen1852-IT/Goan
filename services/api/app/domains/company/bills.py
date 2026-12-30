@@ -54,13 +54,17 @@ async def _adjusted(db: AsyncSession, ids: list[uuid.UUID]) -> set[uuid.UUID | N
 
 
 async def bills_out(db: AsyncSession, rows: list[CompanyBill]) -> list[BillOut]:
+    from app.domains.company.invoices import of_bills
+
     ids = [r.id for r in rows]
     paid, fixed = await paid_amounts(db, ids), await _adjusted(db, ids)
+    invoiced = await of_bills(db, ids)
     out = []
     for r in rows:
         item = BillOut.model_validate(r)
         item.label = CATEGORIES[r.category][1]
         item.paid = paid.get(r.id, Decimal(0))
+        item.invoice = invoiced.get(r.id)
         gone = r.voided_at or r.adjusts_id or r.id in fixed
         item.left = Decimal(0) if gone else r.amount - item.paid
         item.overdue = item.left > 0 and r.due_on is not None and r.due_on < today()

@@ -38,7 +38,7 @@ export function Signs({ roles }: { roles: string[] }) {
   return <div className="signs">{roles.map((r) => <div key={r}><b>{r}</b><i>(Ký, ghi rõ họ tên)</i></div>)}</div>;
 }
 
-export function PrintBox({ name, onClose, children }: { name: string; onClose: () => void; children: ReactNode }) {
+export function PrintBox({ name, wide, onClose, children }: { name: string; wide?: boolean; onClose: () => void; children: ReactNode }) {
   const { data: c, error } = useData<Company>("/ops/company/profile");
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -68,7 +68,7 @@ export function PrintBox({ name, onClose, children }: { name: string; onClose: (
       </div>
       <ErrorText>{error}</ErrorText>
       {c ? (
-        <article className="sheet">
+        <article className={wide ? "sheet wide-sheet" : "sheet"}>
           <header>
             <img src="/logo.svg" alt="GoAn" />
             <div>

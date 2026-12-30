@@ -49,7 +49,7 @@ export function PeopleHome() {
     { name: "Hẹn lên văn phòng", total: count("appointment"), rows: booked.data?.items ?? [], note: (r: Row) => `${r.appointment_at ? visit(r.appointment_at) : "Chưa có giờ"}${r.missing ? `, còn ${r.missing} bước` : ", đủ bước"}`, none: "Chưa có lịch hẹn." },
     { name: "Mới kích hoạt", total: count("activated"), rows: (active.data?.items ?? []).slice(0, 6), note: (r: Row) => `${r.area}, ${dayOf(r.updated_at).split("-").reverse().slice(0, 2).join("/")}`, none: "Chưa ai được kích hoạt." },
   ];
-  const chores = (todo.data ?? []).filter((x) => x.count && ["contracts", "documents", "tasks"].includes(x.code));
+  const chores = (todo.data ?? []).filter((x) => x.count && ["attendance", "contracts", "documents", "tasks"].includes(x.code));
 
   return (
     <div className="hm">

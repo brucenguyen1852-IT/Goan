@@ -27,10 +27,12 @@ from app.domains.chat.public_router import router as chat_file_router
 from app.domains.chat.router import router as chat_router
 from app.domains.company.accounting import router as accounting_router
 from app.domains.company.files import router as company_files_router
+from app.domains.company.invoice_router import router as invoices_router
 from app.domains.company.marketing import page_router as marketing_page_router
 from app.domains.company.marketing import public_router as marketing_public_router
 from app.domains.company.marketing import rider_router as offers_router
 from app.domains.company.marketing import router as marketing_router
+from app.domains.company.payroll_router import router as payroll_router
 from app.domains.company.router import router as company_router
 from app.domains.contracts.router import router as contracts_router
 from app.domains.escrow.router import router as escrow_router
@@ -167,7 +169,9 @@ for r in (
     ops_system_router,
     ops_finance_router,
     company_router,
+    payroll_router,
     accounting_router,
+    invoices_router,
     company_files_router,
     marketing_router,
     marketing_public_router,

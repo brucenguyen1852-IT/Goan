@@ -164,7 +164,7 @@ function Inbox({ onDone }: { onDone: () => void }) {
   );
 }
 
-const ROOM_OF: Record<string, RoomId> = { leads: "kinhdoanh", posts: "marketing", transfers: "ketoan", commissions: "ketoan", vouchers_missing: "ketoan", payslips_missing: "ketoan", documents: "ketoan", contracts: "nhansu", requests_to_pay: "ketoan", bills_overdue: "ketoan", month_open: "ketoan" };
+const ROOM_OF: Record<string, RoomId> = { leads: "kinhdoanh", posts: "marketing", transfers: "ketoan", commissions: "ketoan", vouchers_missing: "ketoan", payslips_missing: "ketoan", documents: "ketoan", contracts: "nhansu", attendance: "nhansu", requests_to_pay: "ketoan", bills_overdue: "ketoan", month_open: "ketoan" };
 const LIVE: { path: string; room: RoomId; label: string; hot?: boolean }[] = [
   { path: "/safety", room: "tongdai", label: "SOS chưa ai nhận", hot: true },
   { path: "/support", room: "tongdai", label: "phiếu hỗ trợ chờ trả lời" },

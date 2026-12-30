@@ -1,7 +1,7 @@
 from decimal import Decimal
 from functools import lru_cache
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -295,6 +295,14 @@ class Settings(BaseSettings):
     COMPANY_EMAIL: str = ""
     COMPANY_HOTLINE: str = ""
 
+    EINVOICE_PROVIDER: str = "off"
+    EINVOICE_URL: str = "https://api-vinvoice.viettel.vn"
+    EINVOICE_USERNAME: str = ""
+    EINVOICE_PASSWORD: str = ""
+    EINVOICE_TEMPLATE: str = ""
+    EINVOICE_SERIES: str = ""
+    EINVOICE_READ_TIMEOUT: float = 100
+
     TAX_VAT_METHOD: str = "percent"
     TAX_CIT_METHOD: str = "income"
     TAX_VAT_PERCENT: Decimal = Decimal("5")
@@ -302,6 +310,7 @@ class Settings(BaseSettings):
     TAX_OUTPUT_VAT_RATE: Decimal = Decimal("10")
     TAX_CIT_RATE: Decimal = Decimal("15")
     TAX_REVENUE_BASIS: str = "commission"
+    PAYROLL_REGION: int = Field(default=2, ge=2, le=4)
     STATEMENT_MAX_BYTES: int = 2 * 1024 * 1024
     STATEMENT_MAX_UNZIPPED_BYTES: int = 40 * 1024 * 1024
     STATEMENT_MAX_ROWS: int = 5000

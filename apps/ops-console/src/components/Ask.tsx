@@ -14,10 +14,16 @@ const AskContext = createContext<(q: Question) => Promise<Answer>>(async () => n
 
 const opened: HTMLDialogElement[] = [];
 
-export function Modal({ title, onClose, wide, children }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
+export function Modal({ title, onClose, wide, plain, children }: { title: string; onClose: () => void; wide?: boolean; plain?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [open, setOpen] = useState(false);
+  const ask = useContext(AskContext);
+  const typed = useRef(false);
+  const leave = useCallback(async () => {
+    if (!plain && typed.current && (await ask({ title: "Bỏ những gì vừa nhập?", confirm: "Bỏ", danger: true })) === null) return;
+    if (ref.current?.isConnected) onClose();
+  }, [ask, onClose, plain]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -36,17 +42,17 @@ export function Modal({ title, onClose, wide, children }: { title: string; onClo
     function escape(e: KeyboardEvent) {
       if (e.key !== "Escape" || e.isComposing || e.defaultPrevented || opened[opened.length - 1] !== ref.current) return;
       e.preventDefault();
-      onClose();
+      void leave();
     }
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
-  }, [onClose]);
+  }, [leave]);
   return (
-    <dialog ref={ref} className={wide ? "modal modal-wide" : "modal"} aria-labelledby={id} onCancel={(e) => { if (e.target !== ref.current) return; e.preventDefault(); onClose(); }} onMouseDown={(e) => { if (e.target === ref.current) onClose(); }}>
+    <dialog ref={ref} className={wide ? "modal modal-wide" : "modal"} aria-labelledby={id} onCancel={(e) => { if (e.target !== ref.current) return; e.preventDefault(); void leave(); }} onInput={(e) => { if ((e.target as HTMLElement).closest("form")) typed.current = true; }} onMouseDown={(e) => { if (e.target === ref.current) void leave(); }}>
       <div className="modal-in">
         <header>
           <h2 id={id}>{title}</h2>
-          <button type="button" className="x" aria-label="Đóng" onClick={onClose}>×</button>
+          <button type="button" className="x" aria-label="Đóng" onClick={() => void leave()}>×</button>
         </header>
         {open ? children : null}
       </div>
@@ -78,7 +84,7 @@ export function AskProvider({ children }: { children: ReactNode }) {
     <AskContext.Provider value={ask}>
       {children}
       {q ? (
-        <Modal title={q.title} onClose={() => finish(null)}>
+        <Modal plain title={q.title} onClose={() => finish(null)}>
           <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (ready) finish(text.trim()); }}>
             {q.body ? <div className="modal-body">{q.body}</div> : null}
             {field ? (
