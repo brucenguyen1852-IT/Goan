@@ -42,13 +42,21 @@ function flush(extra: Ping[] = []): Promise<void> {
 
 const STEP_KM = 0.01;
 const BEAT_MS = 30_000;
+const STALE_MS = 10_000;
+const CLOCK_JUMP_MS = 60_000;
 let last: Ping | null = null;
+let skew = 0;
 
 function record(trip: string, spots: Location.LocationObject[]): Promise<void> {
   const fresh: Ping[] = [];
   const lag = Date.now() - Math.max(...spots.map((l) => l.timestamp));
+  if (lag > skew + (last?.trip === trip ? CLOCK_JUMP_MS : STALE_MS)) {
+    skew = lag;
+    return Promise.resolve();
+  }
+  skew = Math.min(skew, lag);
   for (const l of spots) {
-    const p: Ping = { trip, lat: l.coords.latitude, lng: l.coords.longitude, recorded_at: new Date(l.timestamp + lag).toISOString() };
+    const p: Ping = { trip, lat: l.coords.latitude, lng: l.coords.longitude, recorded_at: new Date(l.timestamp + skew).toISOString() };
     if (last?.trip === trip && haversineKm(last, p) < STEP_KM) {
       if (Date.parse(p.recorded_at) - Date.parse(last.recorded_at) < BEAT_MS) continue;
       last = { ...last, recorded_at: p.recorded_at };

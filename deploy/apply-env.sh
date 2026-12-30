@@ -20,6 +20,6 @@ apply_env() {
     "${DC[@]}" up -d --no-build --no-deps --wait api worker beat </dev/null || echo "Vẫn chưa chạy lại được, báo người kỹ thuật ngay."
     exit 1
   fi
-  "${DC[@]}" exec -T api python -m scripts.seed_test_accounts </dev/null
+  "${DC[@]}" exec -T api python -m scripts.seed_test_accounts </dev/null || echo "Cấu hình đã nhận, nhưng chưa tạo lại được tài khoản thử."
   echo "Bản cấu hình cũ ở $bak."
 }

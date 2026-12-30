@@ -567,6 +567,19 @@ async def meet_code(db: AsyncSession, trip: Trip, driver: User) -> str:
     return profile.active_qr_token
 
 
+async def _clock_shift(redis: Redis, driver_id: uuid.UUID, seen: timedelta) -> timedelta:
+    key, slack = f"gps:shift:{driver_id}", settings.GPS_CLOCK_SLACK_SECONDS
+    late = seen.total_seconds()
+    saved = await redis.get(key)
+    known = late if saved is None else float(saved)
+    if saved is None or not 0 <= late - known <= slack:
+        known = late
+        await redis.set(key, late, ex=3600)
+    if saved is None and abs(late) <= slack:
+        return timedelta(0)
+    return timedelta(seconds=known)
+
+
 async def record_gps_ping(
     db: AsyncSession,
     trip: Trip,
@@ -587,7 +600,7 @@ async def record_gps_ping(
     floor = ensure_utc(trip.matched_at) - timedelta(minutes=1) if trip.matched_at else now
     when = ensure_utc(recorded_at) if recorded_at is not None else now
     if sent_at is not None:
-        when += now - ensure_utc(sent_at)
+        when += await _clock_shift(get_redis(), driver.id, now - ensure_utc(sent_at))
     if when > now + timedelta(seconds=30) or when < floor:
         when = now
 

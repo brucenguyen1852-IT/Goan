@@ -301,6 +301,7 @@ class Settings(BaseSettings):
     GPS_MAX_SPEED_KMH: float = 150.0
     GPS_JUMP_MIN_M: int = 300
     GPS_NOISE_M: int = 12
+    GPS_CLOCK_SLACK_SECONDS: int = 60
     GPS_SPOOF_FLAGS_FOR_INCIDENT: int = 3
     QR_REQUIRE_DRIVER_NEAR_PICKUP: bool = True
     QR_PICKUP_RADIUS_M: int = 500

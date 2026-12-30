@@ -284,6 +284,13 @@ async def trip_row(trip_id: str) -> Trip:
         return (await db.execute(select(Trip).where(Trip.id == uuid.UUID(trip_id)))).scalar_one()
 
 
+async def ping_age(trip_id: str, spot: dict) -> float:
+    async with SessionFactory() as db:
+        logs = await trips_repo.list_gps_logs(db, uuid.UUID(trip_id))
+    when = next(p.recorded_at for p in logs if near(p.lat, spot["lat"]))
+    return (datetime.now(timezone.utc) - when).total_seconds()
+
+
 async def pubsub_ids() -> set[str]:
     redis = get_redis()
     db = str(redis.connection_pool.connection_kwargs.get("db", 0))
@@ -470,6 +477,13 @@ async def chained(other: str, desk: Session, blind: Session) -> None:
             update(Trip).where(Trip.id == uuid.UUID(first)).values(matched_at=long_ago)
         )
         await db.commit()
+    stalled = (datetime.now(timezone.utc) - timedelta(seconds=25)).isoformat()
+    step(driver, first, "gps-ping", {**at(0.605, east), "recorded_at": stalled, "sent_at": stalled})
+    check(
+        "Mạng nghẽn 25 giây không đẩy điểm cũ thành điểm mới",
+        abs(await ping_age(first, at(0.605, east)) - 25) < 3,
+        await ping_age(first, at(0.605, east)),
+    )
     seen_at = datetime.fromisoformat((desk.driver(driver_id) or {})["position_at"])
     behind = datetime.now(timezone.utc) - timedelta(minutes=5)
     sent = time.monotonic()
@@ -480,6 +494,23 @@ async def chained(other: str, desk: Session, blind: Session) -> None:
         feed.moved(driver_id, at(0.64, east), since=sent),
         desk.driver(driver_id),
     )
+    again = (datetime.now(timezone.utc) - timedelta(minutes=5, seconds=25)).isoformat()
+    step(driver, first, "gps-ping", {**at(0.63, east), "recorded_at": again, "sent_at": again})
+    check(
+        "Đồng hồ chậm 5 phút rồi mạng nghẽn vẫn giữ đúng thứ tự điểm",
+        abs(await ping_age(first, at(0.63, east)) - 25) < 3,
+        await ping_age(first, at(0.63, east)),
+    )
+    ages, spots = [], iter(range(643, 656, 2))
+    for slow in ((40, 40.4, 40.2), (59.5, 60.4, 59.7)):
+        await get_redis().delete(f"gps:shift:{driver_id}")
+        for n, seconds in enumerate(slow):
+            here = at(next(spots) / 1000, east)
+            stamp = (datetime.now(timezone.utc) - timedelta(seconds=seconds)).isoformat()
+            step(driver, first, "gps-ping", {**here, "recorded_at": stamp, "sent_at": stamp})
+            if n:
+                ages.append(round(await ping_age(first, here), 1))
+    check("Đồng hồ máy chậm quanh một phút vẫn tính đúng giờ", max(ages) < 3, ages)
     ahead = (datetime.now(timezone.utc) + timedelta(seconds=25)).isoformat()
     step(driver, first, "gps-ping", {**at(0.66, east), "recorded_at": ahead})
     row = desk.driver(driver_id) or {}

@@ -50,6 +50,7 @@ export function FleetPage() {
   const { alerts, load: reloadSos } = useSos();
   const counts = useCounts();
   const [picked, setPicked] = useState<string | null>(null);
+  const [freed, setFreed] = useState<string | null>(null);
   const [follow, setFollow] = useState(true);
   const [muted, setMuted] = useState<Kind[]>([]);
   const [track, setTrack] = useState<{ id: string; data: Track } | null>(null);
@@ -80,8 +81,9 @@ export function FleetPage() {
   const driver = drivers.find((d) => d.driver_id === picked) ?? null;
   const wait = waiting.find((w) => w.id === picked) ?? null;
   const trip = driver?.trip ?? null;
-  const taker = driver ? undefined : drivers.find((d) => picked && d.trip?.id === picked)?.driver_id;
+  const taker = driver ? undefined : drivers.find((d) => picked && d.trip?.id === picked && d.driver_id !== freed)?.driver_id;
   useEffect(() => { if (taker) setPicked(taker); }, [taker]);
+  useEffect(() => { if (wait) setFreed(null); }, [wait]);
 
   useEffect(() => {
     if (!driver?.driver_id) return setTrack(null);
@@ -165,7 +167,7 @@ export function FleetPage() {
         <DriverPanel key={driver.driver_id} driver={driver} kind={kinds.get(driver.driver_id)!} track={path} signal={signalAt(driver) ? time - signalAt(driver) : null} time={time} follow={follow} alert={trip ? sosTrips.get(trip.id) ?? null : null}
           onFollow={() => { const at = point(driver.lat, driver.lng); if (!follow && at) map.current?.centre(at); setFollow(!follow); }}
           onWhole={() => { setFollow(false); map.current?.frame([...route, ...pins.map((p) => p.at)]); }}
-          onReleased={(id) => setPicked(id)} onSos={reloadSos} onClose={() => setPicked(null)} />
+          onReleased={(id) => { setFreed(driver.driver_id); setPicked(id); }} onSos={reloadSos} onClose={() => setPicked(null)} />
       ) : wait ? <WaitPanel key={wait.id} wait={wait} time={time} onAssigned={(id) => setPicked(id)} onClose={() => setPicked(null)} /> : null}
     </div>
   );
