@@ -10,7 +10,7 @@ import { BASE } from "./shared";
 type Group = "all" | "never" | "sleeping" | "frequent" | "inspection" | "debut";
 type State = "draft" | "pending" | "approved" | "rejected" | "done" | "stopped";
 
-interface Campaign {
+export interface Campaign {
   id: string;
   name: string;
   audience: Group;
@@ -79,6 +79,26 @@ function Preview({ title, body, code, group }: { title: string; body: string; co
   );
 }
 
+export async function approveCampaign(ask: ReturnType<typeof useAsk>, c: Campaign) {
+  const n = await api.get<Count>(countPath(c.audience, c.auto));
+  const later = c.send_at && utc(c.send_at).getTime() > Date.now() ? when(c.send_at) : "";
+  const ok = await ask({
+    title: `Duyệt và gửi "${c.name}"?`,
+    confirm: "Duyệt và gửi",
+    body: (
+      <>
+        <p>Gửi cho: {GROUP[c.audience]}. {meaning(c.audience, c.auto)}</p>
+        <Preview title={c.title} body={c.body} code={c.promo_code ?? ""} group={c.audience} />
+        <Reach n={n} auto={c.auto} />
+        <p>{c.auto ? "Đây là tin tự động: duyệt xong nó chạy mãi, ai mới vào nhóm cũng nhận, tới khi bạn bấm Dừng." : later ? `Bắt đầu gửi lúc ${later}.` : "Duyệt xong là bắt đầu gửi. Ngoài giờ gửi thì đợi tới giờ."}</p>
+      </>
+    ),
+  });
+  if (ok === null) return null;
+  await api.post(`${BASE}/campaigns/${c.id}/approve`, { seen: c.updated_at });
+  return c.auto ? "Đã duyệt, tin tự động bắt đầu chạy" : later ? `Đã duyệt, bắt đầu gửi lúc ${later}` : "Đã duyệt, tin bắt đầu gửi";
+}
+
 export function CampaignsTab() {
   const { can } = useAuth();
   const approver = can("company:marketing:send");
@@ -103,23 +123,7 @@ export function CampaignsTab() {
 
   const step = (c: Campaign, path: string, body?: unknown) => api.post(`${BASE}/campaigns/${c.id}/${path}`, body);
 
-  async function approve(c: Campaign) {
-    const n = await api.get<Count>(countPath(c.audience, c.auto)).catch((e: unknown) => { void act(c, () => Promise.reject(e)); });
-    if (!n) return;
-    const ok = await ask({
-      title: `Duyệt và gửi "${c.name}"?`,
-      confirm: "Duyệt và gửi",
-      body: (
-        <>
-          <p>Gửi cho: {GROUP[c.audience]}. {meaning(c.audience, c.auto)}</p>
-          <Preview title={c.title} body={c.body} code={c.promo_code ?? ""} group={c.audience} />
-          <Reach n={n} auto={c.auto} />
-          <p>{c.auto ? "Đây là tin tự động: duyệt xong nó chạy mãi, ai mới vào nhóm cũng nhận, tới khi bạn bấm Dừng." : c.send_at && utc(c.send_at).getTime() > Date.now() ? `Bắt đầu gửi lúc ${when(c.send_at)}.` : "Duyệt xong là bắt đầu gửi. Ngoài giờ gửi thì đợi tới giờ."}</p>
-        </>
-      ),
-    });
-    if (ok !== null) await act(c, () => step(c, "approve", { seen: c.updated_at }));
-  }
+  const approve = (c: Campaign) => act(c, () => approveCampaign(ask, c));
 
   async function reject(c: Campaign) {
     const reason = await ask({ title: `Trả lại "${c.name}"?`, confirm: "Trả lại", field: { label: "Lý do, để người soạn sửa", min: 5 } });

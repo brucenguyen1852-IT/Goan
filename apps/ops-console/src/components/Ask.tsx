@@ -6,7 +6,7 @@ interface Question {
   body?: ReactNode;
   confirm?: string;
   danger?: boolean;
-  field?: { label: string; min?: number; value?: string; placeholder?: string; type?: string; quick?: string[] };
+  field?: { label: string; min?: number; value?: string; placeholder?: string; type?: string; from?: string; quick?: string[] };
 }
 
 type Answer = string | null;
@@ -70,7 +70,7 @@ export function AskProvider({ children }: { children: ReactNode }) {
   }
 
   const field = q?.field;
-  const ready = !field || text.trim().length >= (field.min ?? 0);
+  const ready = !field || (text.trim().length >= (field.min ?? 0) && text >= (field.from ?? ""));
   return (
     <AskContext.Provider value={ask}>
       {children}
@@ -82,7 +82,7 @@ export function AskProvider({ children }: { children: ReactNode }) {
               <label>
                 {field.label}
                 {field.type ? (
-                  <input autoFocus type={field.type} value={text} placeholder={field.placeholder} onChange={(e) => setText(e.target.value)} />
+                  <input autoFocus type={field.type} min={field.from} value={text} placeholder={field.placeholder} onChange={(e) => setText(e.target.value)} />
                 ) : (
                   <textarea autoFocus rows={3} value={text} placeholder={field.placeholder} onChange={(e) => setText(e.target.value)} />
                 )}
@@ -93,7 +93,7 @@ export function AskProvider({ children }: { children: ReactNode }) {
                 {field.quick.map((c) => <button key={c} type="button" onClick={() => setText((t) => (t.trim() ? `${t.trim()}. ${c}` : c))}>{c}</button>)}
               </div>
             ) : null}
-            {field?.min && !ready ? <p className="hint">Cần ít nhất {field.min} ký tự.</p> : null}
+            {field?.min && !ready ? <p className="hint">{field.type === "date" ? (field.from ? `Chọn một ngày từ ${field.from.split("-").reverse().join("/")} trở đi.` : "Chọn một ngày.") : `Cần ít nhất ${field.min} ký tự.`}</p> : null}
             <footer>
               <Button onClick={() => finish(null)}>Quay lại</Button>
               <Button type="submit" kind={q.danger ? "danger" : "primary"} disabled={!ready}>{q.confirm ?? "Đồng ý"}</Button>

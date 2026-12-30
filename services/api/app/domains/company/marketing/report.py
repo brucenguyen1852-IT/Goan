@@ -64,6 +64,23 @@ class MarketingReport(BaseModel):
     places: list[PlaceResult]
 
 
+async def top_places(db: AsyncSession, period: str) -> list[PlaceResult]:
+    start, end = service.month_instants(period)
+    rows = await db.execute(
+        select(Partner.name, func.count(Trip.id), Partner.scan_count)
+        .join(Trip, Trip.restaurant_partner_id == Partner.id)
+        .where(
+            Trip.status.in_(SETTLED_TRIP_STATUSES),
+            Trip.completed_at >= start,
+            Trip.completed_at < end,
+        )
+        .group_by(Partner.id)
+        .order_by(func.count(Trip.id).desc())
+        .limit(10)
+    )
+    return [PlaceResult(name=n, trips=t, scans=s) for n, t, s in rows.tuples()]
+
+
 @router.get("/report", response_model=MarketingReport)
 async def marketing_report(
     period: str = Query(pattern=PERIOD),
@@ -180,14 +197,6 @@ async def marketing_report(
         .order_by(func.count().desc())
         .limit(20)
     )
-    places = await db.execute(
-        select(Partner.name, func.count(Trip.id), Partner.scan_count)
-        .join(Trip, Trip.restaurant_partner_id == Partner.id)
-        .where(*in_month)
-        .group_by(Partner.id)
-        .order_by(func.count(Trip.id).desc())
-        .limit(10)
-    )
     return MarketingReport(
         period=period,
         new_accounts=await count(
@@ -212,5 +221,5 @@ async def marketing_report(
             VoucherResult(code=c or "", trips=n, fares=f, discount=d, commission=k)
             for c, n, f, d, k in used.tuples()
         ],
-        places=[PlaceResult(name=n, trips=t, scans=s) for n, t, s in places.tuples()],
+        places=await top_places(db, period),
     )

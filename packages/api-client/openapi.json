@@ -1142,21 +1142,6 @@
         "title": "ApprovalStatus",
         "type": "string"
       },
-      "ApproveIn": {
-        "properties": {
-          "seen": {
-            "description": "updated_at của bản người duyệt đang xem",
-            "format": "date-time",
-            "title": "Seen",
-            "type": "string"
-          }
-        },
-        "required": [
-          "seen"
-        ],
-        "title": "ApproveIn",
-        "type": "object"
-      },
       "ApproveRequest": {
         "properties": {
           "note": {
@@ -6931,6 +6916,81 @@
         "title": "IceServer",
         "type": "object"
       },
+      "InboxItem": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Vì sao người đang xem không tự duyệt",
+            "title": "Blocked"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "payslip",
+              "campaign",
+              "voucher",
+              "payout"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Gửi lại khi duyệt voucher",
+            "title": "Seen"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "detail",
+          "at"
+        ],
+        "title": "InboxItem",
+        "type": "object"
+      },
       "IncentivesOut": {
         "properties": {
           "history": {
@@ -6953,6 +7013,112 @@
           "history"
         ],
         "title": "IncentivesOut",
+        "type": "object"
+      },
+      "LeadEdit": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "kind": {
+            "enum": [
+              "restaurant",
+              "garage",
+              "hotel",
+              "company",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "next_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next On"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "pattern": "^\\+?[\\d .-]{8,18}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "seen": {
+            "description": "`updated_at` của bản người sửa đang xem",
+            "format": "date-time",
+            "title": "Seen",
+            "type": "string"
+          },
+          "stage": {
+            "default": "new",
+            "enum": [
+              "new",
+              "contacted",
+              "meeting",
+              "won",
+              "lost"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "seen"
+        ],
+        "title": "LeadEdit",
         "type": "object"
       },
       "LeadIn": {
@@ -7624,6 +7790,32 @@
           "profit"
         ],
         "title": "MonthTotal",
+        "type": "object"
+      },
+      "NightTotal": {
+        "properties": {
+          "day": {
+            "description": "Ngày bắt đầu, tính từ 6 giờ sáng",
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "kept": {
+            "description": "Hoa hồng còn lại sau khi trừ voucher GoAn bù",
+            "title": "Kept",
+            "type": "string"
+          },
+          "trips": {
+            "title": "Trips",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "trips",
+          "kept"
+        ],
+        "title": "NightTotal",
         "type": "object"
       },
       "NoteIn": {
@@ -8870,6 +9062,11 @@
             ],
             "title": "Review Note"
           },
+          "seen": {
+            "description": "Dấu của nội dung voucher, gửi lại khi duyệt",
+            "title": "Seen",
+            "type": "string"
+          },
           "starts_at": {
             "anyOf": [
               {
@@ -8923,7 +9120,8 @@
           "total_limit",
           "per_user_limit",
           "used",
-          "approval_status"
+          "approval_status",
+          "seen"
         ],
         "title": "OpsPromotionOut",
         "type": "object"
@@ -17306,6 +17504,21 @@
         "title": "ZaloPayOut",
         "type": "object"
       },
+      "app__domains__company__marketing__campaigns__ApproveIn": {
+        "properties": {
+          "seen": {
+            "description": "updated_at của bản người duyệt đang xem",
+            "format": "date-time",
+            "title": "Seen",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seen"
+        ],
+        "title": "ApproveIn",
+        "type": "object"
+      },
       "app__domains__company__marketing__links__LinkOut": {
         "properties": {
           "channel": {
@@ -17391,6 +17604,33 @@
           "closed_at"
         ],
         "title": "LinkOut",
+        "type": "object"
+      },
+      "app__domains__promotions__router__ApproveIn": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "seen": {
+            "description": "`seen` của bản người duyệt đang xem",
+            "maxLength": 64,
+            "title": "Seen",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seen"
+        ],
+        "title": "ApproveIn",
         "type": "object"
       },
       "app__domains__wallets__router__LinkOut": {
@@ -27434,6 +27674,37 @@
         ]
       }
     },
+    "/api/v1/ops/company/inbox": {
+      "get": {
+        "description": "Từng việc chờ người đang đăng nhập quyết, cũ nhất trước. Không có quyền thì không thấy.",
+        "operationId": "company_inbox_api_v1_ops_company_inbox_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InboxItem"
+                  },
+                  "title": "Response Company Inbox Api V1 Ops Company Inbox Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Company Inbox",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
     "/api/v1/ops/company/leads": {
       "get": {
         "description": "Nơi tới hẹn gọi lại đứng trước.",
@@ -27568,7 +27839,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LeadIn"
+                "$ref": "#/components/schemas/LeadEdit"
               }
             }
           },
@@ -27890,7 +28161,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ApproveIn"
+                "$ref": "#/components/schemas/app__domains__company__marketing__campaigns__ApproveIn"
               }
             }
           },
@@ -28851,6 +29122,61 @@
         ]
       }
     },
+    "/api/v1/ops/company/nights": {
+      "get": {
+        "description": "Số chuyến và tiền GoAn giữ lại từng ngày, ngày bắt đầu lúc 6 giờ sáng.",
+        "operationId": "company_nights_api_v1_ops_company_nights_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 14,
+              "maximum": 31,
+              "minimum": 2,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NightTotal"
+                  },
+                  "title": "Response Company Nights Api V1 Ops Company Nights Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Company Nights",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
     "/api/v1/ops/company/payslips": {
       "get": {
         "operationId": "list_payslips_api_v1_ops_company_payslips_get",
@@ -29043,6 +29369,59 @@
           }
         ],
         "summary": "Pay Payslip",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/places": {
+      "get": {
+        "description": "Mười quán, gara mang về nhiều chuyến nhất trong tháng.",
+        "operationId": "company_places_api_v1_ops_company_places_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlaceResult"
+                  },
+                  "title": "Response Company Places Api V1 Ops Company Places Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Company Places",
         "tags": [
           "ops-company"
         ]
@@ -31963,7 +32342,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReviewIn"
+                "$ref": "#/components/schemas/app__domains__promotions__router__ApproveIn"
               }
             }
           },

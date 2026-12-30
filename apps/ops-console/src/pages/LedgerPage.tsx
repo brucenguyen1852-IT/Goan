@@ -7,6 +7,7 @@ import { FilesBox, FilesButton } from "@/components/Files";
 import { PrintBox, Signs, inWords, longDay } from "@/components/Print";
 import { vnd } from "@/lib";
 import { FormEnd, Money, MonthPick, Pick, day, orNull, today, useData, useOnceKey, useSend } from "./company";
+import { IN, LABEL, OUT } from "./ledger";
 import { CHANNEL } from "./marketing/shared";
 
 interface Line { code: string; label: string; amount: string }
@@ -38,21 +39,6 @@ interface Entry {
   void_reason: string | null;
   files: number;
 }
-
-const IN: Record<string, string> = { other_income: "Thu khác", capital: "Vốn góp, tiền vay" };
-const OUT: Record<string, string> = {
-  tech: "Máy chủ, tin nhắn, phần mềm",
-  office: "Văn phòng, điện thoại",
-  marketing: "Quảng cáo, in ấn",
-  legal: "Luật sư, kế toán thuê ngoài",
-  insurance: "Bảo hiểm xe và chuyến",
-  incident: "Đền bù sự cố",
-  payroll_tax: "Bảo hiểm xã hội và thuế của lương",
-  tax: "Thuế, phí nộp nhà nước",
-  loan_repay: "Trả vốn, trả nợ gốc",
-  other_expense: "Chi khác",
-};
-const LABEL: Record<string, string> = { ...IN, ...OUT, salary: "Lương thực trả" };
 
 const cell = (s: string) => `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
 

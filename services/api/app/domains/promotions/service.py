@@ -31,6 +31,30 @@ logger = logging.getLogger("goan.promotions")
 
 ACTIVE_REDEMPTION = ("reserved", "applied")
 OWNED_KINDS = ("reward", "member")
+TERMS = (
+    "title",
+    "description",
+    "percent_off",
+    "amount_off",
+    "max_discount",
+    "a_price",
+    "b_price_per_km",
+    "min_fare",
+    "min_distance_km",
+    "starts_at",
+    "ends_at",
+    "total_limit",
+    "per_user_limit",
+    "first_trip_only",
+    "featured",
+    "level",
+    "purpose",
+    "conditions_note",
+)
+
+
+def seal(promo: Promotion) -> str:
+    return hashlib.sha256(repr([getattr(promo, k) for k in TERMS]).encode()).hexdigest()
 
 
 def normalize(code: str) -> str:

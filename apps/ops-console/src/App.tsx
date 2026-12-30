@@ -11,7 +11,7 @@ import { CountsProvider, useLiveCounts, type Counts } from "@/counts";
 import { ROLE_LABEL, message } from "@/lib";
 import { calm } from "@/live/gl";
 import { LoginPage } from "@/pages/LoginPage";
-import { PAGES, hereRoom, hostsByRoom, keepRoom, pathsOf, roomById, roomsFor, tabAt, type Room, type RoomId } from "@/rooms";
+import { PAGES, TITLED, hereRoom, hostsByRoom, keepRoom, pathsOf, roomById, roomsFor, tabAt, type Room, type RoomId } from "@/rooms";
 
 const IS_PROD = !["localhost", "127.0.0.1"].includes(window.location.hostname) && !/^192\.168\.|^10\.|\.localhost$/.test(window.location.hostname);
 const icon = (id: RoomId) => `/rooms/${id}.webp`;
@@ -109,7 +109,7 @@ export function App() {
       </Band>
       {sos > 0 && !/^\/(safety|fleet)/.test(here.pathname) ? <Link to="/safety" className="sos-banner" role="alert"><strong>{sos} cảnh báo SOS chưa có người nhận.</strong> Mở để xử lý ngay.</Link> : null}
       <main className={page?.full ? "full" : ""}>
-        {tab ? <h1 className={page?.full ? "sr" : "page-name"}>{tab.label}</h1> : null}
+        {tab && !TITLED.has(tab.to) ? <h1 className={page?.full ? "sr" : "page-name"}>{tab.label}</h1> : null}
         <Routes>
           {pathsOf(rooms).map((p) => <Route key={p} path={p} element={PAGES[p]!.element} />)}
           <Route path="*" element={<Navigate to={room.tabs[0]!.to} replace />} />

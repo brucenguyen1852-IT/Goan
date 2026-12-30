@@ -16,6 +16,7 @@ interface Lead {
   next_on: string | null;
   note: string | null;
   source: string;
+  updated_at: string;
   files: number;
 }
 
@@ -53,7 +54,7 @@ export function LeadsPage() {
         )}
         <p className="hint">Nơi đã đồng ý thì tài xế tạo mã QR trong app, rồi theo dõi ở mục Mã QR quán, gara.</p>
       </Card>
-      {editing ? <LeadForm lead={editing === "new" ? null : editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); void reload(); }} /> : null}
+      {editing ? <LeadForm lead={editing === "new" ? null : editing} onClose={() => { setEditing(null); void reload(); }} onDone={() => { setEditing(null); void reload(); }} /> : null}
       {files ? <FilesBox kind="lead" id={files.id} title={files.name} hint="Hợp đồng hợp tác, ảnh giấy phép, ảnh quán." onClose={() => { setFiles(null); void reload(); }} /> : null}
     </>
   );
@@ -65,7 +66,7 @@ function LeadForm({ lead, onClose, onDone }: { lead: Lead | null; onClose: () =>
   const [f, setF] = useState({ kind: lead?.kind ?? "garage", name: lead?.name ?? "", contact: lead?.contact ?? "", phone: lead?.phone ?? "", address: lead?.address ?? "", stage: lead?.stage ?? "new", next_on: lead?.next_on ?? "", note: lead?.note ?? "" });
   const save = () => {
     const data = { ...f, contact: orNull(f.contact), phone: orNull(f.phone), address: orNull(f.address), next_on: orNull(f.next_on), note: orNull(f.note) };
-    return lead ? api.put(`/ops/company/leads/${lead.id}`, data) : api.post("/ops/company/leads", data);
+    return lead ? api.put(`/ops/company/leads/${lead.id}`, { ...data, seen: lead.updated_at }) : api.post("/ops/company/leads", data);
   };
   async function remove() {
     if (lead && (await ask({ title: `Xoá ${lead.name}?`, body: "Xoá hẳn cả tên và số người liên hệ, không lấy lại được.", confirm: "Xoá", danger: true })) !== null) await send(() => api.delete(`/ops/company/leads/${lead.id}`));

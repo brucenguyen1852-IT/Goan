@@ -32,6 +32,7 @@ interface OpsPromotion {
   approved_by: string | null;
   approved_at: string | null;
   review_note: string | null;
+  seen: string;
 }
 interface Me { is_editor: boolean; can_manage_vouchers: boolean }
 interface FareTable { id: string; kind: string; name: string; status: string; starts_at: string | null; ends_at: string | null; running_now: boolean }
@@ -146,9 +147,10 @@ export function PromotionsPage() {
     const note = await ask(ok ? { title: `Duyệt voucher ${p.code}?`, confirm: "Duyệt", field: { label: "Ghi chú, không bắt buộc" } } : { title: `Từ chối voucher ${p.code}?`, confirm: "Từ chối", danger: true, field: { label: "Lý do", min: 3 } });
     if (note === null) return;
     try {
-      await api.post(`/ops/promotions/${p.code}/${ok ? "approve" : "reject"}`, { note: note || null });
+      await api.post(`/ops/promotions/${p.code}/${ok ? "approve" : "reject"}`, { note: note || null, seen: p.seen });
       await load();
     } catch (err) {
+      await load();
       setError((err as Error).message);
     }
   }

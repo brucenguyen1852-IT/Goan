@@ -4,14 +4,16 @@ import secrets
 import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import httpx
 from sqlalchemy import func, select
 
 from app import models_registry  # noqa: F401
 from app.config import settings
-from app.core.constants import DriverApprovalStatus, TripStatus, UserRole
+from app.core.constants import DriverApprovalStatus, PartnerType, TripStatus, UserRole
 from app.core.security import create_access_token
 from app.database import SessionFactory, engine
 from app.domains.audit.models import AuditLog
@@ -19,6 +21,10 @@ from app.domains.company.files import ROOT
 from app.domains.company.service import month_instants, today
 from app.domains.iam import service as iam
 from app.domains.iam.constants import ROLES
+from app.domains.partners.models import Partner
+from app.domains.pricing.models import PricingEditor
+from app.domains.support.constants import TicketCategory
+from app.domains.support.service import create_ticket
 from app.domains.trips.models import Trip
 from app.domains.users.models import DriverProfile, User
 
@@ -34,6 +40,9 @@ READ = {
     "trend": {"super_admin", "accountant"},
     "files": set(ROLES),
     "today": set(ROLES),
+    "inbox": set(ROLES),
+    "nights": {"super_admin"},
+    "places": {"super_admin", "accountant", "sales"},
     "profile": set(ROLES),
     "marketing/report": {"super_admin", "sales"},
     "marketing/links": {"super_admin", "sales"},
@@ -120,6 +129,70 @@ async def audit_rows(path: str) -> int:
     return found or 0
 
 
+async def night_trips() -> None:
+    tz = ZoneInfo(settings.LOCAL_TZ)
+    morning = datetime.combine(today() - timedelta(days=2), time(6), tzinfo=tz)
+    async with SessionFactory() as db:
+        rider = User(
+            phone=f"+849{secrets.randbelow(10**8):08d}",
+            full_name="Khách đi đêm",
+            role=UserRole.RIDER,
+        )
+        place = Partner(
+            name=f"Quán {secrets.token_hex(3)}",
+            type=PartnerType.RESTAURANT,
+            qr_code_token=secrets.token_hex(8),
+            scan_count=9,
+        )
+        db.add_all([rider, place])
+        await db.flush()
+        for at, status in (
+            (morning - timedelta(minutes=1), TripStatus.COMPLETED),
+            (morning, TripStatus.RATED),
+            (morning + timedelta(minutes=1), TripStatus.CANCELLED_BY_RIDER),
+        ):
+            db.add(
+                Trip(
+                    rider_id=rider.id,
+                    pickup_address="A",
+                    pickup_lat=16.06,
+                    pickup_lng=108.22,
+                    dropoff_address="B",
+                    dropoff_lat=16.07,
+                    dropoff_lng=108.23,
+                    status=status,
+                    completed_at=at,
+                    platform_commission=Decimal(30000),
+                    discount_amount=Decimal(12000),
+                    restaurant_partner_id=place.id,
+                )
+            )
+        await db.commit()
+    await engine.dispose()
+
+
+async def board_rows(boss_id: str, driver: uuid.UUID) -> tuple[str, str]:
+    async with SessionFactory() as db:
+        db.add(PricingEditor(staff_id=uuid.UUID(boss_id)))
+        ticket = await create_ticket(
+            db,
+            user=await db.get(User, driver),
+            subject="Rút tiền ví 500.000đ",
+            category=TicketCategory.PAYMENT,
+            by_system=True,
+        )
+        typed = await create_ticket(
+            db,
+            user=await db.get(User, driver),
+            subject="Rút tiền ví 500.000đ",
+            category=TicketCategory.PAYMENT,
+        )
+        await db.commit()
+        made = str(ticket.id), str(typed.id)
+    await engine.dispose()
+    return made
+
+
 async def prepare():
     made = await clients(), await people()
     await engine.dispose()
@@ -198,11 +271,90 @@ def main() -> int:
         },
     ).json()
     check("Tính lương", (slip["gross"], slip["net"]) == ("5000000", "3955000"), slip["net"])
+
+    boss_id = boss.get("../auth/me").json()["id"]
+    ticket, typed = asyncio.run(board_rows(boss_id, driver))
+    voucher = {"title": f"Voucher {label}", "amount_off": "20000", "total_limit": 50}
+    codes = [f"RS{secrets.token_hex(3)}".upper() for _ in range(2)]
+    made = [
+        c.post("../promotions", json={**voucher, "code": code}).status_code
+        for c, code in zip((sales, boss), codes, strict=True)
+    ]
+    draft = {"name": label, "audience": "all", "title": "Cuối tuần về sớm", "body": "Đặt xe trước."}
+    mail = sales.post("/marketing/campaigns", json=draft).json()["id"]
+    sales.post(f"/marketing/campaigns/{mail}/submit")
+
+    def waiting(client: httpx.Client) -> dict[str, dict]:
+        return {x["id"]: x for x in client.get("/inbox").json()}
+
+    seen = waiting(boss)
+    check(
+        "Hộp chờ duyệt của Boss gom đủ lương, tin gửi khách, voucher, rút tiền",
+        [seen.get(k, {}).get("kind") for k in (slip["id"], mail, codes[0], ticket)]
+        == ["payslip", "campaign", "voucher", "payout"]
+        and seen[slip["id"]]["amount"] == slip["net"],
+        (made, sorted(x["kind"] for x in seen.values())),
+    )
+    check("Phiếu người dùng tự gõ tiêu đề giống hệt không vào hộp chờ duyệt", typed not in seen)
+    check(
+        "Voucher tự tạo thì hiện rõ là không tự duyệt được",
+        (seen[codes[0]]["blocked"], bool(seen[codes[1]]["blocked"])) == (None, True),
+        seen[codes[1]],
+    )
+    others = {r: waiting(c) for r, c in who.items() if r != "super_admin"}
+    check("Người không có quyền duyệt thì hộp trống", not any(others.values()), others)
+    terms = seen[codes[0]]["seen"]
+    changed = {**voucher, "code": codes[0], "percent_off": 90, "amount_off": None}
+    sales.put(f"../promotions/{codes[0]}", json=changed).raise_for_status()
+    approve = f"../promotions/{codes[0]}/approve"
+    now = waiting(boss)[codes[0]]
+    check(
+        "Voucher bị sửa sau khi Boss xem thì không duyệt được bản cũ",
+        (boss.post(approve, json={"seen": terms}).status_code, "90%" in now["detail"])
+        == (409, True),
+        now,
+    )
+    for path, body in (
+        (f"/marketing/campaigns/{mail}/reject", {"reason": "Viết ngắn lại giúp anh"}),
+        (f"../promotions/{codes[0]}/reject", {"note": "Giảm số lượt xuống 20"}),
+    ):
+        boss.post(path, json=body).raise_for_status()
+    sales.put(f"../promotions/{codes[0]}", json=changed).raise_for_status()
+    fresh = {"seen": waiting(boss)[codes[0]]["seen"]}
+    code = boss.post(approve, json=fresh).status_code
+    check("Xem đúng bản mới thì duyệt được", code == 200, code)
+    boss.post(f"../promotions/{codes[0]}/deactivate").raise_for_status()
+    check("Quyết xong thì ra khỏi hộp", not {mail, codes[0]} & set(waiting(boss)))
+
+    def count_nights() -> dict[str, tuple]:
+        rows = boss.get("/nights?days=5").json()
+        return {n["day"]: (n["trips"], int(n["kept"])) for n in rows}
+
+    old = count_nights()
+    asyncio.run(night_trips())
+    new = count_nights()
+    gained = {d: (new[d][0] - old[d][0], new[d][1] - old[d][1]) for d in new if new[d] != old[d]}
+    check(
+        "Chuyến 5:59 tính cho đêm trước, 6:00 cho ngày mới, chuyến huỷ không tính",
+        gained
+        == {str(day - timedelta(days=3)): (1, 18000), str(day - timedelta(days=2)): (1, 18000)},
+        gained,
+    )
+    found = sales.get(f"/places?period={day - timedelta(days=2):%Y-%m}").json()
+    check(
+        "Quán mang khách về đếm đúng chuyến đã xong",
+        any(p["trips"] in (1, 2) and p["scans"] == 9 for p in found),
+        found[:3],
+    )
+    long_ago = sales.get("/places?period=2024-01").json()
+    check("Tháng khác thì không đếm chuyến tháng này", long_ago == [], long_ago)
+
     pay = f"/payslips/{slip['id']}/pay"
     paid = {"paid_on": str(day), "net": slip["net"]}
     check("Kế toán không tự xác nhận trả", accountant.post(pay, json=paid).status_code == 403)
     codes = sorted(same_key(lambda: boss.post(pay, json=paid)))
     check("Trả lương 6 lần cùng lúc chỉ ghi một lần", codes == [200] + [409] * 5, codes)
+    check("Trả lương xong thì phiếu ra khỏi hộp chờ duyệt", slip["id"] not in waiting(boss))
 
     boss.post("/tasks/starter")
     legal = next(t for t in boss.get("/tasks").json()["items"] if t["department"] == "legal")
@@ -377,6 +529,16 @@ def main() -> int:
         len(stored) == 1 and stored[0]["source"] == "site",
         code,
     )
+    place = {"kind": "garage", "name": f"Gara {label}"}
+    lead = sales.post("/leads", json=place).json()
+    path, seen = f"/leads/{lead['id']}", {"seen": lead["updated_at"]}
+    codes = [
+        sales.put(path, json={**place, **seen, "stage": stage}).status_code
+        for stage in ("won", "contacted")
+    ]
+    kept = next(x["stage"] for x in sales.get("/leads").json() if x["id"] == lead["id"])
+    check("Hai người cùng sửa một nơi thì người sau phải xem lại", codes == [200, 409], codes)
+    check("Bản của người sửa trước còn nguyên", kept == "won", kept)
     odd = [
         httpx.get(f"{BASE}/t/l/%00").status_code,
         boss.get("/files?q=%00").status_code,

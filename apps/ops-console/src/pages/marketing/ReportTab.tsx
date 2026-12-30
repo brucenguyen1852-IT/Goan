@@ -2,9 +2,7 @@ import { useState } from "react";
 import { Card, Empty, ErrorText, Table } from "@goan/ui";
 import { vnd } from "@/lib";
 import { MonthPick, today, useData } from "../company";
-import { CHANNEL } from "./shared";
-
-interface ChannelRow { channel: string | null; visits: number; downloads: number; heard: number; first_trips: number; spend: string; cost_per_customer: string | null }
+import { channelName, type ChannelRow } from "./shared";
 
 interface Report {
   new_accounts: number;
@@ -59,8 +57,6 @@ export function ReportTab() {
     </>
   );
 }
-
-const channelName = (key: string | null) => (key === null ? "Chưa rõ kênh" : key === "friend" ? "Bạn bè giới thiệu" : (CHANNEL[key] ?? key));
 
 function Channels({ rows }: { rows: ChannelRow[] }) {
   const used = rows

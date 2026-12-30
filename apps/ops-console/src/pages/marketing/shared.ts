@@ -12,3 +12,6 @@ export const PAGES: Record<string, string> = {
 };
 
 export const BASE = "/ops/company/marketing";
+
+export interface ChannelRow { channel: string | null; visits: number; downloads: number; heard: number; first_trips: number; spend: string; cost_per_customer: string | null }
+export const channelName = (key: string | null) => (key === null ? "Chưa rõ kênh" : key === "friend" ? "Bạn bè giới thiệu" : (CHANNEL[key] ?? key));

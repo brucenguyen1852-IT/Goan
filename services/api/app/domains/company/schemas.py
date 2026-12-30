@@ -5,7 +5,14 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
 from app.core.money import vnd
 
@@ -135,6 +142,23 @@ class TodayItem(BaseModel):
     to: str = Field(description="Trang Console để xử lý")
 
 
+class NightTotal(BaseModel):
+    day: date = Field(description="Ngày bắt đầu, tính từ 6 giờ sáng")
+    trips: int
+    kept: Dong = Field(description="Hoa hồng còn lại sau khi trừ voucher GoAn bù")
+
+
+class InboxItem(BaseModel):
+    kind: Literal["payslip", "campaign", "voucher", "payout"]
+    id: str
+    title: str
+    detail: str
+    amount: Dong | None = None
+    at: datetime
+    seen: str | None = Field(default=None, description="Gửi lại khi duyệt voucher")
+    blocked: str | None = Field(default=None, description="Vì sao người đang xem không tự duyệt")
+
+
 class EmployeeIn(BaseModel):
     full_name: Text = Field(min_length=2, max_length=120)
     department: Department
@@ -246,6 +270,10 @@ class LeadIn(BaseModel):
     stage: Literal["new", "contacted", "meeting", "won", "lost"] = "new"
     next_on: date | None = None
     note: Optional = Field(default=None, max_length=1000)
+
+
+class LeadEdit(LeadIn):
+    seen: datetime = Field(description="`updated_at` của bản người sửa đang xem")
 
 
 class LeadOut(_Row):

@@ -1,8 +1,13 @@
-from datetime import timedelta
+from datetime import datetime, time, timedelta, timezone
+from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
+from app.core.constants import SETTLED_TRIP_STATUSES
+from app.core.timeutil import ensure_utc
 from app.domains.company import service
 from app.domains.company.constants import CATEGORIES, EXPENSE, SALARY
 from app.domains.company.marketing import base as marketing
@@ -18,12 +23,18 @@ from app.domains.company.models import (
     MarketingPost,
     Payslip,
 )
-from app.domains.company.schemas import TodayItem
+from app.domains.company.schemas import InboxItem, NightTotal, TodayItem
 from app.domains.iam import service as iam_service
 from app.domains.iam.models import StaffUser
 from app.domains.partners.models import PartnerCommission
 from app.domains.payments.models import BankTransfer
+from app.domains.pricing.tables import is_editor
 from app.domains.promotions.models import Promotion
+from app.domains.promotions.service import seal
+from app.domains.support.constants import OPEN_TICKET_STATUSES
+from app.domains.support.models import SupportTicket, TicketEvent
+from app.domains.trips.models import Trip
+from app.domains.users.models import User
 
 SOON_DAYS = 30
 
@@ -167,3 +178,149 @@ async def waiting(db: AsyncSession, staff: StaffUser) -> list[TodayItem]:
             Employee.contract_ends_on <= soon,
         )
     return out
+
+
+NIGHT_STARTS = timedelta(hours=6)
+
+
+async def nights(db: AsyncSession, days: int) -> list[NightTotal]:
+    tz = ZoneInfo(settings.LOCAL_TZ)
+    last = (datetime.now(tz) - NIGHT_STARTS).date()
+    totals = {
+        last - timedelta(days=n): NightTotal(day=last - timedelta(days=n), trips=0, kept=Decimal(0))
+        for n in range(days - 1, -1, -1)
+    }
+    since = datetime.combine(min(totals), time.min, tzinfo=tz) + NIGHT_STARTS
+    rows = await db.execute(
+        select(Trip.completed_at, Trip.platform_commission, Trip.discount_amount).where(
+            Trip.status.in_(SETTLED_TRIP_STATUSES),
+            Trip.completed_at >= since.astimezone(timezone.utc),
+        )
+    )
+    for at, commission, discount in rows.tuples():
+        night = totals.get((ensure_utc(at).astimezone(tz) - NIGHT_STARTS).date()) if at else None
+        if night is not None:
+            night.trips += 1
+            night.kept += (commission or 0) - (discount or 0)
+    return list(totals.values())
+
+
+def _voucher_terms(v: Promotion) -> str:
+    def dong(n: Decimal) -> str:
+        return f"{n:,.0f}đ".replace(",", ".")
+
+    if v.a_price is not None or v.b_price_per_km is not None:
+        parts = [f"km đầu {dong(v.a_price)}"] if v.a_price is not None else []
+        if v.b_price_per_km is not None:
+            parts.append(f"km sau {dong(v.b_price_per_km)}")
+        first = "Giá riêng: " + ", ".join(parts)
+    elif v.percent_off:
+        cap = f", tối đa {dong(v.max_discount)}" if v.max_discount else ""
+        first = f"Giảm {v.percent_off}%{cap}"
+    else:
+        first = f"Giảm {dong(v.amount_off or Decimal(0))}"
+
+    def day(at: datetime) -> str:
+        return f"{ensure_utc(at).astimezone(ZoneInfo(settings.LOCAL_TZ)):%H:%M %d/%m/%Y}"
+
+    limits = [
+        f"{v.total_limit:,} lượt".replace(",", ".") if v.total_limit else "không giới hạn số lượt"
+    ]
+    limits.append(f"mỗi khách {v.per_user_limit} lần")
+    if v.min_fare:
+        limits.append(f"chuyến từ {dong(v.min_fare)}")
+    if v.min_distance_km:
+        limits.append(f"đi từ {v.min_distance_km.normalize():f} km".replace(".", ","))
+    if v.first_trip_only:
+        limits.append("chỉ chuyến đầu")
+    if v.starts_at:
+        limits.append(f"từ {day(v.starts_at)}")
+    limits.append(f"tới {day(v.ends_at)}" if v.ends_at else "không có ngày hết hạn")
+    note = v.conditions_note or v.description or ""
+    return f"{first}. Điều kiện: {', '.join(limits)}. {note}".strip()
+
+
+async def inbox(db: AsyncSession, staff: StaffUser) -> list[InboxItem]:
+    out: list[InboxItem] = []
+
+    def can(permission: str) -> bool:
+        return iam_service.has_permission(staff, permission)
+
+    if can(service.PAY):
+        slips = await db.execute(
+            select(Payslip, Employee.full_name)
+            .join(Employee, Employee.id == Payslip.employee_id)
+            .where(Payslip.entry_id.is_(None), Payslip.net > 0)
+        )
+        out += [
+            InboxItem(
+                kind="payslip",
+                id=str(p.id),
+                title=f"Lương tháng {p.period[5:]}/{p.period[:4]} của {name}",
+                detail=f"{p.work_days.normalize():f} công trên {p.standard_days.normalize():f}".replace(
+                    ".", ","
+                ),
+                amount=p.net,
+                at=p.updated_at,
+            )
+            for p, name in slips.tuples()
+        ]
+    if can(marketing.SEND):
+        for c in await db.scalars(
+            select(MarketingCampaign).where(MarketingCampaign.state == "pending")
+        ):
+            out.append(
+                InboxItem(
+                    kind="campaign",
+                    id=str(c.id),
+                    title=c.title,
+                    detail=c.body,
+                    at=c.updated_at,
+                )
+            )
+    if can("pricing:rule:write"):
+        editor = await is_editor(db, staff)
+        for v in await db.scalars(
+            select(Promotion).where(
+                Promotion.kind == "public", Promotion.approval_status == "pending"
+            )
+        ):
+            out.append(
+                InboxItem(
+                    kind="voucher",
+                    id=v.code,
+                    title=f"Voucher {v.code}: {v.title}",
+                    detail=_voucher_terms(v),
+                    at=v.created_at,
+                    seen=seal(v),
+                    blocked="Bạn tạo mã này nên phải người khác duyệt"
+                    if v.created_by_staff_id == staff.id
+                    else None
+                    if editor
+                    else "Bạn chưa có tên trong danh sách người được sửa giá",
+                )
+            )
+    if can("finance:payout:approve"):
+        tickets = await db.execute(
+            select(SupportTicket, User.full_name)
+            .join(User, User.id == SupportTicket.subject_id)
+            .where(
+                SupportTicket.status.in_(OPEN_TICKET_STATUSES),
+                SupportTicket.id.in_(
+                    select(TicketEvent.ticket_id).where(
+                        TicketEvent.payload["by_system"].as_boolean().is_(True)
+                    )
+                ),
+            )
+        )
+        out += [
+            InboxItem(
+                kind="payout",
+                id=str(t.id),
+                title=t.subject,
+                detail=f"Tài xế {name}, ví đã trừ, chờ chuyển khoản",
+                at=t.created_at,
+            )
+            for t, name in tickets.tuples()
+        ]
+    return sorted(out, key=lambda x: ensure_utc(x.at))

@@ -6,10 +6,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError
+from app.core.timeutil import ensure_utc
 from app.database import get_db
 from app.deps import get_current_staff, require_permission
 from app.domains.company import board, files, service
+from app.domains.company.marketing.report import PlaceResult, top_places
 from app.domains.company.models import (
     CompanyDocument,
     CompanyEntry,
@@ -28,9 +30,12 @@ from app.domains.company.schemas import (
     EmployeeOut,
     EntryIn,
     EntryOut,
+    InboxItem,
+    LeadEdit,
     LeadIn,
     LeadOut,
     MonthTotal,
+    NightTotal,
     PayRequest,
     PayslipIn,
     PayslipOut,
@@ -93,6 +98,34 @@ async def company_today(
 ) -> list[TodayItem]:
     """Việc đang chờ của người đang đăng nhập, gom từ mọi phòng ban người đó giữ."""
     return await board.waiting(db, staff)
+
+
+@router.get("/inbox", response_model=list[InboxItem])
+async def company_inbox(
+    db: AsyncSession = Depends(get_db), staff: StaffUser = Depends(get_current_staff)
+) -> list[InboxItem]:
+    """Từng việc chờ người đang đăng nhập quyết, cũ nhất trước. Không có quyền thì không thấy."""
+    return await board.inbox(db, staff)
+
+
+@router.get("/nights", response_model=list[NightTotal])
+async def company_nights(
+    days: int = Query(default=14, ge=2, le=31),
+    db: AsyncSession = Depends(get_db),
+    _: StaffUser = Depends(require_permission("analytics:report:read")),
+) -> list[NightTotal]:
+    """Số chuyến và tiền GoAn giữ lại từng ngày, ngày bắt đầu lúc 6 giờ sáng."""
+    return await board.nights(db, days)
+
+
+@router.get("/places", response_model=list[PlaceResult])
+async def company_places(
+    period: str = Query(pattern=PERIOD),
+    db: AsyncSession = Depends(get_db),
+    _: StaffUser = Depends(require_permission("partner:partner:read")),
+) -> list[PlaceResult]:
+    """Mười quán, gara mang về nhiều chuyến nhất trong tháng."""
+    return await top_places(db, period)
 
 
 @router.get("/entries", response_model=list[EntryOut])
@@ -321,14 +354,16 @@ async def add_lead(
 @router.put("/leads/{lead_id}", response_model=LeadOut)
 async def edit_lead(
     lead_id: uuid.UUID,
-    body: LeadIn,
+    body: LeadEdit,
     db: AsyncSession = Depends(get_db),
     _: StaffUser = Depends(require_permission(LEAD_WRITE)),
 ) -> CompanyLead:
-    row = await db.get(CompanyLead, lead_id)
+    row = await db.get(CompanyLead, lead_id, with_for_update=True)
     if row is None:
         raise NotFoundError("Không tìm thấy nơi này")
-    for key, value in body.model_dump().items():
+    if ensure_utc(row.updated_at) != ensure_utc(body.seen):
+        raise ConflictError("Người khác vừa sửa nơi này. Xem lại bản mới rồi làm tiếp")
+    for key, value in body.model_dump(exclude={"seen"}).items():
         setattr(row, key, value)
     await db.commit()
     await db.refresh(row)

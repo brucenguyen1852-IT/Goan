@@ -184,6 +184,7 @@ class OpsPromotionOut(PromotionOut):
     approved_by: str | None = None
     approved_at: datetime | None = None
     review_note: str | None = None
+    seen: str = Field(description="Dấu của nội dung voucher, gửi lại khi duyệt")
 
 
 async def _ops_out(db: AsyncSession, p: Promotion) -> OpsPromotionOut:
@@ -204,6 +205,7 @@ async def _ops_out(db: AsyncSession, p: Promotion) -> OpsPromotionOut:
         approved_by=emails.get(p.approved_by_staff_id),
         approved_at=p.approved_at,
         review_note=p.review_note,
+        seen=service.seal(p),
     )
 
 
@@ -289,6 +291,7 @@ async def ops_update_promotion(
     p = await service.find(db, code)
     if p is None or p.kind != "public":
         raise NotFoundError("Không tìm thấy mã")
+    await db.refresh(p, with_for_update=True)
     if await service.used_count(db, p.id) > 0:
         raise ConflictError("Voucher đã có người dùng — tắt mã này và tạo mã mới")
     data = payload.model_dump(exclude={"code"})
@@ -323,11 +326,16 @@ class ReviewIn(BaseModel):
     note: str | None = Field(default=None, max_length=500)
 
 
+class ApproveIn(ReviewIn):
+    seen: str = Field(max_length=64, description="`seen` của bản người duyệt đang xem")
+
+
 async def _review(db: AsyncSession, staff: StaffUser, code: str) -> Promotion:
     await pricing_tables.assert_editor(db, staff)
     p = await service.find(db, code)
     if p is None or p.kind != "public":
         raise NotFoundError("Không tìm thấy mã")
+    await db.refresh(p, with_for_update=True)
     if p.approval_status != "pending":
         raise ConflictError("Voucher không ở trạng thái chờ duyệt")
     if p.created_by_staff_id == staff.id:
@@ -338,12 +346,14 @@ async def _review(db: AsyncSession, staff: StaffUser, code: str) -> Promotion:
 @ops_router.post("/{code}/approve", response_model=OpsPromotionOut)
 async def ops_approve_promotion(
     code: VoucherCode,
-    payload: ReviewIn,
+    payload: ApproveIn,
     staff: StaffUser = Depends(get_current_staff),
     db: AsyncSession = Depends(get_db),
 ) -> OpsPromotionOut:
     """Người sửa giá duyệt voucher của Marketing → voucher chạy cùng Giá 1."""
     p = await _review(db, staff, code)
+    if service.seal(p) != payload.seen:
+        raise ConflictError("Voucher vừa được sửa. Xem lại nội dung mới rồi duyệt")
     p.approval_status = "approved"
     p.approved_by_staff_id = staff.id
     p.approved_at = datetime.now(timezone.utc)

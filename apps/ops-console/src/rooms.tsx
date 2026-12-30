@@ -21,14 +21,20 @@ import { StaffPage } from "@/pages/StaffPage";
 import { SupportPage } from "@/pages/SupportPage";
 import { SystemPage } from "@/pages/SystemPage";
 import { TasksPage } from "@/pages/TasksPage";
-import { TodayPage } from "@/pages/TodayPage";
 import { TripsPage } from "@/pages/TripsPage";
 import { VenueBannersPage } from "@/pages/VenueBannersPage";
+import { AccountingHome } from "@/pages/home/AccountingHome";
+import { BossHome } from "@/pages/home/BossHome";
+import { PeopleHome } from "@/pages/home/PeopleHome";
+import { SalesHome } from "@/pages/home/SalesHome";
 
 type Can = (permission: string) => boolean;
 
 export const PAGES: Record<string, { permission?: string | string[]; element: ReactElement; full?: boolean }> = {
-  "/overview": { element: <TodayPage /> },
+  "/overview": { permission: "iam:staff:write", element: <BossHome /> },
+  "/accounting": { permission: "company:ledger:write", element: <AccountingHome /> },
+  "/people": { permission: "driver:profile:approve", element: <PeopleHome /> },
+  "/sales": { permission: "company:lead:write", element: <SalesHome /> },
   "/support": { permission: "support:ticket:write", element: <SupportPage /> },
   "/safety": { permission: "safety:alert:handle", element: <SafetyPage /> },
   "/trips": { permission: "trip:trip:read_all", element: <TripsPage /> },
@@ -55,6 +61,8 @@ export const PAGES: Record<string, { permission?: string | string[]; element: Re
   "/system": { permission: "iam:staff:read", element: <SystemPage /> },
 };
 
+export const TITLED = new Set(["/overview", "/accounting", "/people", "/sales", "/marketing?tab=posts"]);
+
 export type RoomId = "dieuhanh" | "tongdai" | "ketoan" | "nhansu" | "kinhdoanh" | "marketing";
 export interface Tab { to: string; label: string }
 export interface Room { id: RoomId; name: string; note: string; key: string; tabs: Tab[] }
@@ -69,13 +77,13 @@ const ROOMS: Room[] = [
     ["/fleet", "Trực ca"], ["/trips", "Chuyến đi"], ["/support", "Hỗ trợ"], ["/safety", "SOS"], ["/customers", "Khách hàng"], ["/pilot-otp", "Mã đăng nhập"], ["/tasks", "Việc của phòng"],
   ]),
   room("ketoan", "Kế toán", "Thu chi, công nợ, lương, chứng từ", "company:ledger:write", [
-    ["/overview", "Hôm nay"], ["/ledger", "Thu chi"], ["/finance", "Công nợ tài xế"], ["/qr-points", "Hoa hồng quán"], ["/payroll", "Lương"], ["/documents", "Giấy tờ"], ["/files", "Kho tệp"], ["/tasks", "Việc của phòng"],
+    ["/accounting", "Hôm nay"], ["/ledger", "Thu chi"], ["/finance", "Công nợ tài xế"], ["/qr-points", "Hoa hồng quán"], ["/payroll", "Lương"], ["/documents", "Giấy tờ"], ["/files", "Kho tệp"], ["/tasks", "Việc của phòng"],
   ]),
   room("nhansu", "Nhân sự", "Tuyển tài xế, nhân viên, giấy tờ", "driver:profile:approve", [
-    ["/overview", "Hôm nay"], ["/registrations", "Duyệt tài xế"], ["/drivers", "Tài xế"], ["/payroll", "Nhân viên"], ["/documents", "Giấy tờ"], ["/files", "Kho tệp"], ["/support", "Hỗ trợ tài xế"], ["/tasks", "Việc của phòng"],
+    ["/people", "Hôm nay"], ["/registrations", "Duyệt tài xế"], ["/drivers", "Tài xế"], ["/payroll", "Nhân viên"], ["/documents", "Giấy tờ"], ["/files", "Kho tệp"], ["/support", "Hỗ trợ tài xế"], ["/tasks", "Việc của phòng"],
   ]),
   room("kinhdoanh", "Kinh doanh", "Quán, gara, bảng giá, voucher", "company:lead:write", [
-    ["/overview", "Hôm nay"], ["/leads", "Đang chào mời"], ["/qr-points", "Quán và gara"], ["/pricing", "Bảng giá"], ["/promotions", "Voucher"], ["/venue-banners", "Banner quán"], ["/files", "Kho tệp"], ["/tasks", "Việc của phòng"],
+    ["/sales", "Hôm nay"], ["/leads", "Đang chào mời"], ["/qr-points", "Quán và gara"], ["/pricing", "Bảng giá"], ["/promotions", "Voucher"], ["/venue-banners", "Banner quán"], ["/files", "Kho tệp"], ["/tasks", "Việc của phòng"],
   ]),
   room("marketing", "Marketing", "Lịch đăng, gửi khách, hiệu quả", "company:marketing:write", [
     ["/marketing?tab=posts", "Lịch đăng"], ["/marketing?tab=campaigns", "Gửi khách"], ["/marketing?tab=report", "Hiệu quả"], ["/marketing?tab=links", "Link, QR và tin"], ["/marketing?tab=channels", "Kênh"],

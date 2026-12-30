@@ -12,6 +12,11 @@ export class ApiError extends Error {
   }
 }
 
+const reach = (url: string, init: RequestInit) =>
+  fetch(url, init).catch(() => {
+    throw new Error("Không nối được tới máy chủ, kiểm tra mạng rồi thử lại");
+  });
+
 let refreshing: Promise<string | null> | null = null;
 
 async function refreshAccessToken(used: string): Promise<string | null> {
@@ -23,7 +28,7 @@ async function refreshOnce(used: string): Promise<string | null> {
   const session = syncSession();
   if (!session) return null;
   if (session.accessToken !== used) return session.accessToken;
-  const response = await fetch(`${BASE}/ops/auth/refresh`, {
+  const response = await reach(`${BASE}/ops/auth/refresh`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refresh_token: session.refreshToken }),
@@ -56,7 +61,7 @@ async function send(path: string, init: RequestInit = {}, retry = true): Promise
   if (!(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
   if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
 
-  const response = await fetch(`${BASE}${path}`, { ...init, headers });
+  const response = await reach(`${BASE}${path}`, { ...init, headers });
 
   if (response.status === 401 && retry && session && !/^\/ops\/auth\/(login|refresh|logout)/.test(path)) {
     refreshing = refreshing ?? refreshAccessToken(session.accessToken).finally(() => (refreshing = null));
