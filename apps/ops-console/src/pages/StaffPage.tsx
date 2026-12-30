@@ -23,8 +23,9 @@ const JOB: Record<string, string> = {
   hr: "Duyệt hồ sơ tài xế, cấp mã kích hoạt, khoá và mở tài khoản tài xế, xử lý phiếu về tài xế. Giữ hồ sơ nhân viên và giấy tờ công ty, không thấy lương.",
   accountant: "Ghi thu chi, xem lãi lỗ, lập phiếu lương, ghi nhận tài xế nộp nợ và tiền đã chuyển cho quán.",
   sales: "Chào mời quán, gara, công ty. Tạo link quảng bá, đăng tin lên website và app. Tạo voucher, Boss duyệt mới chạy.",
+  marketing: "Hẹn giờ đăng bài, soạn tin gửi khách, tạo link quảng bá, xem hiệu quả. Boss duyệt tin rồi mới gửi. Không thấy quán, bảng giá, voucher.",
 };
-const ORDER = ["super_admin", "call_center", "hr", "accountant", "sales"];
+const ORDER = ["super_admin", "call_center", "hr", "accountant", "sales", "marketing"];
 
 function newPassword(): string {
   const set = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";

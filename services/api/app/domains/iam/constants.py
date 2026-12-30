@@ -62,6 +62,7 @@ CALL_CENTER = "call_center"
 HR = "hr"
 ACCOUNTANT = "accountant"
 SALES = "sales"
+MARKETING = "marketing"
 
 ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     BOSS: ("Boss", (WILDCARD,)),
@@ -121,6 +122,7 @@ ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "company:marketing:write",
         ),
     ),
+    MARKETING: ("Marketing", ("company:marketing:write",)),
 }
 
 LEGACY_ROLES = {

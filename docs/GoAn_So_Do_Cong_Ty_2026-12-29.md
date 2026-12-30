@@ -1,6 +1,6 @@
 # Sơ đồ công ty GoAn và cách vận hành
 
-Sáu phòng trong Console, năm vai trò đăng nhập, ba người là chạy được. Một người giữ được nhiều vai trò; đông việc thì tách ra.
+Sáu phòng trong Console, sáu vai trò đăng nhập, ba người là chạy được. Một người giữ được nhiều vai trò; đông việc thì tách ra.
 
 ## Ba người chạy cả công ty
 
@@ -24,7 +24,7 @@ Mỗi người chỉ thấy phòng mà vai trò của mình được vào.
 | Kế toán | ketoan | Ghi phiếu, công nợ, lương, hoá đơn, khoá sổ tháng | Thu chi, Quỹ, Công nợ, Hoá đơn, Lương, Sổ sách, Đề xuất, Hoa hồng quán | Kế toán |
 | Nhân sự | nhansu | Tuyển tài xế, chấm công, hồ sơ nhân viên, giấy tờ pháp chế | Duyệt tài xế, Tài xế, Nhân viên, Giấy tờ | Nhân sự (không thấy lương) |
 | Kinh doanh | kinhdoanh | Chào mời quán, gara, công ty; bảng giá, voucher | Đang chào mời, Quán và gara, Bảng giá, Voucher, Banner quán | Kinh doanh |
-| Marketing | marketing | Lịch đăng bài, tin gửi khách, đo hiệu quả | Lịch đăng, Gửi khách, Hiệu quả, Link và QR, Kênh | Kinh doanh |
+| Marketing | marketing | Lịch đăng bài, tin gửi khách, đo hiệu quả | Lịch đăng, Gửi khách, Hiệu quả, Link và QR, Kênh | Marketing hoặc Kinh doanh |
 
 Địa chỉ đầy đủ là tên ở cột hai cộng `.goan.dpdns.org`. Chưa thêm bản ghi tên miền thì mọi phòng vẫn mở được từ Console, đổi phòng ngay trong trang.
 

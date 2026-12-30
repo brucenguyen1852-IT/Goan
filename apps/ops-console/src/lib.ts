@@ -1,4 +1,4 @@
-export const ROLE_LABEL: Record<string, string> = { super_admin: "Boss", call_center: "Tổng đài", hr: "Nhân sự", accountant: "Kế toán", sales: "Kinh doanh" };
+export const ROLE_LABEL: Record<string, string> = { super_admin: "Boss", call_center: "Tổng đài", hr: "Nhân sự", accountant: "Kế toán", sales: "Kinh doanh", marketing: "Marketing" };
 export const TEAM_LABEL: Record<string, string> = { cs: "Tổng đài", driver_ops: "Nhân sự", finance: "Boss", risk: "Boss" };
 
 export const TRIP_STATUS: Record<string, string> = {

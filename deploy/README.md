@@ -31,6 +31,13 @@ docker compose -f docker-compose.prod.yml exec api python -m scripts.seed_iam ad
 
 `api` tự chạy `alembic upgrade head` trước khi phục vụ, nên không có bước migrate riêng để quên.
 
+Mỗi phòng một tài khoản (`tongdai@…`, `ketoan@…`, `nhansu@…`, `kinhdoanh@…`, `marketing@…`; Điều hành dùng tài khoản Boss). Mật khẩu và
+mã QR hiện một lần, chạy lại thì bỏ qua tài khoản đã có:
+
+```
+ssh -t root@MAY_CHU docker exec -it goan-api-1 python -m scripts.seed_rooms
+```
+
 ## Tên miền và địa chỉ phòng ban
 
 Trên máy chủ đang dùng nginx làm cửa, mỗi tên phải có bản ghi A trỏ về máy chủ trước:

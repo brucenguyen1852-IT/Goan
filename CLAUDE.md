@@ -244,7 +244,7 @@ nhắn tin cho nhau không".
 nhân sự nội bộ ở `staff_users` (email + mật khẩu + TOTP). Token nội bộ mang `role="staff"` và
 `sub` trỏ vào `staff_users`, nên không token nào dùng lẫn được. Endpoint Console dùng
 `Depends(require_permission("domain:action:scope"))` — **đừng** kiểm tra tên vai trò trong code
-nghiệp vụ. Có năm vai trò: Boss (`super_admin`, `*`), Tổng đài (`call_center`), Nhân sự (`hr`), Kế toán (`accountant`), Kinh doanh (`sales`), khai ở
+nghiệp vụ. Có sáu vai trò: Boss (`super_admin`, `*`), Tổng đài (`call_center`), Nhân sự (`hr`), Kế toán (`accountant`), Kinh doanh (`sales`, vào được cả Marketing), Marketing (`marketing`), khai ở
 `iam/constants.py`; mỗi lần triển khai `scripts.seed_iam` làm DB khớp với file đó, nên sửa quyền là sửa file. Audit của nhân sự ghi
 vào `actor_staff_id` (khác khoá ngoại với `actor_id`); trường mật khẩu hay mã mới phải thêm vào `SENSITIVE_FIELDS`.
 
