@@ -30,6 +30,8 @@ from app.domains.trips.models import Trip
 from app.domains.users.models import User
 from app.integrations import sms
 from app.redis_client import get_redis
+from app.websocket.events import ServerEvent
+from app.workers.queue import enqueue
 
 logger = logging.getLogger("goan.safety")
 
@@ -42,6 +44,7 @@ PHOTO_TYPES = {
     "image/heic": "heic",
 }
 PHOTO_URL_TTL = 900
+SHRINK_OVER_BYTES = 700_000
 ACTIVE = {
     TripStatus.MATCHED,
     TripStatus.DRIVER_ARRIVING,
@@ -120,8 +123,34 @@ def _to_out(h: TripHandover) -> HandoverOut:
     )
 
 
+async def shrink_photos(db: AsyncSession, trip_id: uuid.UUID) -> int:
+    from app.integrations.face import shrink_photo
+
+    count = 0
+    for handover in await repo.list_handovers(db, trip_id):
+        for key in handover.photo_keys or []:
+            path = PHOTO_ROOT / str(trip_id) / key.rsplit("/", 1)[-1]
+            if (
+                path.suffix in {".jpg", ".png", ".webp"}
+                and path.is_file()
+                and path.stat().st_size > SHRINK_OVER_BYTES
+            ):
+                count += await shrink_photo(path, settings.HANDOVER_PHOTO_KEEP_PX)
+    return count
+
+
 async def list_handovers(db: AsyncSession, trip: Trip) -> list[HandoverOut]:
     return [_to_out(h) for h in await repo.list_handovers(db, trip.id)]
+
+
+async def _tell_handover(trip: Trip, user_id: uuid.UUID | None) -> None:
+    if user_id is not None:
+        await notifications.notify_user(
+            user_id,
+            ServerEvent.TRIP_STATUS_CHANGED,
+            trip_id=str(trip.id),
+            status=trip.status.value,
+        )
 
 
 async def submit_handover(
@@ -176,6 +205,8 @@ async def submit_handover(
     )
     await db.commit()
     await db.refresh(h)
+    await _tell_handover(trip, trip.rider_id)
+    enqueue("app.workers.tasks.shrink_handover_photos", str(trip.id), countdown=60)
     if payload.phase == "dropoff":
         return _to_out(h)
     try:
@@ -223,6 +254,7 @@ async def respond_handover(
         note=note,
     )
     await db.commit()
+    await _tell_handover(trip, trip.driver_id)
     if not agree:
         from app.domains.support import service as support_service
         from app.domains.support.constants import TicketCategory, TicketPriority

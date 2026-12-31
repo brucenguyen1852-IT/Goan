@@ -24,7 +24,8 @@ PushOutcome = Literal["sent", "gone", "down", "refused", "unsure"]
 async def notify_user(user_id: uuid.UUID | str, event: ServerEvent, **payload: Any) -> None:
     try:
         await manager.send_to_user(user_id, server_message(event, **payload))
-        log_event(logger, "notify", user_id=str(user_id), event=event.value)
+        if event is not ServerEvent.DRIVER_LOCATION:
+            log_event(logger, "notify", user_id=str(user_id), event=event.value)
     except Exception:
         logger.warning("notify failed user=%s event=%s", user_id, event.value, exc_info=True)
 
@@ -74,6 +75,7 @@ async def active_tokens(db: AsyncSession, user_id: uuid.UUID) -> list[PushToken]
 
 
 _background_push = False
+_push_slots = asyncio.Semaphore(20)
 _push_tasks: set[asyncio.Task] = set()
 
 
@@ -98,7 +100,7 @@ async def push_soon(
         from app.database import SessionFactory
 
         try:
-            async with SessionFactory() as session:
+            async with _push_slots, SessionFactory() as session:
                 await send_push(session, user_id, title=title, body=body, data=data)
         except Exception:
             logger.warning("background push failed user=%s", user_id, exc_info=True)
@@ -130,6 +132,7 @@ async def push_outcome(
     rows = await active_tokens(db, uuid.UUID(str(user_id)))
     if not rows:
         return "gone", 0
+    await db.commit()
     try:
         ket_qua = await get_push().send([r.token for r in rows], title=title, body=body, data=data)
     except Exception as exc:

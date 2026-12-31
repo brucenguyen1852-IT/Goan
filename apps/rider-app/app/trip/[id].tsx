@@ -1,10 +1,10 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Linking, Pressable, Share, Text, TextInput, View } from "react-native";
 import { THANKS, mine,
   RideBack, atErrand, errandWait, headingTo, isErrand, serviceName, tripPlace,
   Button, H1, Icon, Note, P, PayLine, TransferCard, PersonCard, Plate, QuickActions, ReasonSheet, RouteLines, SearchBar, SheetCard, TripMap, TripSheet, TripSteps,
-  WAIT_FEE_PER_MINUTE, WAIT_FREE_MINUTES, billableWait, color, font, formatKm, formatTime, formatVnd, lz, parsePolyline, useLiveRoute, paidAmount, parseTs, s, tap, tr, type, useRealtime,
+  WAIT_FEE_PER_MINUTE, WAIT_FREE_MINUTES, billableWait, color, font, formatKm, formatTime, formatVnd, lz, parsePolyline, useLiveRoute, paidAmount, parseTs, pollDue, s, tap, tr, type, useRealtime,
   type Conversation, type Handover, type LL, type Trip, type TripContact,
 } from "@goan/mobile";
 import { api } from "@/api";
@@ -41,55 +41,66 @@ export default function TripScreen() {
   const [handovers, setHandovers] = useState<Handover[]>([]);
   const [passenger, setPassenger] = useState<{ passenger_name: string | null; pin: string | null } | null>(null);
   const mounted = useRef(true);
+  const loadedAt = useRef(0);
+  const spotAt = useRef(0);
 
   const load = useCallback(async () => {
+    const began = Date.now();
     try {
       const t = await api.get<Trip>(`/trips/${id}`);
+      if (began < loadedAt.current) return;
+      loadedAt.current = began;
       if (mounted.current) { setTrip(t); setNetError(null); }
       if (["driver_arriving", "in_progress"].includes(t.status)) {
         const h = await api.get<Handover[]>(`/trips/${id}/handover`).catch(() => null);
-        if (h && mounted.current) setHandovers(h);
+        if (!h) loadedAt.current = 0;
+        else if (mounted.current) setHandovers(h);
       }
     } catch (e) {
+      loadedAt.current = 0;
       if (mounted.current) setNetError((e as Error).message);
     }
   }, [id]);
 
   useEffect(() => {
     mounted.current = true;
-    load();
-    const t = setInterval(load, 4000);
-    return () => {
-      mounted.current = false;
-      clearInterval(t);
-    };
-  }, [load]);
+    return () => { mounted.current = false; };
+  }, []);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const st = trip?.status;
   const searching = st === "matching" || st === "requested";
   const tracking = !!st && ["matched", "driver_arriving", "qr_verified", "in_progress"].includes(st);
+  const ended = !!st && trip?.id === id && (st === "completed" || st === "rated" || st.startsWith("cancelled"));
+
+  useEffect(() => {
+    if (ended) return;
+    const t = setInterval(() => { if (pollDue(loadedAt.current, searching ? 6000 : 20_000)) load(); }, searching ? 1500 : 4000);
+    return () => clearInterval(t);
+  }, [load, searching, ended]);
 
   useEffect(() => {
     if (!tracking) return;
-    const tick = () =>
-      api.get<{ lat: number | null; lng: number | null; eta_minutes?: number | null }>(`/trips/${id}/driver-location`)
-        .then((p) => { if (mounted.current) setQueuedMin(p.eta_minutes ?? null); if (mounted.current && p.lat != null && p.lng != null) setDriverAt({ lat: p.lat, lng: p.lng }); })
-        .catch(() => undefined);
+    const tick = () => {
+      const began = Date.now();
+      return api.get<{ lat: number | null; lng: number | null; eta_minutes?: number | null }>(`/trips/${id}/driver-location`)
+        .then((p) => { if (mounted.current) setQueuedMin(p.eta_minutes ?? null); if (began < spotAt.current) return; spotAt.current = began; if (mounted.current && p.lat != null && p.lng != null) setDriverAt({ lat: p.lat, lng: p.lng }); })
+        .catch(() => { spotAt.current = 0; });
+    };
     tick();
-    const t = setInterval(tick, 3000);
+    const t = setInterval(() => { if (pollDue(spotAt.current, 15_000)) tick(); }, 3000);
     return () => clearInterval(t);
-  }, [tracking, id]);
+  }, [tracking, trip?.queued, trip?.driver_id, id]);
   useEffect(() => {
     if (!searching) return;
-    const a = setInterval(load, 1500);
-    const b = setInterval(() => setNow(Date.now()), 1000);
-    return () => { clearInterval(a); clearInterval(b); };
-  }, [searching, load]);
-  useEffect(() => {
-    if (searching) return;
-    const t = setInterval(() => setNow(Date.now()), 15000);
+    const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [searching]);
+  useEffect(() => {
+    if (searching || ended) return;
+    const t = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(t);
+  }, [searching, ended]);
 
   const driverId = trip?.driver_id;
   useEffect(() => {
@@ -112,7 +123,10 @@ export default function TripScreen() {
 
   useRealtime((m) => {
     if (m.trip_id !== id) return;
-    if (m.type === "driver_location" && typeof m.lat === "number" && typeof m.lng === "number") return setDriverAt({ lat: m.lat, lng: m.lng });
+    if (m.type === "driver_location" && typeof m.lat === "number" && typeof m.lng === "number") {
+      spotAt.current = Date.now();
+      return setDriverAt({ lat: m.lat, lng: m.lng });
+    }
     if ((m as { driver_released?: boolean }).driver_released) setReleased(true);
     load();
   });

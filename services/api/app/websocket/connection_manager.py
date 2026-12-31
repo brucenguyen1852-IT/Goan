@@ -18,16 +18,22 @@ class ConnectionManager:
     def __init__(self) -> None:
         self._connections: dict[str, set[WebSocket]] = defaultdict(set)
         self._listener_task: asyncio.Task | None = None
+        self._closing: asyncio.Task | None = None
         self._pubsub: PubSub | None = None
         self._lock = asyncio.Lock()
         self._origin = uuid.uuid4().hex
 
     async def connect(self, user_id: uuid.UUID | str, websocket: WebSocket) -> None:
-        await websocket.accept()
         key = str(user_id)
         async with self._lock:
-            self._connections[key].add(websocket)
             await self._subscribe(key)
+            try:
+                await websocket.accept()
+            except BaseException:
+                if key not in self._connections and self._pubsub is not None:
+                    await self._pubsub.unsubscribe(USER_EVENTS_CHANNEL.format(user_id=key))
+                raise
+            self._connections[key].add(websocket)
         log_event(logger, "ws_connected", user_id=key)
 
     async def disconnect(self, user_id: uuid.UUID | str, websocket: WebSocket) -> None:
@@ -83,6 +89,11 @@ class ConnectionManager:
                 logger.warning("ws_resubscribe_failed kind=%s", type(exc).__name__)
                 return
             self._pubsub = pubsub
+            sockets = [ws for group in self._connections.values() for ws in group]
+        self._closing = asyncio.create_task(self._close_all(sockets))
+
+    async def _close_all(self, sockets: list[WebSocket]) -> None:
+        await asyncio.gather(*(ws.close(code=1012) for ws in sockets), return_exceptions=True)
 
     async def _send_local(self, user_id: str, payload: dict[str, Any]) -> int:
         sent = 0

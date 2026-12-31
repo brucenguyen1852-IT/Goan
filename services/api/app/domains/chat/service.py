@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import lazyload
 
 from app.config import get_settings
 from app.core.constants import UserRole
@@ -342,12 +343,36 @@ async def unread_count(
     return int(await db.scalar(stmt) or 0)
 
 
+async def unread_counts(
+    db: AsyncSession, conversation_ids: list[uuid.UUID], user: User
+) -> dict[uuid.UUID, int]:
+    if not conversation_ids:
+        return {}
+    stmt = (
+        select(Message.conversation_id, func.count())
+        .join(ConversationMember, ConversationMember.conversation_id == Message.conversation_id)
+        .where(
+            Message.conversation_id.in_(conversation_ids),
+            ConversationMember.user_id == user.id,
+            ConversationMember.left_at.is_(None),
+            or_(Message.sender_user_id != user.id, Message.sender_user_id.is_(None)),
+            or_(
+                ConversationMember.last_read_at.is_(None),
+                Message.created_at > ConversationMember.last_read_at,
+            ),
+        )
+        .group_by(Message.conversation_id)
+    )
+    return {row[0]: row[1] for row in await db.execute(stmt)}
+
+
 async def list_conversations_for_user(
     db: AsyncSession, user: User, *, limit: int = 50
 ) -> list[Conversation]:
     stmt = (
         select(Conversation)
         .join(ConversationMember, ConversationMember.conversation_id == Conversation.id)
+        .options(lazyload(Conversation.members))
         .where(ConversationMember.user_id == user.id, ConversationMember.left_at.is_(None))
         .order_by(Conversation.last_message_at.desc().nullslast())
         .limit(limit)
@@ -355,21 +380,27 @@ async def list_conversations_for_user(
     return list((await db.execute(stmt)).scalars().all())
 
 
+async def peers_of(
+    db: AsyncSession, conversation_ids: list[uuid.UUID], user: User
+) -> dict[uuid.UUID, tuple[str | None, datetime | None]]:
+    if not conversation_ids:
+        return {}
+    rows = await db.execute(
+        select(ConversationMember.conversation_id, User.full_name, ConversationMember.last_read_at)
+        .join(User, User.id == ConversationMember.user_id)
+        .where(
+            ConversationMember.conversation_id.in_(conversation_ids),
+            ConversationMember.user_id != user.id,
+            ConversationMember.left_at.is_(None),
+        )
+    )
+    return {row[0]: (row[1], row[2]) for row in rows}
+
+
 async def peer_info(
     db: AsyncSession, conversation: Conversation, user: User
 ) -> tuple[str | None, datetime | None]:
-    others = (
-        await db.execute(
-            select(User.full_name, ConversationMember.last_read_at)
-            .join(User, User.id == ConversationMember.user_id)
-            .where(
-                ConversationMember.conversation_id == conversation.id,
-                ConversationMember.user_id != user.id,
-                ConversationMember.left_at.is_(None),
-            )
-        )
-    ).first()
-    return (others[0], others[1]) if others else (None, None)
+    return (await peers_of(db, [conversation.id], user)).get(conversation.id, (None, None))
 
 
 async def agent_join(

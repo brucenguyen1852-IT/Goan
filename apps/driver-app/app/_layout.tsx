@@ -6,7 +6,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { CallHost, ChatWatch, useRealtime, useSession, color, statusBarStyle, useDisplayKey, LogoIntro, CrashScreen } from "@goan/mobile";
+import { CallHost, ChatWatch, pollDue, useRealtime, useSession, color, statusBarStyle, useDisplayKey, LogoIntro, CrashScreen } from "@goan/mobile";
 import "@/background";
 import "@/alert";
 import { api } from "@/api";
@@ -23,7 +23,7 @@ function RealtimeBridge() {
   useRealtime((m) => {
     if (m.type === "trip_offer") {
       const next = m as unknown as Offer;
-      if (seenOffer(next) || useShift.getState().offer) return;
+      if (seenOffer(next) || useShift.getState().offer || useShift.getState().taking) return;
       useShift.getState().setOffer({ ...next, received_at: Date.now() });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       if (!next.after_current) router.navigate("/(tabs)");
@@ -35,22 +35,29 @@ function RealtimeBridge() {
     }
   });
   const signedIn = useSession((s) => !!s.accessToken);
+  const busy = useShift((s) => !!s.offer || s.taking);
   useEffect(() => {
-    if (!signedIn) return;
-    const t = setInterval(async () => {
-      if (useShift.getState().offer) return;
+    if (!signedIn || busy) return;
+    let alive = true;
+    let last = 0;
+    const ask = async () => {
+      const began = Date.now();
       try {
         const list = await api.get<Omit<Offer, "received_at">[]>("/matching/offers?chain=true");
+        last = began;
         const next = list.find((o) => !seenOffer(o));
-        if (next && !useShift.getState().offer) {
+        if (next && alive && !useShift.getState().offer && !useShift.getState().taking) {
           useShift.getState().setOffer({ ...next, received_at: Date.now() });
           if (!next.after_current) router.navigate("/(tabs)");
         }
       } catch {
+        last = 0;
       }
-    }, 3000);
-    return () => clearInterval(t);
-  }, [signedIn, router]);
+    };
+    ask();
+    const t = setInterval(() => { if (pollDue(last, 15_000)) ask(); }, 3000);
+    return () => { alive = false; clearInterval(t); };
+  }, [signedIn, busy, router]);
   return null;
 }
 

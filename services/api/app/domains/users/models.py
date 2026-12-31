@@ -71,16 +71,13 @@ class User(Base, TimestampMixin):
     )
 
     driver_profile: Mapped["DriverProfile | None"] = relationship(
-        back_populates="user", uselist=False, lazy="selectin"
+        back_populates="user", uselist=False, lazy="select"
     )
 
 
 class DriverProfile(Base, TimestampMixin):
     __tablename__ = "driver_profiles"
-    __table_args__ = (
-        Index("ix_driver_profiles_location", "current_lat", "current_lng"),
-        Index("ix_driver_profiles_online_status", "online_status"),
-    )
+    __table_args__ = (Index("ix_driver_profiles_online_status", "online_status"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
     user_id: Mapped[uuid.UUID] = mapped_column(

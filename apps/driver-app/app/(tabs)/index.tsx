@@ -24,6 +24,8 @@ function tripNow(t: Trip): { title: string; place: string | null } {
   return t.errand_arrived_at ? { title: tr("Đang đưa xe về trả khách"), place: t.pickup_address } : { title: tr("Đang đưa xe đi {0}", serviceName(t).toLowerCase()), place: t.stop_address ?? null };
 }
 
+const ON_TRIP_SPOT_MS = 30_000;
+
 export default function Shift() {
   const router = useRouter();
   const { qrToken, offer: waiting, setQr } = useShift();
@@ -72,12 +74,14 @@ export default function Shift() {
     api.get<PickupRange>("/drivers/me/pickup-range").then(setRange).catch(() => undefined);
   }, [setQr, router]);
 
+  const focused = useRef(false);
   useFocusEffect(useCallback(() => {
+    focused.current = true;
     refresh();
     const sub = AppState.addEventListener("change", (s) => { if (s === "active") refresh(); });
-    return () => sub.remove();
+    return () => { focused.current = false; sub.remove(); };
   }, [refresh]));
-  useRealtime((m) => { if (m.trip_id && m.type !== "trip_offer" && m.type !== "driver_location") refresh(); });
+  useRealtime((m) => { if (focused.current && m.trip_id && m.type !== "trip_offer" && m.type !== "driver_location") refresh(); });
 
   const online = profile?.online_status === "online" || profile?.online_status === "on_trip";
 
@@ -85,6 +89,12 @@ export default function Shift() {
     let sub: Location.LocationSubscription | null = null;
     let gone = false;
     let last: { lat: number; lng: number } | null = null;
+    let sentAt = 0;
+    const send = () => {
+      if (!online || !last || ((profile?.online_status === "on_trip" || !focused.current) && Date.now() - sentAt < ON_TRIP_SPOT_MS)) return;
+      sentAt = Date.now();
+      api.post("/drivers/me/location", last).catch(() => undefined);
+    };
     if (DEMO) {
       setHere({ lat: DRIVER_DEMO_START.lat, lng: DRIVER_DEMO_START.lng });
       if (profile?.online_status !== "online") return;
@@ -101,12 +111,12 @@ export default function Shift() {
         const p = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         setHere(p);
         last = p;
-        if (online) api.post("/drivers/me/location", p).catch(() => undefined);
+        send();
       });
       if (gone) watching.remove();
       else sub = watching;
     })().catch(() => { if (!gone) setError(tr("Chưa lấy được vị trí. Bật định vị rồi mở lại app.")); });
-    const beat = setInterval(() => { if (online && last) api.post("/drivers/me/location", last).catch(() => undefined); }, 45_000);
+    const beat = setInterval(send, 45_000);
     return () => { gone = true; clearInterval(beat); sub?.remove(); };
   }, [online, profile?.online_status]);
 

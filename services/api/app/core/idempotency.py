@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from redis.exceptions import RedisError
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import StreamingResponse
+from starlette.types import Receive, Scope, Send
 
 from app.config import settings
 from app.core.middleware import canonical_path
@@ -85,11 +86,14 @@ def build_key(actor: str, method: str, path: str, raw_key: str) -> str:
 
 
 class IdempotencyMiddleware(BaseHTTPMiddleware):
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and is_protected(scope["method"], scope["path"]):
+            await super().__call__(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
+
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         path = request.url.path
-        if request.scope["type"] != "http" or not is_protected(request.method, path):
-            return await call_next(request)
-
         raw_key = request.headers.get(IDEMPOTENCY_HEADER, "").strip()
         if not raw_key:
             if settings.IDEMPOTENCY_REQUIRED:

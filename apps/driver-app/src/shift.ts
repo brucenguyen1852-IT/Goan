@@ -26,6 +26,7 @@ export interface Offer {
 interface Shift {
   qrToken: string | null;
   offer: Offer | null;
+  taking: boolean;
   setQr: (t: string | null) => void;
   setOffer: (o: Offer | null) => void;
 }
@@ -33,6 +34,7 @@ interface Shift {
 export const useShift = create<Shift>((set) => ({
   qrToken: null,
   offer: null,
+  taking: false,
   setQr: (qrToken) => {
     set({ qrToken });
     (qrToken ? AsyncStorage.setItem(QR_KEY, qrToken) : AsyncStorage.removeItem(QR_KEY)).catch(() => undefined);

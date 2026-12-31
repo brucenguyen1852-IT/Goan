@@ -318,6 +318,10 @@ Nhãn `path` **phải** là template route — `core/metrics.route_label()` lo v
 vào `unmatched`; đừng gắn nhãn bằng `request.url.path`. Sentry và OpenTelemetry bật theo biến môi
 trường, gói cài riêng từ `requirements-observability.txt`, thiếu gói thì cảnh báo chứ không sập.
 
+**Chịu tải** (mục tiêu 300 tài xế, 1.000 khách cùng mở app): app hỏi máy chủ thưa khi WebSocket sống, nhanh như cũ khi đứt, qua `pollDue()` ở `packages/mobile/src/realtime.ts`; vòng hỏi mới phải dùng hàm này, và mọi thay đổi trạng thái phải
+có sự kiện WebSocket, thiếu là người dùng thấy trễ 20 giây. Danh sách thì gom truy vấn, không hỏi từng dòng. Middleware là ASGI thuần, hai lớp còn `BaseHTTPMiddleware` (audit, khử trùng) tự bỏ qua request không liên quan. Vị trí gửi thành công không ghi audit, có giới hạn lượt riêng
+(`TELEMETRY_RULE`). `DB_POOL_SIZE` nhân số tiến trình API phải dưới `max_connections` của Postgres. Ảnh nhận xe thu nhỏ ở việc nền sau một phút. Số đo và cấu hình máy chủ cần có: mục Chịu tải trong `deploy/README.md`.
+
 **Contract frontend–backend sinh tự động.** Backend đổi API → chạy `make -C services/api openapi`
 → commit `packages/api-client/openapi.json` (`src/generated/` thì **không** commit). CI có job
 riêng so bản sinh mới với bản đã commit, lệch là đỏ. Lý do: web khách cũ (đã xoá) từng tự đặt tên

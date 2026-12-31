@@ -178,7 +178,7 @@ async def offline_idle_drivers(db: AsyncSession, redis: Redis) -> int:
             continue
         await go_offline(db, redis, profile)
         count += 1
-        await notifications.send_push(
+        await notifications.push_soon(
             db,
             profile.user_id,
             title="Đã tắt nhận chuyến",

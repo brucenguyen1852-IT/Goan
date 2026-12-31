@@ -208,6 +208,19 @@ trang S-Invoice xem tận nơi rồi chốt tay ở Console: có hoá đơn thì
 
 Sang năm mới ký hiệu đổi theo năm (C27… thành C28…) thì chạy lại lệnh. Tắt: đặt `EINVOICE_PROVIDER=off` rồi khởi động lại `api`.
 
+## Chịu tải
+
+Mỗi điện thoại mở app giữ một kết nối, qua nginx thành hai. nginx mặc định cho 768 nên khoảng 300 tới 350 máy là hết chỗ, và các website khác trên cùng máy chủ
+cũng bị từ chối. Trước khi mở cho đông người, sửa `/etc/nginx/nginx.conf` rồi `nginx -t && systemctl reload nginx`:
+
+```
+worker_rlimit_nofile 16384;
+events { worker_connections 8192; }
+```
+
+Đổi số tiến trình API: đặt `GOAN_API_WORKERS=4` trong `deploy/.env` (các lần triển khai sau giữ nguyên). Mỗi tiến trình tốn khoảng 400 MB bộ nhớ và
+tối đa `DB_POOL_SIZE` (15) kết nối Postgres; tổng phải dưới 100. Máy 2 nhân 2 GB thì giữ 2 tiến trình.
+
 ## Cuộc gọi trong app (coturn)
 
 Tiếng và hình (gọi video từ Console tới app tài xế) đi thẳng giữa hai máy; khi nhà mạng chặn nối thẳng (thường gặp ở 4G) thì đi vòng qua

@@ -41,6 +41,12 @@ class RedactUrlFilter(logging.Filter):
         return True
 
 
+class FailedOnlyFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        status = record.args[-1] if isinstance(record.args, tuple) and record.args else 0
+        return not isinstance(status, int) or status >= 400
+
+
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         payload = {
@@ -74,6 +80,7 @@ def setup_logging() -> None:
     handler.addFilter(RedactUrlFilter())
     for name in ("uvicorn.access", "uvicorn.error", "uvicorn"):
         logging.getLogger(name).addFilter(RedactUrlFilter())
+    logging.getLogger("uvicorn.access").addFilter(FailedOnlyFilter())
     for name in ("httpx", "httpcore"):
         logging.getLogger(name).setLevel(logging.WARNING)
     root = logging.getLogger()

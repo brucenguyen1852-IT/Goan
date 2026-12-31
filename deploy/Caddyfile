@@ -17,6 +17,9 @@
 	request_body {
 		max_size 12MB
 	}
+	# App tự hỏi lại sau vài giây nên không giữ: giữ là hàng nghìn request dồn lại rồi đổ xuống cùng lúc API vừa lên.
+	@polls path */matching/offers */driver-location */calls/incoming
+	reverse_proxy @polls api:8000
 	# Lúc cập nhật, API khởi động lại mất vài chục giây: giữ request lại chờ thay vì trả lỗi cho app.
 	reverse_proxy api:8000 {
 		lb_try_duration 45s

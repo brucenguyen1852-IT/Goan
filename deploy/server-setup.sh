@@ -102,14 +102,20 @@ grep -q '^PAYMENT_MODE=' "$ENVF" || echo 'PAYMENT_MODE=cash_to_driver' >> "$ENVF
 grep -q '^TURN_SECRET=.' "$ENVF" || echo "TURN_SECRET=$(openssl rand -hex 32)" >> "$ENVF"
 
 say "Địa chỉ phục vụ: $SITE (cổng ngoài $HTTP_BIND)"
-WEB_HOST="$(grep -s '^GOAN_WEB_HOST=.' .env | cut -d= -f2 || true)"
+# Giữ mọi dòng khác (GOAN_WEB_HOST, GOAN_API_WORKERS…): ghi đè cả file là mất cấu hình đã chỉnh.
+KEEP="$(grep -svE '^GOAN_(SITE|HTTP_BIND|HTTPS_BIND)=' .env || true)"
 printf 'GOAN_SITE=%s\nGOAN_HTTP_BIND=%s\nGOAN_HTTPS_BIND=%s\n' "$SITE" "$HTTP_BIND" "$HTTPS_BIND" > .env
-[ -z "$WEB_HOST" ] || echo "GOAN_WEB_HOST=$WEB_HOST" >> .env
+[ -z "$KEEP" ] || printf '%s\n' "$KEEP" >> .env
 
 say "Build và khởi động (lần đầu mất 3–6 phút)"
 docker compose -f docker-compose.prod.yml up -d --build --remove-orphans
 # Caddyfile gắn kiểu bind mount theo file: giải nén ghi đè tạo file mới nên container vẫn thấy bản cũ — khởi động lại caddy để gắn lại.
-docker compose -f docker-compose.prod.yml restart caddy >/dev/null 2>&1 || true
+# Không có gì đổi thì thôi: khởi động lại là ngắt kết nối của mọi điện thoại.
+fresh() {
+  docker compose -f docker-compose.prod.yml exec -T caddy cat /etc/caddy/Caddyfile 2>/dev/null | cmp -s - Caddyfile &&
+    docker compose -f docker-compose.prod.yml exec -T caddy cat /srv/console/index.html 2>/dev/null | cmp -s - console/index.html
+}
+fresh || docker compose -f docker-compose.prod.yml restart caddy >/dev/null 2>&1 || true
 
 say "Máy chủ chuyển tiếp cuộc gọi"
 TURN_IP="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)"

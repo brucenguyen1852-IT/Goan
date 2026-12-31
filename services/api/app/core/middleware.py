@@ -3,9 +3,10 @@ from __future__ import annotations
 import time
 import uuid
 
-from fastapi import Request, Response
+from fastapi import Request
 from fastapi.responses import JSONResponse
-from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.datastructures import MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import settings
 from app.redis_client import RATE_LIMIT_KEY, get_redis
@@ -22,6 +23,7 @@ STRICT_RULES: tuple[tuple[str, int, int], ...] = (
     ("/api/v1/site/places", 120, 60),
 )
 TRIP_CREATE_RULE: tuple[str, int, int] = ("/api/v1/trips", 20, 60)
+TELEMETRY_RULE: tuple[str, int, int] = ("gps", 600, 60)
 
 
 _AUDIENCE_SEGMENTS = ("public", "rider", "driver", "ops")
@@ -37,8 +39,17 @@ def canonical_path(path: str) -> str:
     return path
 
 
+def is_telemetry(path: str) -> bool:
+    path = canonical_path(path)
+    return path == "/api/v1/drivers/me/location" or (
+        path.startswith("/api/v1/trips/") and path.endswith("/gps-ping")
+    )
+
+
 def _resolve_rule(path: str, method: str = "GET") -> tuple[str, int, int]:
     path = canonical_path(path).rstrip("/")
+    if method == "POST" and is_telemetry(path):
+        return TELEMETRY_RULE
     if method == "POST" and path == TRIP_CREATE_RULE[0]:
         return TRIP_CREATE_RULE
     for prefix, limit, window in STRICT_RULES:
@@ -66,29 +77,30 @@ def _identity(request: Request) -> str:
     return f"ip:{client_ip}"
 
 
-class RateLimitMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        if request.scope["type"] != "http" or request.url.path in EXEMPT_PATHS:
-            return await call_next(request)
+class RateLimitMiddleware:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
 
-        bucket, limit, window = _resolve_rule(request.url.path, request.method)
-        identity = _identity(request)
-        key = RATE_LIMIT_KEY.format(scope=f"{bucket}:{identity}")
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"] in EXEMPT_PATHS:
+            return await self.app(scope, receive, send)
+
+        bucket, limit, window = _resolve_rule(scope["path"], scope["method"])
+        key = RATE_LIMIT_KEY.format(scope=f"{bucket}:{_identity(Request(scope))}")
 
         now = time.time()
         try:
-            redis = get_redis()
-            pipe = redis.pipeline()
+            pipe = get_redis().pipeline(transaction=False)
             pipe.zremrangebyscore(key, 0, now - window)
             pipe.zadd(key, {f"{now}:{uuid.uuid4().hex[:8]}": now})
             pipe.zcard(key)
             pipe.expire(key, window + 10)
             count = (await pipe.execute())[2]
         except Exception:
-            return await call_next(request)
+            return await self.app(scope, receive, send)
 
         if count > limit:
-            return JSONResponse(
+            refusal = JSONResponse(
                 status_code=429,
                 headers={"Retry-After": str(window)},
                 content={
@@ -99,8 +111,13 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                     }
                 },
             )
+            return await refusal(scope, receive, send)
 
-        response = await call_next(request)
-        response.headers["X-RateLimit-Limit"] = str(limit)
-        response.headers["X-RateLimit-Remaining"] = str(max(limit - count, 0))
-        return response
+        async def stamp(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["X-RateLimit-Limit"] = str(limit)
+                headers["X-RateLimit-Remaining"] = str(max(limit - count, 0))
+            await send(message)
+
+        await self.app(scope, receive, stamp)

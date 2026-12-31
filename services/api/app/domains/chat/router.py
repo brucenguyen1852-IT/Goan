@@ -39,10 +39,19 @@ async def _out(db: AsyncSession, conversation: Conversation, user: User) -> Conv
 async def list_conversations(
     db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
 ) -> list[ConversationOut]:
-    return [
-        await _out(db, conversation, user)
-        for conversation in await service.list_conversations_for_user(db, user)
-    ]
+    conversations = await service.list_conversations_for_user(db, user)
+    ids = [c.id for c in conversations]
+    unread = await service.unread_counts(db, ids, user)
+    peers = await service.peers_of(
+        db, [c.id for c in conversations if c.kind is ConversationKind.TRIP], user
+    )
+    rows = []
+    for conversation in conversations:
+        out = ConversationOut.model_validate(conversation)
+        out.unread_count = unread.get(conversation.id, 0)
+        out.peer_name, out.peer_read_at = peers.get(conversation.id, (None, None))
+        rows.append(out)
+    return rows
 
 
 @router.get("/conversations/{conversation_id}", response_model=ConversationOut)

@@ -94,6 +94,20 @@ class LocalFaceMatcher:
             part.unlink(missing_ok=True)
 
 
+async def shrink_photo(photo: Path, longest: int) -> bool:
+    part = photo.with_name(f"{uuid.uuid4().hex}{photo.suffix}")
+    try:
+        if not (await _local._run("--shrink", photo, part, str(longest))).get("ok"):
+            return False
+        part.replace(photo)
+        return True
+    except Exception as exc:
+        logger.error("photo_shrink_failed: %s", type(exc).__name__)
+        return False
+    finally:
+        part.unlink(missing_ok=True)
+
+
 class MockFaceMatcher:
     def __init__(self, result: FaceResult | None = None, problem: str | None = None) -> None:
         self.result = result or FaceResult(score=0.9, same=0.9, live=0.99)

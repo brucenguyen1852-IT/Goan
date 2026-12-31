@@ -27,7 +27,7 @@ export function useOfferClock(offer: Offer | null): number {
 
 export async function takeOffer(offer: Offer): Promise<Trip> {
   const id = offer.trip_id;
-  useShift.getState().setOffer(null);
+  useShift.setState({ offer: null, taking: true });
   declinedOffers.add(id);
   const take = () => api.post<Trip>(`/matching/trips/${id}/accept`);
   const lostNet = (e: unknown) => e instanceof ApiError && e.status === 0;
@@ -40,6 +40,8 @@ export async function takeOffer(offer: Offer): Promise<Trip> {
   } catch (e) {
     if (lostNet(e)) declinedOffers.delete(id);
     throw e;
+  } finally {
+    useShift.setState({ taking: false });
   }
 }
 

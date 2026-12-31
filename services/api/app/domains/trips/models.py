@@ -30,6 +30,7 @@ class Trip(Base, TimestampMixin):
         Index("ix_trips_rider_id", "rider_id"),
         Index("ix_trips_share_token", "share_token", unique=True),
         Index("ix_trips_scheduled", "status", "scheduled_at"),
+        Index("ix_trips_created_at", "created_at"),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()

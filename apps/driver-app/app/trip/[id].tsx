@@ -1,13 +1,13 @@
 import * as Location from "expo-location";
 import { useKeepAwake } from "expo-keep-awake";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { AppState, Linking, Text, TextInput, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import {
   RideBack, atErrand, errandWait, headingTo, isErrand, serviceName, tripPlace,
   ApiError, BottomSheet, Button, DEMO, DRIVER_DEMO_START, H1, Icon, KV, Note, P, PayLine, TransferCard, PersonCard, QuickActions, ReasonSheet, RouteLines, SIM, Screen, SheetCard, SwipeBar, TRIP_DONE, TripMap, TripSheet, TripSteps,
-  WAIT_FEE_PER_MINUTE, WAIT_FREE_MINUTES, billableWait, color, fetchRoute, font, formatKm, formatTime, formatVnd, useLiveRoute, haversineKm, lz, mine as pick, paidAmount, parsePolyline, parseTs, resample, s, sendRealtime, tr, type, useRealtime,
+  WAIT_FEE_PER_MINUTE, WAIT_FREE_MINUTES, billableWait, color, fetchRoute, font, formatKm, formatTime, formatVnd, useLiveRoute, haversineKm, lz, mine as pick, paidAmount, parsePolyline, parseTs, pollDue, resample, s, sendRealtime, tr, type, useRealtime,
   type CompleteTripResponse, type Conversation, type Handover, type LL, type Trip, type TripContact,
 } from "@goan/mobile";
 import { api } from "@/api";
@@ -56,21 +56,28 @@ function TripRun({ id }: { id: string }) {
   const [now, setNow] = useState(Date.now());
   const [next, setNext] = useState<Trip | null>(null);
 
+  const loadedAt = useRef(0);
   const load = useCallback(async () => {
+    const began = Date.now();
     try {
       const t = await api.get<Trip>(`/trips/${id}`);
+      if (began < loadedAt.current) return;
+      loadedAt.current = began;
       setTrip(t);
       setNetError(null);
       if (t.amount_due == null) setPaid(false);
       if (t.status === "driver_arriving") {
         const h = await api.get<Handover[]>(`/trips/${id}/handover`).catch(() => null);
         if (h) setHandovers(h);
+        else loadedAt.current = 0;
       }
       if (t.status === "in_progress") {
         const q = await api.get<Trip | null>("/trips/queued").catch(() => undefined);
         if (q !== undefined) setNext(q);
+        else loadedAt.current = 0;
       }
     } catch (e) {
+      loadedAt.current = 0;
       if (e instanceof ApiError && (e.status === 403 || e.status === 404)) {
         setLost(true);
         stopTripGps().catch(() => undefined);
@@ -83,11 +90,14 @@ function TripRun({ id }: { id: string }) {
     return () => clearInterval(t);
   }, []);
 
+  const taking = useShift((st) => st.taking);
+  useFocusEffect(useCallback(() => { if (!taking) load(); }, [load, taking]));
+  const ended = !!trip && ["completed", "rated", "cancelled_by_rider", "cancelled_by_driver"].includes(trip.status);
   useEffect(() => {
-    load();
-    const t = setInterval(load, 5000);
+    if (ended || lost) return;
+    const t = setInterval(() => { if (pollDue(loadedAt.current, 20_000)) load(); }, 5000);
     return () => clearInterval(t);
-  }, [load]);
+  }, [load, ended, lost]);
   useRealtime((m) => { if (m.trip_id === id || (next && m.trip_id === next.id)) load(); });
 
   const mine = trip?.driver_id;
@@ -123,7 +133,7 @@ function TripRun({ id }: { id: string }) {
     const live = (trip?.status === "in_progress" || trip?.status === "driver_arriving") && !trip.queued;
     const track = () => { if (trip && live && !simming.current) startTripGps(trip.id).then(setTracksAlways).catch(() => setTracksAlways(false)); };
     track();
-    if (trip && ["completed", "rated", "cancelled_by_rider", "cancelled_by_driver"].includes(trip.status)) stopTripGps().catch(() => undefined);
+    if (ended) stopTripGps().catch(() => undefined);
     const sub = AppState.addEventListener("change", (s) => { if (s === "active") track(); });
     return () => sub.remove();
   }, [trip?.status, trip?.id, trip?.queued]);

@@ -6,7 +6,7 @@ import { CallEngine, callSupported, type EngineHandle } from "./CallEngine";
 import type { EngineEvent } from "./callPage";
 import { Icon, type IconName } from "./Icon";
 import { tr } from "./i18n";
-import { useRealtime } from "./realtime";
+import { pollDue, useRealtime } from "./realtime";
 import { RoadScene } from "./RoadScene";
 import { useSession } from "./session";
 import { useSky } from "./sky";
@@ -48,10 +48,13 @@ export async function startCall(target: Target): Promise<void> {
   }
 }
 
+let askedAt = 0;
 export async function checkIncoming(): Promise<void> {
   const cur = useCall.getState();
   if (!api || !callSupported() || (cur.target && !cur.over)) return;
-  const call = await api.get<CallState | null>("/calls/incoming?video=true").catch(() => null);
+  const began = Date.now();
+  const call = await api.get<CallState | null>("/calls/incoming?video=true").catch(() => undefined);
+  askedAt = call === undefined ? 0 : began;
   const now = useCall.getState();
   if (!call || (now.target && !now.over)) return;
   useCall.setState({ call, target: { tripId: call.trip_id, name: call.peer_name, phone: null }, over: null, small: false, n: now.n + 1 });
@@ -60,7 +63,7 @@ export async function checkIncoming(): Promise<void> {
 export function useIncomingCalls(on: boolean): void {
   useEffect(() => {
     if (!on) return;
-    const t = setInterval(checkIncoming, 5000);
+    const t = setInterval(() => { if (pollDue(askedAt, 15_000)) checkIncoming(); }, 5000);
     return () => clearInterval(t);
   }, [on]);
 }

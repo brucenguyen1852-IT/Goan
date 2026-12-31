@@ -1376,6 +1376,12 @@ async def dispatch_due_scheduled(db: AsyncSession, redis) -> int:
         trip.requested_at = now
         await db.commit()
         await matching_service.start_matching(db, redis, trip)
+        await notifications.notify_user(
+            trip.rider_id,
+            ServerEvent.TRIP_STATUS_CHANGED,
+            trip_id=str(trip.id),
+            status=trip.status.value,
+        )
         await notifications.send_push(
             db,
             trip.rider_id,

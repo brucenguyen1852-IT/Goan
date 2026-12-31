@@ -14,18 +14,26 @@ logger = logging.getLogger("goan.matching.sweeper")
 
 LOCK_KEY = "matching:sweep"
 IDLE_EVERY_SECONDS = 60
+LOCK_SECONDS = 30
 
 
 async def run_once() -> None:
     redis = get_redis()
-    if not await redis.set(LOCK_KEY, "1", nx=True, px=int(settings.MATCHING_SWEEP_SECONDS * 900)):
+    if not await redis.set(LOCK_KEY, "1", nx=True, px=LOCK_SECONDS * 1000):
         return
-    async with SessionFactory() as db:
-        await matching_service.advance_searches(db, redis)
-        await matching_service.sweep_queued(db, redis)
-        if await redis.set("drivers:idle_sweep", "1", nx=True, ex=IDLE_EVERY_SECONDS):
-            await users_service.offline_idle_drivers(db, redis)
-            await selfie.sweep(db, redis)
+    started = time.monotonic()
+    try:
+        async with SessionFactory() as db:
+            await matching_service.advance_searches(db, redis)
+            await matching_service.sweep_queued(db, redis)
+            if await redis.set("drivers:idle_sweep", "1", nx=True, ex=IDLE_EVERY_SECONDS):
+                await users_service.offline_idle_drivers(db, redis)
+                await selfie.sweep(db, redis)
+    finally:
+        took = time.monotonic() - started
+        if took < LOCK_SECONDS:
+            rest = settings.MATCHING_SWEEP_SECONDS * 0.9 - took
+            await redis.pexpire(LOCK_KEY, max(int(rest * 1000), 1))
 
 
 async def run_forever() -> None:

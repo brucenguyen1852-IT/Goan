@@ -129,6 +129,22 @@ def thumb(source: str, target: str) -> dict:
     return {"ok": True}
 
 
+def shrink(source: str, target: str, longest: str) -> dict:
+    cv2: Any = importlib.import_module("cv2")
+    cv2.setNumThreads(1)
+    image = cv2.imread(source)
+    if image is None:
+        raise Problem("unreadable")
+    scale = int(longest) / max(image.shape[:2])
+    if scale < 1:
+        image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    if not cv2.imwrite(target, image, [cv2.IMWRITE_JPEG_QUALITY, 82]):
+        raise Problem("unwritable")
+    if Path(target).stat().st_size >= Path(source).stat().st_size:
+        raise Problem("no_gain")
+    return {"ok": True}
+
+
 def portrait(path: str) -> dict:
     faces = Faces()
     cv2 = faces.cv2
@@ -180,6 +196,8 @@ def main(args: list[str]) -> dict:
     try:
         if args[0] == "--thumb":
             return thumb(args[1], args[2])
+        if args[0] == "--shrink":
+            return shrink(*args[1:])
         if args[0] == "--portrait":
             return portrait(args[1])
     except Problem as exc:

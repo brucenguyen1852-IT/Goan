@@ -147,6 +147,18 @@ def keep_zalo_token() -> bool:
     return _run(run)
 
 
+@celery_app.task(name="app.workers.tasks.shrink_handover_photos")
+def shrink_handover_photos(trip_id: str) -> int:
+    from uuid import UUID
+
+    from app.domains.safety import service as safety_service
+
+    async def run(db):
+        return await safety_service.shrink_photos(db, UUID(trip_id))
+
+    return _run(run)
+
+
 @celery_app.task(name="app.workers.tasks.purge_selfie_evidence")
 def purge_selfie_evidence() -> int:
     from app.domains.fraud import selfie

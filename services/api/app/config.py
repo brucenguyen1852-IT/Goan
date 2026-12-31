@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     LOCAL_TZ: str = "Asia/Ho_Chi_Minh"
 
     DATABASE_URL: str = "postgresql+asyncpg://goan:goan@localhost:5432/goan"
+    DB_POOL_SIZE: int = 15
     DB_ECHO: bool = False
     REDIS_URL: str = "redis://localhost:6379/0"
     CELERY_BROKER_URL: str = "redis://localhost:6379/1"
@@ -259,6 +260,7 @@ class Settings(BaseSettings):
     HANDOVER_REQUIRED: bool = True
     HANDOVER_MIN_PHOTOS: int = 4
     HANDOVER_MAX_PHOTOS: int = 10
+    HANDOVER_PHOTO_KEEP_PX: int = 1920
     HANDOVER_PHOTO_MAX_BYTES: int = 8 * 1024 * 1024
     COMPANY_FILE_MAX_BYTES: int = 10 * 1024 * 1024
     HANDOVER_DISPUTE_WINDOW_HOURS: int = 24

@@ -81,7 +81,7 @@ async def find_nearby_drivers(
             radius=radius,
             unit="km",
             sort="ASC",
-            count=max(limit * 3, settings.MATCHING_CANDIDATE_POOL),
+            count=None if only else settings.MATCHING_CANDIDATE_POOL + len(exclude),
             withdist=True,
         )
         if not raw:
@@ -237,11 +237,16 @@ async def find_chain_drivers(
 ) -> list[NearbyDriver]:
     if not settings.CHAIN_ENABLED:
         return []
+    lat_span = float(settings.CHAIN_PICKUP_KM) / 110
+    lng_span = lat_span / max(math.cos(math.radians(trip.pickup_lat)), 0.1)
     driver_ids = [
         d
         for d in await db.scalars(
             select(Trip.driver_id).where(
-                Trip.status == TripStatus.IN_PROGRESS, Trip.driver_id.is_not(None)
+                Trip.status == TripStatus.IN_PROGRESS,
+                Trip.driver_id.is_not(None),
+                Trip.dropoff_lat.between(trip.pickup_lat - lat_span, trip.pickup_lat + lat_span),
+                Trip.dropoff_lng.between(trip.pickup_lng - lng_span, trip.pickup_lng + lng_span),
             )
         )
         if d is not None and str(d) not in exclude and (only is None or d == only)
@@ -275,10 +280,14 @@ async def start_matching(db: AsyncSession, redis: Redis, trip: Trip) -> list[Nea
             to_status=TripStatus.MATCHING,
         )
         trip.status = TripStatus.MATCHING
+    await _hold_for_wave(redis, trip)
     await db.commit()
-
-    await redis.delete(TRIP_OFFER_KEY.format(trip_id=trip.id))
     return await send_wave(db, redis, trip)
+
+
+async def _hold_for_wave(redis: Redis, trip: Trip) -> None:
+    await redis.delete(TRIP_OFFER_KEY.format(trip_id=trip.id))
+    await redis.set(TRIP_WAVE_KEY.format(trip_id=trip.id), str(time.time()), ex=60)
 
 
 def search_deadline(trip: Trip) -> datetime:
@@ -443,6 +452,9 @@ async def advance_searches(db: AsyncSession, redis: Redis) -> int:
         if everyone_passed or waited >= due:
             if everyone_passed and waited < settings.MATCHING_SWEEP_SECONDS:
                 continue
+            await db.refresh(trip, attribute_names=["status"])
+            if trip.status is not TripStatus.MATCHING:
+                continue
             await send_wave(db, redis, trip)
             acted += 1
     return acted
@@ -550,6 +562,7 @@ async def _release(
         driver_share_rate=trip.driver_share_rate,
     ).final_fare
     await chat_service.leave_trip_conversation(db, trip_id=trip.id, user_id=driver_user_id)
+    await _hold_for_wave(redis, trip)
     await db.commit()
 
     await redis.delete(TRIP_LOCK_KEY.format(trip_id=trip.id))
@@ -789,7 +802,9 @@ async def sweep_queued(db: AsyncSession, redis: Redis) -> int:
 
 async def mark_no_driver_found(db: AsyncSession, trip: Trip) -> Trip:
     await trips_repo.lock_trip(db, trip)
-    if trip.status is TripStatus.MATCHING:
+    if trip.status is not TripStatus.MATCHING:
+        await db.commit()
+    else:
         assert_transition(trip.status, TripStatus.NO_DRIVER_FOUND)
         await trip_events.record(
             db,
@@ -840,6 +855,7 @@ async def retry_matching(db: AsyncSession, redis: Redis, trip: Trip, rider_id: u
     assert_transition(trip.status, TripStatus.MATCHING)
     trip.status = TripStatus.MATCHING
     trip.requested_at = datetime.now(timezone.utc)
+    await _hold_for_wave(redis, trip)
     await db.commit()
 
     await start_matching(db, redis, trip)

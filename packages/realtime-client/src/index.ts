@@ -75,14 +75,18 @@ export class RealtimeClient {
     this.socket = socket;
 
     socket.onopen = () => {
+      if (this.socket !== socket) return;
       this.retries = 0;
       this.setState("open");
       this.flush();
     };
-    socket.onmessage = (event) => this.handleMessage(event.data);
+    socket.onmessage = (event) => {
+      if (this.socket === socket) this.handleMessage(event.data);
+    };
     socket.onerror = () => {
     };
     socket.onclose = () => {
+      if (this.socket !== socket) return;
       this.socket = null;
       this.setState("closed");
       if (!this.closedByUs) this.scheduleReconnect();

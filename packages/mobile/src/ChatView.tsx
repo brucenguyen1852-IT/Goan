@@ -8,7 +8,7 @@ import { syncChats } from "./chats";
 import { formatDate, formatTime, parseServerDate } from "./format";
 import { Icon } from "./Icon";
 import { lz, tr } from "./i18n";
-import { sendRealtime, useRealtime } from "./realtime";
+import { pollDue, sendRealtime, useRealtime } from "./realtime";
 import { color, font, type } from "./theme";
 import type { Conversation, Message, Ticket, TicketCategory, TripContact, User } from "./types";
 import { tap } from "./ui";
@@ -92,10 +92,14 @@ export function ChatView({ api, id: given, role, onBack }: { api: Api; id: strin
     setOut((cur) => (cur.some((o) => got.has(o.key)) ? cur.filter((o) => !got.has(o.key)) : cur));
   }, []);
 
+  const syncedAt = useRef(0);
   const sync = useCallback(async () => {
     if (!id) return;
+    const began = Date.now();
+    syncedAt.current = 0;
     const last = latest.current[latest.current.length - 1];
     const rows = await api.get<Message[]>(`/chat/conversations/${id}/messages?limit=${PAGE}${last ? `&after=${encodeURIComponent(last.created_at)}` : ""}`);
+    syncedAt.current = began;
     if (!alive.current) return;
     if (!last) { setLoaded(true); if (rows.length < PAGE) setOlder("end"); }
     merge(rows);
@@ -119,11 +123,13 @@ export function ChatView({ api, id: given, role, onBack }: { api: Api; id: strin
     if (!id) return;
     sync().catch((e: Error) => { setError(e.message); setLoaded(true); });
     refreshConv().catch(() => undefined);
-    let n = 0;
+    let convAt = Date.now();
     const t = setInterval(() => {
-      if (AppState.currentState !== "active") return;
+      if (AppState.currentState !== "active" || !pollDue(syncedAt.current, 20_000)) return;
       sync().then(() => setError(null)).catch(() => undefined);
-      if (++n % 3 === 0) refreshConv().catch(() => undefined);
+      if (Date.now() - convAt < 11_000) return;
+      convAt = Date.now();
+      refreshConv().catch(() => undefined);
     }, 4000);
     const sub = AppState.addEventListener("change", (s) => { if (s === "active") { sync().catch(() => undefined); refreshConv().catch(() => undefined); } });
     return () => { clearInterval(t); sub.remove(); };

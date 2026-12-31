@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import time
 
-from fastapi import Request, Response
+from fastapi import Request
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
-from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import settings
 
@@ -44,24 +44,34 @@ def route_label(request: Request) -> str:
     return path if isinstance(path, str) and path else UNMATCHED
 
 
-class MetricsMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        if request.url.path in EXCLUDED_PATHS:
-            return await call_next(request)
+class MetricsMiddleware:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
 
-        method = request.method
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"] in EXCLUDED_PATHS:
+            return await self.app(scope, receive, send)
+
+        method = scope["method"]
         started = time.perf_counter()
+        status, took = "500", None
         IN_PROGRESS.labels(method=method).inc()
-        status = "500"
+
+        async def watch(message: Message) -> None:
+            nonlocal status, took
+            if message["type"] == "http.response.start":
+                status, took = str(message["status"]), time.perf_counter() - started
+            await send(message)
+
         try:
-            response = await call_next(request)
-            status = str(response.status_code)
-            return response
+            await self.app(scope, receive, watch)
         finally:
             IN_PROGRESS.labels(method=method).dec()
-            path = route_label(request)
+            path = route_label(Request(scope))
             REQUESTS.labels(method=method, path=path, status=status).inc()
-            LATENCY.labels(method=method, path=path).observe(time.perf_counter() - started)
+            LATENCY.labels(method=method, path=path).observe(
+                time.perf_counter() - started if took is None else took
+            )
 
 
 def render() -> tuple[bytes, str]:

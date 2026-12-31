@@ -82,12 +82,12 @@ async def _handle_message(
 ) -> None:
     msg_type = message.get("type")
 
-    if role is UserRole.DRIVER:
-        await users_service.mark_seen(get_redis(), user_id)
-
     if msg_type == ClientEvent.PING.value:
         await websocket.send_json(server_message(ServerEvent.PONG))
         return
+
+    if role is UserRole.DRIVER:
+        await users_service.mark_seen(get_redis(), user_id)
 
     if msg_type == ClientEvent.CHAT_TYPING.value:
         conversation_id = message.get("conversation_id")

@@ -52,9 +52,6 @@ async def pending_offers(
 
     `chain=true` báo máy chủ rằng app này biết hiện chuyến nối tiếp, nên tài xế sắp trả khách mới
     được mời. App cũ không gửi thì không bao giờ bị mời giữa chuyến."""
-    from collections.abc import Awaitable
-    from typing import cast
-
     from sqlalchemy import select
 
     from app.core.constants import OnlineStatus, TripStatus
@@ -71,35 +68,40 @@ async def pending_offers(
             return []
         key = DRIVER_CHAIN_READY_KEY.format(driver_id=driver.id)
         await redis.set(key, "1", ex=settings.CHAIN_READY_SECONDS)
-    trips = (
-        (await db.execute(select(Trip).where(Trip.status == TripStatus.MATCHING))).scalars().all()
-    )
+    searching = list(await db.scalars(select(Trip.id).where(Trip.status == TripStatus.MATCHING)))
+    if not searching:
+        return []
+    pipe = redis.pipeline(transaction=False)
+    for trip_id in searching:
+        pipe.sismember(TRIP_OFFER_KEY.format(trip_id=trip_id), str(driver.id))
+        pipe.sismember(TRIP_DECLINED_KEY.format(trip_id=trip_id), str(driver.id))
+    flags = await pipe.execute()
+    mine = [
+        trip_id
+        for trip_id, invited, declined in zip(searching, flags[::2], flags[1::2], strict=True)
+        if invited and not declined
+    ]
+    if not mine:
+        return []
     out: list[PendingOffer] = []
-    for t in trips:
-        invited = await cast(
-            Awaitable[bool], redis.sismember(TRIP_OFFER_KEY.format(trip_id=t.id), str(driver.id))
-        )
-        declined = await cast(
-            Awaitable[bool], redis.sismember(TRIP_DECLINED_KEY.format(trip_id=t.id), str(driver.id))
-        )
-        if invited and not declined:
-            if on_trip and not await matching_service.chain_base(db, redis, profile, t):
-                continue
-            out.append(
-                PendingOffer(
-                    trip_id=t.id,
-                    pickup=OfferPoint(lat=t.pickup_lat, lng=t.pickup_lng, address=t.pickup_address),
-                    dropoff=OfferPoint(
-                        lat=t.dropoff_lat, lng=t.dropoff_lng, address=t.dropoff_address
-                    ),
-                    estimated_fare=str(t.estimated_fare or 0),
-                    expires_in_sec=settings.MATCHING_OFFER_TTL_SECONDS,
-                    vehicle_model=t.vehicle_model,
-                    vehicle_gearbox=t.vehicle_gearbox,
-                    after_current=on_trip,
-                    **matching_service.offer_details(t),
-                )
+    for t in await db.scalars(
+        select(Trip).where(Trip.id.in_(mine), Trip.status == TripStatus.MATCHING)
+    ):
+        if on_trip and not await matching_service.chain_base(db, redis, profile, t):
+            continue
+        out.append(
+            PendingOffer(
+                trip_id=t.id,
+                pickup=OfferPoint(lat=t.pickup_lat, lng=t.pickup_lng, address=t.pickup_address),
+                dropoff=OfferPoint(lat=t.dropoff_lat, lng=t.dropoff_lng, address=t.dropoff_address),
+                estimated_fare=str(t.estimated_fare or 0),
+                expires_in_sec=settings.MATCHING_OFFER_TTL_SECONDS,
+                vehicle_model=t.vehicle_model,
+                vehicle_gearbox=t.vehicle_gearbox,
+                after_current=on_trip,
+                **matching_service.offer_details(t),
             )
+        )
     return out
 
 

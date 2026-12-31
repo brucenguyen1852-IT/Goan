@@ -106,9 +106,10 @@ services:
     volumes: [apivar:/app/var]
     command: >-
       sh -c "alembic upgrade head &&
-             exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${GOAN_API_WORKERS:-2} --proxy-headers --forwarded-allow-ips='*' --timeout-graceful-shutdown 20"
+             exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${GOAN_API_WORKERS:-2} --proxy-headers --forwarded-allow-ips='*' --ws-per-message-deflate false --timeout-graceful-shutdown 20"
     # --proxy-headers: lấy IP thật của khách từ Caddy. Thiếu nó thì mọi người dùng chung một IP
     # (của Caddy) và chung một hạn mức chống dò OTP. An toàn vì cổng 8000 không mở ra ngoài.
+    # --ws-per-message-deflate false: nén giữ khoảng 180 KB bộ nhớ cho mỗi điện thoại đang mở app, trong khi tin chỉ dài vài trăm byte.
     # exec: uvicorn nhận trực tiếp tín hiệu dừng, xử lý nốt request rồi mới tắt khi triển khai.
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=4)"]

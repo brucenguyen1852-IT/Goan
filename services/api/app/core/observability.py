@@ -4,8 +4,9 @@ import contextvars
 import logging
 import uuid
 
-from fastapi import FastAPI, Request, Response
-from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from fastapi import FastAPI
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import settings
 
@@ -21,18 +22,27 @@ def current_request_id() -> str | None:
     return request_id_ctx.get()
 
 
-class RequestIdMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        incoming = request.headers.get(REQUEST_ID_HEADER, "")
+class RequestIdMiddleware:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        incoming = Headers(scope=scope).get(REQUEST_ID_HEADER, "")
         request_id = incoming[:64] if incoming else uuid.uuid4().hex
+        scope.setdefault("state", {})["request_id"] = request_id
+
+        async def stamp(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message)[REQUEST_ID_HEADER] = request_id
+            await send(message)
+
         token = request_id_ctx.set(request_id)
-        request.state.request_id = request_id
         try:
-            response = await call_next(request)
+            await self.app(scope, receive, stamp)
         finally:
             request_id_ctx.reset(token)
-        response.headers[REQUEST_ID_HEADER] = request_id
-        return response
 
 
 class RequestIdLogFilter(logging.Filter):

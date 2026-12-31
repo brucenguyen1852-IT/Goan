@@ -7,9 +7,11 @@ import uuid
 
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.types import Receive, Scope, Send
 
 from app.config import settings
 from app.core.logging import hide_path
+from app.core.middleware import is_telemetry
 from app.core.security import decode_token
 from app.database import SessionFactory
 from app.domains.audit import service as audit_service
@@ -31,15 +33,18 @@ def _reason_from_body(body: dict | None) -> str | None:
 
 
 class AuditMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if (
             not settings.AUDIT_ENABLED
-            or request.scope["type"] != "http"
-            or request.method not in AUDITED_METHODS
-            or request.url.path.rstrip("/") in SKIP_PATHS
+            or scope["type"] != "http"
+            or scope["method"] not in AUDITED_METHODS
+            or scope["path"].rstrip("/") in SKIP_PATHS
         ):
-            return await call_next(request)
+            await self.app(scope, receive, send)
+        else:
+            await super().__call__(scope, receive, send)
 
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         raw_body = await request.body()
 
         async def replay_receive() -> dict:
@@ -50,6 +55,8 @@ class AuditMiddleware(BaseHTTPMiddleware):
         started = time.perf_counter()
         response = await call_next(request)
         duration_ms = int((time.perf_counter() - started) * 1000)
+        if response.status_code < 400 and is_telemetry(request.url.path):
+            return response
 
         try:
             await self._write(request, response, raw_body, duration_ms)
