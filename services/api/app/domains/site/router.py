@@ -1,4 +1,5 @@
 import secrets
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import cast
@@ -19,8 +20,8 @@ from app.domains.pricing import service as pricing
 from app.domains.pricing.constants import NORMAL_BAND_END_HOUR, NORMAL_BAND_START_HOUR, FareRule
 from app.domains.site import parts
 from app.domains.site.api import KINDS
-from app.domains.site.layout import asset, base_url, contacts, home_url, page
-from app.domains.site.services import BY_SLUG, SERVICES
+from app.domains.site.layout import base_url, contacts, home_url, page
+from app.domains.site.services import BY_SLUG, SERVICES, Service
 from app.domains.site.style import SITE_CSS
 
 page_router = APIRouter(tags=["public"])
@@ -102,32 +103,66 @@ def _faq_section(rows: tuple[tuple[str, str], ...], title: str = "Hay được h
 <div class="faq">{parts.questions(rows)}</div></section>{parts.questions_for_google(rows)}"""
 
 
+def _others(items: Iterable[Service], kind: str = "") -> str:
+    rows = "".join(
+        f'<li><a href="/dich-vu/{s.slug}">{parts.photo(s.photo, "", "(max-width:1020px) 40vw, 380px")}<div><h3>{s.name}</h3><p>{s.line}</p></div></a></li>'
+        for s in items
+    )
+    return f'<ul class="{kind}">{rows}</ul>'
+
+
 @page_router.get("/", response_class=HTMLResponse, include_in_schema=False)
 @page_router.get("/gioi-thieu", response_class=HTMLResponse, include_in_schema=False)
 async def home_page() -> HTMLResponse:
     first, *others = SERVICES
-    rows = "".join(
-        f'<li><a href="/dich-vu/{s.slug}"><img src="{asset(f"hinh-{s.icon}.webp")}" alt="" width="72" height="72"><div><h3>{s.name}</h3><p>{s.line}</p></div></a></li>'
-        for s in others
-    )
     body = f"""
-<section class="hero"><div class="scene"><img class="sky" src="{asset("canh-bg.webp")}" alt="Cầu Rồng Đà Nẵng về đêm" width="2460" height="1056" fetchpriority="high">
-<div class="lane" style="background-image:url({asset("canh-near.webp")})"></div><img class="car" src="{asset("canh-car.webp")}" alt="" width="666" height="156"></div>
-<div class="wrap"><h1>Uống rồi thì để GoAn lái</h1>
-<p>Tài xế tới tận quán, lái chính chiếc xe của bạn, đưa cả bạn lẫn xe về nhà.</p></div></section>
-<div class="wrap">{parts.booker()}
-<section class="part"><h2 class="big">Bạn cần tài xế cho việc gì?</h2><div class="svc">
-<a class="main" href="/dich-vu/{first.slug}"><div><h3>{first.name}</h3><p>{first.line} Sáng mai khỏi quay lại lấy xe.</p><span class="more-link">Xem một chuyến diễn ra thế nào</span></div>{parts.phone(first.image, first.alt)}</a>
-<ul>{rows}</ul></div></section>
-<section class="part"><h2 class="big">Một chuyến về nhà</h2>{parts.steps(first.how)}</section>
-<section class="row flip"><div><h2 class="big">Thấy xe trên bản đồ suốt đường về</h2><p>Theo dõi trên bản đồ từ lúc tài xế nhận chuyến tới khi về nhà. Gọi và nhắn tin ngay trong app.</p>
-{parts.ticks(("Gửi link chuyến cho người nhà, họ mở bằng trình duyệt", "Có gì không ổn thì nhắn hỗ trợ ngay trong chuyến", "Lần sau gọi lại đúng tài xế bạn ưng"))}</div>
-<div class="stage">{parts.phone("app-chuyen.webp", "Màn hình theo dõi chuyến đang chạy")}</div></section></div>
-<section class="safe"><div class="wrap"><h2 class="big">Giao chìa khoá cho người lạ thì phải kỹ</h2>{parts.facts(_safety_short())}
-<div class="go"><a href="/an-toan">Xem đủ các bước kiểm tra</a></div></div></section>
+{
+        parts.hero(
+            "Uống rồi thì để GoAn lái",
+            "Tài xế tới tận quán, lái chính chiếc xe của bạn, đưa cả bạn lẫn xe về nhà.",
+            "cau-rong",
+            "Cầu Rồng Đà Nẵng sáng đèn vàng về đêm",
+            parts.booker(),
+            "tall",
+        )
+    }
+<div class="wrap"><section class="part"><h2 class="big">Bạn cần tài xế cho việc gì?</h2><div class="svc">
+<a class="main" href="/dich-vu/{first.slug}">{
+        parts.photo(first.photo, first.photo_alt, "(max-width:1020px) 100vw, 640px")
+    }<h3>{first.name}</h3><p>{first.line} Sáng mai khỏi quay lại lấy xe.</p></a>
+{_others(others)}</div></section>
+<section class="part trip"><div class="pic">{
+        parts.photo("chia-khoa", "Giao chìa khoá xe cho tài xế", "(max-width:860px) 100vw, 460px")
+    }</div>
+<div><h2 class="big">Một chuyến về nhà</h2>{parts.steps(first.how, "steps down")}</div></section>
+<section class="row flip"><div><h2 class="big">Thấy xe trên bản đồ suốt đường về</h2><p>Theo dõi từ lúc tài xế nhận chuyến tới khi về nhà. Gọi và nhắn tin ngay trong app.</p>
+{
+        parts.ticks(
+            (
+                "Gửi link chuyến cho người nhà, họ mở bằng trình duyệt",
+                "Có gì không ổn thì nhắn hỗ trợ ngay trong chuyến",
+                "Lần sau gọi lại đúng tài xế bạn ưng",
+            )
+        )
+    }</div>
+<div class="stage">{
+        parts.photo("song-han", "Sông Hàn và Cầu Rồng buổi sáng", "(max-width:860px) 100vw, 560px")
+    }{parts.phone("app-chuyen.webp", "Màn hình theo dõi chuyến đang chạy")}</div></section></div>
+<section class="band">{
+        parts.photo("tai-xe", "Một tài xế đang lái xe", "(max-width:860px) 100vw, 90vw")
+    }<div class="wrap"><div><h2 class="big">Giao chìa khoá cho người lạ thì phải kỹ</h2>{
+        parts.facts(_safety_short(), "facts one")
+    }
+<a class="onward" href="/an-toan">Xem đủ các bước kiểm tra</a></div></div></section>
 <div class="wrap"><section class="join">
-<a href="/tai-xe"><div><h2>Có bằng lái ô tô?</h2><p>Nhận {_share()}% cước, tự chọn giờ chạy và khoảng cách đón khách.</p><span class="more-link">Tính thử thu nhập</span></div><img src="{asset("hinh-steering.webp")}" alt="" width="112" height="112"></a>
-<a href="/doi-tac"><div><h2>Có quán, có gara?</h2><p>Dán một mã QR, khách quét là gọi được tài xế tới đúng chỗ.</p><span class="more-link">Để lại số, GoAn gọi lại</span></div><img src="{parts.qr(home_url())}" alt="" width="112" height="112"></a></section>
+<a href="/tai-xe">{
+        parts.photo("tay-lai", "", "(max-width:860px) 100vw, 560px")
+    }<div><h2>Có bằng lái ô tô?</h2><p>Nhận {
+        _share()
+    }% cước, tự chọn giờ chạy và khoảng cách đón khách.</p><span class="onward">Tính thử thu nhập</span></div></a>
+<a href="/doi-tac">{
+        parts.photo("quan", "", "(max-width:860px) 100vw, 560px")
+    }<div><h2>Có quán, có gara?</h2><p>Dán một mã QR, khách quét là gọi được tài xế tới đúng chỗ.</p><span class="onward">Để lại số, GoAn gọi lại</span></div></a></section>
 {_faq_section(tuple(_filled(_FAQ[0][1]))[:4])}</div>
 {parts.apps()}{parts.business()}"""
     return page(
@@ -139,6 +174,7 @@ async def home_page() -> HTMLResponse:
         wide=True,
         apps_here=True,
         here="/",
+        credit=parts.credit(*parts.PHOTOS),
     )
 
 
@@ -147,20 +183,19 @@ async def service_page(slug: str) -> HTMLResponse:
     s = BY_SLUG.get(slug)
     if s is None:
         raise HTTPException(404)
-    others = "".join(
-        f'<li><a href="/dich-vu/{o.slug}"><img src="{asset(f"hinh-{o.icon}.webp")}" alt="" width="72" height="72"><div><h3>{o.name}</h3><p>{o.line}</p></div></a></li>'
-        for o in SERVICES
-        if o is not s
-    )
     body = f"""
-<section class="lead over"><div class="wrap"><div><h1>{s.headline}</h1><p>{s.lead}</p></div>
-<img class="art" src="{asset(f"hinh-{s.icon}.webp")}" alt="" width="280" height="280"></div></section>
-<div class="wrap">{parts.booker(s.kind)}
-<section class="part"><h2 class="big">Diễn ra thế nào</h2>{parts.steps(s.how)}</section>
-<section class="row"><div><h2 class="big">{s.good}</h2>{parts.facts(s.facts).replace('class="facts"', 'class="facts one"')}</div>
-<div class="stage cool{" low" if s.low else ""}">{parts.phone(s.image, s.alt)}</div></section>
+{parts.hero(s.headline, s.lead, s.photo, s.photo_alt, parts.booker(s.kind, s.slug == "hen-gio"))}
+<div class="wrap"><section class="part"><h2 class="big">Diễn ra thế nào</h2>{
+        parts.steps(s.how)
+    }</section>
+<section class="row"><div><h2 class="big">{s.good}</h2>{parts.facts(s.facts, "facts one")}</div>
+<div class="stage{" low" if s.low else ""}">{
+        parts.photo(s.back, "", "(max-width:860px) 100vw, 560px")
+    }{parts.phone(s.image, s.alt)}</div></section>
 {_faq_section(s.faq)}
-<section class="part"><h2 class="big">Dịch vụ khác</h2><div class="svc wide3"><ul>{others}</ul></div></section></div>
+<section class="part"><h2 class="big">Dịch vụ khác</h2>{
+        _others((o for o in SERVICES if o is not s), "three")
+    }</section></div>
 {parts.apps()}"""
     return page(
         f"{s.title} | GoAn",
@@ -171,6 +206,10 @@ async def service_page(slug: str) -> HTMLResponse:
         wide=True,
         apps_here=True,
         here=f"/dich-vu/{s.slug}",
+        credit=parts.credit(
+            *(o.photo for o in SERVICES),
+            *(() if s.back in {o.photo for o in SERVICES} | {"cau-rong"} else (s.back,)),
+        ),
     )
 
 
@@ -244,10 +283,16 @@ async def price_page(db: AsyncSession = Depends(get_db)) -> HTMLResponse:
         else ""
     )
     body = f"""
-<section class="lead over"><div class="wrap"><div><h1>Biết giá trước khi gọi tài xế</h1><p>Nhập điểm đón và điểm về để xem giá chuyến của bạn, hoặc xem bảng giá đầy đủ bên dưới.</p></div>
-<img class="art" src="{asset("hinh-ticket.webp")}" alt="" width="280" height="280"></div></section>
-<div class="wrap">{parts.booker()}
-<section class="part"><h2 class="big">Lái hộ về nhà</h2><p>Giá tính theo quãng đường và giờ đón. App hiện giá dự tính trước khi đặt, tới nơi thì tính theo chuyến chạy thật.</p>{
+{
+        parts.hero(
+            "Biết giá trước khi gọi tài xế",
+            "Nhập điểm đón và điểm về để xem giá chuyến của bạn, hoặc xem bảng giá đầy đủ bên dưới.",
+            "cau-rong",
+            "Cầu Rồng Đà Nẵng về đêm",
+            parts.booker(),
+        )
+    }
+<div class="wrap"><section class="part"><h2 class="big">Lái hộ về nhà</h2><p>Giá tính theo quãng đường và giờ đón. App hiện giá dự tính trước khi đặt, tới nơi thì tính theo chuyến chạy thật.</p>{
         promo
     }
 {_sheet("Cách tính", head, _tariff_rows(rules))}</section>
@@ -315,10 +360,15 @@ def _safety_short() -> tuple[tuple[str, str], ...]:
 async def safety_page() -> HTMLResponse:
     hours = settings.HANDOVER_DISPUTE_WINDOW_HOURS
     body = f"""
-<section class="lead"><div class="wrap"><div><h1>Giao chìa khoá cho người lạ thì phải kỹ</h1>
-<p>Từ lúc tài xế nộp hồ sơ tới khi xe nằm trong nhà bạn, bước nào cũng có người hoặc máy kiểm lại.</p></div>{
-        parts.phone("app-chuyen.webp", "Chuyến đang chạy hiện trên bản đồ")
-    }</div></section>
+{
+        parts.hero(
+            "Giao chìa khoá cho người lạ thì phải kỹ",
+            "Từ lúc tài xế nộp hồ sơ tới khi xe nằm trong nhà bạn, bước nào cũng có người hoặc máy kiểm lại.",
+            "chia-khoa",
+            "Giao chìa khoá xe cho tài xế",
+            kind="day",
+        )
+    }
 <div class="wrap"><section class="part"><h2 class="big">Trước khi một tài xế được nhận chuyến</h2>{
         parts.steps(
             (
@@ -365,7 +415,7 @@ async def safety_page() -> HTMLResponse:
             )
         )
     }</section>
-<section class="part end"><h2 class="big">Bạn cũng giúp được</h2>{
+<section class="row end"><div><h2 class="big">Bạn cũng giúp được</h2>{
         parts.ticks(
             (
                 "Chỉ giao chìa khoá khi app đã báo quét mã đúng",
@@ -373,7 +423,9 @@ async def safety_page() -> HTMLResponse:
                 "Đừng nhận lời đi riêng ngoài app: không có mã, không có ảnh xe, không ai xem lại được",
             )
         )
-    }<a class="button" href="{home_url()}#tai-app">Tải app GoAn</a></section></div>"""
+    }<a class="button" href="{home_url()}#tai-app">Tải app GoAn</a></div><div class="stage">{
+        parts.photo("song-han", "", "(max-width:860px) 100vw, 560px")
+    }{parts.phone("app-chuyen.webp", "Chuyến đang chạy hiện trên bản đồ")}</div></section></div>"""
     return page(
         "An toàn khi gọi tài xế lái hộ | GoAn",
         body,
@@ -381,6 +433,7 @@ async def safety_page() -> HTMLResponse:
         css=SITE_CSS,
         wide=True,
         here="/an-toan",
+        credit=parts.credit("chia-khoa", "song-han"),
     )
 
 
@@ -402,11 +455,15 @@ async def driver_page(db: AsyncSession = Depends(get_db)) -> HTMLResponse:
         )
     )
     body = f"""
-<section class="lead"><div class="wrap"><div><h1>Bạn nhận {share}% cước mỗi chuyến</h1>
-<p>Lái xe của khách về nhà họ. Bạn bật app lúc nào rảnh, nghỉ lúc nào cũng được.</p>
-<div class="go"><a class="button warm" href="{app}">Tải app tài xế cho Android</a></div></div>{
-        parts.phone("app-taixe.webp", "Màn hình nhận chuyến của tài xế")
-    }</div></section>
+{
+        parts.hero(
+            f"Bạn nhận {share}% cước mỗi chuyến",
+            "Lái xe của khách về nhà họ. Bạn bật app lúc nào rảnh, nghỉ lúc nào cũng được.",
+            "tai-xe",
+            "Một tài xế đang lái xe",
+            f'<div class="go"><a class="button warm" href="{app}">Tải app tài xế cho Android</a></div>',
+        )
+    }
 <div class="wrap"><section class="part"><h2 class="big">Tính thử một tháng</h2><div class="calc"><div class="in">
 <div><label for="trips">Số chuyến mỗi buổi<output id="trips-out" for="trips">3 chuyến</output></label><input type="range" id="trips" name="trips" min="1" max="5" value="3"></div>
 <div><label for="nights">Số buổi mỗi tuần<output id="nights-out" for="nights">5 buổi</output></label><input type="range" id="nights" name="nights" min="1" max="7" value="5"></div>
@@ -433,7 +490,7 @@ async def driver_page(db: AsyncSession = Depends(get_db)) -> HTMLResponse:
             )
         )
     }</section>
-<section class="part"><h2 class="big">Bạn được gì khi chạy</h2>{
+<section class="row"><div><h2 class="big">Bạn được gì khi chạy</h2>{
         parts.facts(
             (
                 (
@@ -454,10 +511,13 @@ async def driver_page(db: AsyncSession = Depends(get_db)) -> HTMLResponse:
                 ),
                 ("Có người trực khi cần", "Nhắn hỗ trợ hoặc bấm SOS ngay trong chuyến."),
                 ("Xem được từng đồng", "App ghi cước, phần của bạn và phần GoAn giữ ở mỗi chuyến."),
-            )
+            ),
+            "facts one",
         )
-    }</section>
-<section class="part"><h2 class="big">Cần có gì</h2>{
+    }</div><div class="stage">{parts.photo("song-han", "", "(max-width:860px) 100vw, 560px")}{
+        parts.phone("app-taixe.webp", "Màn hình nhận chuyến của tài xế")
+    }</div></section>
+<section class="row flip"><div><h2 class="big">Cần có gì</h2>{
         parts.ticks(
             (
                 "Bằng lái ô tô còn hạn, từ hạng B",
@@ -466,7 +526,9 @@ async def driver_page(db: AsyncSession = Depends(get_db)) -> HTMLResponse:
                 "Một buổi lên văn phòng GoAn ở Đà Nẵng",
             )
         )
-    }<a class="button" href="{app}">Tải app tài xế cho Android</a></section>
+    }<a class="button" href="{app}">Tải app tài xế cho Android</a></div><div class="pic">{
+        parts.photo("tay-lai", "", "(max-width:860px) 100vw, 560px")
+    }</div></section>
 {
         _faq_section(tuple(_filled(_FAQ[1][1]))).replace('class="part qa"', 'class="part qa end"')
     }</div>"""
@@ -478,6 +540,7 @@ async def driver_page(db: AsyncSession = Depends(get_db)) -> HTMLResponse:
         src="thu-nhap.js",
         wide=True,
         here="/tai-xe",
+        credit=parts.credit("tai-xe", "song-han", "tay-lai"),
     )
 
 
@@ -503,12 +566,15 @@ def _partner_form() -> str:
 @page_router.get("/doi-tac", response_class=HTMLResponse, include_in_schema=False)
 async def partner_page() -> HTMLResponse:
     body = f"""
-<section class="lead"><div class="wrap"><div><h1>Khách uống xong có người lái về</h1>
-<p>Dán một mã QR ở quầy hoặc trên bàn. Khách quét là gọi được tài xế tới đúng địa chỉ quán, không phải gõ.</p>
-<div class="go"><a class="button warm" href="#dang-ky">Nhận mã cho quán</a></div></div>
-<div class="plate"><img src="{
-        parts.qr(home_url())
-    }" alt="Mã QR mở trang GoAn" width="236" height="236"><b>Quét để có người lái về</b></div></div></section>
+{
+        parts.hero(
+            "Khách uống xong có người lái về",
+            "Dán một mã QR ở quầy hoặc trên bàn. Khách quét là gọi được tài xế tới đúng địa chỉ quán, không phải gõ.",
+            "quan",
+            "Khách ăn tối ngoài trời bên sông",
+            f'<div class="go"><a class="button warm" href="#dang-ky">Nhận mã cho quán</a></div><div class="plate"><img src="{parts.qr(home_url())}" alt="Mã QR mở trang GoAn" width="132" height="132"><b>Quét để có người lái về</b></div>',
+        )
+    }
 <div class="wrap"><section class="part"><h2 class="big">Hợp với ai</h2>{
         parts.facts(
             (
@@ -546,6 +612,7 @@ async def partner_page() -> HTMLResponse:
         src="doi-tac.js" if alerts.enabled() else "",
         wide=True,
         here="/doi-tac",
+        credit=parts.credit("quan"),
     )
 
 
@@ -557,8 +624,8 @@ async def help_page() -> HTMLResponse:
     ) + parts.questions_for_google(q for _, rows in _FAQ for q in _filled(rows))
     call = contacts()
     reach = f'<div class="go">{call}</div>' if call else ""
-    body = f"""<section class="lead slim"><div class="wrap"><div><h1>Cần giúp gì?</h1>
-<p>Đang trong chuyến hoặc có việc về một chuyến cụ thể thì nhắn trong app, mục Hỗ trợ. GoAn thấy ngay chuyến bạn đang nói tới.</p>{reach}</div></div></section>
+    body = f"""<section class="hero slim"><div class="wrap"><h1>Cần giúp gì?</h1>
+<p>Đang trong chuyến hoặc có việc về một chuyến cụ thể thì nhắn trong app, mục Hỗ trợ. GoAn thấy ngay chuyến bạn đang nói tới.</p>{reach}</div></section>
 <div class="wrap"><p class="note lift">Có nguy hiểm trước mắt: gọi <a href="tel:113">113</a> trước, rồi bấm SOS trong app.</p>{groups}
 <section class="part end"><h2 class="big">Việc khác</h2><ul class="ticks plain"><li><a href="/bang-gia">Xem bảng giá</a></li><li><a href="/an-toan">GoAn kiểm tài xế thế nào</a></li><li><a href="/xoa-tai-khoan">Xoá tài khoản</a></li><li><a href="/dieu-khoan">Điều khoản sử dụng</a></li><li><a href="/bao-mat">Chính sách bảo mật</a></li></ul></section></div>"""
     return page(

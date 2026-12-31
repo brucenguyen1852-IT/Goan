@@ -19,7 +19,9 @@ class Service:
     facts: tuple[tuple[str, str], ...]
     faq: tuple[tuple[str, str], ...]
     kind: str = "ride"
-    icon: str = "car"
+    photo: str = "ghe-sau"
+    photo_alt: str = ""
+    back: str = "song-han"
     low: bool = False
 
 
@@ -28,7 +30,8 @@ HOURS = f"{settings.ERRAND_START_HOUR} giờ đến {settings.ERRAND_END_HOUR} g
 SERVICES = (
     Service(
         slug="lai-ho",
-        icon="home",
+        photo="ghe-sau",
+        photo_alt="Nhìn từ ghế sau, tài xế đang lái xe trong phố đêm mưa",
         name="Lái hộ về nhà",
         line="Tài xế lái xe của bạn, đưa cả bạn lẫn xe về.",
         headline="Bạn ngồi ghế sau, xe vẫn về tới nhà",
@@ -59,7 +62,9 @@ SERVICES = (
     ),
     Service(
         slug="hen-gio",
-        icon="calendar",
+        photo="den-long",
+        back="cau-rong",
+        photo_alt="Quán ăn treo đèn lồng về đêm",
         name="Hẹn giờ",
         line="Biết mấy giờ tan tiệc thì hẹn tài xế từ sớm.",
         headline="Tiệc tối nay, hẹn tài xế từ chiều",
@@ -97,7 +102,9 @@ SERVICES = (
     Service(
         slug="dat-ho",
         low=True,
-        icon="users",
+        photo="dat-ho",
+        back="quan",
+        photo_alt="Tài xế lái xe qua phố đêm, nhìn từ ghế sau",
         name="Đặt hộ",
         line="Gọi tài xế cho bố, cho sếp, cho bạn đang ở quán.",
         headline="Gọi tài xế cho người khác, bạn theo dõi từ xa",
@@ -128,11 +135,13 @@ SERVICES = (
     ),
     Service(
         slug="dua-xe-di-viec",
-        icon="car",
+        photo="gara",
+        back="tai-xe",
+        photo_alt="Thợ đang làm xe trong gara",
         kind="errand",
         name="Đưa xe đi việc",
         line="Rửa xe, bảo dưỡng, đăng kiểm rồi trả xe tận nhà.",
-        headline="Xe đi đăng kiểm, bạn vẫn ngồi làm việc",
+        headline="Xe đi đăng kiểm, bạn vẫn ngồi làm việc",
         lead="Tài xế tới lấy xe, đưa đi đăng kiểm, bảo dưỡng, rửa hoặc sạc, rồi trả về đúng chỗ đã lấy.",
         image="app-viec.webp",
         alt="Màn hình chọn việc và giá trọn gói 150.000đ",

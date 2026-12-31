@@ -82,7 +82,11 @@ class RateLimitMiddleware:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["path"] in EXEMPT_PATHS:
+        if (
+            scope["type"] != "http"
+            or scope["path"] in EXEMPT_PATHS
+            or scope["path"].startswith("/static/")
+        ):
             return await self.app(scope, receive, send)
 
         bucket, limit, window = _resolve_rule(scope["path"], scope["method"])

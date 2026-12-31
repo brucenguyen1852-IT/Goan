@@ -243,6 +243,10 @@
   $("when").addEventListener("change", reset);
   $("when").addEventListener("focus", slots);
   paint();
+  if (box.dataset.later) {
+    const later = [...$("when").options].filter((o) => o.value);
+    $("when").value = (later.find((o) => o.text >= "21:00") || later[0]).value;
+  }
 
   const lines = (r) => {
     const b = r.breakdown;

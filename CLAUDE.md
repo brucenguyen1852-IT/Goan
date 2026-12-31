@@ -146,7 +146,8 @@ Trang công khai mới ngoài `/t/` phải thêm đường dẫn vào `deploy/Ca
 
 **Website và Console ở hai tên miền, chung một máy chủ.** `goan.dpdns.org` là website (`domains/site`, ảnh ở `app/static/site`), link gửi khách và API của hai app;
 `console.goan.dpdns.org` là Console. Caddy chia theo `GOAN_WEB_HOST`, `/api/v1/ops/*` đóng ở tên miền website. Bật hoặc đổi bằng
-`deploy/set-domain.sh <website> <console> [tên các phòng…]`; chưa chạy lệnh này thì mọi địa chỉ vẫn mở Console như trước. Chạy lại phải gõ đủ mọi tên. Cảnh Cầu Rồng khổ rộng vẽ từ `docs/brand/nguon/canh-cau-rong.js`.
+`deploy/set-domain.sh <website> <console> [tên các phòng…]`; chưa chạy lệnh này thì mọi địa chỉ vẫn mở Console như trước. Chạy lại phải gõ đủ mọi tên.
+Ảnh thật trên trang khai ở `PHOTOS` trong `parts.py` (nguồn và giấy phép từng ảnh ở `docs/brand/nguon/anh-website.md`), trang nào dùng ảnh thì gọi `credit()` để ghi tên người chụp; ảnh người chỉ là minh hoạ, đừng viết như thể đó là tài xế GoAn. Logo `logo.svg` ghép từ `docs/brand`, chữ là Be Vietnam Pro cắt gọn (`chu-*.woff2`). Các tệp `canh-*`, `hinh-*`, `nunito-*` cùng thư mục là của công cụ vẽ ảnh ở Console (`marketing/draw.ts`), website không dùng nhưng đừng xoá.
 Trang ghép từ `parts.py`, bốn dịch vụ khai ở `services.py`, JS là file tĩnh (`app/static/site/*.js`, CSP chỉ cho `'self'`). Ô xem giá dùng `/public/site/places` (không cần đăng nhập, có giới hạn riêng)
 và `/rider/pricing/*`; mọi con số trên trang lấy từ cấu hình hoặc bảng giá đang chạy, đừng gõ tay. Phiếu quán, gara lưu vào Đang chào mời ở Console và báo qua email. Bản đồ ở ô xem giá (`ban-do.js`) dùng MapLibre để sẵn ở `static/site/maplibre`; kiểu bản đồ `ban-do.json`
 xuất từ `packages/mobile/src/mapBase.ts` bản sáng, đổi bên đó thì xuất lại. Trang nào cần bản đồ mới được nới CSP (`MAP_SCRIPT` ở `layout.py`).

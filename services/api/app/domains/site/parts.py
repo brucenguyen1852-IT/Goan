@@ -22,6 +22,36 @@ def qr(url: str) -> str:
     return segno.make(url, error="m", micro=False).svg_data_uri(scale=4, border=2, dark="#10243A")
 
 
+PHOTOS = {
+    "cau-rong": (2200, 1238, "Supanut Arunoprayote", "center 60%"),
+    "ghe-sau": (1600, 1200, "Alan Kayyanickal", "center 45%"),
+    "chia-khoa": (1200, 1800, "Mehmet Talha Onuk", "center 52%"),
+    "tai-xe": (1600, 1067, "Adrian Ordonez", "40% center"),
+    "den-long": (1200, 1600, "Prakhar P", "center 55%"),
+    "gara": (1600, 1067, "Bharat Vishawakarma", "70% center"),
+    "song-han": (1600, 1200, "Long Vu", "center 60%"),
+    "dat-ho": (1200, 1500, "Levon Vardanyan", "center 40%"),
+    "tay-lai": (1600, 1214, "Braulio Corona", "center 40%"),
+    "quan": (1600, 900, "Diego Mattevi", "center"),
+}
+
+
+def credit(*names: str) -> str:
+    others = ", ".join(PHOTOS[n][2] for n in names if n != "cau-rong")
+    return f"Người và xe trong ảnh chỉ để minh hoạ. Ảnh từ Unsplash: {others}." if others else ""
+
+
+def photo(name: str, alt: str = "", sizes: str = "100vw", first: bool = False) -> str:
+    width, height, _, focus = PHOTOS[name]
+    big, mid, small = (asset(f"anh-{name}{size}.webp") for size in ("", "-vua", "-nho"))
+    load = 'fetchpriority="high"' if first else 'loading="lazy"'
+    return f'<img class="shot" src="{small}" srcset="{small} 760w, {mid} 1180w, {big} {width}w" sizes="{sizes}" alt="{alt}" width="{width}" height="{height}" style="object-position:{focus}" {load}>'
+
+
+def hero(title: str, text: str, name: str, alt: str, inside: str = "", kind: str = "") -> str:
+    return f"""<section class="hero {kind}">{photo(name, alt, "(max-width:860px) 100vw, 72vw", True)}<div class="wrap"><h1>{title}</h1><p>{text}</p>{inside}</div></section>"""
+
+
 def phone(name: str, alt: str) -> str:
     return f'<div class="phone"><img src="{asset(name)}" alt="{alt}" loading="lazy" width="390" height="844"></div>'
 
@@ -30,17 +60,17 @@ def ticks(items: tuple[str, ...]) -> str:
     return '<ul class="ticks">' + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
 
 
-def steps(items: tuple[tuple[str, str], ...]) -> str:
+def steps(items: tuple[tuple[str, str], ...], kind: str = "steps") -> str:
     return (
-        '<ol class="steps">'
+        f'<ol class="{kind}">'
         + "".join(f"<li><h3>{t}</h3><p>{p}</p></li>" for t, p in items)
         + "</ol>"
     )
 
 
-def facts(items: tuple[tuple[str, str], ...]) -> str:
+def facts(items: tuple[tuple[str, str], ...], kind: str = "facts") -> str:
     return (
-        '<dl class="facts">'
+        f'<dl class="{kind}">'
         + "".join(f"<div><dt>{t}</dt><dd>{p}</dd></div>" for t, p in items)
         + "</dl>"
     )
@@ -102,7 +132,7 @@ def errand_note() -> str:
     )
 
 
-def booker(kind: str = "ride") -> str:
+def booker(kind: str = "ride", later: bool = False) -> str:
     def place(key: str, label: str, hint: str) -> str:
         return (
             f'<div class="f"><label for="b-{key}" data-i="{key}-label">{label}</label>'
@@ -112,7 +142,7 @@ def booker(kind: str = "ride") -> str:
 
     ride = kind == "ride"
     key = settings.GOOGLE_MAPS_WEB_KEY if google_maps.web_enabled() else ""
-    return f"""<section class="book" id="xem-gia" aria-label="Xem giá trước" data-kind="{kind}" data-open="{settings.ERRAND_START_HOUR}" data-close="{settings.ERRAND_END_HOUR}" data-ride-note="{ride_note()}" data-errand-note="{errand_note()}" data-key="{escape(key)}" data-map="{asset("ban-do-google.js" if key else "ban-do.js")}" data-lib="{asset("maplibre/maplibre-gl.js")}" data-worker="{asset("maplibre/maplibre-gl-worker.js")}" data-style="{asset("ban-do.json")}">
+    return f"""<section class="book" id="xem-gia" aria-label="Xem giá trước" data-kind="{kind}"{" data-later=1" if later else ""} data-open="{settings.ERRAND_START_HOUR}" data-close="{settings.ERRAND_END_HOUR}" data-ride-note="{ride_note()}" data-errand-note="{errand_note()}" data-key="{escape(key)}" data-map="{asset("ban-do-google.js" if key else "ban-do.js")}" data-lib="{asset("maplibre/maplibre-gl.js")}" data-worker="{asset("maplibre/maplibre-gl-worker.js")}" data-style="{asset("ban-do.json")}">
 <div class="kind"><button type="button" value="ride" aria-pressed="{str(ride).lower()}">Lái hộ về nhà</button><button type="button" value="errand" aria-pressed="{str(not ride).lower()}">Đưa xe đi việc</button></div>
 <form method="post">{place("from", "Đón ở đâu", "Tên quán hoặc địa chỉ")}{place("to", "Về đâu", "Địa chỉ nhà bạn")}
 <div class="f"><label for="b-when">Lúc nào</label><select id="b-when" data-i="when"><option value="">Đi ngay</option></select></div><button>Xem giá</button></form>
@@ -132,4 +162,4 @@ def apps() -> str:
         )
     )
     return f"""<section class="apps" id="tai-app"><div class="wrap"><h2 class="big">Tải app GoAn</h2>
-<p class="quiet"><span class="far">Đang xem trên máy tính thì đưa camera điện thoại vào mã. </span>Bản cho iPhone đang hoàn thiện.</p><div class="two">{rows}</div></div></section>"""
+<p><span class="far">Đang xem trên máy tính thì đưa camera điện thoại vào mã. </span>Bản cho iPhone đang hoàn thiện.</p><div class="two">{rows}</div></div></section>"""
