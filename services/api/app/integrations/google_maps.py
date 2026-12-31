@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import time
 from collections.abc import Awaitable
 from contextvars import ContextVar
 from datetime import datetime
@@ -10,6 +11,7 @@ from typing import Any, Literal, NamedTuple, TypeVar, cast
 from zoneinfo import ZoneInfo
 
 import httpx
+from redis.exceptions import RedisError
 
 from app.config import settings
 from app.core import alerts
@@ -28,6 +30,10 @@ ROUTE_KEEP_SECONDS = 600
 ROUTE_MAX_POINTS = 300
 PHOTO_RETRY_SECONDS = 300
 PHOTO_WIDTH = 640
+TIMEOUT = httpx.Timeout(4.0, connect=1.5)
+NET_FAILS = 3
+NET_WINDOW_SECONDS = 600
+NET_FAILS_KEY = "google:net:fails"
 REVERSE_EXACT_M = 8
 REVERSE_M = 40
 ALLEY = re.compile(r"^\s*(?:k(?=\d)|(?:kiệt|kiet|hẻm|hem|ngõ|ngo|ngách)\s+(?=\d))", re.IGNORECASE)
@@ -107,8 +113,12 @@ async def _left(kind: Kind, web: bool) -> bool:
     return int(await get_redis().get(_counter(kind, web)) or 0) < _cap(kind, web)
 
 
+def _client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(timeout=TIMEOUT, transport=httpx.AsyncHTTPTransport(retries=1))
+
+
 async def _ask(path: str, **params: str) -> dict[str, Any]:
-    async with httpx.AsyncClient(timeout=4.0) as client:
+    async with _client() as client:
         r = await client.get(
             f"{BASE}/{path}/json",
             params={**params, "language": "vi", "key": settings.GOOGLE_MAPS_KEY},
@@ -123,13 +133,30 @@ async def _ask(path: str, **params: str) -> dict[str, Any]:
     return body
 
 
+async def _worth_a_mail(exc: Exception) -> bool:
+    if not isinstance(exc, httpx.TransportError):
+        return True
+    now = time.time()
+    try:
+        async with get_redis().pipeline() as pipe:
+            pipe.lpush(NET_FAILS_KEY, now)
+            pipe.ltrim(NET_FAILS_KEY, 0, NET_FAILS - 1)
+            pipe.expire(NET_FAILS_KEY, NET_WINDOW_SECONDS)
+            pipe.lindex(NET_FAILS_KEY, NET_FAILS - 1)
+            oldest = (await pipe.execute())[-1]
+    except RedisError:
+        return True
+    return oldest is not None and now - float(oldest) <= NET_WINDOW_SECONDS
+
+
 async def _safe(work: Awaitable[T], where: str) -> T | None:
     try:
         return await work
     except Exception as exc:
         reason = str(exc) if isinstance(exc, GoogleError) else type(exc).__name__
         logger.warning("google_failed where=%s reason=%s", where, reason)
-        alerts.report(exc, f"Google Maps, {where}: không trả lời, đang dùng nguồn dự phòng")
+        if await _worth_a_mail(exc):
+            alerts.report(exc, f"Google Maps, {where}: không trả lời, đang dùng nguồn dự phòng")
         return None
 
 
@@ -242,7 +269,7 @@ async def _fetch_photo(place_id: str, number: int) -> Photo | None:
     if not photos:
         return None
     chosen = photos[min(number, len(photos)) - 1]
-    async with httpx.AsyncClient(timeout=4.0) as client:
+    async with _client() as client:
         r = await client.get(
             f"{BASE}/place/photo",
             params={

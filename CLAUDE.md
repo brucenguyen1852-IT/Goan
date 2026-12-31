@@ -209,7 +209,7 @@ Beat chỉ được chạy **một** bản, tách khỏi worker: hai bản là t
 
 **Google Maps là lớp trên, kho riêng và OSRM là dự phòng** (`integrations/google_maps.py`, bật bằng `deploy/set-google.sh`). Dùng API trên `maps.googleapis.com` (khoá của dự án không mở được bản New).
 `/geo/suggest` trả gợi ý có `place_id` nhưng **không có toạ độ**; chọn rồi mới gọi `/geo/place` với cùng `session` (tách ra là Google tính tiền từng chữ gõ). Mỗi loại lượt gọi có trần theo ngày ở
-`GOOGLE_DAILY_CAPS`, website được một phần tư; hết trần hoặc Google lỗi thì tự về nguồn cũ. Khoá nằm trong địa chỉ gọi, nên `httpx` không được ghi log mức INFO. Website chỉ dùng Google khi có `GOOGLE_MAPS_WEB_KEY`
+`GOOGLE_DAILY_CAPS`, website được một phần tư; hết trần hoặc Google lỗi thì tự về nguồn cũ. Nối không được thì tự nối lại một lần; lỗi mạng phải đủ ba lần trong 10 phút mới gửi thư, Google từ chối (khoá sai, hết hạn mức) thì báo ngay. Khoá nằm trong địa chỉ gọi, nên `httpx` không được ghi log mức INFO. Website chỉ dùng Google khi có `GOOGLE_MAPS_WEB_KEY`
 (bản đồ `ban-do-google.js`, CSP nới ở `layout.py`). APK dùng Google khi secret GitHub `GOOGLE_MAPS_ANDROID_KEY` có lúc build (`app.config.js` cộng thêm 10 vào `versionCode`, `maps.native.tsx` so số này với 10 vì APK cũ không có khoá mở bản đồ Google là sập).
 
 **Quán nhậu hot ở trang chủ app khách, ngay dưới nút "Đưa tôi về nhà"** (`places/venues.py`, bảng `venue_banners`) sửa ở Console, mục Banner quán, tối đa `VENUE_BANNERS_MAX` quán. `app/data/hot_venues.json` chỉ là danh sách ban đầu do migration
