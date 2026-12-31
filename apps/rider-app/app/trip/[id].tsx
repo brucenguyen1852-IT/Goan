@@ -241,7 +241,6 @@ export default function TripScreen() {
           <SheetCard style={{ gap: 4 }}>
             <Text style={type.caption}>{tr("Mã của {0}", trip.passenger_name ?? passenger.passenger_name ?? tr("người đi"))}</Text>
             <Text style={{ fontFamily: font.bold, fontSize: 30, letterSpacing: 8, color: color.text }}>{passenger.pin}</Text>
-            <Text style={type.caption}>{tr("Người đi đọc mã này cho tài xế để bắt đầu.")}</Text>
             <Button variant="secondary" title={tr("Nhắn mã cho {0}", trip.passenger_phone ?? "")} onPress={() => { Linking.openURL(`sms:${trip.passenger_phone}?body=${encodeURIComponent(tr("Mình đặt GoAn đưa bạn về. Khi gặp tài xế, đọc mã này: {0}", passenger.pin ?? ""))}`).catch(() => undefined); }} />
           </SheetCard>
         ) : null}
@@ -261,7 +260,7 @@ export default function TripScreen() {
         {arrived ? (
           <SheetCard style={{ gap: 6 }}>
             <Text style={type.bodyStrong}>{forOther ? tr("Nhắc người đi đọc mã cho tài xế") : pickupH ? tr("Kiểm tra tài xế rồi quét mã") : tr("Tài xế đang chụp ảnh xe")}</Text>
-            <Text style={type.caption}>{forOther ? tr("Chuyến bắt đầu khi tài xế nhập đúng mã.") : pickupH ? tr("Mã khớp thì mới giao chìa khoá. Mã sai là không đúng tài xế.") : tr("Chụp xong bốn góc xe là bạn quét được mã. Ảnh giữ lại để đối chiếu khi trả xe.")}</Text>
+            <Text style={type.caption}>{forOther ? tr("Chuyến bắt đầu khi tài xế nhập đúng mã.") : pickupH ? tr("Mã khớp thì mới giao chìa khoá.") : tr("Chụp xong bốn góc xe là bạn quét được mã.")}</Text>
             <Text style={type.caption}>
               {waitedMin > WAIT_FREE_MINUTES
                 ? tr("Đã chờ {0} phút, phí chờ hiện {1}.", waitedMin, formatVnd(billableWait(waitedMin) * WAIT_FEE_PER_MINUTE))
@@ -317,7 +316,7 @@ export default function TripScreen() {
         {st === "rated" && driver?.name && !forOther ? (
           <SheetCard>
             <Text style={type.bodyStrong}>{tr("Muốn gặp lại {0}?", driver.name)}</Text>
-            <P muted>{tr("Đặt trong app, {0} được mời trước mọi người. Giá chốt sẵn, GoAn vẫn đứng ra khi có chuyện.", driver.name)}</P>
+            <P muted>{tr("Đặt trong app, {0} được mời trước mọi người.", driver.name)}</P>
             <Button variant="secondary" title={tr("Hẹn chuyến tới")} onPress={() => router.push(bookAgain(trip, driver.name!, true))} />
           </SheetCard>
         ) : null}

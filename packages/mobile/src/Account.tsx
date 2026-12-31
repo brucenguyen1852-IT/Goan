@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { Pressable, Text, View, useWindowDimensions } from "react-native";
+import { type ReactNode } from "react";
+import { Pressable, Text, View } from "react-native";
 import { Avatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
 import { Illo, type IlloName } from "./Illo";
@@ -35,7 +35,7 @@ export const tierName = (r: Rank | null, key?: string | null) => tr(r?.tiers.fin
 
 export const tierMedal = (key?: string | null): IconName => (key === "member" || key === "silver" || key === "diamond" ? `medal-${key}` : "medal");
 
-export function AccountHeader({ name, photo, phone, tier, tierIcon = "medal", onPress, onTier }: { name: string; photo?: string | null; phone?: string | null; tier: string; tierIcon?: IconName; onPress: () => void; onTier: () => void }) {
+export function AccountHeader({ name, photo, phone, tier, tierIcon = "medal", onPress, onTier }: { name: string; photo?: string | null; phone?: string | null; tier?: string; tierIcon?: IconName; onPress: () => void; onTier?: () => void }) {
   return (
     <View style={{ gap: 14 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={tr("Sửa hồ sơ")} onPress={() => { tap(); onPress(); }} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 14 }, pressed && { opacity: 0.6 }]}>
@@ -48,10 +48,10 @@ export function AccountHeader({ name, photo, phone, tier, tierIcon = "medal", on
           <Text style={[type.body, { color: color.muted }]}>{maskPhone(phone)}</Text>
         </View>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={tierIcon.startsWith("medal") ? tr("Hạng {0}", tier) : tier} hitSlop={6} onPress={() => { tap(); onTier(); }}
+      {tier ? <Pressable accessibilityRole="button" accessibilityLabel={tierIcon.startsWith("medal") ? tr("Hạng {0}", tier) : tier} hitSlop={6} onPress={() => { tap(); onTier?.(); }}
         style={({ pressed }) => [{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 7, height: 38, borderRadius: 19, paddingLeft: 10, paddingRight: 14, backgroundColor: color.paper }, elevation(), pressed && { opacity: 0.7 }]}>
         <Icon name={tierIcon} size={22} /><Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.text }}>{tier}</Text>
-      </Pressable>
+      </Pressable> : null}
     </View>
   );
 }
@@ -60,25 +60,24 @@ export function RankCard({ rank, km, onPress }: { rank: Rank | null; km: number;
   const now = rank?.tiers.find((t) => t.key === rank.tier);
   const next = rank?.tiers.find((t) => t.key === rank.next_tier);
   const part = !rank || !now ? 0 : next ? (rank.trips - now.min_trips) / (next.min_trips - now.min_trips) : 1;
+  const trips = tr("{0} chuyến", rank?.trips ?? 0);
   return (
-    <View style={[ui.card, { padding: 18, gap: 14 }]}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+    <Pressy accessibilityLabel={`${tr("Hạng {0}", tierName(rank))}. ${trips}`} onPress={onPress} style={[ui.card, { gap: 12 }]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+        <Icon name={tierMedal(rank?.tier ?? "member")} size={52} />
         <View style={{ flex: 1, gap: 1 }}>
-          <Text style={type.caption}>{tr("GoAn đã đưa bạn về nhà")}</Text>
-          <Text style={{ fontFamily: font.bold, fontSize: 40, lineHeight: 48, letterSpacing: -1, color: color.primaryDeep }}>{rank?.trips ?? 0}<Text style={{ fontSize: 17, letterSpacing: 0 }}> {tr("chuyến")}</Text></Text>
-          <Text style={type.body}>{km > 0 ? tr("{0} km trong 12 tháng qua", km.toLocaleString("vi-VN")) : tr("trong 12 tháng qua")}</Text>
+          <Text style={type.title}>{tierName(rank)}</Text>
+          <Text style={type.caption}>{km > 0 ? `${trips}, ${km.toLocaleString("vi-VN")} km` : trips}</Text>
         </View>
-        <View style={{ alignItems: "center" }}>
-          <Icon name={tierMedal(rank?.tier ?? "member")} size={92} />
-          <View style={{ marginTop: -8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 3, backgroundColor: color.sun }}><Text style={{ fontFamily: font.bold, fontSize: 14, color: "#1D2F28" }}>{tierName(rank)}</Text></View>
+        <Icon name="chevron-right" size={18} color={color.muted} />
+      </View>
+      {next && rank ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: color.field, overflow: "hidden" }}><View style={{ width: `${Math.round(Math.max(0, Math.min(1, part)) * 100)}%`, height: 6, borderRadius: 3, backgroundColor: color.accent }} /></View>
+          <Text style={type.caption}>{tr("Còn {0} chuyến lên {1}", rank.trips_to_next, tr(next.name))}</Text>
         </View>
-      </View>
-      <View style={{ gap: 7 }}>
-        <View style={{ height: 8, borderRadius: 4, backgroundColor: color.field, overflow: "hidden" }}><View style={{ width: `${Math.round(Math.max(0, Math.min(1, part)) * 100)}%`, height: 8, borderRadius: 4, backgroundColor: color.accent }} /></View>
-        <Text style={type.caption}>{rank && next ? tr("Còn {0} chuyến nữa lên hạng {1}", rank.trips_to_next, tr(next.name)) : rank ? tr("Bạn đang ở hạng cao nhất") : " "}</Text>
-      </View>
-      <Button title={tr("Xem quyền lợi hạng")} onPress={onPress} />
-    </View>
+      ) : null}
+    </Pressy>
   );
 }
 

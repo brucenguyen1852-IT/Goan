@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
-import { Button, FUEL_LABEL, Field, H1, KV, Note, P, Screen, color, type, type Handover, tr, locale, parseTs } from "@goan/mobile";
+import { Button, FUEL_LABEL, Field, KV, Note, P, Screen, color, type, type Handover, tr, locale, parseTs } from "@goan/mobile";
 import { api } from "@/api";
 
 export default function HandoverReview() {
@@ -44,8 +44,7 @@ export default function HandoverReview() {
   ) : undefined;
 
   return (
-    <Screen back footer={footer}>
-      <H1>{tr("Biên bản nhận xe")}</H1>
+    <Screen back title={tr("Biên bản nhận xe")} footer={footer}>
       {!h ? <P muted>{error ?? tr("Đang tải…")}</P> : (
         <>
           <P muted>{tr("Ảnh tài xế chụp lúc nhận xe của bạn. Nếu có vết trầy cũ chưa được ghi, báo ngay trước khi đi.")}</P>

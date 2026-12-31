@@ -213,8 +213,8 @@ Beat chỉ được chạy **một** bản, tách khỏi worker: hai bản là t
 `GOOGLE_DAILY_CAPS`, website được một phần tư; hết trần hoặc Google lỗi thì tự về nguồn cũ. Nối không được thì tự nối lại một lần; lỗi mạng phải đủ ba lần trong 10 phút mới gửi thư, Google từ chối (khoá sai, hết hạn mức) thì báo ngay. Khoá nằm trong địa chỉ gọi, nên `httpx` không được ghi log mức INFO. Website chỉ dùng Google khi có `GOOGLE_MAPS_WEB_KEY`
 (bản đồ `ban-do-google.js`, CSP nới ở `layout.py`). APK dùng Google khi secret GitHub `GOOGLE_MAPS_ANDROID_KEY` có lúc build (`app.config.js` cộng thêm 10 vào `versionCode`, `maps.native.tsx` so số này với 10 vì APK cũ không có khoá mở bản đồ Google là sập).
 
-**Quán nhậu hot ở trang chủ app khách, ngay dưới nút "Đưa tôi về nhà"** (`places/venues.py`, bảng `venue_banners`) sửa ở Console, mục Banner quán, tối đa `VENUE_BANNERS_MAX` quán. `app/data/hot_venues.json` chỉ là danh sách ban đầu do migration
-nạp một lần. Ảnh GoAn tải lên (`var/venue-photos`) được dùng trước; chưa có thì hỏi ảnh Google theo `google_place_id`, phải hiện tên người chụp, không lưu ảnh lẫn link ảnh (Google trả `no-cache`), và có trần `photo` trong `GOOGLE_DAILY_CAPS` vì mỗi ảnh là hai lượt
+**Quán nhậu hot ở trang chủ app khách, dưới hàng dịch vụ** (`places/venues.py`, bảng `venue_banners`) sửa ở Console, mục Banner quán, tối đa `VENUE_BANNERS_MAX` quán. `app/data/hot_venues.json` chỉ là danh sách ban đầu do migration
+nạp một lần. Ảnh GoAn tải lên (`var/venue-photos`) được dùng trước; chưa có thì hỏi ảnh Google theo `google_place_id`: thẻ nhỏ ở trang chủ không ghi tên người chụp, nhưng chạm vào phải mở trang quán (`app/venue/[id].tsx`) có ảnh lớn kèm tên người chụp và chữ Google Maps (điều kiện của Google, đừng bỏ); không lưu ảnh lẫn link ảnh (Google trả `no-cache`), và có trần `photo` trong `GOOGLE_DAILY_CAPS` vì mỗi ảnh là hai lượt
 gọi tính tiền. Không chép số sao hay lời khen của Google. Giới thiệu quán và món ăn, không quảng cáo rượu bia; quán trả tiền thì bật `sponsored` để app ghi chữ Quảng cáo.
 
 **Chat và hỗ trợ có bốn ràng buộc không được đụng vào.** (1) Khử trùng theo
@@ -338,6 +338,7 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
 - Gọi API qua `createApi(audience)` với đường dẫn không tiền tố; hàm này tự gắn `/rider` hoặc
   `/driver` và lo refresh token. Kiểu dữ liệu ở `src/types.ts` **chép tay** theo `openapi.json`,
   nên backend đổi schema thì phải sửa file này, `api:client` không làm giúp.
+- App khách ít chữ: không viết chú thích giải thích dưới từng dòng, mỗi việc chỉ có một lối vào trên một màn, thẻ không viền. Tiêu đề trang đi vào `<Screen back title>`, cùng hàng với nút quay lại. Nguồn dữ liệu (OpenStreetMap, MET Norway) ghi ở Điều khoản và chính sách.
 - Chữ trên giao diện bọc `tr("câu tiếng Việt")`, câu gốc là khoá; bản dịch thêm vào `i18n.en.ts`,
   thiếu thì app hiện tiếng Việt chứ không báo lỗi. Hằng số cấp module chứa chữ hoặc màu phải bọc
   `lz(() => …)`, không thì không đổi theo ngôn ngữ và sáng/tối.
@@ -355,7 +356,7 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
 - Chế độ tối là đêm xanh dương đậm với nút cam, không dùng nền đen với nút xanh lá (trùng Grab). Đổi nền tối thì đổi cả `DARK` trong
   `mapBase.ts`. Màu icon ban đêm là phần tử thứ hai trong `TONES`.
 - Nền trời trang chủ (`sky.ts` + `RoadScene.tsx`) vẽ theo giờ mọc/lặn thật và thời tiết từ `/weather`;
-  không có mạng thì chỉ theo giờ. Câu chào, câu nhắc nằm ở `cute.ts` (kèm bản tiếng Anh, không qua `i18n.en.ts`), `mine()` chọn theo tài khoản và ngày; `weatherCare()` chỉ nói khi có số liệu thời tiết thật. Báo lỗi, tiền và an toàn giữ lời rõ ràng. Chữ trên nền lấy `sky.ink`, đừng đặt màu cứng.
+  không có mạng thì chỉ theo giờ. Câu chào, câu nhắc nằm ở `cute.ts` (kèm bản tiếng Anh, không qua `i18n.en.ts`), `mine()` chọn theo tài khoản và ngày; `weatherCare()` chỉ nói khi có số liệu thời tiết thật, và với khách thì chỉ khi thời tiết xấu. Báo lỗi, tiền và an toàn giữ lời rõ ràng. Chữ trên nền lấy `sky.ink`, đừng đặt màu cứng.
 - Vòng lặp `Animated.loop` một nhịp phải bọc `spin()` (`RoadScene.tsx`), không thì trên web chạy một vòng rồi đứng.
 - Thư viện native mới phải `require` trễ có bắt lỗi: APK cũ nhận bản JS mới mà thiếu thư viện là sập.
 - Store dùng `create` của `@goan/mobile`, không dùng `zustand` (bản ESM làm app trắng trang trên web).

@@ -1,12 +1,12 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, FlatList, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { AppState, FlatList, Image, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { HELLO, mine, IlloCard, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Section, Pressy, color, font, formatTime, formatVnd, paidAmount, tap, type, type Promotion, type Trip, type User, type DriversAround, type HotVenue, type VenuePhoto, formatKm, type FareEstimate, haversineKm, tr, Icon, type IconName, parseTs, BrandBanner, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, ServiceTile, TAB_SPACE, elevation, promoHeadline, addressAt, API_BASE } from "@goan/mobile";
+import { HELLO, mine, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Pressy, color, font, formatDate, formatTime, formatVnd, tap, type, type Promotion, type Trip, type User, type HotVenue, formatKm, type FareEstimate, haversineKm, tr, Icon, type IconName, parseTs, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, StopDot, TAB_SPACE, elevation, addressAt, API_BASE } from "@goan/mobile";
 import { api } from "@/api";
 import { AskCard } from "@/offers";
-import { PhotoBanner, onPhoto } from "@/PhotoBanner";
 import { useRider, type Place } from "@/store";
+import { useVenuePhoto } from "@/venues";
 
 const LIVE: Trip["status"][] = ["requested", "matching", "matched", "driver_arriving", "qr_verified", "in_progress"];
 const fallback = (): Place => ({ lat: 16.0544, lng: 108.2022, name: tr("Vị trí hiện tại"), address: tr("Hải Châu, Đà Nẵng") });
@@ -18,15 +18,46 @@ function greeting(dark: boolean): string {
 const short = (a: string | null) => (a ? a.split(",")[0]!.trim() : tr("Chuyến lái hộ"));
 const isScheduled = (t: Trip) => t.status === "requested" && !!t.scheduled_at && parseTs(t.scheduled_at).getTime() - Date.now() > 20 * 60000;
 
-function PlaceRow({ icon, title, subtitle, right, onPress, last }: { icon: IconName; title: string; subtitle: string; right?: React.ReactNode; onPress: () => void; last?: boolean }) {
+const link = () => ({ fontFamily: font.semibold, fontSize: 14, color: color.primaryDeep });
+
+function Heading({ title, onAll }: { title: string; onAll?: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={() => { tap(); onPress(); }} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: last ? 0 : 1, borderBottomColor: color.line }, pressed && { opacity: 0.6 }]}>
-      <Icon name={icon} size={24} style={{ marginHorizontal: 2 }} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={type.bodyStrong}>{title}</Text>
-        <Text numberOfLines={1} style={type.caption}>{subtitle}</Text>
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingBottom: 10 }}>
+      <Text accessibilityRole="header" style={[type.title, { fontSize: 20, lineHeight: 26, fontFamily: font.bold }]}>{title}</Text>
+      {onAll ? <Pressable hitSlop={12} accessibilityRole="button" onPress={onAll}><Text style={link()}>{tr("Xem tất cả")}</Text></Pressable> : null}
+    </View>
+  );
+}
+
+function Slim({ icon, title, sub, onPress }: { icon: IconName; title: string; sub?: string | null; onPress?: () => void }) {
+  return (
+    <Pressable accessibilityRole={onPress ? "button" : undefined} disabled={!onPress} onPress={() => { tap(); onPress?.(); }} style={({ pressed }) => [{ backgroundColor: color.paper, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.75 : 1 }, elevation()]}>
+      <Icon name={icon} size={24} />
+      <View style={{ flex: 1 }}>
+        <Text style={type.bodyStrong}>{title}</Text>
+        {sub ? <Text style={type.caption}>{sub}</Text> : null}
       </View>
-      {right}
+      {onPress ? <Icon name="chevron-right" size={18} color={color.muted} /> : null}
+    </Pressable>
+  );
+}
+
+function Service({ icon, title, onPress }: { icon: IconName; title: string; onPress: () => void }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <Pressy accessibilityLabel={title} onPress={onPress} style={{ alignItems: "center", gap: 8 }}>
+        <View style={{ width: 60, height: 60, borderRadius: 20, backgroundColor: color.paper, alignItems: "center", justifyContent: "center", ...elevation() }}><Icon name={icon} size={36} /></View>
+        <Text numberOfLines={2} style={{ fontFamily: font.semibold, fontSize: 13, lineHeight: 17, textAlign: "center", color: color.text }}>{title}</Text>
+      </Pressy>
+    </View>
+  );
+}
+
+function Chip({ icon, title, onPress, label }: { icon?: IconName; title: string; label?: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={4} onPress={() => { tap(); onPress(); }} style={({ pressed }) => ({ height: 40, maxWidth: 190, paddingHorizontal: 12, borderRadius: 20, backgroundColor: color.field, flexDirection: "row", alignItems: "center", gap: 7, opacity: pressed ? 0.7 : 1 })}>
+      {icon ? <Icon name={icon} size={18} /> : null}
+      <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: 14, color: color.text }}>{title}</Text>
     </Pressable>
   );
 }
@@ -74,31 +105,20 @@ function TodayVoucher({ p, onUse }: { p: Promotion; onUse: () => void }) {
   );
 }
 
-const PHOTOS = new Map<string, VenuePhoto>();
+const VENUE_W = 168;
 
-function VenueCard({ v, km, width, onPress }: { v: HotVenue; km: string | null; width: number; onPress: () => void }) {
-  const [photo, setPhoto] = useState<VenuePhoto | null>(null);
-  useEffect(() => {
-    if (v.photo_url || !v.google) return setPhoto(v.photo_url ? { url: v.photo_url, credit: "" } : null);
-    const source = `${v.id}:${v.google_photo}`;
-    const seen = PHOTOS.get(source);
-    if (seen) return setPhoto(seen);
-    setPhoto(null);
-    let gone = false;
-    api.get<VenuePhoto>(`/places/hot/${v.id}/photo`).then((p) => { PHOTOS.set(source, p); if (!gone) setPhoto(p); }).catch(() => undefined);
-    return () => { gone = true; };
-  }, [v]);
+function VenueCard({ v, km, onPress }: { v: HotVenue; km: string | null; onPress: () => void }) {
+  const { photo, broken } = useVenuePhoto(v);
   return (
-    <PhotoBanner width={width} onPress={onPress} source={photo ? { uri: photo.url } : null} onError={() => { PHOTOS.delete(`${v.id}:${v.google_photo}`); setPhoto(null); }}
-      credit={photo?.credit ? tr("Ảnh: {0}, Google Maps", photo.credit) : undefined} badge={v.sponsored ? tr("Quảng cáo") : undefined}
-      label={[v.sponsored ? tr("Quảng cáo") : null, v.name, v.dishes, v.address, km, tr("Đón tại quán")].filter(Boolean).join(". ")}>
-      <Text numberOfLines={1} style={onPhoto.title}>{v.name}</Text>
-      {v.dishes ? <Text numberOfLines={1} style={onPhoto.body}>{v.dishes}</Text> : null}
-      <View style={onPhoto.row}>
-        <Text numberOfLines={1} style={[onPhoto.body, { flex: 1 }]}>{km ? tr("Cách bạn {0}", km) : v.address}</Text>
-        <Text style={onPhoto.action}>{tr("Đón tại quán")}</Text>
+    <Pressy accessibilityLabel={[v.sponsored ? tr("Quảng cáo") : null, v.name, v.dishes, v.address, km].filter(Boolean).join(". ")} onPress={onPress} style={{ width: VENUE_W, gap: 8 }}>
+      <View style={{ width: VENUE_W, height: 126, borderRadius: 16, overflow: "hidden", backgroundColor: color.field, alignItems: "center", justifyContent: "center" }}>
+        {photo ? <Image source={{ uri: photo.url }} onError={broken} resizeMode="cover" style={{ width: VENUE_W, height: 126 }} /> : <Icon name="food" size={44} />}
       </View>
-    </PhotoBanner>
+      <View>
+        <Text numberOfLines={1} style={type.bodyStrong}>{v.name}</Text>
+        <Text numberOfLines={1} style={type.caption}>{[v.sponsored ? tr("Quảng cáo") : null, km ?? v.address].filter(Boolean).join(", ")}</Text>
+      </View>
+    </Pressy>
   );
 }
 
@@ -107,24 +127,20 @@ function InspectionCard({ due, onBook, onUpdate }: { due: string; onBook: () => 
   if (!(left <= 30)) return null;
   const day = due.split("-").reverse().join("/");
   return left < 0
-    ? <IlloCard title={tr("Xe đã quá hạn đăng kiểm")} subtitle={tr("Hạn cũ là {0}. Đăng kiểm rồi thì cập nhật ngày mới.", day)} illo="calendar" onPress={onUpdate} />
-    : <IlloCard title={left === 0 ? tr("Hôm nay hết hạn đăng kiểm") : tr("Còn {0} ngày là hết hạn đăng kiểm", left)} subtitle={tr("Hạn {0}. Đặt tài xế đưa xe đi rồi trả về tận chỗ.", day)} illo="calendar" onPress={onBook} />;
+    ? <Slim icon="calendar" title={tr("Xe đã quá hạn đăng kiểm")} sub={day} onPress={onUpdate} />
+    : <Slim icon="calendar" title={left === 0 ? tr("Hôm nay hết hạn đăng kiểm") : tr("Còn {0} ngày là hết hạn đăng kiểm", left)} sub={tr("Đặt tài xế đưa xe đi")} onPress={onBook} />;
 }
 
 const AT_HOME_KM = 0.3;
 
 function TakeMeHome({ home, atHome, fare, onPress }: { home: Place | null; atHome: boolean; fare: string | null; onPress: () => void }) {
   const title = atHome ? tr("Gọi tài xế lái hộ") : tr("Đưa tôi về nhà");
-  const sub = atHome ? tr("Bạn đang ở nhà. Chọn nơi muốn đến.") : home ? home.address || home.name : tr("Nhập địa chỉ nhà một lần, lần sau chỉ một chạm");
   const price = !atHome && fare ? formatVnd(fare) : null;
   return (
-    <Pressy accessibilityLabel={[title, sub, price].filter(Boolean).join(". ")} onPress={onPress}
-      style={{ minHeight: 84, borderRadius: 14, backgroundColor: color.primary, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 14 }}>
-      <Icon name={atHome ? "steering" : "home"} size={30} color={color.onPrimary} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontFamily: font.bold, fontSize: 20, lineHeight: 27, letterSpacing: -0.4, color: color.onPrimary }}>{title}</Text>
-        <Text numberOfLines={2} style={{ fontFamily: font.regular, fontSize: 14, lineHeight: 18, color: color.onPrimary, opacity: 0.85 }}>{sub}</Text>
-      </View>
+    <Pressy accessibilityLabel={[title, atHome ? null : home?.address, price].filter(Boolean).join(". ")} onPress={onPress}
+      style={{ minHeight: 60, borderRadius: 16, backgroundColor: color.primary, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 18, paddingVertical: 14 }}>
+      <Icon name={atHome ? "steering" : "home"} size={26} color={color.onPrimary} />
+      <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 20, lineHeight: 27, letterSpacing: -0.4, color: color.onPrimary }}>{title}</Text>
       {price ? <Text style={{ fontFamily: font.bold, fontSize: 17, color: color.onPrimary }}>{price}</Text> : <Icon name="chevron-right" size={20} color={color.onPrimary} />}
     </Pressy>
   );
@@ -138,10 +154,8 @@ export default function Home() {
   const [name, setName] = useState<string | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [tripsKnown, setTripsKnown] = useState(false);
-  const [promos, setPromos] = useState<Promotion[]>([]);
-  const [around, setAround] = useState<DriversAround | null>(null);
+  const [vouchers, setVouchers] = useState<Promotion[]>([]);
   const [venues, setVenues] = useState<HotVenue[]>([]);
-  const [today, setToday] = useState<Promotion[]>([]);
   const [notice, setNotice] = useState<{ title: string; body: string | null } | null>(null);
 
   useEffect(() => {
@@ -177,14 +191,13 @@ export default function Home() {
     api.get<Trip[]>("/trips").then((t) => { setTrips(t); setTripsKnown(true); }).catch(() => undefined);
     api.get<HotVenue[]>("/places/hot").then(setVenues).catch(() => undefined);
     fetch(`${API_BASE}/api/v1/public/site/notice?place=app`).then((r) => (r.ok ? r.json() : null)).then(setNotice).catch(() => undefined);
-    api.get<Promotion[]>("/promotions/today").then(setToday).catch(() => undefined);
-    api.get<Promotion[]>("/promotions").then((p) => setPromos(p.filter((x) => x.usable && !x.featured).slice(0, 2))).catch(() => undefined);
+    const list = (path: string) => api.get<Promotion[]>(path).catch(() => null);
+    Promise.all([list("/promotions/today"), list("/promotions")]).then(([today, all]) => {
+      if (today || all) setVouchers([...(today ?? []), ...(all ?? []).filter((x) => x.usable && !today?.some((t) => t.code === x.code) && (!today || !x.featured)).slice(0, 2)]);
+    });
   }, []));
 
   const here = pickup ?? fallback();
-  useFocusEffect(useCallback(() => {
-    if (pickup) api.get<DriversAround>(`/matching/around?lat=${pickup.lat}&lng=${pickup.lng}`).then(setAround).catch(() => setAround(null));
-  }, [pickup?.lat, pickup?.lng]));
   const atHome = !!(home && pickup && haversineKm(pickup, home) < AT_HOME_KM);
   const [homeFare, setHomeFare] = useState<string | null>(null);
   useEffect(() => {
@@ -200,13 +213,7 @@ export default function Home() {
   useWeatherAt(api, here);
   const active = trips.find((t) => LIVE.includes(t.status) && !isScheduled(t));
   const unrated = trips.find((t) => t.status === "completed");
-  const rode = trips.some((t) => t.status === "completed" || t.status === "rated");
   const upcoming = trips.filter(isScheduled).sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!))[0];
-  const again = trips
-    .filter((t) => (t.status === "completed" || t.status === "rated") && !isErrand(t) && t.dropoff_lat != null)
-    .filter((t, i, a) => a.findIndex((x) => x.dropoff_address === t.dropoff_address) === i)
-    .slice(0, 2);
-
   function go(p: Place) {
     setDraft({ dropoff: p, scheduledAt: null, forOther: false, again: null });
     router.push("/quote");
@@ -215,171 +222,91 @@ export default function Home() {
     setDraft({ scheduledAt: opts.later ? "pick" : null, forOther: !!opts.forOther, again: null });
     router.push("/search");
   }
-  function rebook(t: Trip) {
-    setDraft({
-      pickup: { lat: t.pickup_lat, lng: t.pickup_lng, name: short(t.pickup_address), address: t.pickup_address ?? "" },
-      dropoff: { lat: t.dropoff_lat!, lng: t.dropoff_lng!, name: short(t.dropoff_address), address: t.dropoff_address ?? "" },
-      scheduledAt: null, forOther: false, again: null,
-    });
-    router.push("/quote");
-  }
-
-  const card = venues.length > 1 ? width - 64 : width - 32;
+  const where = here.name === tr("Vị trí hiện tại") ? here.address : here.name;
+  const lost = (offBy > 60 && here.name === tr("Vị trí hiện tại")) || (offBy < 0 && here.address === fallback().address);
+  const strip = { marginHorizontal: -16 };
+  const stripIn = { paddingHorizontal: 16, gap: 12 };
 
   return (
     <View style={{ flex: 1, backgroundColor: color.canvas }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: TAB_SPACE }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: TAB_SPACE + 12 }}>
       <View style={{ position: "absolute", top: -600, left: 0, right: 0, height: 640, backgroundColor: sky.bg }} />
-      <View style={{ backgroundColor: sky.bg, paddingTop: insets.top + 10 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, zIndex: 1 }}>
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Text numberOfLines={1} style={{ fontFamily: font.regular, fontSize: 14, color: sky.ink, opacity: 0.85, flexShrink: 1 }}>{[greeting(sky.part === "night"), weatherLine(weather, sky.part)].filter(Boolean).join(". ")}</Text>
-              <WeatherIcon sky={sky} />
-            </View>
-            <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 20, lineHeight: 27, letterSpacing: -0.4, color: sky.ink }}>{name ?? tr("Bạn")}</Text>
+      <View style={{ backgroundColor: sky.bg, paddingTop: insets.top + 12 }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, paddingHorizontal: 16, zIndex: 1 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text numberOfLines={1} style={{ fontFamily: font.medium, fontSize: 15, lineHeight: 20, color: sky.ink }}>{name ?? tr("Bạn")}</Text>
+            <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 25, lineHeight: 32, letterSpacing: -0.6, color: sky.ink }}>{greeting(sky.part === "night")}</Text>
+            <WeatherCare sky={sky} />
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={tr("Tài khoản")} onPress={() => router.push("/(tabs)/account")} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: sky.deep ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.7)", alignItems: "center", justifyContent: "center" }}>
-            <Icon name="user" size={26} />
-          </Pressable>
+          {weather?.temp_c != null ? (
+            <View accessible accessibilityLabel={weatherLine(weather, sky.part) ?? undefined} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingTop: 2 }}>
+              <WeatherIcon sky={sky} />
+              <Text style={{ fontFamily: font.bold, fontSize: 17, color: sky.ink }}>{Math.round(weather.temp_c)}°</Text>
+            </View>
+          ) : null}
         </View>
-        <View style={{ paddingHorizontal: 16, paddingTop: 8, zIndex: 1 }}><WeatherCare sky={sky} /></View>
         <RoadScene width={width} sky={sky} />
       </View>
-      <View style={{ paddingHorizontal: 16, gap: 12, marginTop: 12 }}>
-        {active ? (
-          <Appear>
-            <BrandBanner road={false} onPress={() => router.push(`/trip/${active.id}`)} style={{ minHeight: 0, paddingVertical: 14 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#FB8A45" }} />
-                <Text style={{ flex: 1, fontFamily: font.semibold, fontSize: 15, color: "#FFFFFF" }}>{tr("Chuyến đang diễn ra, chạm để mở")}</Text>
-                <Icon name="chevron-right" size={18} color="#FFFFFF" />
-              </View>
-            </BrandBanner>
-          </Appear>
-        ) : null}
 
-        {upcoming ? (
-          <Pressable accessibilityRole="button" onPress={() => router.push("/(tabs)/trips")} style={{ backgroundColor: color.paper, borderRadius: 22, padding: 16, ...elevation(), flexDirection: "row", alignItems: "center", gap: 14 }}>
-            <View style={{ alignItems: "center", width: 56 }}>
-              <Text style={type.caption}>{tr("Đã hẹn")}</Text>
-              <Text style={{ fontFamily: font.bold, fontSize: 20, color: color.ink }}>{formatTime(upcoming.scheduled_at)}</Text>
-            </View>
-            <View style={{ flex: 1 }}><Text numberOfLines={1} style={type.bodyStrong}>{isErrand(upcoming) ? serviceName(upcoming) : short(upcoming.pickup_address)} → {short(tripPlace(upcoming))}</Text><Text style={type.caption}>{tr("GoAn tìm tài xế 20 phút trước giờ hẹn")}</Text></View>
-            <Icon name="chevron-right" size={18} color={color.muted} />
+      <View style={{ paddingHorizontal: 16, gap: 12, marginTop: -14 }}>
+        {active ? <Appear><Slim icon="steering" title={tr("Chuyến đang diễn ra")} onPress={() => router.push(`/trip/${active.id}`)} /></Appear> : null}
+        <View style={{ backgroundColor: color.paper, borderRadius: 24, padding: 12, ...elevation() }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${tr("Đón tại")} ${where}`} onPress={() => { tap(); router.push({ pathname: "/search", params: { k: "pickup" } }); }} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, minHeight: 46, paddingHorizontal: 8, opacity: pressed ? 0.6 : 1 })}>
+            <StopDot kind="pickup" />
+            <Text numberOfLines={1} style={[type.body, { flex: 1 }]}>{where}</Text>
           </Pressable>
-        ) : null}
-
-        <View style={{ backgroundColor: color.paper, borderRadius: 20, padding: 8, ...elevation() }}>
-          <TakeMeHome home={home} atHome={atHome} fare={homeFare} onPress={() => (atHome ? startSearch() : home ? go(home) : router.push({ pathname: "/search", params: { k: "home", go: "1" } }))} />
-          <Pressy accessibilityRole="search" accessibilityLabel={tr("Đi nơi khác")} onPress={() => startSearch()}
-            style={{ marginTop: 8, height: 52, borderRadius: 14, backgroundColor: color.field, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 14, paddingRight: 8 }}>
-            <Icon name="search" size={23} />
-            <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.semibold, fontSize: 17, color: color.text }}>{tr("Đi nơi khác")}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={tr("Hẹn giờ")} onPress={() => { tap(); startSearch({ later: true }); }} style={{ height: 40, paddingHorizontal: 12, borderRadius: 11, backgroundColor: color.paper, flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Icon name="clock" size={17} />
-              <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.text }}>{tr("Bây giờ")}</Text>
+          <View style={{ position: "absolute", left: 25, top: 44, width: 2, height: 30, backgroundColor: color.border }} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14, minHeight: 50, paddingLeft: 8 }}>
+            <StopDot kind="dropoff" />
+            <Pressable accessibilityRole="search" onPress={() => { tap(); startSearch(); }} style={({ pressed }) => ({ flex: 1, minHeight: 50, justifyContent: "center", borderTopWidth: 1, borderTopColor: color.line, opacity: pressed ? 0.6 : 1 })}>
+              <Text style={{ fontFamily: font.bold, fontSize: 20, lineHeight: 27, letterSpacing: -0.3, color: color.text }}>{tr("Bạn muốn về đâu?")}</Text>
             </Pressable>
-          </Pressy>
-          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/search", params: { k: "pickup" } })} hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 8 }}>
-            <Icon name="map-pin" size={19} />
-            <Text numberOfLines={1} style={[type.caption, { flex: 1, fontSize: 14 }]}>{tr("Đón tại")} <Text style={{ fontFamily: font.semibold, color: color.text }}>{here.name === tr("Vị trí hiện tại") ? here.address : here.name}</Text></Text>
-            <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.primaryDeep }}>{tr("Đổi")}</Text>
-          </Pressable>
-          {(offBy > 60 && here.name === tr("Vị trí hiện tại")) || (offBy < 0 && here.address === fallback().address) ? (
-            <Text style={[type.caption, { color: color.danger, paddingHorizontal: 14, paddingBottom: 8 }]}>
-              {offBy < 0 ? tr("Chưa lấy được vị trí của bạn. Chạm Đổi để chọn chỗ đón.") : offBy > 800 ? tr("Điện thoại chỉ cho GoAn vị trí ước chừng. Bật Vị trí chính xác cho app trong Cài đặt.") : tr("Vị trí có thể lệch khoảng {0} m. Chạm Đổi để ghim đúng chỗ đón.", offBy)}
+          </View>
+          {lost ? (
+            <Text style={[type.caption, { color: color.danger, paddingHorizontal: 8, paddingBottom: 4 }]}>
+              {offBy < 0 ? tr("Chưa lấy được vị trí của bạn. Chạm địa chỉ trên cùng để chọn chỗ đón.") : offBy > 800 ? tr("Điện thoại chỉ cho GoAn vị trí ước chừng. Bật Vị trí chính xác cho app trong Cài đặt.") : tr("Vị trí có thể lệch khoảng {0} m. Chạm địa chỉ trên cùng để ghim lại.", offBy)}
             </Text>
           ) : null}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -12 }} contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8, gap: 8 }}>
+            {!home ? <Chip icon="home" title={tr("Thêm nhà")} onPress={() => router.push({ pathname: "/search", params: { k: "home" } })} /> : null}
+            {work ? <Chip icon={work.icon ?? "briefcase"} title={tr("Công ty")} label={`${tr("Công ty")}. ${work.address}`} onPress={() => go(work)} /> : null}
+            {favorites.map((f) => <Chip key={f.id ?? f.address} icon={f.icon ?? "map-pin"} title={f.name} label={`${f.name}. ${f.address}`} onPress={() => go(f)} />)}
+            <Chip title={tr("Thêm")} label={tr("Thêm địa chỉ quen")} onPress={() => router.push({ pathname: "/search", params: { k: "other" } })} />
+          </ScrollView>
+          <TakeMeHome home={home} atHome={atHome} fare={homeFare} onPress={() => (atHome ? startSearch() : home ? go(home) : router.push({ pathname: "/search", params: { k: "home", go: "1" } }))} />
+        </View>
+
+        {upcoming ? <Slim icon="calendar" title={tr("Đã hẹn {0}", `${formatTime(upcoming.scheduled_at)}, ${formatDate(upcoming.scheduled_at)}`)} sub={`${isErrand(upcoming) ? serviceName(upcoming) : short(upcoming.pickup_address)} → ${short(tripPlace(upcoming))}`} onPress={() => router.push("/(tabs)/trips")} /> : null}
+        {unrated && !active ? <Slim icon="star-solid" title={tr("Đánh giá chuyến vừa rồi")} onPress={() => router.push(`/trip/${unrated.id}`)} /> : null}
+        {inspectionDue && !active ? <InspectionCard due={inspectionDue} onBook={() => { setDraft({ errandType: "inspection" }); router.push("/errand"); }} onUpdate={() => router.push("/vehicle")} /> : null}
+        {notice ? <Slim icon="bell" title={notice.title} sub={notice.body} /> : null}
+
+        <View style={{ flexDirection: "row", gap: 8, paddingVertical: 8 }}>
+          <Service icon="calendar" title={tr("Hẹn giờ")} onPress={() => startSearch({ later: true })} />
+          <Service icon="users" title={tr("Đặt hộ")} onPress={() => startSearch({ forOther: true })} />
+          <Service icon="car" title={tr("Đưa xe đi việc")} onPress={() => router.push("/errand")} />
+          <Service icon="steering" title={tr("Tài xế quanh đây")} onPress={() => router.push("/nearby")} />
         </View>
 
         {venues.length && !active ? (
-          <View>
-            <Text accessibilityRole="header" style={type.title}>{tr("Quán nhậu hot tháng này")}</Text>
-            <FlatList horizontal data={venues} keyExtractor={(v) => v.id} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} showsHorizontalScrollIndicator={false} snapToInterval={card + 10} decelerationRate="fast"
-              contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 }} style={{ marginHorizontal: -16 }}
-              renderItem={({ item: v }) => (
-                <View style={[{ borderRadius: 20 }, elevation()]}>
-                  <VenueCard v={v} width={card} km={pickup ? formatKm(haversineKm(pickup, v)) : null}
-                    onPress={() => router.push({ pathname: "/pick-point", params: { k: "pickup", go: "1", lat: String(v.lat), lng: String(v.lng), name: v.name, address: v.address, level: "near" } })} />
-                </View>
-              )} />
+          <View style={{ paddingTop: 4 }}>
+            <Heading title={tr("Quán nhậu hot tháng này")} />
+            <FlatList horizontal data={venues} keyExtractor={(v) => v.id} initialNumToRender={3} maxToRenderPerBatch={2} windowSize={3} showsHorizontalScrollIndicator={false} snapToInterval={VENUE_W + 12} decelerationRate="fast"
+              contentContainerStyle={stripIn} style={strip}
+              renderItem={({ item: v }) => <VenueCard v={v} km={pickup ? formatKm(haversineKm(pickup, v)) : null} onPress={() => router.push(`/venue/${v.id}`)} />} />
           </View>
         ) : null}
 
-        {unrated && !active ? (
-          <Appear>
-            <Pressable accessibilityRole="button" onPress={() => router.push(`/trip/${unrated.id}`)} style={{ backgroundColor: color.paper, borderRadius: 20, padding: 16, ...elevation(), flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <Icon name="star-solid" size={20} color="#E9A23B" />
-              <Text style={{ flex: 1, ...type.bodyStrong }}>{tr("Đánh giá chuyến vừa rồi")}</Text>
-              <Icon name="chevron-right" size={18} color={color.muted} />
-            </Pressable>
-          </Appear>
-        ) : null}
-
-        {rode && !active ? <AskCard /> : null}
-
-        {inspectionDue && !active ? <InspectionCard due={inspectionDue} onBook={() => { tap(); setDraft({ errandType: "inspection" }); router.push("/errand"); }} onUpdate={() => { tap(); router.push("/vehicle"); }} /> : null}
-
-        {notice ? (
-          <View accessible style={{ backgroundColor: color.paper, borderRadius: 20, padding: 16, ...elevation(), flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <Icon name="ticket" size={24} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={type.bodyStrong}>{notice.title}</Text>
-              {notice.body ? <Text style={type.caption}>{notice.body}</Text> : null}
-            </View>
-          </View>
-        ) : null}
-
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <ServiceTile title={tr("Hẹn giờ")} illo="calendar" onPress={() => startSearch({ later: true })} />
-          <ServiceTile title={tr("Đặt hộ")} illo="people" onPress={() => startSearch({ forOther: true })} />
-          <ServiceTile title={tr("Ưu đãi")} illo="ticket" onPress={() => router.push("/promotions")} />
-        </View>
-
-        <IlloCard title={tr("Tài xế quanh đây")} subtitle={around?.count ? tr("{0} tài xế đang online trong {1} km", around.count, around.radius_km) : tr("Xem trên bản đồ ai đang nhận chuyến gần bạn")} illo="steering" onPress={() => { tap(); router.push("/nearby"); }} />
-
-        <IlloCard title={tr("Đưa xe đi việc")} subtitle={tr("Đăng kiểm, bảo dưỡng, rửa, sạc. Tài xế lấy xe và trả tận nơi.")} illo="car" onPress={() => { tap(); router.push("/errand"); }} />
-
-        {today.length ? (
-          <View style={{ gap: 8 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <Text accessibilityRole="header" style={type.title}>{tr("Voucher hôm nay")}</Text>
-              <Pressable hitSlop={8} accessibilityRole="button" onPress={() => router.push("/promotions")}><Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.primaryDeep }}>{tr("Xem tất cả")}</Text></Pressable>
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingVertical: 10 }} style={{ marginHorizontal: -16, marginVertical: -6 }}>
-              {today.map((p) => <View key={p.code} style={[{ borderRadius: 20 }, elevation()]}><TodayVoucher p={p} onUse={() => { tap(); setDraft({ promoCode: p.code }); startSearch(); }} /></View>)}
+        {vouchers.length ? (
+          <View style={{ paddingTop: 12 }}>
+            <Heading title={tr("Ưu đãi")} onAll={() => router.push("/promotions")} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[stripIn, { paddingBottom: 12 }]} style={[strip, { marginBottom: -12 }]}>
+              {vouchers.map((p) => <View key={p.code} style={[{ borderRadius: 20 }, elevation()]}><TodayVoucher p={p} onUse={() => { setDraft({ promoCode: p.code }); startSearch(); }} /></View>)}
             </ScrollView>
           </View>
         ) : null}
 
-        <Section title={tr("Địa chỉ quen")} action={<Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push({ pathname: "/search", params: { k: "other" } })}><Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.primaryDeep }}>{tr("Thêm")}</Text></Pressable>}>
-          {home ? <PlaceRow icon={home.icon ?? "home"} title={tr("Nhà")} subtitle={home.address} onPress={() => go(home)} /> : <PlaceRow icon="home" title={tr("Thêm địa chỉ nhà")} subtitle={tr("Về nhà chỉ một chạm")} onPress={() => router.push({ pathname: "/search", params: { k: "home" } })} />}
-          {work ? <PlaceRow icon={work.icon ?? "briefcase"} title={tr("Công ty")} subtitle={work.address} onPress={() => go(work)} last={!favorites.length} /> : <PlaceRow icon="briefcase" title={tr("Thêm địa chỉ công ty")} subtitle={tr("Hoặc nơi bạn hay tới")} onPress={() => router.push({ pathname: "/search", params: { k: "work" } })} last={!favorites.length} />}
-          {favorites.slice(0, 3).map((f, i, a) => <PlaceRow key={f.id ?? f.address} icon={f.icon ?? "map-pin"} title={f.name} subtitle={f.address} onPress={() => go(f)} last={i === a.length - 1} />)}
-        </Section>
-
-        {again.length ? (
-          <Section title={tr("Đi lại chuyến cũ")}>
-            {again.map((t, i) => (
-              <PlaceRow key={t.id} icon="rotate-ccw" title={`${short(t.pickup_address)} → ${short(t.dropoff_address)}`} subtitle={`${formatTime(t.completed_at ?? t.requested_at)} · ${formatVnd(paidAmount(t))}`} onPress={() => rebook(t)} last={i === again.length - 1}
-                right={<View style={{ height: 32, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: color.border, justifyContent: "center" }}><Text style={{ fontFamily: font.semibold, fontSize: 13, color: color.text }}>{tr("Đặt lại")}</Text></View>} />
-            ))}
-          </Section>
-        ) : null}
-
-        {promos.length ? (
-          <Section title={tr("Mã ưu đãi của bạn")} action={<Pressable hitSlop={8} accessibilityRole="button" onPress={() => router.push("/promotions")}><Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.primaryDeep }}>{tr("Xem tất cả")}</Text></Pressable>} style={{ backgroundColor: "transparent", paddingHorizontal: 0, flexDirection: "row", gap: 10 }}>
-            {promos.map((p) => (
-              <Pressable key={p.code} accessibilityRole="button" onPress={() => { setDraft({ promoCode: p.code }); startSearch(); }} style={{ flex: 1, backgroundColor: color.paper, borderRadius: 18, padding: 14, gap: 2, ...elevation() }}>
-                <Text style={{ fontFamily: font.bold, fontSize: 15, color: color.primaryDeep }}>{promoHeadline(p)}</Text>
-                <Text numberOfLines={2} style={type.caption}>{p.title}</Text>
-              </Pressable>
-            ))}
-          </Section>
-        ) : null}
-
-        {tripsKnown && !rode && !active ? <AskCard /> : null}
+        {tripsKnown && !active ? <AskCard /> : null}
       </View>
       </ScrollView>
     </View>

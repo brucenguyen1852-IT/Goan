@@ -4,7 +4,7 @@ import { Linking, Share, Text, View } from "react-native";
 import type { Api } from "./api";
 import type { SosResult } from "./types";
 import { color, font } from "./theme";
-import { Button, H1, Note, P, Screen } from "./ui";
+import { Button, Note, P, Screen } from "./ui";
 
 const LOCATE_WAIT = 4000;
 const SOS_WAIT = 12_000;
@@ -38,8 +38,7 @@ export function SosView({ api, tripId, contact, locate, onSafe, role }: {
   }
 
   return (
-    <Screen back footer={<Button variant="alarm" title={sent ? tr("Đã báo GoAn") : tr("Báo GoAn ngay")} disabled={!!sent} loading={busy} onPress={alertTeam} />}>
-      <H1>{tr("Bạn cần trợ giúp khẩn cấp?")}</H1>
+    <Screen back title={tr("Bạn cần trợ giúp khẩn cấp?")} footer={<Button variant="alarm" title={sent ? tr("Đã báo GoAn") : tr("Báo GoAn ngay")} disabled={!!sent} loading={busy} onPress={alertTeam} />}>
       <Text style={{ fontFamily: font.bold, fontSize: 20, color: color.danger }}>{tr("Nguy hiểm tức thời: gọi 113 (công\u00a0an) hoặc 115 (cấp cứu)")}</Text>
       <View style={{ flexDirection: "row", gap: 12 }}>
         {["113", "115"].map((n) => <View key={n} style={{ flex: 1 }}><Button variant="secondary" title={tr("Gọi {0}", n)} onPress={() => Linking.openURL(`tel:${n}`)} /></View>)}

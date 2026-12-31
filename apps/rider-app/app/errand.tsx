@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { Appear, Button, DEMO, DEMO_START, ERRAND_NAME, Field, H1, Icon, KV, Note, P, Screen, Section, StopDot, color, font, formatKm, formatTime, formatVnd, addressAt, RoundingLine, tap, tr, type, uuid, type ErrandEstimate, type ErrandType, type TripCreateResponse } from "@goan/mobile";
+import { Appear, Button, DEMO, DEMO_START, ERRAND_NAME, Field, Icon, KV, Note, P, Screen, Section, StopDot, color, font, formatKm, formatTime, formatVnd, addressAt, RoundingLine, tap, tr, type, uuid, type ErrandEstimate, type ErrandType, type TripCreateResponse } from "@goan/mobile";
 import { api } from "@/api";
 import { PayRow } from "@/pay";
 import { AgainLine } from "@/again";
@@ -85,18 +85,12 @@ export default function Errand() {
   const ready = !!est && !!errandStop && (later ? !!when : canNow);
 
   return (
-    <Screen back footer={
+    <Screen back title={tr("Đưa xe đi việc")} footer={
       <>
-        <P muted>{tr("Trả tài xế khi nhận lại xe. Phí của gara, trạm bạn chuyển thẳng cho họ.")}</P>
         <Button title={!errandStop ? tr("Chọn nơi làm việc") : !vehicle ? tr("Thêm xe của bạn") : est ? tr("Đặt với giá {0}", formatVnd(est.breakdown.final_fare)) : tr("Đang tính giá…")}
           disabled={!!errandStop && !!vehicle && !ready} loading={busy} onPress={() => (!errandStop ? router.push({ pathname: "/search", params: { k: "errand" } }) : book())} />
       </>
     }>
-      <View style={{ gap: 4 }}>
-        <H1>{tr("Đưa xe đi việc")}</H1>
-        <P muted>{tr("Tài xế tới lấy xe, đưa đi làm rồi trả về tận chỗ. Bạn khỏi phải nghỉ làm.")}</P>
-      </View>
-
       <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: 7 }}>
         {TYPES.map((k) => {
           const on = errandType === k;
@@ -128,9 +122,9 @@ export default function Errand() {
           </ScrollView>
         </Appear>
       ) : null}
-      {!canNow ? <P muted>{tr("Nhận việc từ {0} giờ đến {1} giờ, theo giờ mở cửa của gara và trạm.", open, close)}</P> : null}
+      {!canNow ? <P muted>{tr("Nhận việc từ {0} giờ đến {1} giờ.", open, close)}</P> : null}
 
-      <Field label={tr("Dặn tài xế (không bắt buộc)")} value={note} onChangeText={setNote} maxLength={300} placeholder={tr("Ví dụ: giấy tờ xe ở hộc ghế phụ, đã hẹn 9 giờ")} />
+      <Field label={tr("Dặn tài xế")} value={note} onChangeText={setNote} maxLength={300} placeholder={tr("Giấy tờ xe ở hộc ghế phụ")} />
 
       {est ? (
         <Section title={tr("Giá trọn gói")}>
@@ -138,10 +132,10 @@ export default function Errand() {
           {over > 0 ? <KV k={tr("Thêm {0}", formatKm(over))} v={formatVnd(est.breakdown.distance_fee)} /> : null}
           <RoundingLine amount={Number(est.breakdown.rounding ?? 0)} />
           <KV k={tr("Tổng cho {0}", formatKm(est.distance_km))} v={formatVnd(est.breakdown.final_fare)} total />
-          <P muted>{tr("Chờ quá {0} phút: {1}/phút, tối đa {2} phút. Tài xế đón xa hơn 5 km cộng 20.000đ.", est.free_wait_minutes, formatVnd(est.wait_fee_per_minute), est.max_wait_minutes)}</P>
+          <P muted>{tr("Chưa gồm phí của gara, trạm. Chờ quá {0} phút: {1}/phút, tối đa {2} phút. Tài xế đón xa hơn 5 km cộng 20.000đ.", est.free_wait_minutes, formatVnd(est.wait_fee_per_minute), est.max_wait_minutes)}</P>
         </Section>
       ) : null}
-      <Section title={tr("Thanh toán")}><PayRow last /></Section>
+      <Section><PayRow last /></Section>
       <AgainLine />
       {!vehicle ? <Note tone="warning">{tr("Thêm xe của bạn trước khi đặt để tài xế tìm đúng xe.")}</Note> : null}
       {error ? <Note tone="danger">{error}</Note> : null}

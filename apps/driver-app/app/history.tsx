@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Text } from "react-native";
-import { isErrand, serviceName, tripPlace, Empty, H1, Note, Row, Screen, Section, TRIP_STATUS_LABEL, formatDate, formatTime, formatVnd, type, type Trip, tr, Icon } from "@goan/mobile";
+import { isErrand, serviceName, tripPlace, Empty, Note, Row, Screen, Section, TRIP_STATUS_LABEL, formatDate, formatTime, formatVnd, type, type Trip, tr, Icon } from "@goan/mobile";
 import { api } from "@/api";
 
 export default function History() {
@@ -10,8 +10,7 @@ export default function History() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { api.get<Trip[]>("/trips?limit=50").then(setTrips).catch((e: Error) => setError(e.message)); }, []);
   return (
-    <Screen back>
-      <H1>{tr("Chuyến đã chạy")}</H1>
+    <Screen back title={tr("Chuyến đã chạy")}>
       {error ? <Note tone="danger">{error}</Note> : null}
       <Section>
         {trips?.map((t, i) => (

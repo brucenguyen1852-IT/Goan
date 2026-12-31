@@ -55,9 +55,10 @@ export const NEW_DRIVER: readonly Line[] = [
   ["Mình cùng lên đường nha!", "Let us hit the road!"],
 ];
 
-type Care = "storm" | "rain" | "fog" | "drizzle" | "wind" | "scorch" | "soon" | "cold" | "late" | "hot" | "nice";
+type Care = "storm" | "rain" | "fog" | "drizzle" | "wind" | "scorch" | "soon";
+type Mild = "cold" | "late" | "hot" | "nice";
 
-export const CARE: Record<"rider" | "driver", Record<Care, readonly Line[]>> = {
+export const CARE: { rider: Record<Care, readonly Line[]>; driver: Record<Care | Mild, readonly Line[]> } = {
   rider: {
     storm: [
       ["Đang có dông đó bạn ơi. Đứng chỗ có mái che, tránh xa gốc cây nha.", "There is a thunderstorm. Wait under a roof, away from trees."],
@@ -96,29 +97,6 @@ export const CARE: Record<"rider" | "driver", Record<Care, readonly Line[]>> = {
       ["Lát nữa có thể mưa đó. Bỏ sẵn cái ô vào túi nha.", "It may rain later. Pop an umbrella in your bag."],
       ["Mây đang rủ nhau kéo tới. Mang ô theo cho chắc nha.", "Clouds are gathering. Take an umbrella just in case."],
       ["Vài giờ nữa có thể mưa. GoAn nhắc trước cho bạn khỏi ướt nè.", "Rain is possible in a few hours. A little heads-up from GoAn."],
-    ],
-    cold: [
-      ["Trời lạnh rồi nè. Khoác thêm áo ấm nha.", "It is chilly. Put on a warm layer."],
-      ["Lạnh ghê ha. Mặc ấm vào, đừng để bị cảm nha.", "Brr. Dress warmly and do not catch a cold."],
-      ["Hôm nay hợp để mặc áo ấm. Ra ngoài nhớ mang theo nha.", "A good day for a jacket. Take one with you."],
-    ],
-    late: [
-      ["Khuya rồi nè. Có uống chút gì thì để GoAn lái xe đưa bạn về nha.", "It is late. If you have had a drink, let GoAn drive you home."],
-      ["Ở nhà có người đang chờ đó. Đã uống thì đừng cầm lái, gọi GoAn nha.", "Someone is waiting at home. If you drank, do not drive, call GoAn."],
-      ["Vui đủ rồi thì mình về thôi. Đã uống thì để GoAn cầm lái cho nha.", "Had your fun? Time to go home. If you drank, let GoAn drive."],
-      ["Đêm rồi, ngủ sớm cho khoẻ nha. Đã uống thì nhờ GoAn lái về.", "It is night, rest well. If you drank, let GoAn drive you."],
-    ],
-    hot: [
-      ["Trời nóng nè. Uống nước đều đều nha bạn ơi.", "It is hot. Keep drinking water."],
-      ["Nóng vầy phải thêm ly nước mát thôi. Nhớ uống đủ nước nha.", "This heat calls for a cool drink. Stay hydrated."],
-      ["Hôm nay hơi nóng. Bạn mang theo chai nước nha.", "A bit hot today. Take a bottle of water."],
-    ],
-    nice: [
-      ["Trời dễ chịu ghê. Chúc bạn đi đường thong thả nha.", "Lovely weather. Have an easy trip."],
-      ["Trời đẹp như bạn vậy đó. Đi đâu cũng vui nha.", "The weather is as lovely as you. Enjoy your trip."],
-      ["Hôm nay trời chiều lòng người. Chúc bạn một ngày nhẹ nhàng.", "The sky is being kind today. Have a gentle day."],
-      ["Trời mát, lòng vui. GoAn chúc bạn bình an nha.", "Mild weather, happy heart. Travel safely."],
-      ["Thời tiết xinh xắn quá. Cần đi đâu cứ gọi GoAn nha.", "Such pretty weather. Call GoAn whenever you need a driver."],
     ],
   },
   driver: {

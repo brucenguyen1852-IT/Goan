@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { AppState, Linking, Pressable, Switch, View } from "react-native";
-import { Button, Card, H1, Icon, Note, P, Row, Screen, Section, color, tap, tr, type OfferVia } from "@goan/mobile";
+import { Button, Card, Icon, Note, P, Row, Screen, Section, color, tap, tr, type OfferVia } from "@goan/mobile";
 import { useOffers } from "@/offers";
 import { pushBlocked } from "@/push";
 
@@ -46,9 +46,7 @@ export default function OfferSettings() {
   }
 
   return (
-    <Screen back>
-      <H1>{tr("Nhận ưu đãi")}</H1>
-      <P muted>{tr("Tắt cả hai thì thông báo chuyến đi và mã đăng nhập vẫn tới như thường.")}</P>
+    <Screen back title={tr("Nhận ưu đãi")}>
       {error ? <Note tone="danger">{error}</Note> : null}
       {offers ? (
         <Section>

@@ -1,7 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Share, Text, View } from "react-native";
-import { Button, H1, Note, P, Screen, color, font, formatVnd, type, type Referral, tr, Icon } from "@goan/mobile";
+import { Button, Note, P, Screen, color, font, formatVnd, type, type Referral, tr, Icon } from "@goan/mobile";
 import { api } from "@/api";
 
 export default function ReferralScreen() {
@@ -33,8 +33,7 @@ export default function ReferralScreen() {
   }
 
   return (
-    <Screen back footer={r ? <Button title={tr("Chia sẻ mã cho bạn bè")} onPress={share} /> : undefined}>
-      <H1>{tr("Giới thiệu bạn bè")}</H1>
+    <Screen back title={tr("Giới thiệu bạn bè")} footer={r ? <Button title={tr("Chia sẻ mã cho bạn bè")} onPress={share} /> : undefined}>
       {error ? <Note tone="danger">{error}</Note> : null}
       {r ? (
         <>
@@ -55,7 +54,7 @@ export default function ReferralScreen() {
               <Text style={[type.body, { flex: 1, paddingTop: 6 }]}>{step.text}</Text>
             </View>
           ))}
-          <P muted>{tr("Đã có")} {r.friends_rewarded} {tr("người bạn đi chuyến đầu bằng mã của bạn.")}</P>
+          {r.friends_rewarded ? <P muted>{tr("Đã có")} {r.friends_rewarded} {tr("người bạn đi chuyến đầu bằng mã của bạn.")}</P> : null}
         </>
       ) : null}
     </Screen>

@@ -34,7 +34,6 @@ const LIGHT = {
   onInk: "#FFFFFF",
   brand: "#1465A6",
   sun: "#FCD34D",
-  outline: "#0A2D4E",
   shadow: "rgba(16,24,40,0.10)",
 };
 
@@ -69,7 +68,6 @@ const DARK: typeof LIGHT = {
   onInk: "#0A2036",
   brand: "#145A94",
   sun: "#FCD34D",
-  outline: "#061220",
   shadow: "rgba(2,8,16,0.5)",
 };
 

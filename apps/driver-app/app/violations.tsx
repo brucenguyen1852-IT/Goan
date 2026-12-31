@@ -1,7 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
-import { Button, Empty, Field, H1, Note, P, Screen, color, font, formatDate, formatVnd, type, type Violation, type Violations, tr, Icon } from "@goan/mobile";
+import { Button, Empty, Field, Note, P, Screen, color, font, formatDate, formatVnd, type, type Violation, type Violations, tr, Icon } from "@goan/mobile";
 import { api } from "@/api";
 
 export default function ViolationsScreen() {
@@ -36,8 +36,7 @@ export default function ViolationsScreen() {
   const strikes = data?.strikes ?? 0;
   const max = data?.lock_threshold ?? 3;
   return (
-    <Screen back>
-      <H1>{tr("Vi phạm")}</H1>
+    <Screen back title={tr("Vi phạm")}>
       <View style={{ backgroundColor: strikes >= max - 1 && strikes > 0 ? color.roseSoft : color.paper, borderRadius: 22, padding: 16, gap: 8 }}>
         <Text style={type.caption}>{tr("Vi phạm đã xác nhận")}</Text>
         <Text style={{ fontFamily: font.bold, fontSize: 30, color: strikes ? color.danger : color.ink }}>{strikes}/{max}</Text>

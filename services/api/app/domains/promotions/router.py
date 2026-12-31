@@ -406,7 +406,7 @@ async def ops_set_featured(
     _: StaffUser = Depends(require_permission("pricing:promo:write")),
     db: AsyncSession = Depends(get_db),
 ) -> OpsPromotionOut:
-    """Bật/tắt hiện mã ở mục "Voucher hôm nay" trên trang chủ app khách (chỉ hiện khi đã duyệt)."""
+    """Bật/tắt hiện mã ở mục "Ưu đãi" trên trang chủ app khách (chỉ hiện khi đã duyệt)."""
     p = await service.find(db, code)
     if p is None or p.kind != "public":
         raise NotFoundError("Không tìm thấy mã")

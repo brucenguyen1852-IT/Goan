@@ -1,8 +1,8 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Text } from "react-native";
+import { Pressable, Text, TextInput, View } from "react-native";
 import { api } from "@/api";
-import { sharpen, type PlaceHint, CITY_CENTER, DEMO, DEMO_START, Empty, Field, H1, Note, Row, Screen, Section, color, formatKm, haversineKm, searchPlaces, type, tr, Icon } from "@goan/mobile";
+import { sharpen, type PlaceHint, CITY_CENTER, DEMO, DEMO_START, Empty, Note, Screen, color, font, formatKm, haversineKm, searchPlaces, type, tr, Icon } from "@goan/mobile";
 import { useSavePlace } from "@/saving";
 import { useRider, type Place } from "@/store";
 
@@ -43,7 +43,8 @@ export default function Search() {
     return () => { stale = true; clearTimeout(t); };
   }, [q, origin.lat, origin.lng]);
 
-  const list: PlaceHint[] = q.trim().length >= 2 ? results : (saving ? recent : [home, work, ...favorites, ...recent]).filter((p): p is Place => !!p);
+  const searching = q.trim().length >= 2;
+  const list: PlaceHint[] = searching ? results : (saving ? recent : [home, work, ...favorites, ...recent]).filter((p): p is Place => !!p);
 
   async function pick(h: PlaceHint) {
     if (opening) return;
@@ -84,20 +85,32 @@ export default function Search() {
   const km = (h: PlaceHint) => (h.lat !== null && h.lng !== null ? formatKm(haversineKm(origin, { lat: h.lat, lng: h.lng })) : h.distance_m ? formatKm(h.distance_m / 1000) : "");
 
   return (
-    <Screen back>
-      <H1>{saving === "home" ? tr("Địa chỉ nhà") : saving === "work" ? tr("Địa chỉ công ty") : saving === "other" ? (id ? tr("Đổi vị trí") : tr("Thêm địa chỉ quen")) : forPickup ? tr("Đón ở đâu?") : forErrand ? tr("Đưa xe tới đâu?") : tr("Về đâu?")}</H1>
-      <Field label={tr("Tìm địa chỉ")} placeholder={forErrand ? tr("Tên gara, trạm đăng kiểm, trạm sạc") : tr("Số nhà, tên đường, quán, toà nhà")} value={q} onChangeText={setQ} autoFocus returnKeyType="search" />
-      <Section><Row title={tr("Chọn trên bản đồ")} subtitle={forPickup ? tr("Đặt ghim đúng cổng, đúng cửa quán") : tr("Kéo bản đồ tới đúng chỗ")} icon={<Icon name="map-pin" size={20} color={color.primaryDeep} />} right={<Icon name="chevron-right" size={18} color={color.muted} />}
-        onPress={() => router.replace({ pathname: "/pick-point", params: { k: k ?? "dropoff", ...(go ? { go } : {}), ...(id ? { id } : {}) } })} last /></Section>
+    <Screen back title={saving === "home" ? tr("Địa chỉ nhà") : saving === "work" ? tr("Địa chỉ công ty") : saving === "other" ? (id ? tr("Đổi vị trí") : tr("Thêm địa chỉ quen")) : forPickup ? tr("Đón ở đâu?") : forErrand ? tr("Đưa xe tới đâu?") : tr("Về đâu?")}>
+      <View style={{ height: 54, borderRadius: 16, backgroundColor: color.paper, borderWidth: 1.5, borderColor: color.primary, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 14 }}>
+        <Icon name="search" size={20} />
+        <TextInput accessibilityLabel={tr("Tìm địa chỉ")} placeholderTextColor={color.hint} style={{ flex: 1, height: 51, fontFamily: font.regular, fontSize: 17, color: color.text }} placeholder={forErrand ? tr("Tên gara, trạm đăng kiểm, trạm sạc") : tr("Số nhà, tên đường, quán, toà nhà")} value={q} onChangeText={setQ} autoFocus returnKeyType="search" />
+        {q ? <Pressable accessibilityRole="button" accessibilityLabel={tr("Xoá chữ đã gõ")} onPress={() => setQ("")} style={{ width: 44, height: 51, alignItems: "center", justifyContent: "center" }}><Icon name="x" size={18} color={color.muted} /></Pressable> : null}
+      </View>
+      <Pressable accessibilityRole="button" onPress={() => router.replace({ pathname: "/pick-point", params: { k: k ?? "dropoff", ...(go ? { go } : {}), ...(id ? { id } : {}) } })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44, paddingHorizontal: 14, opacity: pressed ? 0.6 : 1 })}>
+        <Icon name="map-pin" size={20} />
+        <Text style={[type.bodyStrong, { flex: 1, color: color.primaryDeep }]}>{tr("Chọn trên bản đồ")}</Text>
+      </Pressable>
       {error ? <Note tone="danger">{error}</Note> : null}
-      <Section>
-        {list.map((p, i) => (
-          <Row key={`${p.place_id ?? `${p.lat},${p.lng}`},${i}`} title={p.name} subtitle={p.address} icon={<Icon name="map-pin" size={20} />}
-            right={!forPickup && !saving && km(p) ? <Text style={type.caption}>{km(p)}</Text> : null} onPress={() => pick(p)} last={i === list.length - 1} />
-        ))}
-        {!list.length ? <Empty illo="search" title={busy ? tr("Đang tìm…") : q.trim().length >= 2 ? tr("Không tìm thấy. Thử thêm tên quận hoặc thành phố.") : tr("Gõ ít nhất 2 ký tự, ví dụ: cầu Rồng, chợ Hàn, 45 Lê Lợi.")} /> : null}
-      </Section>
-      {q.trim().length >= 2 && list.length ? <Text style={[type.caption, { textAlign: "center" }]}>{list.some((p) => p.place_id) ? tr("Địa chỉ từ Google") : tr("Dữ liệu địa chỉ © OpenStreetMap")}</Text> : null}
+      {list.length ? (
+        <View>
+          {list.map((p, i) => (
+            <Pressable key={`${p.place_id ?? `${p.lat},${p.lng}`},${i}`} accessibilityRole="button" onPress={() => pick(p)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 62, paddingHorizontal: 14, borderTopWidth: i ? 1 : 0, borderTopColor: color.line, opacity: pressed ? 0.6 : 1 })}>
+              <Icon name={searching ? "map-pin" : (p as Place).icon ?? (p === home ? "home" : p === work ? "briefcase" : favorites.includes(p as Place) ? "map-pin" : "clock")} size={20} />
+              <View style={{ flex: 1, paddingVertical: 8 }}>
+                <Text numberOfLines={1} style={type.bodyStrong}>{p.name}</Text>
+                <Text numberOfLines={1} style={type.caption}>{p.address}</Text>
+              </View>
+              {!forPickup && !saving && km(p) ? <Text style={type.caption}>{km(p)}</Text> : null}
+            </Pressable>
+          ))}
+          {searching && list.some((p) => p.place_id) ? <Text style={[type.caption, { fontSize: 12, textAlign: "right", paddingTop: 8 }]}>Google Maps</Text> : null}
+        </View>
+      ) : searching ? <Empty title={busy ? tr("Đang tìm…") : tr("Không tìm thấy. Thử thêm tên quận hoặc thành phố.")} /> : null}
     </Screen>
   );
 }

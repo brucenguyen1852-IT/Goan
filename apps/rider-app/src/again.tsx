@@ -26,7 +26,6 @@ export function AgainLine() {
       <Icon name="user" size={22} color={color.primaryDeep} />
       <View style={{ flex: 1 }}>
         <Text style={type.bodyStrong}>{tr("Mời {0} trước", again.name)}</Text>
-        <Text style={type.caption}>{tr("Nếu đang bận hoặc ở xa, GoAn tìm tài xế khác ngay.")}</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel={tr("Không cần đúng người này")} hitSlop={12} onPress={() => { tap(); setDraft({ again: null }); }}>
         <Icon name="x" size={18} color={color.muted} />

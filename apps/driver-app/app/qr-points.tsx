@@ -26,8 +26,7 @@ export default function QrPoints() {
 
   if (adding) return <AddPoint onBack={() => setAdding(false)} onDone={(p) => { setAdding(false); setBig(p); load(); }} />;
   return (
-    <Screen back footer={<Button title={tr("Tạo mã cho quán, gara")} onPress={() => { tap(); setAdding(true); }} />}>
-      <H1>{tr("Mã QR cho quán, gara")}</H1>
+    <Screen back title={tr("Mã QR cho quán, gara")} footer={<Button title={tr("Tạo mã cho quán, gara")} onPress={() => { tap(); setAdding(true); }} />}>
       <P>{tr("Đưa mã cho quán quen, gara quen. Khách quét là đặt được xe ngay tại đó. Bạn đang bật nhận chuyến và ở gần thì được mời trước người khác 20 giây.")}</P>
       {bonus > 0 ? <Note>{tr("Mỗi chuyến xong qua mã của bạn, bạn được thưởng {0}% cước, kể cả khi người khác chạy.", String(bonus).replace(".", ","))}</Note> : null}
       <P muted>{tr("Khách và quán đã dùng mã thì đặt tiếp trong app: khách quen bấm Gọi lại là bạn được mời trước. Rủ họ đi riêng là vi phạm, xác nhận rồi thì mất quyền mời trước 90 ngày.")}</P>

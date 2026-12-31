@@ -252,6 +252,7 @@ export function PointPicker({ api, known, start, kind, title, confirm, onPick, o
   const [looking, setLooking] = useState(!known);
   const [finding, setFinding] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [unsure] = useState(known?.level && known.level !== "exact" ? known.level : null);
   const lift = useRef(new Animated.Value(0)).current;
   const move = (up: boolean) => Animated.timing(lift, { toValue: up ? 1 : 0, duration: up ? 120 : 180, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
 
@@ -306,9 +307,9 @@ export function PointPicker({ api, known, start, kind, title, confirm, onPick, o
             </>
           )}
         </View>
-        <Text numberOfLines={2} style={[type.caption, { height: 40, color: color.text }]}>
-          {!place || place !== known || !place.level || place.level === "exact" ? tr("Kéo bản đồ để đặt mũi ghim đúng chỗ") : place.level === "street" ? tr("Bản đồ mới biết tên đường, chưa biết số nhà này. Kéo bản đồ để mũi ghim vào đúng cửa.") : tr("Vị trí số nhà là ước tính. Kéo bản đồ để mũi ghim vào đúng cửa.")}
-        </Text>
+        {unsure ? <Text numberOfLines={2} style={[type.caption, { height: 40, color: color.text }]}>
+          {place !== known ? tr("Kéo bản đồ để đặt mũi ghim đúng chỗ") : unsure === "street" ? tr("Bản đồ mới biết tên đường, chưa biết số nhà này. Kéo bản đồ để mũi ghim vào đúng cửa.") : tr("Vị trí số nhà là ước tính. Kéo bản đồ để mũi ghim vào đúng cửa.")}
+        </Text> : null}
         <Button title={confirm} loading={saving} disabled={looking} onPress={async () => {
           setSaving(true);
           const spot = `${at.lat.toFixed(5)}, ${at.lng.toFixed(5)}`;

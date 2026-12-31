@@ -40028,7 +40028,7 @@
     },
     "/api/v1/ops/promotions/{code}/featured": {
       "post": {
-        "description": "Bật/tắt hiện mã ở mục \"Voucher hôm nay\" trên trang chủ app khách (chỉ hiện khi đã duyệt).",
+        "description": "Bật/tắt hiện mã ở mục \"Ưu đãi\" trên trang chủ app khách (chỉ hiện khi đã duyệt).",
         "operationId": "ops_set_featured_api_v1_ops_promotions__code__featured_post",
         "parameters": [
           {

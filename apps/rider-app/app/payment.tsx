@@ -1,7 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, AppState, Linking, Text, View } from "react-native";
-import { Button, H1, Icon, Note, P, Row, Screen, Section, Tag, tr, type, type PaymentMethods } from "@goan/mobile";
+import { Alert, AppState, Linking, View } from "react-native";
+import { Button, Icon, Note, P, Row, Screen, Section, Tag, tr, type PaymentMethods } from "@goan/mobile";
 import { api } from "@/api";
 import { PayChoices } from "@/pay";
 
@@ -38,22 +38,19 @@ export default function Payment() {
 
   const linked = m?.status === "linked";
   return (
-    <Screen back>
-      <H1>{tr("Thanh toán")}</H1>
+    <Screen back title={tr("Thanh toán")}>
       {error ? <Note tone="danger">{error}</Note> : null}
-      <P muted>{tr("Chọn cách bạn hay dùng. Lúc đặt chuyến vẫn đổi được.")}</P>
-      <Section title={tr("Trả trực tiếp cho tài xế")}>
+      <Section>
         <PayChoices />
       </Section>
-      <Section title={tr("Ví điện tử")}>
+      {m?.available ? <Section title={tr("Ví điện tử")}>
         <Row title="ZaloPay" icon={<Icon name="device" size={26} />} last
-          subtitle={!m ? tr("Đang tải…") : !m.available ? tr("GoAn đang hoàn tất kết nối với ZaloPay") : linked ? tr("Đã liên kết {0}", m.masked_phone ?? "") : m.status === "pending" ? tr("Chờ bạn xác nhận trong app ZaloPay") : tr("Chưa liên kết")}
-          right={m && !m.available ? <Tag tone="grey">{tr("Sắp có")}</Tag> : linked ? <Tag>{tr("Đã liên kết")}</Tag> : undefined} />
-        {m?.available ? <View style={{ paddingBottom: 14 }}><Button variant={linked ? "secondary" : "primary"} loading={busy} title={linked ? tr("Huỷ liên kết") : tr("Liên kết ZaloPay")} onPress={linked ? unlink : link} /></View> : null}
-      </Section>
+          subtitle={linked ? tr("Đã liên kết {0}", m.masked_phone ?? "") : m.status === "pending" ? tr("Chờ bạn xác nhận trong app ZaloPay") : tr("Chưa liên kết")}
+          right={linked ? <Tag>{tr("Đã liên kết")}</Tag> : undefined} />
+        <View style={{ paddingBottom: 14 }}><Button variant={linked ? "secondary" : "primary"} loading={busy} title={linked ? tr("Huỷ liên kết") : tr("Liên kết ZaloPay")} onPress={linked ? unlink : link} /></View>
+      </Section> : null}
       {linked ? <Note>{tr("Ví đã liên kết. Trả cước bằng ZaloPay chưa mở, chuyến hiện tại vẫn trả trực tiếp cho tài xế.")}</Note> : null}
-      <P muted>{tr("Chỉ trả đúng số tiền hiện trên app. Tài xế đòi thêm thì nhắn CSKH ngay.")}</P>
-      <Text style={type.caption}>{tr("GoAn không bao giờ hỏi mật khẩu ví hay mã OTP ngân hàng của bạn.")}</Text>
+      <P muted>{tr("Chỉ trả đúng số tiền hiện trên app. GoAn không bao giờ hỏi mật khẩu hay mã OTP.")}</P>
     </Screen>
   );
 }

@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { Avatar, Button, Field, H1, MenuRow, Note, P, Screen, Section, maskPhone, tr, type User } from "@goan/mobile";
+import { Avatar, Button, Field, MenuRow, Note, P, Screen, Section, maskPhone, tr, type User } from "@goan/mobile";
 import { api } from "@/api";
 
 export default function Profile() {
@@ -34,8 +34,7 @@ export default function Profile() {
   }
 
   return (
-    <Screen back footer={<Button title={tr("Lưu")} disabled={!me} loading={busy} onPress={save} />}>
-      <H1>{tr("Hồ sơ của bạn")}</H1>
+    <Screen back title={tr("Hồ sơ của bạn")} footer={<Button title={tr("Lưu")} disabled={!me} loading={busy} onPress={save} />}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
         <Avatar name={me?.full_name ?? ""} photo={photo} size={88} />
         {photo === undefined ? null : <View style={{ flex: 1 }}><P muted>{photo ? tr("Khách thấy ảnh này khi bạn nhận chuyến. Ảnh chụp tại văn phòng, cần đổi thì nhắn CSKH.") : tr("Chưa có ảnh cho khách xem. Ảnh hiện khi văn phòng đã chụp chân dung và bạn đã ký hợp đồng.")}</P></View>}

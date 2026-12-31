@@ -1,7 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
-import { Empty, H1, Note, P, Screen, Section, color, font, formatDate, formatTime, formatVnd, type, type Incentives, tr } from "@goan/mobile";
+import { Empty, Note, P, Screen, Section, color, font, formatDate, formatTime, formatVnd, type, type Incentives, tr } from "@goan/mobile";
 import { api } from "@/api";
 
 export default function IncentivesScreen() {
@@ -12,8 +12,7 @@ export default function IncentivesScreen() {
   }, []));
 
   return (
-    <Screen back>
-      <H1>{tr("Thưởng")}</H1>
+    <Screen back title={tr("Thưởng")}>
       <P muted>{tr("Đạt mốc là cộng vào ví, rút được sau 24 giờ.")}</P>
       <P muted>{tr("Tính chuyến từ 1 km và 5 phút trở lên, mỗi khách tối đa 2 chuyến trong một kỳ.")}</P>
       {error ? <Note tone="danger">{error}</Note> : null}

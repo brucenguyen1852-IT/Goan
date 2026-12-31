@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
-import { Button, Card, Empty, Field, H1, Icon, Note, Row, Screen, Section, VoucherCard, VoucherCenter, color, tr, type, type Promotion } from "@goan/mobile";
+import { Button, Empty, Field, Icon, Note, Row, Screen, Section, VoucherCard, VoucherCenter, color, tr, type, type Promotion } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider } from "@/store";
 
@@ -24,8 +24,7 @@ export default function Promotions() {
   }
 
   return (
-    <Screen back>
-      <H1>{picking ? tr("Chọn ưu đãi") : tr("Ưu đãi")}</H1>
+    <Screen back title={picking ? tr("Chọn ưu đãi") : tr("Ưu đãi")}>
       {picking ? (
         <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end" }}>
           <View style={{ flex: 1 }}><Field label={tr("Nhập mã")} value={code} onChangeText={(t) => setCode(t.toUpperCase())} autoCapitalize="characters" placeholder={tr("Ví dụ: GOAN50")} /></View>
@@ -34,8 +33,8 @@ export default function Promotions() {
       ) : <VoucherCenter api={api} onUse={(c) => { choose(c); router.push("/search"); }} />}
       {!picking && promoCode ? <Note>{tr("Chuyến tới sẽ dùng mã {0}.", promoCode)}</Note> : null}
       {error ? <Note tone="danger">{error}</Note> : null}
-      <Text accessibilityRole="header" style={type.title}>{tr("Mã đang chạy")}</Text>
-      {items && !items.length ? <Card><Empty illo="ticket" title={tr("Hiện chưa có ưu đãi nào. Giới thiệu bạn bè để nhận voucher.")} /></Card> : null}
+      {items?.length ? <Text accessibilityRole="header" style={type.title}>{tr("Mã đang chạy")}</Text> : null}
+      {items && !items.length ? <Empty illo="ticket" title={tr("Hiện chưa có mã nào đang chạy.")} /> : null}
       {items?.map((p) => {
         const selected = promoCode === p.code;
         return (
@@ -49,7 +48,7 @@ export default function Promotions() {
           </VoucherCard>
         );
       })}
-      <Section><Row title={tr("Giới thiệu bạn bè")} subtitle={tr("Bạn bè được giảm chuyến đầu, bạn nhận voucher khi họ đi xong.")} icon={<Icon name="users" size={20} color={color.primaryDeep} />} right={<Icon name="chevron-right" size={18} color={color.muted} />} onPress={() => router.push("/referral")} last /></Section>
+      <Section><Row title={tr("Giới thiệu bạn bè")} icon={<Icon name="users" size={20} color={color.primaryDeep} />} right={<Icon name="chevron-right" size={18} color={color.muted} />} onPress={() => router.push("/referral")} last /></Section>
     </Screen>
   );
 }

@@ -12,15 +12,13 @@ import { LOGO } from "./logoAssets";
 import { color, font, scheme, type } from "./theme";
 import { BottomSheet } from "./TripKit";
 import type { Company, LegalDoc, Ticket, User } from "./types";
-import { Button, Card, Field, H1, Note, P, Row, Screen, Section, Tag, tap } from "./ui";
+import { Button, Card, Field, Note, P, Row, Screen, Section, Tag, tap } from "./ui";
 
 export function DisplayScreen() {
   const theme = useLocalSearchParams<{ k?: string }>().k === "theme";
   return (
-    <Screen back>
-      <H1>{theme ? tr("Chế độ sáng, tối") : tr("Ngôn ngữ")}</H1>
+    <Screen back title={theme ? tr("Chế độ sáng, tối") : tr("Ngôn ngữ")}>
       <Section>{theme ? <ThemePicker /> : <LangPicker />}</Section>
-      <P muted>{tr("Chọn Theo máy để app tự đổi theo cài đặt của điện thoại.")}</P>
     </Screen>
   );
 }
@@ -86,8 +84,7 @@ export function SecurityScreen({ api, role }: { api: Api; role: "rider" | "drive
   const phoneOk = me?.phone_verified !== false;
   const link = (text: string) => <Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.primaryDeep }}>{text}</Text>;
   return (
-    <Screen back>
-      <H1>{tr("Đăng nhập và bảo mật")}</H1>
+    <Screen back title={tr("Đăng nhập và bảo mật")}>
       {error ? <Note tone="danger">{error}</Note> : null}
       {done ? <Note>{done}</Note> : null}
       <Section title={tr("Cách đăng nhập")}>
@@ -129,8 +126,7 @@ export function LegalScreen({ api }: { api: Api }) {
   }, [api]);
   const doc = docs[kind];
   return (
-    <Screen back>
-      <H1>{tr("Điều khoản và chính sách")}</H1>
+    <Screen back title={tr("Điều khoản và chính sách")}>
       <View accessibilityRole="tablist" style={{ flexDirection: "row", backgroundColor: color.field, borderRadius: 16, padding: 4 }}>
         {(["terms", "privacy"] as const).map((k) => (
           <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: k === kind }} onPress={() => { tap(); setKind(k); }}
@@ -142,6 +138,11 @@ export function LegalScreen({ api }: { api: Api }) {
       {error ? <Note tone="danger">{error}</Note> : null}
       {doc ? <P muted>{tr("Cập nhật {0}", doc.updated)}</P> : null}
       {doc?.sections.map((s) => <View key={s.title} style={{ gap: 4 }}><Text accessibilityRole="header" style={type.title}>{s.title}</Text><Text style={type.body}>{s.body}</Text></View>)}
+      <View style={{ gap: 4 }}>
+        <Text accessibilityRole="header" style={type.title}>{tr("Nguồn dữ liệu")}</Text>
+        <Text style={type.body}>{tr("Bản đồ và địa chỉ: © OpenStreetMap, Overture Maps, OpenFreeMap, Google Maps.")}</Text>
+        <Text accessibilityRole="link" onPress={() => { Linking.openURL("https://api.met.no/doc/License").catch(() => undefined); }} style={type.body}>{tr("Thời tiết dựa trên dữ liệu của MET Norway (CC BY 4.0)")}</Text>
+      </View>
     </Screen>
   );
 }
@@ -155,8 +156,7 @@ export function CompanyScreen({ api }: { api: Api }) {
     ["phone", tr("Tổng đài"), c.hotline, `tel:${c.hotline}`], ["send", tr("Email"), c.email, `mailto:${c.email}`],
   ] as [IconName, string, string, string?][]).filter((r) => r[2]) : [];
   return (
-    <Screen back>
-      <H1>{tr("Thông tin công ty")}</H1>
+    <Screen back title={tr("Thông tin công ty")}>
       <View style={{ alignItems: "center", paddingVertical: 12 }}><Image accessibilityLabel="GoAn" source={scheme() === "dark" ? LOGO.fullDark : LOGO.full} style={{ width: 170, height: 178 }} resizeMode="contain" /></View>
       <P>{tr("GoAn là dịch vụ lái hộ: tài xế đã xác minh tới tận nơi, lái chính xe của bạn đưa bạn về nhà.")}</P>
       {error ? <Note tone="danger">{error}</Note> : null}

@@ -11,19 +11,20 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Illo, type IlloName } from "./Illo";
 import { HIT, color, elevation, font, onSchemeChange, radius, space, type } from "./theme";
 
-export function Screen({ children, scroll = true, footer, edges, back, onBack, canvas, tabs }: { children: ReactNode; scroll?: boolean; footer?: ReactNode; edges?: ("top" | "bottom")[]; back?: boolean; onBack?: () => void; canvas?: boolean; tabs?: boolean }) {
+export function Screen({ children, scroll = true, footer, edges, back, title, onBack, canvas, tabs }: { children: ReactNode; title?: string; scroll?: boolean; footer?: ReactNode; edges?: ("top" | "bottom")[]; back?: boolean; onBack?: () => void; canvas?: boolean; tabs?: boolean }) {
   const router = useRouter();
   return (
     <KeyboardAvoidingView behavior="padding" style={[s.screen, canvas !== false && { backgroundColor: color.canvas }]}>
     <SafeAreaView style={{ flex: 1 }} edges={edges ?? ["top"]}>
       {back ? (
-        <View style={{ height: 54, justifyContent: "center", paddingHorizontal: 8 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={tr("Quay lại")} hitSlop={8} onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/")))} style={{ width: 44, height: 44, marginLeft: 6, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: color.paper }}>
-            <Icon name="arrow-left" size={22} color={color.ink} />
+        <View style={{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 8, paddingRight: space.lg }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("Quay lại")} hitSlop={8} onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/")))} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+            <Icon name="arrow-left" size={24} color={color.ink} />
           </Pressable>
+          {title ? <Text accessibilityRole="header" numberOfLines={2} style={[type.display, { flex: 1, fontSize: 20, lineHeight: 27 }]}>{title}</Text> : null}
         </View>
       ) : null}
-      {scroll ? <ScrollView contentContainerStyle={[s.body, back && { paddingTop: 4 }, tabs && { paddingBottom: TAB_SPACE }]} keyboardShouldPersistTaps="handled">{children}</ScrollView> : <View style={[s.body, { flex: 1 }]}>{children}</View>}
+      {scroll ? <ScrollView contentContainerStyle={[s.body, back && { paddingTop: 8 }, tabs && { paddingBottom: TAB_SPACE }]} keyboardShouldPersistTaps="handled">{children}</ScrollView> : <View style={[s.body, { flex: 1 }]}>{children}</View>}
       {footer ? <View style={s.footer}>{footer}</View> : null}
     </SafeAreaView>
     </KeyboardAvoidingView>
@@ -101,29 +102,6 @@ export function Section({ children, title, action, style }: { children: ReactNod
 }
 
 export const TAB_SPACE = 52;
-
-export function IlloCard({ title, subtitle, illo, onPress }: { title: string; subtitle?: string; illo: IlloName; onPress: () => void }) {
-  return (
-    <Pressy accessibilityLabel={title} onPress={onPress} style={[s.raised, { minHeight: 96, padding: 16, flexDirection: "row", alignItems: "center", gap: 12 }]}>
-      <View style={{ flex: 1, gap: 3 }}>
-        <Text style={type.title}>{title}</Text>
-        {subtitle ? <Text style={type.caption}>{subtitle}</Text> : null}
-      </View>
-      <Illo name={illo} size={60} />
-    </Pressy>
-  );
-}
-
-export function ServiceTile({ title, illo, onPress }: { title: string; illo: IlloName; onPress: () => void }) {
-  return (
-    <View style={{ flex: 1 }}>
-      <Pressy accessibilityLabel={title} onPress={onPress} style={[s.raised, { borderRadius: 18, paddingTop: 12, paddingBottom: 11, alignItems: "center", gap: 8 }]}>
-        <Illo name={illo} size={52} />
-        <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 14, color: color.text }}>{title}</Text>
-      </Pressy>
-    </View>
-  );
-}
 
 export function Tag({ children, tone = "green" }: { children: ReactNode; tone?: "green" | "navy" | "grey" | "amber" }) {
   const map = { green: [color.positiveSoft, color.positive], navy: [color.navySoft, color.ink], grey: [color.field, color.text], amber: [color.amberSoft, color.warning] } as const;
@@ -220,18 +198,18 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 
 const makeStyles = () => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.paper },
-  raised: { backgroundColor: color.paper, borderRadius: radius.card, borderWidth: 1.5, borderColor: color.line, ...elevation() },
-  body: { padding: space.xl, gap: space.lg, paddingBottom: space.xxl },
-  footer: { paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.lg, gap: space.sm, backgroundColor: color.canvas },
-  section: { backgroundColor: color.paper, borderRadius: radius.card, borderWidth: 1.5, borderColor: color.line, paddingHorizontal: space.lg, paddingVertical: 4, ...elevation() },
+  raised: { backgroundColor: color.paper, borderRadius: radius.card, ...elevation() },
+  body: { padding: space.lg, gap: space.lg, paddingBottom: space.xxl },
+  footer: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.lg, gap: space.sm, backgroundColor: color.canvas },
+  section: { backgroundColor: color.paper, borderRadius: radius.card, paddingHorizontal: space.lg, paddingVertical: 4, ...elevation() },
   btn: { minHeight: 54, borderRadius: radius.control, paddingHorizontal: space.lg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm },
-  primary: { backgroundColor: color.primary, borderWidth: 2, borderColor: color.outline },
-  go: { backgroundColor: color.primary, borderWidth: 2, borderColor: color.outline },
+  primary: { backgroundColor: color.primary },
+  go: { backgroundColor: color.primary },
   secondary: { backgroundColor: color.paper, borderWidth: 2, borderColor: color.border },
   danger: { backgroundColor: "transparent", minHeight: HIT },
   alarm: { backgroundColor: color.danger, minHeight: 68 },
   alarmText: { fontSize: 20 },
-  btnOff: { backgroundColor: color.border, borderWidth: 0 },
+  btnOff: { backgroundColor: color.border },
   btnText: { flexShrink: 1, textAlign: "center", fontFamily: font.semibold, fontSize: 17, letterSpacing: -0.1, color: color.text },
   label: { fontFamily: font.medium, fontSize: 14, color: color.muted },
   multiline: { paddingVertical: 15, textAlignVertical: "top" },
@@ -244,7 +222,7 @@ const makeStyles = () => StyleSheet.create({
   kv: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 3 },
   kvTotal: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, paddingTop: 12, marginTop: 4 },
   note: { borderRadius: 16, padding: 14 },
-  card: { borderRadius: radius.card, backgroundColor: color.paper, borderWidth: 1.5, borderColor: color.line, padding: space.lg, gap: space.sm, ...elevation() },
+  card: { borderRadius: radius.card, backgroundColor: color.paper, padding: space.lg, gap: space.sm, ...elevation() },
 });
 export const s = makeStyles();
 onSchemeChange(() => Object.assign(s, makeStyles()));

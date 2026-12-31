@@ -127,10 +127,9 @@ export function VoucherCenter({ api, onUse }: { api: Api; onUse?: (code: string)
           {giveForm(found.promotion.code)}
         </VoucherCard>
       ) : null}
-      <Section title={tr("Voucher cá nhân của bạn")}>
+      {mine?.length ? <Section title={tr("Voucher đang có")}>
         <View style={{ paddingVertical: 8, gap: 12 }}>
-          {mine && !mine.length ? <Empty illo="ticket" title={tr("Bạn chưa có voucher cá nhân nào.")} /> : null}
-          {mine?.map((p) => (
+          {mine.map((p) => (
             <View key={p.code} style={{ gap: 6 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                 <Illo name="gift" size={36} />
@@ -147,7 +146,7 @@ export function VoucherCenter({ api, onUse }: { api: Api; onUse?: (code: string)
             </View>
           ))}
         </View>
-      </Section>
+      </Section> : mine && !onUse ? <Empty illo="ticket" title={tr("Bạn chưa có voucher cá nhân nào.")} /> : null}
     </View>
   );
 }

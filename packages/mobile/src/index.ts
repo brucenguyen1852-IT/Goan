@@ -27,7 +27,6 @@ export * from "./RoadScene";
 export * from "./Avatar";
 export * from "./cute";
 export * from "./sky";
-export * from "./WeatherCredit";
 export * from "./WeatherNote";
 export * from "./TabBar";
 export * from "./Account";

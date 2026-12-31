@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { Button, Card, Empty, Field, H1, Note, P, Screen, color, font, formatDate, formatVnd, paidAmount, tr, type, type Ticket, type Trip } from "@goan/mobile";
+import { Button, Card, Empty, Field, Note, Screen, color, font, formatDate, formatVnd, paidAmount, tr, type, type Ticket, type Trip } from "@goan/mobile";
 import { api } from "@/api";
 
 interface Buyer { company: string; tax: string; address: string; email: string }
@@ -47,11 +47,9 @@ export default function Invoices() {
 
   const set = (k: keyof Buyer) => (v: string) => setBuyer((b) => ({ ...b, [k]: v }));
   return (
-    <Screen back>
-      <H1>{tr("Hoá đơn")}</H1>
-      <P muted>{tr("Chạm vào chuyến để xem biên nhận. Cần hoá đơn VAT thì gửi yêu cầu, CSKH xuất và gửi qua email.")}</P>
+    <Screen back title={tr("Hoá đơn")}>
       {error && !editing ? <Note tone="danger">{error}</Note> : null}
-      {trips && !trips.length ? <Card><Empty illo="doc" title={tr("Đi xong chuyến đầu tiên là có biên nhận ở đây.")} /></Card> : null}
+      {trips && !trips.length ? <Empty illo="doc" title={tr("Đi xong chuyến đầu tiên là có biên nhận ở đây.")} /> : null}
       {trips?.map((t) => (
         <Card key={t.id}>
           <Pressable accessibilityRole="button" onPress={() => router.push(`/trip-detail/${t.id}`)} style={({ pressed }) => [{ flexDirection: "row", gap: 12 }, pressed && { opacity: 0.6 }]}>

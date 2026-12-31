@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { Button, Field, H1, P, Screen, color, dayText, dayToIso, font, tr, typeDay } from "@goan/mobile";
+import { Button, Field, P, Screen, color, dayText, dayToIso, font, tr, type, typeDay } from "@goan/mobile";
 import { useRider, type Vehicle } from "@/store";
 
 const PLATE = /^\d{2}[A-Z][A-Z0-9]?-?\d{3}\.?\d{1,2}$/;
@@ -39,8 +39,7 @@ export default function VehicleScreen() {
   }
 
   return (
-    <Screen back footer={<Button title={tr("Lưu")} onPress={submit} loading={busy} />}>
-      <H1>{tr("Xe tài xế sẽ lái")}</H1>
+    <Screen back title={tr("Xe của tôi")} footer={<Button title={tr("Lưu")} onPress={submit} loading={busy} />}>
       <Field label={tr("Dòng xe")} value={model} onChangeText={setModel} placeholder={tr("Ví dụ: Mazda CX-5")} />
       <Field label={tr("Biển số")} value={plate} onChangeText={setPlate} autoCapitalize="characters" placeholder="43A-123.45" error={error} />
       <View style={{ gap: 6 }}>
@@ -53,11 +52,13 @@ export default function VehicleScreen() {
           ))}
         </View>
       </View>
-      <Field label={tr("Hạn đăng kiểm (không bắt buộc)")} value={due} onChangeText={(v) => setTypedDue(typeDay(v))} keyboardType="number-pad" placeholder={tr("ngày/tháng/năm")} error={dueError} />
-      <P muted>{tr("GoAn nhắc bạn trước 30, 7 và 1 ngày qua thông báo hoặc email. Xoá ngày là thôi nhắc.")}</P>
-      <P muted>{tr("Người liên hệ khẩn cấp nhận tin khi bạn bấm SOS trong chuyến. Không bắt buộc.")}</P>
-      <Field label={tr("Tên người liên hệ khẩn cấp")} value={ename} onChangeText={setEname} />
-      <Field label={tr("Số điện thoại người đó")} keyboardType="phone-pad" value={ephone} onChangeText={setEphone} />
+      <Field label={tr("Hạn đăng kiểm, GoAn nhắc trước 30 ngày")} value={due} onChangeText={(v) => setTypedDue(typeDay(v))} keyboardType="number-pad" placeholder={tr("ngày/tháng/năm")} error={dueError} />
+      <View style={{ gap: 2, paddingTop: 12 }}>
+        <Text accessibilityRole="header" style={type.title}>{tr("Liên hệ khẩn cấp")}</Text>
+        <P muted>{tr("Nhận tin khi bạn bấm SOS")}</P>
+      </View>
+      <Field label={tr("Tên")} value={ename} onChangeText={setEname} />
+      <Field label={tr("Số điện thoại")} keyboardType="phone-pad" value={ephone} onChangeText={setEphone} />
     </Screen>
   );
 }

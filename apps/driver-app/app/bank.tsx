@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
-import { BottomSheet, Button, Field, H1, Icon, Note, P, Screen, color, font, tap, tr, type, type BankAccount, type User } from "@goan/mobile";
+import { BottomSheet, Button, Field, Icon, Note, P, Screen, color, font, tap, tr, type, type BankAccount, type User } from "@goan/mobile";
 import { api } from "@/api";
 
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
@@ -58,8 +58,7 @@ export default function Bank() {
   ]);
 
   return (
-    <Screen back footer={<Button title={tr("Lưu tài khoản")} disabled={!acc} loading={busy} onPress={save} />}>
-      <H1>{tr("Tài khoản nhận tiền")}</H1>
+    <Screen back title={tr("Tài khoản nhận tiền")} footer={<Button title={tr("Lưu tài khoản")} disabled={!acc} loading={busy} onPress={save} />}>
       <P muted>{tr("Xong chuyến, app hiện mã đúng số tiền để khách quét và chuyển thẳng cho bạn. Tiền rút từ ví GoAn cũng về đây.")}</P>
       <View style={{ gap: 6 }}>
         <Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.text }}>{tr("Ngân hàng")}</Text>

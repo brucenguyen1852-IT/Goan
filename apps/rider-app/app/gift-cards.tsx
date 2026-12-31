@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { BrandBanner, Button, H1, MenuRow, Note, P, Screen, Section, color, font, formatDate, formatVnd, tap, tr, type, type Promotion, type RiderOrder, type RiderStore } from "@goan/mobile";
+import { BrandBanner, Button, MenuRow, Note, P, Screen, Section, color, font, formatDate, formatVnd, tap, tr, type, type Promotion, type RiderOrder, type RiderStore } from "@goan/mobile";
 import { api } from "@/api";
 
 export default function GiftCards() {
@@ -30,8 +30,7 @@ export default function GiftCards() {
   }
 
   return (
-    <Screen back footer={store ? <Button title={store.open ? tr("Mua thẻ {0}", formatVnd(amount ?? 0)) : tr("Sắp mở bán")} disabled={!store.open || !amount} loading={busy} onPress={buy} /> : undefined}>
-      <H1>{tr("Thẻ quà tặng")}</H1>
+    <Screen back title={tr("Thẻ quà tặng")} footer={store ? <Button title={store.open ? tr("Mua thẻ {0}", formatVnd(amount ?? 0)) : tr("Sắp mở bán")} disabled={!store.open || !amount} loading={busy} onPress={buy} /> : undefined}>
       {error ? <Note tone="danger">{error}</Note> : null}
       {store ? (
         <>

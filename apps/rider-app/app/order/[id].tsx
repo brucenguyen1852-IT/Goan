@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Text, View } from "react-native";
-import { Button, Card, Empty, H1, KV, Note, P, Screen, color, formatVnd, tr, type, type RiderOrder } from "@goan/mobile";
+import { Button, Card, Empty, KV, Note, P, Screen, color, formatVnd, tr, type, type RiderOrder } from "@goan/mobile";
 import { api } from "@/api";
 
 export default function OrderScreen() {
@@ -27,8 +27,7 @@ export default function OrderScreen() {
     );
   }
   return (
-    <Screen back>
-      <H1>{tr("Chuyển khoản để hoàn tất")}</H1>
+    <Screen back title={tr("Chuyển khoản để hoàn tất")}>
       {error ? <Note tone="danger">{error}</Note> : null}
       {o ? (
         <>

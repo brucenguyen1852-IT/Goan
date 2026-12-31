@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { isErrand, serviceName, tripPlace, Appear, Empty, Illo, Note, TAB_SPACE, TRIP_STATUS_LABEL, color, elevation, font, formatTime, formatVnd, paidAmount, parseServerDate, tap, type, type Trip, tr, parseTs, StopDot } from "@goan/mobile";
+import { isErrand, serviceName, tripPlace, Appear, Empty, Note, TAB_SPACE, TRIP_STATUS_LABEL, color, font, formatDate, formatTime, formatVnd, paidAmount, parseServerDate, tap, type, type Trip, tr, parseTs, RouteLines, elevation } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider } from "@/store";
 
@@ -25,50 +25,32 @@ function vnDay(iso: string): string {
   return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`;
 }
 
-function StatusPill({ t }: { t: Trip }) {
-  const live = LIVE.includes(t.status) && !isScheduled(t);
-  const [bg, fg] = isScheduled(t) ? [color.navySoft, color.ink] : live ? [color.primarySoft, color.primaryDeep] : isDone(t) ? [color.positiveSoft, color.positive] : [color.field, color.muted];
-  const label = isScheduled(t) ? tr("Đã hẹn") : live ? tr("Đang diễn ra") : isDone(t) ? tr("Hoàn thành") : TRIP_STATUS_LABEL[t.status] ?? t.status;
-  return <View style={{ backgroundColor: bg, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 }}><Text style={{ fontFamily: font.semibold, fontSize: 13, color: fg }}>{label}</Text></View>;
+function statusOf(t: Trip): { label: string; tone: string } {
+  if (isScheduled(t)) return { label: tr("Đã hẹn"), tone: color.primaryDeep };
+  if (LIVE.includes(t.status)) return { label: tr("Đang diễn ra"), tone: color.primaryDeep };
+  if (isDone(t)) return { label: tr("Hoàn thành"), tone: color.positive };
+  return { label: TRIP_STATUS_LABEL[t.status] ?? t.status, tone: color.muted };
 }
 
 function TripCard({ t, onOpen, onRebook, onCancel }: { t: Trip; onOpen: () => void; onRebook: () => void; onCancel: () => void }) {
   const sched = isScheduled(t);
   const at = sched ? t.scheduled_at! : t.requested_at;
-  const amount = t.final_fare ? formatVnd(paidAmount(t)) : Number(t.cancellation_fee) > 0 ? formatVnd(t.cancellation_fee) : t.estimated_fare ? formatVnd(t.estimated_fare) : "";
+  const amount = !t.final_fare && Number(t.cancellation_fee) > 0 ? formatVnd(t.cancellation_fee) : t.final_fare || t.estimated_fare ? formatVnd(paidAmount(t)) : "";
+  const status = statusOf(t);
+  const act = sched ? { label: tr("Huỷ hẹn"), tint: color.danger, run: onCancel } : (isDone(t) || isCancelled(t)) && t.dropoff_lat != null ? { label: tr("Đặt lại"), tint: color.primaryDeep, run: onRebook } : null;
   return (
     <Pressable accessibilityRole="button" onPress={() => { tap(); onOpen(); }}
-      style={({ pressed }) => [{ backgroundColor: color.paper, borderRadius: 24, padding: 18, gap: 14, ...elevation() }, pressed && { opacity: 0.85 }]}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-        <Text style={[type.caption, { fontSize: 14 }]}>{serviceName(t)} · {formatTime(at)}</Text>
-        <StatusPill t={t} />
-      </View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <View style={{ flex: 1, gap: 10, minWidth: 0 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <StopDot kind="pickup" />
-            <Text numberOfLines={1} style={[type.body, { flex: 1, fontSize: 17 }]}>{short(t.pickup_address)}</Text>
-          </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <StopDot kind="dropoff" />
-            <Text numberOfLines={1} style={[type.body, { flex: 1, fontSize: 17 }]}>{short(tripPlace(t))}</Text>
-          </View>
+      style={({ pressed }) => [{ backgroundColor: color.paper, borderRadius: 20, padding: 16, paddingBottom: 6, gap: 12, ...elevation() }, pressed && { opacity: 0.85 }]}>
+      <RouteLines from={short(t.pickup_address)} to={isErrand(t) ? `${serviceName(t)}, ${short(tripPlace(t))}` : short(tripPlace(t))} />
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, minHeight: 56, borderTopWidth: 1, borderTopColor: color.line }}>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 104, paddingVertical: 8 }}>
+          <Text style={[type.caption, { fontFamily: font.semibold, color: status.tone }]}>{status.label}</Text>
+          <Text style={type.caption}>{sched ? `${formatTime(at)}, ${formatDate(at)}` : formatTime(at)}</Text>
         </View>
-        <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: color.primarySoft, alignItems: "center", justifyContent: "center" }}>
-          <Illo name={isCancelled(t) ? "car" : sched ? "calendar" : "steering"} size={42} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginLeft: "auto" }}>
+        <Text style={[type.title, isCancelled(t) && !Number(t.cancellation_fee) ? { color: color.muted, textDecorationLine: "line-through" } : null]}>{amount}</Text>
+        {act ? <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { tap(); act.run(); }} style={{ minHeight: 44, paddingLeft: 12, justifyContent: "center" }}><Text style={{ fontFamily: font.semibold, fontSize: 15, color: act.tint }}>{act.label}</Text></Pressable> : null}
         </View>
-      </View>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontFamily: font.bold, fontSize: 20, letterSpacing: -0.3, color: isCancelled(t) && !Number(t.cancellation_fee) ? color.muted : color.text }}>{amount}</Text>
-        {sched ? (
-          <Pressable accessibilityRole="button" hitSlop={6} onPress={() => { tap(); onCancel(); }} style={{ height: 38, paddingHorizontal: 16, borderRadius: 19, borderWidth: 1, borderColor: color.border, justifyContent: "center" }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.danger }}>{tr("Huỷ hẹn")}</Text>
-          </Pressable>
-        ) : (isDone(t) || isCancelled(t)) && t.dropoff_lat != null ? (
-          <Pressable accessibilityRole="button" hitSlop={6} onPress={() => { tap(); onRebook(); }} style={{ height: 38, paddingHorizontal: 16, borderRadius: 19, borderWidth: 1, borderColor: color.border, justifyContent: "center" }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.text }}>{tr("Đặt lại")}</Text>
-          </Pressable>
-        ) : null}
       </View>
     </Pressable>
   );
@@ -126,13 +108,13 @@ export default function Trips() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.canvas }} edges={["top"]}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, gap: 14, paddingBottom: TAB_SPACE }}>
-        <Text accessibilityRole="header" style={[type.display, { fontSize: 30, lineHeight: 36, paddingHorizontal: 4 }]}>{tr("Hoạt động")}</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
+        <Text accessibilityRole="header" style={type.display}>{tr("Hoạt động")}</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
           {FILTERS.map(([k, label]) => {
             const on = filter === k;
             return (
               <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => { tap(); setFilter(k); }}
-                style={[{ height: 44, paddingHorizontal: 20, borderRadius: 22, justifyContent: "center", backgroundColor: on ? color.ink : color.paper }, !on && elevation()]}>
+                style={[{ height: 40, paddingHorizontal: 16, borderRadius: 20, justifyContent: "center", backgroundColor: on ? color.ink : color.field }]}>
                 <Text style={{ fontFamily: font.semibold, fontSize: 15, color: on ? color.onInk : color.text }}>{label}</Text>
               </Pressable>
             );
@@ -141,7 +123,7 @@ export default function Trips() {
         {error ? <Note tone="danger">{error}</Note> : null}
         {groups.map((g, gi) => (
           <View key={g.day} style={{ gap: 12 }}>
-            <Text style={[type.caption, { fontSize: 14, paddingHorizontal: 4, marginTop: 4 }]}>{g.day}</Text>
+            <Text style={[type.caption, { fontSize: 14, marginTop: 4 }]}>{g.day}</Text>
             {g.items.map((t, i) => (
               <Appear key={t.id} delay={(gi + i) * 40}>
                 <TripCard t={t} onOpen={() => router.push(LIVE.includes(t.status) && !isScheduled(t) ? `/trip/${t.id}` : `/trip-detail/${t.id}`)} onRebook={() => rebook(t)} onCancel={() => cancel(t)} />
@@ -150,10 +132,7 @@ export default function Trips() {
           </View>
         ))}
         {trips && !groups.length ? (
-          <View style={{ alignItems: "center", paddingTop: 40, gap: 12 }}>
-            <Illo name="steering" size={88} />
-            <Empty title={filter === "all" ? tr("Bạn chưa có chuyến nào. Chuyến đầu tiên sẽ hiện ở đây.") : tr("Không có chuyến nào trong mục này.")} />
-          </View>
+          <View style={{ paddingTop: 32 }}><Empty illo="steering" title={filter === "all" ? tr("Bạn chưa có chuyến nào.") : tr("Không có chuyến nào trong mục này.")} /></View>
         ) : null}
       </ScrollView>
     </SafeAreaView>

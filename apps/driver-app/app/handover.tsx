@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, Text, View, useWindowDimensions } from "react-native";
-import { Button, FUEL_LABEL, Field, H1, Note, P, Screen, color, font, type, tr, lz, Icon, type IconName } from "@goan/mobile";
+import { Button, FUEL_LABEL, Field, Note, P, Screen, color, font, type, tr, lz, Icon, type IconName } from "@goan/mobile";
 import { api } from "@/api";
 import { uploadHandoverPhoto } from "@/upload";
 
@@ -78,8 +78,7 @@ export default function HandoverScreen() {
   }
 
   return (
-    <Screen back footer={<Button title={tr("Lưu biên bản nhận xe")} disabled={!coreDone || uploading} loading={busy} onPress={submit} />}>
-      <H1>{tr("Biên bản nhận xe")}</H1>
+    <Screen back title={tr("Biên bản nhận xe")} footer={<Button title={tr("Lưu biên bản nhận xe")} disabled={!coreDone || uploading} loading={busy} onPress={submit} />}>
       <P muted>
         {tr("Chụp xe của khách trước khi lái: bốn góc, đồng hồ km và mức xăng. Có vết trầy sẵn thì chụp cận và ghi chú. Đây là bằng chứng bảo vệ bạn nếu khách khiếu nại.")}
       </P>

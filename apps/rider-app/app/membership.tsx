@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
-import { BrandBanner, Button, H1, Icon, KV, Note, P, Screen, Section, color, font, formatDate, formatVnd, tr, type, type RiderOrder, type RiderStore } from "@goan/mobile";
+import { BrandBanner, Button, Icon, KV, Note, P, Screen, Section, color, font, formatDate, formatVnd, tr, type, type RiderOrder, type RiderStore } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider } from "@/store";
 
@@ -32,10 +32,9 @@ export default function Membership() {
   const mine = store?.membership;
   const usable = !!mine && mine.trips_left > 0;
   return (
-    <Screen back footer={!store ? undefined : mine
+    <Screen back title={tr("Hội viên GoAn")} footer={!store ? undefined : mine
       ? <Button title={usable ? tr("Dùng cho chuyến tới") : tr("Bạn đã dùng hết lượt")} disabled={!usable} onPress={() => { setDraft({ promoCode: mine.code }); router.push("/search"); }} />
       : <Button title={store.open ? tr("Mua gói {0}", formatVnd(store.plan.price)) : tr("Sắp mở bán")} disabled={!store.open} loading={busy} onPress={buy} />}>
-      <H1>{tr("Hội viên GoAn")}</H1>
       {error ? <Note tone="danger">{error}</Note> : null}
       {plan ? (
         <>

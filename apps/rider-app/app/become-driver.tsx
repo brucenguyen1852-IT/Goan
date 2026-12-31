@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Linking, Platform, Text, View } from "react-native";
-import { BrandBanner, Button, H1, Icon, Note, P, Screen, Section, color, font, tr, type, type Company, type IconName } from "@goan/mobile";
+import { BrandBanner, Button, Icon, Note, P, Screen, Section, color, font, tr, type, type Company, type IconName } from "@goan/mobile";
 import { api } from "@/api";
 
 export default function BecomeDriver() {
@@ -15,8 +15,7 @@ export default function BecomeDriver() {
     ["steering", tr("Bật nhận chuyến và bắt đầu chạy.")],
   ];
   return (
-    <Screen back footer={canInstall ? <Button title={tr("Tải app GoAn Tài xế")} onPress={() => { Linking.openURL(url).catch(() => setError(tr("Không mở được đường dẫn tải."))); }} /> : undefined}>
-      <H1>{tr("Trở thành GOANer")}</H1>
+    <Screen back title={tr("Trở thành GOANer")} footer={canInstall ? <Button title={tr("Tải app GoAn Tài xế")} onPress={() => { Linking.openURL(url).catch(() => setError(tr("Không mở được đường dẫn tải."))); }} /> : undefined}>
       <BrandBanner>
         <Text style={{ fontFamily: font.bold, fontSize: 20, lineHeight: 26, color: color.onColor }}>{tr("Bạn chỉ cần tay lái, không cần xe")}</Text>
         <Text style={{ fontFamily: font.medium, fontSize: 14, color: "rgba(255,255,255,0.88)" }}>{tr("Tự chọn giờ và phạm vi nhận chuyến.")}</Text>
@@ -27,7 +26,7 @@ export default function BecomeDriver() {
           {steps.map(([icon, t], i) => <View key={t} style={{ flexDirection: "row", gap: 12, alignItems: "center" }}><Icon name={icon} size={30} /><Text style={[type.body, { flex: 1 }]}>{i + 1}. {t}</Text></View>)}
         </View>
       </Section>
-      <P muted>{tr("Cần giấy phép lái xe ô tô còn hạn. App tài xế nhận ra tài khoản này, bạn không phải nhập lại.")}</P>
+      <P muted>{tr("Cần giấy phép lái xe ô tô còn hạn.")}</P>
       {Platform.OS === "ios" ? <Note>{tr("App tài xế cho iPhone chưa có trên App Store. Dùng máy Android hoặc nhắn CSKH để được hướng dẫn.")}</Note> : null}
     </Screen>
   );

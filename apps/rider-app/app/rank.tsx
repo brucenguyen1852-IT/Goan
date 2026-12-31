@@ -1,7 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
-import { Card, H1, Icon, Note, P, Screen, Tag, color, font, tr, tierMedal, type, type Rank } from "@goan/mobile";
+import { Card, Icon, Note, P, Screen, Tag, color, font, tr, tierMedal, type, type Rank } from "@goan/mobile";
 import { api } from "@/api";
 
 export default function RankScreen() {
@@ -12,10 +12,8 @@ export default function RankScreen() {
   }, []));
   const base = rank?.tiers[0];
   return (
-    <Screen back>
-      <H1>{tr("Hạng thành viên")}</H1>
+    <Screen back title={tr("Hạng thành viên")}>
       {error ? <Note tone="danger">{error}</Note> : null}
-      {rank ? <P>{tr("Bạn đã đi {0} chuyến trong 12 tháng qua.", rank.trips)}</P> : null}
       {rank?.tiers.map((t) => {
         const mine = t.key === rank.tier;
         const reached = rank.trips >= t.min_trips;
@@ -34,7 +32,7 @@ export default function RankScreen() {
           </Card>
         );
       })}
-      <P muted>{tr("Hạng tính theo chuyến đã hoàn thành từ 1 km trở lên trong 12 tháng gần nhất, cập nhật sau mỗi chuyến.")}</P>
+      <P muted>{tr("Tính theo chuyến từ 1 km trong 12 tháng gần nhất.")}</P>
     </Screen>
   );
 }

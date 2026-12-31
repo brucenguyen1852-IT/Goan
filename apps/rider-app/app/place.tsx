@@ -1,7 +1,7 @@
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, View } from "react-native";
-import { Button, Field, H1, Icon, Note, Row, Screen, Section, color, tap, tr } from "@goan/mobile";
+import { Button, Field, Icon, Note, Row, Screen, Section, color, tap, tr } from "@goan/mobile";
 import { DEFAULT_ICON, PLACE_ICONS, findPlace, useRider, type PlaceIcon, type PlaceKind } from "@/store";
 
 export default function EditPlace() {
@@ -33,8 +33,7 @@ export default function EditPlace() {
   ]);
 
   return (
-    <Screen back footer={<Button title={tr("Lưu")} loading={busy} disabled={k === "other" && !name.trim()} onPress={() => run(() => savePlace(k, { ...place, icon }, k === "other" ? name.trim() : undefined))} />}>
-      <H1>{k === "home" ? tr("Địa chỉ nhà") : k === "work" ? tr("Địa chỉ công ty") : tr("Sửa địa chỉ")}</H1>
+    <Screen back title={k === "home" ? tr("Địa chỉ nhà") : k === "work" ? tr("Địa chỉ công ty") : tr("Sửa địa chỉ")} footer={<Button title={tr("Lưu")} loading={busy} disabled={k === "other" && !name.trim()} onPress={() => run(() => savePlace(k, { ...place, icon }, k === "other" ? name.trim() : undefined))} />}>
       {error ? <Note tone="danger">{error}</Note> : null}
       {k === "other" ? <Field label={tr("Tên gọi")} placeholder={tr("Ví dụ: Nhà ba mẹ")} value={name} onChangeText={setName} maxLength={60} /> : null}
       <Section>

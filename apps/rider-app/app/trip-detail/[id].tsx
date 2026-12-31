@@ -66,6 +66,7 @@ export default function TripDetail() {
       </View>
       <View style={{ gap: 4 }}>
         <Text style={type.caption}>{formatDate(trip.requested_at)} {tr("lúc")} {formatTime(trip.requested_at)}. {TRIP_STATUS_LABEL[trip.status]}</Text>
+        {trip.scheduled_at ? <Text style={type.bodyStrong}>{tr("Đón lúc {0}", `${formatTime(trip.scheduled_at)}, ${formatDate(trip.scheduled_at)}`)}</Text> : null}
         <H1>{isErrand(trip) ? `${serviceName(trip)}, ${tripPlace(trip) ?? ""}` : trip.dropoff_address ?? tr("Chuyến lái hộ")}</H1>
       </View>
       {driver?.name ? <PersonCard who={driver} role="driver" /> : null}

@@ -124,14 +124,16 @@ export function weatherIcon(w: WeatherNow | null, part: DayPart): IconName | nul
 export function weatherCare(w: WeatherNow | null, part: DayPart, who: "rider" | "driver", now = new Date()): string | null {
   if (!w?.condition || w.temp_c == null) return null;
   const say = (k: keyof (typeof CARE)["rider"]) => mine(CARE[who][k], undefined, now);
+  const mild = (k: keyof (typeof CARE)["driver"]) => mine(CARE.driver[k], undefined, now);
   const c = w.condition, h = now.getHours();
   const day = part === "morning" || part === "noon" || part === "afternoon";
   if (c === "storm" || c === "rain" || c === "fog" || c === "drizzle") return say(c);
   if ((w.wind_kmh ?? 0) >= WINDY) return say("wind");
   if (day && w.temp_c >= 35) return say("scorch");
   if (w.rain_soon) return say("soon");
-  if (w.temp_c <= 18) return say("cold");
-  if (h >= 22 || h < 5) return say("late");
-  if (day && w.temp_c >= 32) return say("hot");
-  return say("nice");
+  if (who === "rider") return null;
+  if (w.temp_c <= 18) return mild("cold");
+  if (h >= 22 || h < 5) return mild("late");
+  if (day && w.temp_c >= 32) return mild("hot");
+  return mild("nice");
 }

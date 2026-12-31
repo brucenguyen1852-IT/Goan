@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Button, ChoiceList, Field, H1, Note, Screen, type Ticket, type TicketCategory, tr, lz } from "@goan/mobile";
+import { Button, ChoiceList, Field, Note, Screen, type Ticket, type TicketCategory, tr, lz } from "@goan/mobile";
 import { api } from "@/api";
 
 const CATS: { label: string; category: TicketCategory }[] = lz(() => ([
@@ -38,8 +38,7 @@ export default function TicketNew() {
   }
 
   return (
-    <Screen back footer={<Button title={tr("Gửi khiếu nại")} loading={busy} onPress={submit} />}>
-      <H1>{tr("Gửi khiếu nại")}</H1>
+    <Screen back title={tr("Gửi khiếu nại")} footer={<Button title={tr("Gửi khiếu nại")} loading={busy} onPress={submit} />}>
       <ChoiceList items={CATS.map((c) => c.label)} value={pick} onChange={setPick} />
       <Field label={tr("Chuyện gì đã xảy ra?")} value={body} onChangeText={setBody} multiline style={{ minHeight: 120 }} />
       {trip ? <Note>{tr("Yêu cầu được gắn với chuyến này để CSKH xem lộ trình GPS và tin nhắn.")}</Note> : null}

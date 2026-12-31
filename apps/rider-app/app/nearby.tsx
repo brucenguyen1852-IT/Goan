@@ -31,7 +31,7 @@ export default function Nearby() {
   const shown = failed ? null : data;
   const km = data?.radius_km ?? 3;
   const title = shown ? (shown.count ? tr("{0} tài xế đang online trong {1} km", shown.count, km) : tr("Chưa có ai online trong {0} km", km)) : tr("Tài xế quanh đây");
-  const note = failed ? tr("Không tải được bản đồ tài xế. App đang thử lại.") : !shown ? tr("Đang tìm tài xế quanh đây…") : shown.count ? tr("Vị trí trên bản đồ là gần đúng.") : tr("Bạn vẫn đặt được, GoAn sẽ tìm tài xế ở xa hơn.");
+  const note = failed ? tr("Không tải được bản đồ tài xế. App đang thử lại.") : !shown ? tr("Đang tìm tài xế quanh đây…") : shown.count ? null : tr("Bạn vẫn đặt được, GoAn sẽ tìm tài xế ở xa hơn.");
 
   return (
     <View style={{ flex: 1, backgroundColor: color.map }}>
@@ -42,7 +42,7 @@ export default function Nearby() {
         <View style={{ borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: color.paper, padding: 20, paddingBottom: Math.max(insets.bottom, 20), gap: 14 }}>
           <View accessibilityLiveRegion="polite" style={{ gap: 3 }}>
             <Text accessibilityRole="header" style={type.title}>{title}</Text>
-            <Text style={type.caption}>{note}</Text>
+            {note ? <Text style={type.caption}>{note}</Text> : null}
           </View>
           <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/search", params: { k: "pickup" } })} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 10 }}>
             <Icon name="map-pin" size={20} />

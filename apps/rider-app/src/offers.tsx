@@ -100,7 +100,6 @@ export function ReviewCard() {
   return (
     <SheetCard>
       <Text style={type.bodyStrong}>{tr("Đánh giá GoAn trên Google")}</Text>
-      <Text style={type.caption}>{tr("Vài dòng của bạn giúp người khác biết chuyến đi cùng GoAn thế nào.")}</Text>
       <Button variant="secondary" title={tr("Mở Google")} onPress={() => { Linking.openURL(url).catch(() => undefined); }} />
     </SheetCard>
   );
