@@ -239,7 +239,7 @@ export default function Shift() {
         {onTrip ? (
           <View style={{ gap: 12 }}>
             <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-              <Icon name="steering" size={34} />
+              <Icon name="steering" size={46} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={type.title}>{trip ? tripNow(trip).title : tr("Bạn đang có chuyến")}</Text>
                 {trip && tripNow(trip).place ? <Text numberOfLines={2} style={type.caption}>{tripNow(trip).place}</Text> : null}

@@ -23,7 +23,7 @@ export default function BecomeDriver() {
       {error ? <Note tone="danger">{error}</Note> : null}
       <Section title={tr("Bốn bước để bắt đầu")}>
         <View style={{ paddingVertical: 12, gap: 14 }}>
-          {steps.map(([icon, t], i) => <View key={t} style={{ flexDirection: "row", gap: 12, alignItems: "center" }}><Icon name={icon} size={30} /><Text style={[type.body, { flex: 1 }]}>{i + 1}. {t}</Text></View>)}
+          {steps.map(([icon, t], i) => <View key={t} style={{ flexDirection: "row", gap: 12, alignItems: "center" }}><Icon name={icon} size={26} mono /><Text style={[type.body, { flex: 1 }]}>{i + 1}. {t}</Text></View>)}
         </View>
       </Section>
       <P muted>{tr("Cần giấy phép lái xe ô tô còn hạn.")}</P>

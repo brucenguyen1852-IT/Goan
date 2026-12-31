@@ -28,7 +28,7 @@ export default function Venue() {
     <View style={{ flex: 1, backgroundColor: color.paper }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 20 }}>
         <View style={{ height: 300 + insets.top, backgroundColor: color.field, alignItems: "center", justifyContent: "center" }}>
-          {photo ? <Image source={{ uri: photo.url }} onError={broken} resizeMode="cover" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} /> : <Icon name="food" size={64} />}
+          {photo ? <Image source={{ uri: photo.url }} onError={broken} resizeMode="cover" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} /> : <Icon name="food" size={64} color={color.muted} />}
         </View>
         {photo?.credit ? <Text style={[type.caption, { fontSize: 12, paddingHorizontal: 20, paddingTop: 6, textAlign: "right" }]}>{tr("Ảnh: {0}, Google Maps", photo.credit)}</Text> : null}
         {error ? <View style={{ padding: 20 }}><Note tone="danger">{error}</Note></View> : null}

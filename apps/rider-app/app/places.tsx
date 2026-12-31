@@ -9,7 +9,7 @@ export default function Places() {
   useFocusEffect(useCallback(() => { void syncPlaces(); }, [syncPlaces]));
 
   const line = (k: PlaceKind, name: string, p: Place | null, last: boolean) => (
-    <Row key={p?.id ?? k} icon={<Icon name={p?.icon ?? DEFAULT_ICON[k]} size={24} />} title={name} subtitle={p?.address ?? tr("Chạm để thêm")} last={last}
+    <Row key={p?.id ?? k} icon={<Icon name={p?.icon ?? DEFAULT_ICON[k]} size={24} mono />} title={name} subtitle={p?.address ?? tr("Chạm để thêm")} last={last}
       right={<Icon name="chevron-right" size={18} color={color.muted} />}
       onPress={() => router.push({ pathname: p ? "/place" : "/search", params: { k, ...(p?.id ? { id: p.id } : {}) } })} />
   );

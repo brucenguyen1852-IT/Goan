@@ -211,7 +211,7 @@ export function AuthFlow({ api, role, mode, start }: { api: Api; role: "rider" |
 
   if (step === "hello") return (
     <Screen back onBack={goBack} footer={<><AgreeLine /><Button title={driver ? tr("Trở thành GOANer") : tr("Dùng app khách")} loading={busy} onPress={accept} /></>}>
-      <View style={{ paddingTop: 16 }}><Icon name={driver ? "steering" : "car"} size={56} /></View>
+      <View style={{ paddingTop: 16 }}><Icon name={driver ? "steering" : "car"} size={84} /></View>
       <H1>{mine(HI, name).replace("{0}", callName(name))}</H1>
       <P>{driver ? tr("Bạn đã có tài khoản khách GoAn. Bạn muốn trở thành GOANer, nhận chuyến lái hộ và có thêm thu nhập?") : tr("Bạn đang là GOANer. Bạn muốn dùng thêm app khách để đặt người lái hộ?")}</P>
       <P muted>{gmail && !known.known_phone ? tr("GoAn dùng lại tên của bạn. Bạn chỉ cần xác minh số điện thoại.") : tr("GoAn dùng lại tên và số điện thoại đã xác minh, bạn không phải nhập lại.")}</P>

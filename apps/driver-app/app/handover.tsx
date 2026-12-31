@@ -88,11 +88,11 @@ export default function HandoverScreen() {
           const state = !sh ? "empty" : sh.key ? "ok" : sh.error ? "error" : "loading";
           return (
             <Pressable key={label} accessibilityRole="button" accessibilityLabel={tr("Chụp {0}", label)} onPress={() => shoot(i)}
-              style={{ width: tileW, height: tileW * 0.78, borderRadius: 18, overflow: "hidden", backgroundColor: color.paper, borderWidth: state === "error" ? 2 : state === "empty" ? 1.5 : 0, borderColor: state === "error" ? color.danger : color.border, borderStyle: state === "empty" ? "dashed" : "solid" }}>
+              style={{ width: tileW, height: Math.max(tileW * 0.78, 124), borderRadius: 18, overflow: "hidden", backgroundColor: color.paper, borderWidth: state === "error" ? 2 : state === "empty" ? 1.5 : 0, borderColor: state === "error" ? color.danger : color.border, borderStyle: state === "empty" ? "dashed" : "solid" }}>
               {sh ? <Image source={{ uri: sh.uri }} style={{ position: "absolute", width: "100%", height: "100%" }} /> : null}
               {state === "empty" ? (
                 <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 6, padding: 8 }}>
-                  <Icon name={ART[i]!} size={52} />
+                  <Icon name={ART[i]!} size={tileW < 145 ? 40 : 56} />
                   <Text numberOfLines={2} style={{ fontFamily: font.semibold, fontSize: 14, color: color.text, textAlign: "center" }}>{label}</Text>
                   {i >= REQUIRED ? <Text style={[type.caption, { fontSize: 12 }]}>{tr("Nên có")}</Text> : null}
                 </View>

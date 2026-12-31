@@ -27,7 +27,7 @@ const SHAPES: Partial<Record<IconName, [d: string, box: readonly [number, number
   steering: [CLOCK, [6.7, 6.7, 50.6]],
   "message-circle": ["M32 10C18.2 10 8 19.2 8 30.8C8 37.2 11.4 42.9 16.8 46.6L13.5 54.5C12.9 55.9 14.3 57.2 15.7 56.6L24.8 52.3C27.1 52.8 29.5 53 32 53C45.8 53 56 43.8 56 32.2C56 20.6 45.8 10 32 10Z", [6.32, 7.7, 51.35]],
   user: ["M14 54C14 45 19 41 25 39.5C20 36 17 30 17.5 23C18 13 24 8 32 8S46 13 46.5 23C47 30 44 36 39 39.5C45 41 50 45 50 54C50 56.5 47.5 58 44 58H20C16.5 58 14 56.5 14 54Z", [5.32, 6.32, 53.35]],
-  wallet: ["M10 27C10 23 12 21 15 20L41 11C42.8 10.3 44.8 11.4 45.2 13.2L47 20C50 21 52 23.500 52 27L55 32V42L52 44V46C52 50 49 53 45 53H17C13 53 10 50 10 46Z", [7.2, 6.57, 50.6]],
+  wallet: ["M16.5 11.7H44A6 6 0 0 1 50 17.7V21.3A6.4 6.4 0 0 1 53.9 27.3V46.4A6.4 6.4 0 0 1 47.5 52.8H17A6.9 6.9 0 0 1 10.1 45.9V18.1A6.4 6.4 0 0 1 16.5 11.7Z", [5.5, 5.5, 53]],
 };
 
 const Surface = memo(function Surface({ width, height, peak, at, middle, paper, edge, fade }: {
@@ -55,7 +55,7 @@ function Item({ focused, icon, label, badge, peak, onPress }: { focused: boolean
   return (
     <Pressable accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={badge ? tr("{0}, {1} tin chưa đọc", label, badge) : label} onPress={onPress}
       style={{ flex: 1, height: peak + BASE, alignItems: "center", paddingTop: peak + SINK - DRAW / 2 }}>
-      <View style={{ width: DRAW, height: DRAW, alignItems: "center", justifyContent: "center" }}><Icon name={icon} size={DRAW * 0.94} mono color={focused ? (scheme() === "dark" ? "#5DB2F7" : color.primary) : color.disabled} /><Badge n={badge} /></View>
+      <View style={{ width: DRAW, height: DRAW, alignItems: "center", justifyContent: "center" }}><Icon name={icon} size={DRAW * 0.94} mono filled={focused} color={focused ? (scheme() === "dark" ? "#5DB2F7" : color.primary) : color.disabled} /><Badge n={badge} /></View>
       <Text numberOfLines={1} style={{ marginTop: 10, fontFamily: focused ? font.bold : font.medium, fontSize: 12, lineHeight: 16, color: focused ? color.ink : color.muted }}>{label}</Text>
     </Pressable>
   );

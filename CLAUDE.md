@@ -342,11 +342,12 @@ hồi cả phiên. Client chỉ được có đúng một lần refresh chạy t
 - Chữ trên giao diện bọc `tr("câu tiếng Việt")`, câu gốc là khoá; bản dịch thêm vào `i18n.en.ts`,
   thiếu thì app hiện tiếng Việt chứ không báo lỗi. Hằng số cấp module chứa chữ hoặc màu phải bọc
   `lz(() => …)`, không thì không đổi theo ngôn ngữ và sáng/tối.
-- Biểu tượng chỉ lấy từ `Icon.tsx`. Cỡ nhỏ là bộ Phosphor (MIT, `assets/icons/svg` là bản gốc) kết xuất thành PNG một màu rồi tô bằng
-  `tintColor`: không truyền `color` thì lấy màu theo `TONE_OF`, có `mono` thì theo màu chữ. Từ 26 điểm trở lên tự đổi sang hình 3D của GoAn
-  (`assets/icons/3d`), trừ khi truyền `color` hoặc `mono`; trên nền nút phải truyền `color`. SVG gốc giữ khung `0 0 256 256` (hình chạm mép thì `-8 -8 272 272`), xuất PNG 144 điểm: thu khung lại là hình bị cắt. Icon đứng chung một lưới từ 26 điểm thì phải cùng có bản 3D. Hình trên bản đồ ở `MapKit.tsx`, mảnh ghép ở `Scenery.tsx`.
+- Biểu tượng chỉ lấy từ `Icon.tsx`, GoAn tự vẽ cả hai bộ. Dưới 26 điểm là nét mảnh một màu (`assets/icons`, bản gốc `assets/icons/svg`: khung 24, nét 1,75, đầu tròn), mặc định theo màu chữ, chỉ vài hình
+  trong `TONE_OF` có màu mang nghĩa (đỏ là nguy cấp, xanh lá là xong, vàng là sao). Từ 26 điểm trở lên, không truyền `color` hay `mono`, thì tự đổi sang đồ vật 3D (`assets/icons/3d`), không đặt trong vòng tròn hay ô nền màu. Icon đứng chung một nhóm phải cùng kiểu: thiếu một
+  bản 3D thì cả nhóm dùng `mono` (dòng "Sắp có" bị mờ thì được để nét mảnh). Tab đang mở dùng bản đặc (`filled`). Hình 3D vẽ rộng hơn khung 22% (nét mảnh 12%) để bù viền trống, nên chừa chỗ. Hình trên bản đồ ở `MapKit.tsx`, mảnh ghép ở `Scenery.tsx`.
+  Sửa nét: sửa SVG rồi chạy `net-manh.py`. Sửa hoặc thêm đồ vật 3D: `do-vat.js` rồi `dung.py <tên>`, cả hai ở `docs/brand/nguon/icon` (cần `playwright`, `numpy`, `pillow` và biến `CHROME` trỏ tới Chromium có GPU). Thêm hình mới thì khai ở `LINES`, `OBJECTS`.
 - Màn mở app (`LogoIntro.tsx`): chưa đăng nhập thì logo thu nhỏ bay về đúng chỗ logo ở màn chào (`introTarget`), nền hai màn cùng `INTRO_DARK`; đã đăng nhập thì mờ dần.
-- Cảnh Cầu Rồng (`RoadScene.tsx`) ghép từ các lớp ảnh ở `assets/scene` (ngày, chiều, đêm) chạy bằng `Animated`; mã vẽ gốc của cảnh và icon 3D ở
+- Cảnh Cầu Rồng (`RoadScene.tsx`) ghép từ các lớp ảnh ở `assets/scene` (ngày, chiều, đêm) chạy bằng `Animated`; mã vẽ gốc của cảnh ở
   `docs/brand/nguon`. Dải cây chạy lặp đúng 390 điểm, đổi hình phải giữ bước lặp.
 - Cỡ chữ chỉ dùng 12, 13, 14, 15, 17, 20, 25, 30, 40. Viền ô nhập, radio, checkbox dùng `disabled`, chữ gợi ý dùng `hint` (đủ 3:1 và 4,5:1). Nút khẩn cấp là `variant="alarm"`.
 - Màu thương hiệu lấy từ logo: xanh dương `#1770B6` (`primary`; mảng nền lớn dùng `brand` đậm hơn một chút để chữ dễ đọc) và cam

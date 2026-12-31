@@ -56,7 +56,7 @@ export default function Account() {
           ].map((x) => (
             <View key={x.to} style={{ width: "25%" }}>
               <Pressy accessibilityLabel={x.label} onPress={() => router.push(x.to)} style={{ alignItems: "center", gap: 8 }}>
-                <Icon name={x.icon} size={36} />
+                <Icon name={x.icon} size={42} />
                 <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 13, color: color.text }}>{x.label}</Text>
               </Pressy>
             </View>
@@ -65,7 +65,7 @@ export default function Account() {
 
         <MenuGroup title={tr("Chuyến đi")}>
           <MenuRow icon="car" title={tr("Xe của tôi")} value={value(vehicle ? vehicle.plate : tr("Thêm xe"))} onPress={() => router.push("/vehicle")} />
-          <MenuRow icon="shield" title={tr("Liên hệ khẩn cấp")} value={value(emergency ? emergency.name || emergency.phone : tr("Thêm người thân"))} onPress={() => router.push("/vehicle")} />
+          <MenuRow icon="phone" title={tr("Liên hệ khẩn cấp")} value={value(emergency ? emergency.name || emergency.phone : tr("Thêm người thân"))} onPress={() => router.push("/vehicle")} />
           <MenuRow icon="file-text" title={tr("Hoá đơn")} onPress={() => router.push("/invoices")} last />
         </MenuGroup>
 

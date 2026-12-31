@@ -46,7 +46,7 @@ function Service({ icon, title, onPress }: { icon: IconName; title: string; onPr
   return (
     <View style={{ flex: 1 }}>
       <Pressy accessibilityLabel={title} onPress={onPress} style={{ alignItems: "center", gap: 8 }}>
-        <View style={{ width: 60, height: 60, borderRadius: 20, backgroundColor: color.paper, alignItems: "center", justifyContent: "center", ...elevation() }}><Icon name={icon} size={36} /></View>
+        <View style={{ width: 60, height: 60, borderRadius: 20, backgroundColor: color.paper, alignItems: "center", justifyContent: "center", ...elevation() }}><Icon name={icon} size={42} /></View>
         <Text numberOfLines={2} style={{ fontFamily: font.semibold, fontSize: 13, lineHeight: 17, textAlign: "center", color: color.text }}>{title}</Text>
       </Pressy>
     </View>
@@ -56,7 +56,7 @@ function Service({ icon, title, onPress }: { icon: IconName; title: string; onPr
 function Chip({ icon, title, onPress, label }: { icon?: IconName; title: string; label?: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={4} onPress={() => { tap(); onPress(); }} style={({ pressed }) => ({ height: 40, maxWidth: 190, paddingHorizontal: 12, borderRadius: 20, backgroundColor: color.field, flexDirection: "row", alignItems: "center", gap: 7, opacity: pressed ? 0.7 : 1 })}>
-      {icon ? <Icon name={icon} size={18} /> : null}
+      {icon ? <Icon name={icon} size={18} mono /> : null}
       <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: 14, color: color.text }}>{title}</Text>
     </Pressable>
   );
@@ -112,7 +112,7 @@ function VenueCard({ v, km, onPress }: { v: HotVenue; km: string | null; onPress
   return (
     <Pressy accessibilityLabel={[v.sponsored ? tr("Quảng cáo") : null, v.name, v.dishes, v.address, km].filter(Boolean).join(". ")} onPress={onPress} style={{ width: VENUE_W, gap: 8 }}>
       <View style={{ width: VENUE_W, height: 126, borderRadius: 16, overflow: "hidden", backgroundColor: color.field, alignItems: "center", justifyContent: "center" }}>
-        {photo ? <Image source={{ uri: photo.url }} onError={broken} resizeMode="cover" style={{ width: VENUE_W, height: 126 }} /> : <Icon name="food" size={44} />}
+        {photo ? <Image source={{ uri: photo.url }} onError={broken} resizeMode="cover" style={{ width: VENUE_W, height: 126 }} /> : <Icon name="food" size={44} color={color.muted} />}
       </View>
       <View>
         <Text numberOfLines={1} style={type.bodyStrong}>{v.name}</Text>
@@ -139,7 +139,7 @@ function TakeMeHome({ home, atHome, fare, onPress }: { home: Place | null; atHom
   return (
     <Pressy accessibilityLabel={[title, atHome ? null : home?.address, price].filter(Boolean).join(". ")} onPress={onPress}
       style={{ minHeight: 60, borderRadius: 16, backgroundColor: color.primary, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 18, paddingVertical: 14 }}>
-      <Icon name={atHome ? "steering" : "home"} size={26} color={color.onPrimary} />
+      <Icon name={atHome ? "steering" : "home"} size={44} style={{ marginLeft: -11, marginRight: -7, marginVertical: -12 }} />
       <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 20, lineHeight: 27, letterSpacing: -0.4, color: color.onPrimary }}>{title}</Text>
       {price ? <Text style={{ fontFamily: font.bold, fontSize: 17, color: color.onPrimary }}>{price}</Text> : <Icon name="chevron-right" size={20} color={color.onPrimary} />}
     </Pressy>
@@ -240,7 +240,7 @@ export default function Home() {
           </View>
           {weather?.temp_c != null ? (
             <View accessible accessibilityLabel={weatherLine(weather, sky.part) ?? undefined} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingTop: 2 }}>
-              <WeatherIcon sky={sky} />
+              <WeatherIcon sky={sky} color={sky.ink} />
               <Text style={{ fontFamily: font.bold, fontSize: 17, color: sky.ink }}>{Math.round(weather.temp_c)}°</Text>
             </View>
           ) : null}
@@ -283,7 +283,7 @@ export default function Home() {
 
         <View style={{ flexDirection: "row", gap: 8, paddingVertical: 8 }}>
           <Service icon="calendar" title={tr("Hẹn giờ")} onPress={() => startSearch({ later: true })} />
-          <Service icon="users" title={tr("Đặt hộ")} onPress={() => startSearch({ forOther: true })} />
+          <Service icon="pickup" title={tr("Đặt hộ")} onPress={() => startSearch({ forOther: true })} />
           <Service icon="car" title={tr("Đưa xe đi việc")} onPress={() => router.push("/errand")} />
           <Service icon="steering" title={tr("Tài xế quanh đây")} onPress={() => router.push("/nearby")} />
         </View>

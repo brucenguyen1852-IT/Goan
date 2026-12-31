@@ -126,7 +126,7 @@ function AddPoint({ onBack, onDone }: { onBack: () => void; onDone: (p: QrPoint)
         {([["restaurant", tr("Quán ăn, quán nhậu"), "home"], ["garage", tr("Gara, đăng kiểm"), "car"]] as [Kind, string, IconName][]).map(([k, label, icon]) => (
           <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: kind === k }} onPress={() => { tap(); setKind(k); }}
             style={{ flex: 1, borderRadius: 18, borderWidth: 2, borderColor: kind === k ? color.primaryDeep : color.border, backgroundColor: color.paper, padding: 14, gap: 8 }}>
-            <Icon name={icon} size={30} /><Text style={type.bodyStrong}>{label}</Text>
+            <Icon name={icon} size={46} /><Text style={type.bodyStrong}>{label}</Text>
           </Pressable>
         ))}
       </View>

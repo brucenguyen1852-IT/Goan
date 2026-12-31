@@ -110,7 +110,7 @@ export default function Selfie() {
         </View>
       ) : done && said ? (
         <View accessibilityLiveRegion="polite" style={{ alignItems: "center", gap: 18 }}>
-          <Icon name={result?.status === "passed" ? "check-circle" : "shield"} size={72} />
+          <Icon name={result?.status === "passed" ? "check-circle" : "shield"} size={84} />
           <Text style={{ color: INK, fontFamily: font.semibold, fontSize: 17, lineHeight: 26, textAlign: "center" }}>{said.text}</Text>
         </View>
       ) : (

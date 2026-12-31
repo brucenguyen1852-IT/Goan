@@ -48,7 +48,7 @@ export default function EditPlace() {
               <View key={key} style={{ width: "20%", alignItems: "center", paddingVertical: 5 }}>
                 <Pressable accessibilityRole="radio" accessibilityLabel={tr(label)} accessibilityState={{ checked: on }} aria-checked={on} onPress={() => { tap(); setIcon(key as PlaceIcon); }}
                   style={{ width: 52, height: 52, borderRadius: 16, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: on ? color.primary : "transparent", backgroundColor: color.canvas }}>
-                  <Icon name={key as PlaceIcon} size={24} />
+                  <Icon name={key as PlaceIcon} size={24} mono />
                 </Pressable>
               </View>
             );

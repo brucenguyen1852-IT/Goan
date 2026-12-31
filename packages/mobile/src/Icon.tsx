@@ -1,7 +1,7 @@
 import { Image, type ImageSourcePropType } from "react-native";
 import { color as palette, scheme } from "./theme";
 
-const GLYPHS = {
+const LINES = {
   "alert-octagon": require("../assets/icons/alert-octagon.png"),
   "alert-triangle": require("../assets/icons/alert-triangle.png"),
   "apartment": require("../assets/icons/apartment.png"),
@@ -44,6 +44,7 @@ const GLYPHS = {
   "log-out": require("../assets/icons/log-out.png"),
   "mail": require("../assets/icons/mail.png"),
   "map-pin": require("../assets/icons/map-pin.png"),
+  "medal": require("../assets/icons/medal.png"),
   "message-circle": require("../assets/icons/message-circle.png"),
   "mic": require("../assets/icons/mic.png"),
   "mic-off": require("../assets/icons/mic-off.png"),
@@ -79,7 +80,16 @@ const GLYPHS = {
   "x": require("../assets/icons/x.png"),
 } satisfies Record<string, ImageSourcePropType>;
 
-const SOLID_ART = {
+const FILLED = {
+  "clock": require("../assets/icons/filled/clock.png"),
+  "home": require("../assets/icons/filled/home.png"),
+  "message-circle": require("../assets/icons/filled/message-circle.png"),
+  "steering": require("../assets/icons/filled/steering.png"),
+  "user": require("../assets/icons/filled/user.png"),
+  "wallet": require("../assets/icons/filled/wallet.png"),
+} satisfies Record<string, ImageSourcePropType>;
+
+const OBJECTS = {
   "alert-triangle": require("../assets/icons/3d/alert-triangle.png"),
   "calendar": require("../assets/icons/3d/calendar.png"),
   "camera": require("../assets/icons/3d/camera.png"),
@@ -88,71 +98,55 @@ const SOLID_ART = {
   "car-left": require("../assets/icons/3d/car-left.png"),
   "car-rear": require("../assets/icons/3d/car-rear.png"),
   "car-right": require("../assets/icons/3d/car-right.png"),
+  "check-circle": require("../assets/icons/3d/check-circle.png"),
   "clock": require("../assets/icons/3d/clock.png"),
   "credit-card": require("../assets/icons/3d/credit-card.png"),
   "file-text": require("../assets/icons/3d/file-text.png"),
   "gauge": require("../assets/icons/3d/gauge.png"),
   "gift": require("../assets/icons/3d/gift.png"),
   "home": require("../assets/icons/3d/home.png"),
-  "list": require("../assets/icons/3d/list.png"),
+  "map-pin": require("../assets/icons/3d/map-pin.png"),
   "medal": require("../assets/icons/3d/medal.png"),
   "medal-diamond": require("../assets/icons/3d/medal-diamond.png"),
   "medal-member": require("../assets/icons/3d/medal-member.png"),
   "medal-silver": require("../assets/icons/3d/medal-silver.png"),
   "message-circle": require("../assets/icons/3d/message-circle.png"),
+  "pickup": require("../assets/icons/3d/pickup.png"),
   "qr": require("../assets/icons/3d/qr.png"),
   "search": require("../assets/icons/3d/search.png"),
   "seat": require("../assets/icons/3d/seat.png"),
   "shield": require("../assets/icons/3d/shield.png"),
   "star-solid": require("../assets/icons/3d/star-solid.png"),
   "steering": require("../assets/icons/3d/steering.png"),
-  "steering-dk": require("../assets/icons/3d/steering-dk.png"),
   "ticket": require("../assets/icons/3d/ticket.png"),
   "user-plus": require("../assets/icons/3d/user-plus.png"),
-  "users": require("../assets/icons/3d/users.png"),
   "wallet": require("../assets/icons/3d/wallet.png"),
 } satisfies Record<string, ImageSourcePropType>;
 
-type Glyph = keyof typeof GLYPHS;
-export type IconName = Glyph | Exclude<keyof typeof SOLID_ART, "steering-dk">;
+export type IconName = keyof typeof LINES | keyof typeof OBJECTS;
+type Pictures = Partial<Record<string, ImageSourcePropType>>;
 
 const TONES = {
-  blue: ["#1770B6", "#5DB2F7"],
-  orange: ["#F87121", "#FB8A45"],
   green: ["#1F9D62", "#46D08C"],
   gold: ["#F2A81B", "#FFC94F"],
-  pink: ["#E0486A", "#FF7C98"],
-  brown: ["#9A6432", "#DCA469"],
   red: ["#D23A31", "#FF8A84"],
-  grey: ["#7C97AF", "#9FB8CF"],
 } as const;
 const TONE_OF: Partial<Record<string, keyof typeof TONES>> = {
-  "home": "blue", "user": "blue", "car": "blue", "steering": "blue", "clock": "blue", "calendar": "blue", "message-circle": "blue", "credit-card": "blue", "headset": "blue", "globe": "blue", "crosshair": "blue", "navigation": "blue", "search": "blue", "file-text": "blue", "user-check": "blue", "mail": "blue", "id-card": "blue", "device": "blue", "cloud-moon": "blue", "rain": "blue", "drizzle": "blue", "storm": "blue", "send": "blue", "share-2": "blue", "camera": "blue", "image": "blue", "demand": "blue", "qr": "blue", "user-plus": "blue", "apartment": "blue", "school": "blue", "plane": "blue",
-  "map-pin": "orange", "ticket": "orange", "tag": "orange", "gift": "orange", "users": "orange", "range": "orange", "flag": "orange", "bell": "orange", "mic": "orange", "food": "orange", "cart": "orange",
-  "wallet": "green", "shield": "green", "phone": "green", "rotate-ccw": "green", "check-circle": "green", "gym": "green",
-  "star-solid": "gold", "sun": "gold", "moon": "gold", "cloud-sun": "gold",
-  "heart": "pink",
-  "briefcase": "brown", "coffee": "brown",
-  "sos": "red", "hospital": "red", "alert-octagon": "red", "alert-triangle": "red", "phone-down": "red", "mic-off": "red",
-  "cloud": "grey", "fog": "grey", "wind": "grey",
+  "check-circle": "green", "star-solid": "gold",
+  "sos": "red", "alert-octagon": "red", "alert-triangle": "red", "phone-down": "red", "mic-off": "red",
 };
 
-const ART_FROM = 26;
+const OBJECT_FROM = 26;
 
-function art(name: IconName, size: number): ImageSourcePropType | undefined {
-  if (size < ART_FROM && name in GLYPHS) return undefined;
-  const dark = scheme() === "dark" ? `${name}-dk` : name;
-  return (SOLID_ART as Record<string, ImageSourcePropType>)[dark] ?? (SOLID_ART as Record<string, ImageSourcePropType>)[name];
-}
-
-export function Icon({ name, size = 22, color, mono, style }: { name: IconName; size?: number; color?: string; mono?: boolean; style?: object }) {
-  const picture = color || mono ? undefined : art(name, size);
-  const tone = TONE_OF[name];
-  const tint = color ?? (tone && !mono ? TONES[tone][scheme() === "dark" ? 1 : 0] : palette.text);
-  const draw = Math.round(size * (picture ? 1.22 : mono ? 1.1 : 1.21));
+export function Icon({ name, size = 22, color, mono, filled, style }: { name: IconName; size?: number; color?: string; mono?: boolean; filled?: boolean; style?: object }) {
+  const object = color || mono || size < OBJECT_FROM ? undefined : (OBJECTS as Pictures)[name];
+  const line = (filled ? (FILLED as Pictures)[name] : undefined) ?? (LINES as Pictures)[name] ?? LINES.medal;
+  const tone = mono ? undefined : TONE_OF[name];
+  const tint = color ?? (tone ? TONES[tone][scheme() === "dark" ? 1 : 0] : palette.text);
+  const draw = Math.round(size * (object ? 1.22 : 1.12));
   return (
-    <Image source={picture ?? GLYPHS[name as Glyph] ?? SOLID_ART.medal} fadeDuration={0} resizeMode="contain"
+    <Image source={object ?? line} fadeDuration={0} resizeMode="contain"
       accessible={false} accessibilityElementsHidden importantForAccessibility="no"
-      style={[{ width: draw, height: draw, margin: (size - draw) / 2 }, picture ? null : { tintColor: tint }, style]} />
+      style={[{ width: draw, height: draw, margin: (size - draw) / 2 }, object ? null : { tintColor: tint }, style]} />
   );
 }

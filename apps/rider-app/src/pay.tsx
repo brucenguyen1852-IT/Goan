@@ -16,7 +16,7 @@ export function PayChoices({ onPick }: { onPick?: () => void }) {
         return (
           <Pressable key={way} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${PAY_LABEL[way]}. ${hint(way)}`} onPress={() => { tap(); save({ payWith: way }).catch(() => undefined); onPick?.(); }}
             style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, borderTopWidth: i ? 1 : 0, borderTopColor: color.line, opacity: pressed ? 0.6 : 1 })}>
-            <Icon name={ICON[way]} size={26} />
+            <Icon name={ICON[way]} size={36} />
             <View style={{ flex: 1 }}>
               <Text style={type.bodyStrong}>{PAY_LABEL[way]}</Text>
               <Text style={type.caption}>{hint(way)}</Text>

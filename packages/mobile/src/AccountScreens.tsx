@@ -91,7 +91,7 @@ export function SecurityScreen({ api, role }: { api: Api; role: "rider" | "drive
         <Row icon={<Icon name="phone" size={26} />} title={maskPhone(me?.phone) || " "}
           subtitle={phoneOk ? tr("Đăng nhập bằng mã OTP gửi tới số này") : tr("Chưa xác minh, tài xế và CSKH có thể không gọi được")}
           right={me && !phoneOk ? link(tr("Xác minh")) : undefined} onPress={me && !phoneOk ? () => openSheet("phone") : undefined} />
-        <Row icon={<Icon name="send" size={26} />} title="Gmail" last
+        <Row icon={<Icon name="mail" size={26} />} title="Gmail" last
           subtitle={me?.login_email ?? (gmailOn ? tr("Chưa liên kết") : tr("GoAn đang hoàn tất kết nối với Gmail"))}
           right={me?.login_email ? <Tag>{tr("Đã liên kết")}</Tag> : gmailOn ? link(tr("Liên kết")) : <Tag tone="grey">{tr("Sắp có")}</Tag>}
           onPress={!me ? undefined : me.login_email ? unlink : gmailOn ? () => openSheet("gmail") : undefined} />
@@ -153,7 +153,7 @@ export function CompanyScreen({ api }: { api: Api }) {
   useEffect(() => { api.get<Company>("/info/company").then(setC).catch((e: Error) => setError(e.message)); }, [api]);
   const rows = c ? ([
     ["briefcase", tr("Tên công ty"), c.name], ["file-text", tr("Mã số thuế"), c.tax_code], ["map-pin", tr("Địa chỉ"), c.address],
-    ["phone", tr("Tổng đài"), c.hotline, `tel:${c.hotline}`], ["send", tr("Email"), c.email, `mailto:${c.email}`],
+    ["phone", tr("Tổng đài"), c.hotline, `tel:${c.hotline}`], ["mail", tr("Email"), c.email, `mailto:${c.email}`],
   ] as [IconName, string, string, string?][]).filter((r) => r[2]) : [];
   return (
     <Screen back title={tr("Thông tin công ty")}>

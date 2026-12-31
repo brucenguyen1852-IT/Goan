@@ -5,7 +5,7 @@ import { spin } from "./RoadScene";
 import { type Sky, useWeather, weatherCare, weatherIcon } from "./sky";
 import { color, elevation, font } from "./theme";
 
-export function WeatherIcon({ sky, size = 24 }: { sky: Sky; size?: number }) {
+export function WeatherIcon({ sky, size = 24, color: ink }: { sky: Sky; size?: number; color?: string }) {
   const weather = useWeather((s) => s.weather);
   const name = weatherIcon(weather, sky.part);
   const v = useRef(new Animated.Value(0)).current;
@@ -25,7 +25,7 @@ export function WeatherIcon({ sky, size = 24 }: { sky: Sky; size?: number }) {
   if (!name) return null;
   return (
     <Animated.View style={{ transform: [turn ? { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) } : { translateY: v.interpolate({ inputRange: [-1, 1], outputRange: [2, -2] }) }] }}>
-      <Icon name={name} size={size} />
+      <Icon name={name} size={size} color={ink} />
     </Animated.View>
   );
 }

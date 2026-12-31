@@ -39,7 +39,7 @@ export function AccountHeader({ name, photo, phone, tier, tierIcon = "medal", on
   return (
     <View style={{ gap: 14 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={tr("Sửa hồ sơ")} onPress={() => { tap(); onPress(); }} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 14 }, pressed && { opacity: 0.6 }]}>
-        {photo === undefined ? <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: color.paper, borderWidth: 2, borderColor: color.border, alignItems: "center", justifyContent: "center" }}><Icon name="user" size={38} /></View> : <Avatar name={name} photo={photo} size={62} />}
+        {photo === undefined ? <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: color.paper, borderWidth: 2, borderColor: color.border, alignItems: "center", justifyContent: "center" }}><Icon name="user" size={34} /></View> : <Avatar name={name} photo={photo} size={62} />}
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <Text accessibilityRole="header" numberOfLines={1} style={[type.display, { fontSize: 25, lineHeight: 31, flexShrink: 1 }]}>{name}</Text>
@@ -50,7 +50,7 @@ export function AccountHeader({ name, photo, phone, tier, tierIcon = "medal", on
       </Pressable>
       {tier ? <Pressable accessibilityRole="button" accessibilityLabel={tierIcon.startsWith("medal") ? tr("Hạng {0}", tier) : tier} hitSlop={6} onPress={() => { tap(); onTier?.(); }}
         style={({ pressed }) => [{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 7, height: 38, borderRadius: 19, paddingLeft: 10, paddingRight: 14, backgroundColor: color.paper }, elevation(), pressed && { opacity: 0.7 }]}>
-        <Icon name={tierIcon} size={22} /><Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.text }}>{tier}</Text>
+        <Icon name={tierIcon} size={26} /><Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.text }}>{tier}</Text>
       </Pressable> : null}
     </View>
   );
@@ -112,7 +112,7 @@ export function ArtTile({ title, value, illo, onPress }: { title: string; value:
       <Pressy accessibilityLabel={`${title}. ${value}`} onPress={onPress} style={[ui.raised, { height: 124, padding: 14, overflow: "hidden" }]}>
         <Text numberOfLines={1} style={type.bodyStrong}>{title}</Text>
         <Text numberOfLines={2} style={[type.caption, { maxWidth: "88%" }]}>{value}</Text>
-        <View style={{ position: "absolute", right: 6, bottom: 2 }}><Illo name={illo} size={66} /></View>
+        <View style={{ position: "absolute", right: 12, bottom: 7 }}><Illo name={illo} size={54} /></View>
       </Pressy>
     </View>
   );
@@ -125,8 +125,8 @@ export function ActionGrid({ title, items }: { title: string; items: { icon: Ico
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
         {items.map((it) => (
           <View key={it.label} style={{ flexBasis: "46%", flexGrow: 1 }}>
-            <Pressy accessibilityLabel={it.label} onPress={it.onPress} style={[ui.raised, { borderRadius: 18, height: 70, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 10 }]}>
-              <Icon name={it.icon} size={34} />
+            <Pressy accessibilityLabel={it.label} onPress={it.onPress} style={[ui.raised, { borderRadius: 18, height: 70, paddingHorizontal: 11, flexDirection: "row", alignItems: "center", gap: 8 }]}>
+              <Icon name={it.icon} size={38} />
               <Text numberOfLines={2} style={[type.bodyStrong, { flex: 1 }]}>{it.label}</Text>
             </Pressy>
           </View>

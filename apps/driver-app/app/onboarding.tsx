@@ -112,7 +112,7 @@ function OfficeTask({ icon, title, note, done, children }: { icon: "camera" | "s
   return (
     <View style={{ padding: 16, borderRadius: 18, backgroundColor: color.paper, gap: 12 }}>
       <View style={{ flexDirection: "row", gap: 12 }}>
-        <Icon name={icon} size={28} />
+        <Icon name={icon} size={42} />
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ fontFamily: font.semibold, fontSize: 17, color: color.text }}>{title}</Text>
           <Text style={{ fontFamily: font.regular, fontSize: 15, lineHeight: 21, color: color.muted }}>{note}</Text>
@@ -161,7 +161,7 @@ function StatusView({ app, reload, onChange, onActivated }: { app: Application; 
     >
       <ScrollView contentContainerStyle={{ gap: 16, padding: 20, paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await reload(); setRefreshing(false); }} />}>
         <TopRow />
-        {app.status === "submitted" ? <View style={{ width: 84, height: 84, borderRadius: 42, alignItems: "center", justifyContent: "center", backgroundColor: color.primarySoft }}><Icon name="clock" size={46} /></View> : null}
+        {app.status === "submitted" ? <Icon name="clock" size={76} /> : null}
         <H1>{app.status === "rejected" ? tr("Hồ sơ không được duyệt") : canActivate ? tr("Lên văn phòng để kích hoạt") : tr("Hồ sơ đang chờ duyệt")}</H1>
         {app.status === "rejected" ? <Note tone="danger">{app.staff_note || tr("Liên hệ tổng đài GoAn để biết thêm.")}</Note> : <Progress status={app.status} />}
 

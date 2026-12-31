@@ -20,7 +20,7 @@ export default function RankScreen() {
         return (
           <Card key={t.key} style={mine ? { borderColor: color.primary, borderWidth: 2 } : undefined}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <View style={{ opacity: reached ? 1 : 0.45 }}><Icon name={tierMedal(t.key)} size={44} /></View>
+              <View style={{ opacity: reached ? 1 : 0.45 }}><Icon name={tierMedal(t.key)} size={54} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={type.title}>{tr(t.name)}</Text>
                 <Text style={type.caption}>{t.min_trips ? tr("Từ {0} chuyến", t.min_trips) : tr("Có ngay khi đăng ký")}</Text>
