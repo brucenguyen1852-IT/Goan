@@ -181,7 +181,7 @@ async def home_page() -> HTMLResponse:
 
 def _first_step(s: Service) -> str:
     if s.kind == "party":
-        return '<div class="go"><a class="button warm" href="/doi-tac#dang-ky">Để lại số, GoAn gọi lại</a><a href="#tai-app">Đặt trong app</a></div>'
+        return '<div class="go"><a class="button warm" href="/doi-tac?loai=congty#dang-ky">Để lại số, GoAn gọi lại</a><a href="#tai-app">Đặt trong app</a></div>'
     if s.kind != "hourly":
         return parts.booker(s.kind, s.slug == "hen-gio")
     rows = "".join(
@@ -276,7 +276,7 @@ async def price_page(db: AsyncSession = Depends(get_db)) -> HTMLResponse:
 <th scope="col">Ban đêm<span>{NORMAL_BAND_END_HOUR} giờ tới {NORMAL_BAND_START_HOUR} giờ sáng</span></th><th scope="col">Cao điểm<span>Ngày lễ, lúc đông khách</span></th>"""
     samples = [
         (
-            f"{km} km",
+            f"{km}&nbsp;km",
             [
                 parts.dong(
                     pricing.calculate_fare(
@@ -292,7 +292,7 @@ async def price_page(db: AsyncSession = Depends(get_db)) -> HTMLResponse:
         for km in (3, 5, 8, 12, 20)
     ]
     hires = [
-        (f"{m // 60} giờ", [parts.dong(hourly.tariff_for(m, band)["price"]) for band in bands])
+        (f"{m // 60}&nbsp;giờ", [parts.dong(hourly.tariff_for(m, band)["price"]) for band in bands])
         for m in settings.HOURLY_PACKAGES
     ]
     promo = (
@@ -565,8 +565,11 @@ async def driver_page(db: AsyncSession = Depends(get_db)) -> HTMLResponse:
     )
 
 
-def _partner_form() -> str:
-    options = "".join(f'<option value="{k}">{v}</option>' for k, v in KINDS.items())
+def _partner_form(chosen: str) -> str:
+    options = "".join(
+        f'<option value="{k}"{" selected" if k == chosen else ""}>{v}</option>'
+        for k, v in KINDS.items()
+    )
     call = contacts()
     reach = f'<div class="go">{call}</div>' if call else ""
     if not alerts.enabled():
@@ -574,7 +577,7 @@ def _partner_form() -> str:
 <p>Nhắn GoAn trong app khách, mục Hỗ trợ, ghi tên và địa chỉ quán. Tài xế GoAn cũng tạo được mã ngay tại quán.</p>{reach}</section>"""
     return f"""<section class="ask end" id="dang-ky"><div><h2 class="big">Để lại số, GoAn gọi lại</h2>
 <p>GoAn gọi để hẹn ngày mang mã tới và chỉ cách xem số liệu. Không mất phí.</p>{reach}</div>
-<form method="post"><div class="f full"><label for="p-venue">Tên quán hoặc gara</label><input id="p-venue" name="venue" required minlength="2" maxlength="120" autocomplete="organization"></div>
+<form method="post"><div class="f full"><label for="p-venue">Tên quán, gara hoặc công ty</label><input id="p-venue" name="venue" required minlength="2" maxlength="120" autocomplete="organization"></div>
 <div class="f"><label for="p-kind">Loại hình</label><select id="p-kind" name="kind">{options}</select></div>
 <div class="f"><label for="p-phone">Số điện thoại</label><input id="p-phone" name="phone" type="tel" inputmode="tel" required maxlength="20" autocomplete="tel"></div>
 <div class="f full"><label for="p-address">Địa chỉ</label><input id="p-address" name="address" required minlength="4" maxlength="200" autocomplete="street-address"></div>
@@ -585,7 +588,7 @@ def _partner_form() -> str:
 
 
 @page_router.get("/doi-tac", response_class=HTMLResponse, include_in_schema=False)
-async def partner_page() -> HTMLResponse:
+async def partner_page(loai: str = "") -> HTMLResponse:
     body = f"""
 {
         parts.hero(
@@ -624,7 +627,7 @@ async def partner_page() -> HTMLResponse:
                 ("Xem số liệu", "Bạn có một link riêng để xem lượt quét và số chuyến."),
             )
         )
-    }</section>{_partner_form()}</div>"""
+    }</section>{_partner_form(loai)}</div>"""
     return page(
         "GoAn cho quán và gara",
         body,

@@ -161,7 +161,7 @@ SERVICES = (
         facts=(
             (
                 "Đi quá giờ",
-                f"{parts.dong(settings.HOURLY_OVERTIME_PER_MINUTE)} mỗi phút, tính nhiều nhất {settings.HOURLY_OVERTIME_MAX_MINUTES} phút.",
+                f"{parts.dong(settings.HOURLY_OVERTIME_PER_MINUTE)} mỗi phút, tính nhiều nhất {settings.HOURLY_OVERTIME_MAX_MINUTES // 60} giờ.",
             ),
             ("Xăng, phí đường, gửi xe", "Bạn tự trả, không nằm trong giá gói."),
             (
