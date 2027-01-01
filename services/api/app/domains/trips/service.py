@@ -1052,6 +1052,7 @@ async def complete_trip(
         driver_payout=str(actual_payout),
     )
     amount = f"{int(rider_pays):,}".replace(",", ".")
+    total = f"Tổng tiền {amount}đ." if rider_pays > 0 else "Chuyến này bạn không phải trả gì."
     if trip.errand_overnight:
         await notifications.push_soon(
             db,
@@ -1065,7 +1066,7 @@ async def complete_trip(
             db,
             trip.rider_id,
             title="Cảm ơn bạn đã đi cùng GoAn",
-            body=f"Tổng tiền {amount}đ. Đánh giá tài xế giúp GoAn nha.",
+            body=f"{total} Đánh giá tài xế giúp GoAn nha.",
             data={"type": "trip_status", "trip_id": str(trip.id)},
         )
     log_event(

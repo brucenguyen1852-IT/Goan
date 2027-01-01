@@ -44,6 +44,7 @@ from app.domains.incentives.models import IncentiveAward
 from app.domains.loyalty.models import RiderOrder
 from app.domains.notifications.models import PushToken
 from app.domains.onboarding.models import DriverActivationCode, DriverApplication
+from app.domains.parties.models import Party
 from app.domains.partners.models import (
     MarketingSubsidy,
     Partner,
@@ -130,6 +131,7 @@ __all__ = [
     "DriverApplication",
     "DriverActivationCode",
     "RiderOrder",
+    "Party",
     "WalletLink",
     "ZaloCredential",
     "BankTransfer",

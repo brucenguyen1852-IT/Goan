@@ -58,7 +58,7 @@ export function LeadsPage() {
             <tbody>
               {rows.map((l) => (
                 <tr key={l.id}>
-                  <td><b>{l.name}</b><div className="small muted">{[KIND[l.kind], l.address].filter(Boolean).join(", ")}</div>{l.source === "site" ? <Badge kind="ok">Tự gửi từ website</Badge> : null}</td>
+                  <td><b>{l.name}</b><div className="small muted">{[KIND[l.kind], l.address].filter(Boolean).join(", ")}</div>{l.source === "site" ? <Badge kind="ok">Tự gửi từ website</Badge> : l.source === "app" ? <Badge kind="ok">Tự gửi từ app</Badge> : null}</td>
                   <td data-l="Người liên hệ">{l.contact}{l.phone ? <div><a className="nowrap" href={`tel:${l.phone.replace(/[^\d+]/g, "")}`}>{l.phone}</a></div> : null}</td>
                   <td className="nowrap" data-l="Gọi lại">{l.next_on ? <>{day(l.next_on)}{open.includes(l) && daysLeft(l.next_on) <= 0 ? <div><Badge kind="bad">{daysLeft(l.next_on) ? "Quá hẹn" : "Hôm nay"}</Badge></div> : null}</> : <span className="muted">Chưa hẹn</span>}</td>
                   <td data-l="Bước"><Badge kind={l.stage === "won" ? "ok" : l.stage === "meeting" ? "warn" : "muted"}>{STAGE[l.stage]}</Badge></td>

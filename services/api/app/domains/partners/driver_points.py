@@ -27,6 +27,7 @@ from app.domains.fraud import private_deals
 from app.domains.partners.models import Partner
 from app.domains.payments import service as payments_service
 from app.domains.payments.banks import qr_svg
+from app.domains.promotions import service as promotions_service
 from app.domains.trips.models import Trip
 from app.domains.users.models import DriverProfile, User
 
@@ -100,9 +101,10 @@ async def pay_owner_bonus(db: AsyncSession, trip: Trip, *, partner_commission: D
         return Decimal("0")
     if await private_deals.is_sidelined(db, owner_id):
         return Decimal("0")
+    prepaid = await promotions_service.prepaid_by_host(db, trip)
     kept = (
         (trip.platform_commission or Decimal("0"))
-        - trip.discount_amount
+        - (Decimal("0") if prepaid else trip.discount_amount)
         - (trip.insurance_fee or Decimal("0"))
         - partner_commission
     )

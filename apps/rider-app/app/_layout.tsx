@@ -1,6 +1,6 @@
 import { Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, useFonts } from "@expo-google-fonts/nunito";
 import { Montserrat_700Bold, Montserrat_800ExtraBold } from "@expo-google-fonts/montserrat";
-import { Stack, type Href, usePathname, useRouter, useSegments } from "expo-router";
+import { Stack, type Href, useGlobalSearchParams, usePathname, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef } from "react";
@@ -20,19 +20,21 @@ function useAuthGate(ready: boolean) {
   const router = useRouter();
   usePushRegistration(signedIn && ready);
   const path = usePathname();
+  const { code } = useGlobalSearchParams<{ code?: string }>();
   const after = useRef<string | null>(null);
   useEffect(() => {
     if (!ready) return;
     const inAuth = segments[0] === "(auth)";
     if (!signedIn && !inAuth) {
       if (path.startsWith("/partner/")) after.current = path;
+      else if (path === "/party-code" && code) after.current = `/party-code?code=${encodeURIComponent(code)}`;
       router.replace("/(auth)/welcome");
     } else if (signedIn && inAuth) {
       router.replace("/(tabs)");
       if (after.current) router.push(after.current as Href);
       after.current = null;
     }
-  }, [ready, signedIn, segments, router, path]);
+  }, [ready, signedIn, segments, router, path, code]);
 }
 
 export function ErrorBoundary({ retry }: { error: Error; retry: () => Promise<void> }) {

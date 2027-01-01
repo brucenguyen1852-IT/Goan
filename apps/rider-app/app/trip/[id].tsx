@@ -343,7 +343,7 @@ export default function TripScreen() {
         {!done ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /></SheetCard> : null}
         {!done && !settling && !prepaying && trip.estimated_fare ? (
           <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 4 }}>
-            <Text style={type.caption}>{trip.prepaid_at ? tr("Đã trả lúc giao xe") : overnight ? tr("Trả tài xế lúc giao xe") : errand ? tr("Trả tài xế khi nhận lại xe") : hourly ? (hired?.over ? tr("Tạm tính tới lúc này") : tr("Giá gói {0}, trả khi hết giờ", hoursName(trip.hire?.minutes ?? 0))) : tr("Cước ước tính, trả khi tới nơi")}</Text>
+            <Text style={type.caption}>{trip.prepaid_at ? tr("Đã trả lúc giao xe") : overnight ? tr("Trả tài xế lúc giao xe") : errand ? tr("Trả tài xế khi nhận lại xe") : hourly ? (hired?.over ? tr("Tạm tính tới lúc này") : tr("Giá gói {0}, trả khi hết giờ", hoursName(trip.hire?.minutes ?? 0))) : paidAmount(trip) > 0 ? tr("Cước ước tính, trả khi tới nơi") : tr("Bạn không phải trả tiền chuyến này")}</Text>
             <Text style={type.bodyStrong}>{formatVnd(paidAmount(trip) + (working ? wait.fee : Number(trip.errand_wait_fee ?? 0)) + (hired?.fee ?? 0))}</Text>
           </View>
         ) : null}

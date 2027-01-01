@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.constants import SETTLED_TRIP_STATUSES, TimeBand, UserRole, UserStatus
-from app.core.exceptions import AppError, NotFoundError
+from app.core.exceptions import AppError, ConflictError, NotFoundError
 from app.core.logging import log_event
 from app.core.money import round_to, vnd
 from app.core.phone import normalize_phone
@@ -31,6 +31,7 @@ logger = logging.getLogger("goan.promotions")
 
 ACTIVE_REDEMPTION = ("reserved", "applied")
 OWNED_KINDS = ("reward", "member")
+PARTY = "party"
 TERMS = (
     "title",
     "description",
@@ -186,6 +187,38 @@ async def used_count(
     return int((await db.execute(stmt)).scalar_one())
 
 
+async def budget_used(
+    db: AsyncSession, promo_id: uuid.UUID, *, besides: uuid.UUID | None = None
+) -> Decimal:
+    stmt = select(func.coalesce(func.sum(PromotionRedemption.discount_amount), 0)).where(
+        PromotionRedemption.promotion_id == promo_id,
+        PromotionRedemption.status.in_(ACTIVE_REDEMPTION),
+    )
+    if besides is not None:
+        stmt = stmt.where(PromotionRedemption.trip_id != besides)
+    return vnd(await db.scalar(stmt) or 0)
+
+
+async def _within_budget(
+    db: AsyncSession, promo: Promotion, discount: Decimal, *, besides: uuid.UUID | None = None
+) -> Decimal:
+    if promo.budget is None:
+        return discount
+    left = promo.budget - await budget_used(db, promo.id, besides=besides)
+    return vnd(max(Decimal("0"), min(discount, left)))
+
+
+async def lock_promotion(db: AsyncSession, promo_id: uuid.UUID) -> Promotion:
+    return (
+        await db.execute(
+            select(Promotion)
+            .where(Promotion.id == promo_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+
+
 async def eligibility_error(
     db: AsyncSession,
     promo: Promotion,
@@ -217,6 +250,8 @@ async def eligibility_error(
         return "Bạn đã dùng hết lượt của mã này"
     if promo.total_limit is not None and await used_count(db, promo.id) >= promo.total_limit:
         return "Mã đã hết lượt"
+    if promo.budget is not None and await budget_used(db, promo.id) >= promo.budget:
+        return "Ngân sách của tiệc này đã dùng hết"
     if fare is not None and fare < promo.min_fare:
         return f"Áp dụng cho chuyến từ {int(promo.min_fare):,}đ".replace(",", ".")
     if (
@@ -256,6 +291,8 @@ async def quote(
         raise AppError("Mã khuyến mãi không đúng")
     if hourly and (is_price_voucher(promo) or promo.min_distance_km is not None):
         raise AppError("Mã này tính theo km, không dùng cho thuê theo giờ")
+    if hourly and promo.budget is not None:
+        raise AppError("Mã của tiệc chỉ dùng cho chuyến lái xe về")
     now = datetime.now(timezone.utc)
     band = time_band or await pricing_service.resolve_time_band_db(db, now)
     if rule is None and is_price_voucher(promo):
@@ -263,9 +300,8 @@ async def quote(
     err = await eligibility_error(db, promo, rider, fare, rule=rule, distance_km=distance_km)
     if err:
         raise AppError(err)
-    return Quote(
-        promo, compute_discount(promo, fare, rule=rule, distance_km=distance_km, time_band=band)
-    )
+    discount = compute_discount(promo, fare, rule=rule, distance_km=distance_km, time_band=band)
+    return Quote(promo, await _within_budget(db, promo, discount))
 
 
 async def _lock_code(db: AsyncSession, code: str) -> None:
@@ -307,6 +343,13 @@ async def _redemption(db: AsyncSession, trip_id: uuid.UUID) -> PromotionRedempti
     ).scalar_one_or_none()
 
 
+async def _promo_of(db: AsyncSession, red: PromotionRedemption) -> Promotion | None:
+    promo = await db.get(Promotion, red.promotion_id)
+    if promo is None or promo.budget is None:
+        return promo
+    return await lock_promotion(db, promo.id)
+
+
 async def _final_discount(
     db: AsyncSession, trip: Trip, promo: Promotion | None, fare: Decimal, km: Decimal, minutes: int
 ) -> Decimal:
@@ -319,7 +362,8 @@ async def _final_discount(
         if trip.fare_table_id is not None
         else None
     )
-    return compute_discount(promo, fare, rule=rule, distance_km=km, time_band=trip.time_band)
+    discount = compute_discount(promo, fare, rule=rule, distance_km=km, time_band=trip.time_band)
+    return await _within_budget(db, promo, discount, besides=trip.id)
 
 
 async def discount_due(
@@ -328,15 +372,18 @@ async def discount_due(
     red = await _redemption(db, trip.id)
     if red is None or red.status != "reserved":
         return trip.discount_amount or Decimal("0")
-    promo = await db.get(Promotion, red.promotion_id)
-    return await _final_discount(db, trip, promo, fare, km, minutes)
+    promo = await _promo_of(db, red)
+    discount = await _final_discount(db, trip, promo, fare, km, minutes)
+    if promo is not None and promo.budget is not None:
+        red.discount_amount = max(red.discount_amount, discount)
+    return discount
 
 
 async def apply_on_complete(db: AsyncSession, trip: Trip) -> Decimal:
     red = await _redemption(db, trip.id)
     if red is None or red.status != "reserved":
         return trip.discount_amount or Decimal("0")
-    promo = await db.get(Promotion, red.promotion_id)
+    promo = await _promo_of(db, red)
     fare = trip.final_fare or Decimal("0")
     km, minutes = trip.distance_km or Decimal("0"), trip.duration_minutes or 0
     discount = await _final_discount(db, trip, promo, fare, km, minutes)
@@ -449,6 +496,55 @@ async def release(db: AsyncSession, trip: Trip) -> None:
     if red is not None and red.status == "reserved":
         red.status = "released"
         trip.discount_amount = Decimal("0")
+
+
+async def _budgeted(
+    db: AsyncSession, trip: Trip, status: str
+) -> tuple[PromotionRedemption, Promotion] | None:
+    if trip.promo_code is None:
+        return None
+    red = await _redemption(db, trip.id)
+    promo = await _promo_of(db, red) if red is not None and red.status == status else None
+    return (
+        (red, promo) if red is not None and promo is not None and promo.budget is not None else None
+    )
+
+
+async def prepaid_by_host(db: AsyncSession, trip: Trip) -> bool:
+    if trip.promo_code is None:
+        return False
+    promo = await find(db, trip.promo_code)
+    return promo is not None and promo.budget is not None
+
+
+async def let_go(db: AsyncSession, trip: Trip) -> None:
+    if await _budgeted(db, trip, "reserved") is not None:
+        await release(db, trip)
+
+
+async def resize(db: AsyncSession, trip: Trip) -> None:
+    held = await _budgeted(db, trip, "reserved")
+    if held is None:
+        return
+    red, promo = held
+    wanted = compute_discount(promo, trip.estimated_fare or Decimal("0"))
+    red.discount_amount = await _within_budget(db, promo, wanted, besides=trip.id)
+    trip.discount_amount = red.discount_amount
+
+
+async def hold_again(db: AsyncSession, trip: Trip) -> None:
+    held = await _budgeted(db, trip, "released")
+    if held is None:
+        return
+    red, promo = held
+    rider = await db.get_one(User, trip.rider_id)
+    error = await eligibility_error(db, promo, rider, trip.estimated_fare)
+    if error:
+        raise ConflictError(f"{error}. Bạn đặt chuyến mới giúp GoAn nhé")
+    if await _within_budget(db, promo, red.discount_amount) < red.discount_amount:
+        raise ConflictError("Ngân sách tiệc không còn đủ cho chuyến này. Bạn đặt chuyến mới nhé")
+    red.status = "reserved"
+    trip.discount_amount = red.discount_amount
 
 
 async def wallet_for(db: AsyncSession, rider: User) -> list[tuple[Promotion, str | None]]:

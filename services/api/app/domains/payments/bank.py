@@ -127,14 +127,10 @@ async def _pay_rider_order(
             raise
         return {"success": True, "matched": False, "duplicate": True}
     log_event(logger, "bank_transfer", ref=ref, amount=str(amount), matched=order is not None)
-    if order is not None:
-        gift = order.kind == loyalty.GIFT
+    if order is not None and order.user_id is not None:
+        title, body = loyalty.PAID_TEXTS.get(order.kind, loyalty.MEMBER_TEXT)
         await notifications.send_push(
-            db,
-            order.user_id,
-            title="Thẻ quà tặng đã sẵn sàng" if gift else "Bạn đã là hội viên GoAn",
-            body="Mở app để dùng hoặc gửi tặng." if gift else "Ưu đãi áp dụng từ chuyến tới.",
-            data={"type": "order_paid"},
+            db, order.user_id, title=title, body=body, data={"type": "order_paid"}
         )
     return {"success": True, "matched": order is not None}
 

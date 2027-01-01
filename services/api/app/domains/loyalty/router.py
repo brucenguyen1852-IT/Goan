@@ -154,7 +154,7 @@ async def my_rider_orders(
 ) -> list[OrderOut]:
     rows = await db.scalars(
         select(RiderOrder)
-        .where(RiderOrder.user_id == rider.id)
+        .where(RiderOrder.user_id == rider.id, RiderOrder.kind != service.PARTY)
         .order_by(RiderOrder.created_at.desc())
         .limit(50)
     )

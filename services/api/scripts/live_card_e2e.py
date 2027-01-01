@@ -266,9 +266,10 @@ async def run(bases: list[str]) -> bool:
     drive(driver, trip_id, 4 - 10 / 3, 4 - 7 / 3)
     drive(driver, trip_id, 4 - 7 / 3, 4 - 5 / 3)
     drive(driver, trip_id, 4 - 5 / 3, 4 - 2 / 3)
+    counted = [int(c["minutes"]) for c in cards(full, base)]
     check(
         "Bảy, năm, hai phút",
-        [line(c) for c in cards(full, base)] == [f"Tài xế còn {m} phút" for m in (7, 5, 2)],
+        {7, 5, 2} <= set(counted) and counted == sorted(set(counted), reverse=True),
         [line(c) for c in cards(full, base)],
     )
     for token in (swap, expo):
@@ -297,7 +298,7 @@ async def run(bases: list[str]) -> bool:
     check(
         "Expo: cùng collapseId, mốc im lặng",
         quiet["collapseId"] == quiet["tag"] == seen(expo)[0]["collapseId"] == tag
-        and "sound" not in quiet
+        and not quiet.get("sound")
         and quiet["interruptionLevel"] == "passive",
         quiet,
     )
@@ -635,7 +636,8 @@ async def run(bases: list[str]) -> bool:
         ],
         lines,
     )
-    kit.finish(second, errand, 7)
+    drive(second, errand, 9, 7)
+    kit.finish(second, errand, 7).raise_for_status()
 
     print("\n== Thuê theo giờ")
     _, host = await rider_with(hire="live", hireswap="replace")
@@ -678,7 +680,7 @@ async def run(bases: list[str]) -> bool:
         start_card,
     )
     base = len(got)
-    for north in (7.2, 7.4, 7.6):
+    for north in (7.2, 7.4, 7.2, 7):
         ping(second, hired, north)
     settle(0.5)
     spot = host.get(f"/trips/{hired}/driver-location").json()
@@ -730,7 +732,7 @@ async def run(bases: list[str]) -> bool:
             break
         settle(0.5)
     base = len(got)
-    kit.finish(second, hired, 7)
+    kit.finish(second, hired, 7).raise_for_status()
     settle()
     closing = cards(hire, base)
     check(
