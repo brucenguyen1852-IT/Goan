@@ -37,6 +37,9 @@ class PendingOffer(BaseModel):
     errand_type: str | None = None
     pay_with: str = "cash"
     errand_note: str | None = None
+    errand_overnight: bool = False
+    hire_minutes: int | None = None
+    scheduled_at: str | None = None
     stop: OfferPoint | None = None
     after_current: bool = False
 

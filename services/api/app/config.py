@@ -94,6 +94,25 @@ class Settings(BaseSettings):
     ERRAND_END_HOUR: int = 17
     ERRAND_MIN_STOP_M: int = 200
 
+    OVERNIGHT_BASE_PRICE: Decimal = Decimal("199000")
+    OVERNIGHT_INCLUDED_KM: Decimal = Decimal("10")
+    OVERNIGHT_PRICE_PER_KM: Decimal = Decimal("10000")
+    OVERNIGHT_WAIT_MINUTES: int = 90
+    OVERNIGHT_START_HOUR: int = 20
+    OVERNIGHT_END_HOUR: int = 2
+    OVERNIGHT_RETURN_MIN_PHOTOS: int = 2
+
+    HOURLY_PACKAGES: dict[int, Decimal] = {
+        120: Decimal("280000"),
+        240: Decimal("450000"),
+        360: Decimal("600000"),
+        600: Decimal("850000"),
+    }
+    HOURLY_OVERTIME_PER_MINUTE: Decimal = Decimal("1500")
+    HOURLY_OVERTIME_MAX_MINUTES: int = 240
+    HOURLY_END_RADIUS_KM: Decimal = Decimal("20")
+    HOURLY_NOTICE_MINUTES: int = 15
+
     PICKUP_FREE_RADIUS_KM: Decimal = Decimal("5")
     PICKUP_SURCHARGE_AMOUNT: Decimal = Decimal("20000")
 
@@ -250,6 +269,7 @@ class Settings(BaseSettings):
     MARKETING_START_HOUR: int = 8
     MARKETING_END_HOUR: int = 21
     MARKETING_CAMPAIGN_DAYS: int = 3
+    INBOX_DAYS: int = 90
     FACEBOOK_GRAPH_URL: str = "https://graph.facebook.com/v27.0"
     EMAIL_MAX_PER_IP_HOUR: int = 20
 

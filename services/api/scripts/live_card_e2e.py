@@ -20,8 +20,16 @@ from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from scripts.fleet_e2e import free_port
 
 GAP, REFRESH = 1.5, 5
-PLATE, CAR, STREET, CALLER = "43A-999.99", "Xe Bí Mật", "Ngõ Kín", "Bác Tài Ẩn Danh"
-PRIVATE = re.compile("|".join(map(re.escape, [PLATE, CAR, STREET, CALLER])) + r"|(?<!\d)0\d{8,9}")
+PLATE, CAR, STREET, CALLER, KEYS = (
+    "43A-999.99",
+    "Xe Bí Mật",
+    "Ngõ Kín",
+    "Bác Tài Ẩn Danh",
+    "Dưới chậu cây",
+)
+PRIVATE = re.compile(
+    "|".join(map(re.escape, [PLATE, CAR, STREET, CALLER, KEYS])) + r"|(?<!\d)0\d{8,9}"
+)
 got: list[tuple[float, str, dict]] = []
 
 
@@ -89,6 +97,7 @@ def start(phones: str) -> tuple[list[str], list[subprocess.Popen]]:
         "GOOGLE_MAPS_API_KEY": "",
         "ERRAND_START_HOUR": "0",
         "ERRAND_END_HOUR": "24",
+        "OVERNIGHT_START_HOUR": "0",
         "DRIVER_CONTRACT_REQUIRED": "false",
         "DEBUG": "false",
     }
@@ -533,7 +542,7 @@ async def run(bases: list[str]) -> bool:
     kit.begin(second, pair, trip_id, 7)
     settle()
     async with SessionFactory() as db:
-        await db.execute(update(Trip).where(Trip.id == uuid.UUID(trip_id)).values(service="hourly"))
+        await db.execute(update(Trip).where(Trip.id == uuid.UUID(trip_id)).values(service="la"))
         await db.commit()
     base = len(got)
     second.post(
@@ -625,6 +634,189 @@ async def run(bases: list[str]) -> bool:
             "Đang đưa xe về, còn 6 phút (reo)",
         ],
         lines,
+    )
+    kit.finish(second, errand, 7)
+
+    print("\n== Thuê theo giờ")
+    _, host = await rider_with(hire="live", hireswap="replace")
+    hire, hire_swap = name("hire"), name("hireswap")
+    second.post("/drivers/me/location", json=at(7))
+    r = host.post(
+        "/trips",
+        json={
+            "pickup": at(7),
+            "dropoff": at(7),
+            "pickup_address": STREET,
+            "hourly": {"minutes": 120, "note": STREET},
+        },
+        headers=kit.key(),
+    )
+    r.raise_for_status()
+    hired = r.json()["trip"]["id"]
+    accept(second, hired)
+    kit.begin(second, host, hired, 7)
+    settle()
+
+    async def gone(minutes: float) -> None:
+        began = datetime.now(timezone.utc) - timedelta(minutes=minutes)
+        async with SessionFactory() as db:
+            await db.execute(
+                update(Trip).where(Trip.id == uuid.UUID(hired)).values(started_at=began)
+            )
+            await db.commit()
+
+    async def tick_now() -> None:
+        await get_redis().zadd(TRIP_CARDS_DUE_KEY, {hired: 1})
+        settle(2.5)
+
+    start_card = cards(hire)[-1]
+    check(
+        "Mới nhận xe: còn 2 giờ và giờ hết gói, không số phút tới nơi",
+        start_card["title"] == "Còn khoảng 2 giờ"
+        and re.fullmatch(r"Hết gói 2 giờ lúc \d\d:\d\d", start_card["text"])
+        and "minutes" not in start_card,
+        start_card,
+    )
+    base = len(got)
+    for north in (7.2, 7.4, 7.6):
+        ping(second, hired, north)
+    settle(0.5)
+    spot = host.get(f"/trips/{hired}/driver-location").json()
+    check(
+        "Xe chạy loanh quanh thì thẻ không đổi, app không có số phút",
+        not seen(hire, base) and not spot.get("eta_minutes"),
+        (seen(hire, base), spot),
+    )
+    await gone(50)
+    await tick_now()
+    later = cards(hire, base)
+    check(
+        "Đi được 50 phút: còn khoảng 1 giờ 15 phút, im lặng, chỉ máy có thẻ",
+        [(c["title"], c["progress"], c["alert"]) for c in later]
+        == [("Còn khoảng 1 giờ 15 phút", "41", "0")]
+        and not seen(hire_swap, base),
+        later,
+    )
+    base = len(got)
+    await gone(106)
+    for _ in range(80):
+        settle(0.5)
+        if any(c["alert"] == "1" for c in cards(hire, base)):
+            break
+    warned = [c for c in cards(hire, base) if c["alert"] == "1"]
+    check(
+        "Còn dưới 15 phút: báo một lần có tiếng, kèm giá thêm giờ",
+        len(warned) == 1
+        and warned[0]["title"] == "Còn khoảng 15 phút"
+        and re.fullmatch(r"Từ \d\d:\d\d tính thêm [\d.]+đ mỗi phút", warned[0]["text"])
+        and len(seen(hire_swap, base)) == 1,
+        (warned, seen(hire_swap, base)),
+    )
+    base = len(got)
+    await gone(125.2)
+    await tick_now()
+    clock = host.get(f"/trips/{hired}").json()["hire"]
+    over = cards(hire, base)[-1]
+    fee = f"{int(float(clock['overtime_fee'])):,}đ".replace(",", ".")
+    check(
+        "Quá giờ: số phút và phí khớp app",
+        over["title"] == f"Quá giờ {clock['overtime_minutes']} phút"
+        and over["text"].startswith(f"Phí thêm giờ {fee},")
+        and clock["overtime_minutes"] == 6,
+        (over, clock),
+    )
+    for _ in range(80):
+        if any(c["alert"] == "1" for c in cards(hire, base)):
+            break
+        settle(0.5)
+    base = len(got)
+    kit.finish(second, hired, 7)
+    settle()
+    closing = cards(hire, base)
+    check(
+        "Hết giờ thuê rồi cất thẻ",
+        closing[0]["title"] == "Hết giờ thuê" and closing[-1]["op"] == "end",
+        closing,
+    )
+
+    print("\n== Sạc qua đêm")
+    _, sleeper = await rider_with(night="live", nightswap="replace")
+    night = name("night")
+    second.post("/drivers/me/location", json=at(7))
+    r = sleeper.post(
+        "/trips",
+        json={
+            "pickup": at(7),
+            "dropoff": at(7),
+            "pickup_address": STREET,
+            "errand": {
+                "type": "charging",
+                "stop": at(9),
+                "stop_address": STREET,
+                "overnight": True,
+                "key_spot": KEYS,
+            },
+        },
+        headers=kit.key(),
+    )
+    r.raise_for_status()
+    errand = r.json()["trip"]["id"]
+    accept(second, errand)
+    ping(second, errand, 7)
+    second.post(f"/trips/{errand}/arrived", json=at(7)).raise_for_status()
+    settle()
+    due = f"{int(float(sleeper.get(f'/trips/{errand}').json()['amount_due'])):,}đ".replace(",", ".")
+    check(
+        "Tới nhận xe: nhắc trả tiền trước, có tiếng, không nói phí chờ",
+        cards(night)[-1]["text"] == f"Trả tài xế {due} rồi giao xe"
+        and any(c["alert"] == "1" and c["title"] == "Tài xế đã tới điểm đón" for c in cards(night)),
+        cards(night),
+    )
+    kit.handover.submit(second, errand, "pickup").raise_for_status()
+    second.post(f"/trips/{errand}/prepaid", headers=kit.key()).raise_for_status()
+    settle()
+    check(
+        "Trả xong: thôi nhắc tiền",
+        cards(night)[-1]["text"] == "Giao xe và chìa khoá là xong phần bạn",
+        cards(night)[-1],
+    )
+    base = len(got)
+    code = second.get(f"/trips/{errand}/meet-code").json()["qr_token"]
+    sleeper.post(f"/trips/{errand}/verify-qr", json={"qr_token": code}).raise_for_status()
+    settle()
+    drive(second, errand, 7, 9)
+    second.post(f"/trips/{errand}/errand/arrived", json=at(9)).raise_for_status()
+    settle()
+    second.post(f"/trips/{errand}/errand/done", json=at(9)).raise_for_status()
+    settle()
+    asleep = cards(night, base)
+    check(
+        "Khách ngủ: thẻ vẫn đổi từng chặng nhưng không reo lần nào",
+        [
+            c["stage"]
+            for c, before in zip(asleep, [{}, *asleep], strict=False)
+            if c["stage"] != before.get("stage")
+        ]
+        == ["errand_out", "errand_wait", "errand_back"]
+        and all(c["alert"] == "0" for c in asleep)
+        and next(c for c in asleep if c["stage"] == "errand_wait")["text"]
+        == "Sạc xong xe về chỗ đỗ",
+        [(c["stage"], line(c), c["text"]) for c in asleep],
+    )
+    drive(second, errand, 9, 7)
+    for _ in range(2):
+        kit.handover.submit(second, errand, "dropoff")
+    base = len(got)
+    done = second.post(f"/trips/{errand}/complete", json=at(7), headers=kit.key())
+    settle()
+    last = [m for m in seen(night, base) if m["data"].get("type") != "trip_live"]
+    check(
+        "Xe về chỗ đỗ: cất thẻ, báo một tin không tiếng",
+        done.status_code == 200
+        and [c["op"] for c in cards(night, base)] == ["end"]
+        and [m["android"]["notification"].get("channel_id") for m in last] == ["quiet"]
+        and "sound" not in last[0]["android"]["notification"],
+        (done.text[:200], seen(night, base)),
     )
     second.post("/drivers/me/offline")
 

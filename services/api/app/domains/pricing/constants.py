@@ -23,6 +23,7 @@ class FareRule:
     tariff: Tariff | None = None
     table_id: uuid.UUID | None = None
     table_kind: str | None = None
+    flat: bool = False
 
 
 DEFAULT_FARE_RULES: dict[TimeBand, FareRule] = {

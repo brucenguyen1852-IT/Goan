@@ -11,14 +11,18 @@ from sqlalchemy import (
     Index,
     Integer,
     Numeric,
+    SmallInteger,
     String,
     Text,
     Uuid,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.config import settings
 from app.core.constants import TimeBand, TripActorType, TripEventType, TripStatus
 from app.core.model_base import Money, TimestampMixin, pg_enum, uuid_pk
+from app.core.money import vnd
 from app.database import Base
 
 
@@ -134,6 +138,16 @@ class Trip(Base, TimestampMixin):
         Money, default=Decimal("0"), server_default="0", nullable=False
     )
 
+    errand_overnight: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+    key_spot: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    prepaid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    hourly_tariff: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    hire_notice: Mapped[int] = mapped_column(
+        SmallInteger, default=0, server_default="0", nullable=False
+    )
+
     driver_share_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 4), nullable=True)
     settlement: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
@@ -146,10 +160,31 @@ class Trip(Base, TimestampMixin):
         return self.after_trip_id is not None and self.status is TripStatus.DRIVER_ARRIVING
 
     @property
+    def must_prepay(self) -> bool:
+        return (
+            self.errand_overnight
+            and self.prepaid_at is None
+            and settings.PAYMENT_MODE == "cash_to_driver"
+        )
+
+    @property
     def amount_due(self) -> Decimal | None:
+        if self.status is TripStatus.DRIVER_ARRIVING:
+            met = self.driver_arrived_at is not None and not self.queued
+            return vnd(self.estimated_fare or 0) if met and self.must_prepay else None
         if self.settlement is None or self.status is not TripStatus.IN_PROGRESS:
             return None
         return Decimal(self.settlement["amount"])
+
+    @property
+    def hire(self) -> dict | None:
+        from app.domains.trips import hourly
+
+        return hourly.clock(self)
+
+    @property
+    def hire_minutes(self) -> int | None:
+        return int(self.hourly_tariff["minutes"]) if self.hourly_tariff else None
 
 
 class TripGpsLog(Base):

@@ -86,6 +86,7 @@ class TicketTripOut(BaseModel):
     status: str
     pickup_address: str | None = None
     dropoff_address: str | None = None
+    hire_minutes: int | None = None
     requested_at: datetime | None = None
     fare: Decimal | None = None
     rider_name: str | None = None

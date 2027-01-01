@@ -57,6 +57,7 @@ class CustomerTrip(BaseModel):
     requested_at: datetime | None
     pickup_address: str | None
     dropoff_address: str | None
+    hire_minutes: int | None
     fare: Dong | None
     promo_code: str | None
 
@@ -211,6 +212,7 @@ async def read_customer(
                 requested_at=t.requested_at,
                 pickup_address=t.pickup_address,
                 dropoff_address=t.dropoff_address,
+                hire_minutes=t.hire_minutes,
                 fare=t.final_fare if t.final_fare is not None else t.estimated_fare,
                 promo_code=t.promo_code,
             )

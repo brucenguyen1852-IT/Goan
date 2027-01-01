@@ -12,15 +12,20 @@ export const PLACE_ICONS = {
 } satisfies Partial<Record<IconName, string>>;
 export type PlaceIcon = keyof typeof PLACE_ICONS;
 export const DEFAULT_ICON: Record<PlaceKind, PlaceIcon> = { home: "home", work: "briefcase", other: "map-pin" };
-const toPlace = (r: ServerPlace): Place => ({ id: r.id, name: r.label, address: r.address, lat: r.lat, lng: r.lng, icon: r.icon });
+export const toPlace = (r: ServerPlace): Place => ({ id: r.id, name: r.label, address: r.address, lat: r.lat, lng: r.lng, icon: r.icon });
 export const findPlace = (s: { home: Place | null; work: Place | null; favorites: Place[] }, kind: PlaceKind, id?: string): Place | null =>
   kind === "home" ? s.home : kind === "work" ? s.work : (id && s.favorites.find((f) => f.id === id)) || null;
+export function askedTime(scheduledAt: string | null | undefined): Date | null {
+  const at = new Date((scheduledAt ?? "").replace(/^pick ?/, ""));
+  return at.getTime() > Date.now() + 30 * 60000 ? at : null;
+}
+export const dayOffset = (d: Date): number => Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400_000);
 export interface Vehicle { model: string; plate: string; gearbox: "auto" | "manual" }
 export interface EmergencyContact { name: string; phone: string }
 
 interface LocalProfile { vehicle: Vehicle | null; emergency: EmergencyContact | null; inspectionDue: string | null; home: Place | null; work: Place | null; recent: Place[]; favorites: Place[]; payWith: PayWith }
 
-interface Draft { pickup: Place | null; dropoff: Place | null; partnerToken: string | null; garageToken: string | null; promoCode: string | null; scheduledAt: string | null; forOther: boolean; errandStop: Place | null; errandType: ErrandType; again: { tripId: string; name: string } | null }
+interface Draft { pickup: Place | null; dropoff: Place | null; partnerToken: string | null; garageToken: string | null; promoCode: string | null; scheduledAt: string | null; forOther: boolean; errandStop: Place | null; errandType: ErrandType; errandOvernight: boolean; hireMinutes: number; hireEnd: Place | null; again: { tripId: string; name: string } | null }
 
 interface State extends LocalProfile, Draft {
   loaded: boolean;
@@ -57,6 +62,9 @@ export const useRider = create<State>((set, get) => ({
   forOther: false,
   errandStop: null,
   errandType: "inspection",
+  errandOvernight: false,
+  hireMinutes: 240,
+  hireEnd: null,
   again: null,
   async load() {
     try {
@@ -127,6 +135,6 @@ export const useRider = create<State>((set, get) => ({
     await get().save(kind === "home" ? { home: null } : kind === "work" ? { work: null } : { favorites: get().favorites.filter((f) => f !== p && f.id !== p.id) });
   },
   resetDraft() {
-    set({ dropoff: null, partnerToken: null, garageToken: null, promoCode: null, scheduledAt: null, forOther: false, errandStop: null, again: null });
+    set({ dropoff: null, partnerToken: null, garageToken: null, promoCode: null, scheduledAt: null, forOther: false, errandStop: null, errandOvernight: false, hireEnd: null, again: null });
   },
 }));

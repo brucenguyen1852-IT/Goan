@@ -21,6 +21,7 @@ OBJECTS = {
     "medalg": "medal", "medald": "medal-diamond", "carf": "car-front", "carb": "car-rear", "carl": "car-left", "carri": "car-right",
     "clock": "clock", "gauge": "gauge", "seat": "seat", "invite": "user-plus", "chat": "message-circle", "doc": "file-text",
     "search": "search", "star": "star-solid", "wallet": "wallet", "qr": "qr", "warn": "alert-triangle", "camera": "camera", "check": "check-circle",
+    "party": "party", "charger": "charger", "bell": "bell", "key": "key",
 }
 SHRINK = {"steering": 0.84, "clock": 0.9, "gauge": 0.92, "check": 0.9, "qr": 0.92}
 LARGE = {"steering", "medal", "medals", "medalg", "medald"}

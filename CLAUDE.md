@@ -37,6 +37,9 @@ Backend chạy trong `services/api` với venv đã kích hoạt (`source .venv/
 | Bản đồ trực tiếp, đổi tài xế, chuyển phòng | `make -C services/api fleet` — cần server chạy với `CONSOLE_HOSTS=a.goan.test,b.goan.test`, tự mở tiến trình thứ hai |
 | Sổ kế toán: quỹ, công nợ, khoá sổ, đề xuất | `make -C services/api books` — cần Postgres, tự dựng cơ sở dữ liệu và máy chủ riêng rồi xoá |
 | Chấm công, bảo hiểm, thuế, phiếu lương | `make -C services/api payroll` — cần Postgres, máy chủ riêng có đồng hồ chỉnh được |
+| Thuê theo giờ, sạc qua đêm | `make -C services/api hourly` — cần server đang chạy |
+| Hộp thông báo của khách | `make -C services/api inbox` — cần Postgres |
+| Nói một câu để đặt | `make -C services/api say` — cần server đang chạy |
 | Hoá đơn điện tử với S-Invoice giả | `make -C services/api invoices` — cần Postgres, tự dựng và tự dọn |
 | Rà soát ngang API | `make -C services/api audit` — mọi endpoint, mọi vai trò, cả trường hợp phải bị từ chối |
 | Frontend | `pnpm build` · `pnpm typecheck` (turbo, từ thư mục gốc). `src/generated/` không commit nên clone mới phải chạy `pnpm --filter @goan/api-client generate` trước |
@@ -104,6 +107,12 @@ lưu ở `trips.driver_share_rate`; mọi chỗ tính lại cước phải truy�
 **Đưa xe đi việc (`trips/errands.py`) là một chuyến có `service="errand"`**: điểm trả trùng điểm đón, chặng giữa ở `stop_*`, tính tiền theo quãng
 đường đã báo chứ không theo GPS. Chỗ nào hiện "điểm đến" phải xét trường hợp này; hai app dùng `packages/mobile/src/errand.ts`.
 
+**Thuê theo giờ (`trips/hourly.py`) là chuyến `service="hourly"`**: giá theo gói chốt lúc đặt ở `hourly_tariff`, không tính km; giờ chạy theo máy chủ, dừng ở `payment-due`. Đang thuê thì không mời nối chuyến, không báo mất tín hiệu.
+**Sạc qua đêm là errand có `errand_overnight`**: tài xế xác nhận đã nhận tiền (`prepaid_at`) rồi mới bắt đầu được, trả xe phải có 2 ảnh, huỷ sau khi trả tiền thì tự mở ticket. `key_spot` chỉ tài xế của chuyến thấy, không đưa vào push. Đổi phần này thì chạy `make hourly`.
+
+**Nói để đặt** (`geo/say.py`, `apps/rider-app/src/Say.tsx`): luật viết tay, không gọi AI. Không chắc thì trả `unknown` hoặc `at_sure=false`, không đoán. App chỉ điền sẵn, không bao giờ tự đặt; địa chỉ khách nói luôn qua `/search`. Câu khách nói không được vào log: đổi đường dẫn thì sửa `SKIP_PATHS`.
+`HELD_BACK` trong `say_cases.py` là bộ đo, đừng sửa luật theo nó. Nhận giọng nói là thư viện native (`expo-speech-recognition`), APK cũ thì mở ô gõ chữ.
+
 **Thẻ quà và gói hội viên là voucher, không phải ví.** Đơn (`rider_orders`) trả bằng chuyển khoản nội dung `GOAN MH…`,
 webhook ngân hàng khớp rồi mới sinh mã. Bán hàng tắt tới khi đặt `RIDER_STORE_OPEN=true` và có tài khoản ngân hàng. ZaloPay
 mới chỉ **liên kết** ví (cần `ZALOPAY_*`), chưa thu cước chuyến qua ví; trạng thái liên kết chỉ tin khi hỏi thẳng ZaloPay.
@@ -148,7 +157,7 @@ Trang công khai mới ngoài `/t/` phải thêm đường dẫn vào `deploy/Ca
 `console.goan.dpdns.org` là Console. Caddy chia theo `GOAN_WEB_HOST`, `/api/v1/ops/*` đóng ở tên miền website. Bật hoặc đổi bằng
 `deploy/set-domain.sh <website> <console> [tên các phòng…]`; chưa chạy lệnh này thì mọi địa chỉ vẫn mở Console như trước. Chạy lại phải gõ đủ mọi tên.
 Ảnh thật trên trang khai ở `PHOTOS` trong `parts.py` (nguồn và giấy phép từng ảnh ở `docs/brand/nguon/anh-website.md`), trang nào dùng ảnh thì gọi `credit()` để ghi tên người chụp; ảnh người chỉ là minh hoạ, đừng viết như thể đó là tài xế GoAn. Logo `logo.svg` ghép từ `docs/brand`, chữ là Be Vietnam Pro cắt gọn (`chu-*.woff2`). Các tệp `canh-*`, `hinh-*`, `nunito-*` cùng thư mục là của công cụ vẽ ảnh ở Console (`marketing/draw.ts`), website không dùng nhưng đừng xoá.
-Trang ghép từ `parts.py`, bốn dịch vụ khai ở `services.py`, JS là file tĩnh (`app/static/site/*.js`, CSP chỉ cho `'self'`). Ô xem giá dùng `/public/site/places` (không cần đăng nhập, có giới hạn riêng)
+Trang ghép từ `parts.py`, các dịch vụ khai ở `services.py`, JS là file tĩnh (`app/static/site/*.js`, CSP chỉ cho `'self'`). Ô xem giá dùng `/public/site/places` (không cần đăng nhập, có giới hạn riêng)
 và `/rider/pricing/*`; mọi con số trên trang lấy từ cấu hình hoặc bảng giá đang chạy, đừng gõ tay. Phiếu quán, gara lưu vào Đang chào mời ở Console và báo qua email. Bản đồ ở ô xem giá (`ban-do.js`) dùng MapLibre để sẵn ở `static/site/maplibre`; kiểu bản đồ `ban-do.json`
 xuất từ `packages/mobile/src/mapBase.ts` bản sáng, đổi bên đó thì xuất lại. Trang nào cần bản đồ mới được nới CSP (`MAP_SCRIPT` ở `layout.py`).
 
@@ -276,7 +285,10 @@ vì hợp đồng ghi lương. Tệp nằm ở `var/private/company`, không có
 
 **Marketing** (gói `company/marketing/`, Console chia năm thẻ ở `pages/marketing/`): link `/t/l/{code}` và nút tải `/t/a/{rider|driver}` đếm theo ngày vào `marketing_hits` rồi chuyển tới một trang trong
 danh sách `Page` hoặc tệp APK (không bao giờ ra ngoài). Mã link nằm ở `sessionStorage` của website (`khung.js`), không gắn với người nào, không cài mã theo dõi của bên ngoài. Kênh có khách là do khách tự nói (`users.heard_from`,
-chỉ hỏi tài khoản mới 14 ngày), tiền là khoản sổ loại `marketing` có `channel`. Tin `CompanyNotice` hiện ở đầu website và trang chủ app khách. Phiếu quán, gara trên website thành `CompanyLead` nguồn `site`.
+chỉ hỏi tài khoản mới 14 ngày), tiền là khoản sổ loại `marketing` có `channel`. Tin `CompanyNotice` hiện ở đầu website và đầu hộp thông báo của app khách. Phiếu quán, gara trên website thành `CompanyLead` nguồn `site`.
+
+**Hộp thông báo** (`marketing/inbox.py`, chuông ở góc trên trang chủ app khách): tin đã duyệt vào hộp của mọi khách trong nhóm, không cần đồng ý; thông báo và email vẫn theo luật ở Gửi khách và chỉ tới người có tin trong hộp. `_fill()` chốt danh sách một lần trong cùng giao dịch với `inbox_at`, tin tự động thì thêm người mới mỗi lượt.
+Dừng hay gỡ là ẩn ngay. Quá `INBOX_DAYS` thì xoá dòng, số liệu cộng vào `*_past`. Nút trong tin chỉ mở màn trong `Screen`, không bao giờ link ngoài. Đổi phần này thì chạy `make inbox` và `make marketing`, cả hai cần Postgres.
 
 **Bài đăng** (`marketing/posts.py`, `integrations/facebook.py`): chỉ Facebook là máy tự đăng; TikTok và Google phải đăng tay vì hai bên đó đòi duyệt ứng dụng. Mỗi bài có link đếm riêng, ô `{gia_…}` chỉ điền lúc xem và lúc đăng
 nên giá luôn đúng. Bài chuyển `publishing` và commit **trước** khi gọi Facebook; không rõ kết quả thì thành `unsure` chờ người xem, **không bao giờ tự đăng lại**; chỉ lỗi 4xx có mã rõ ràng mới là `failed`. Khoá đi trong header `Authorization`, không nằm ở địa chỉ gọi. Khoá trang nằm mã hoá ở `marketing_channels`, nối bằng `deploy/set-facebook.sh`.

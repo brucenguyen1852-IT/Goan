@@ -10,9 +10,9 @@ _JPEG = (
 )
 
 
-def submit(driver, trip_id: str, phase: str):
+def submit(driver, trip_id: str, phase: str, photos: int = 4):
     keys = []
-    for i in range(4):
+    for i in range(photos):
         r = driver.post(
             f"/trips/{trip_id}/handover/photos",
             files={"file": (f"{i}.jpg", _JPEG, "image/jpeg")},

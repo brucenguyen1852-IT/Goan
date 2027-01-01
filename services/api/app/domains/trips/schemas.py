@@ -22,6 +22,19 @@ class ErrandIn(BaseModel):
     stop: Coordinate
     stop_address: str | None = Field(default=None, max_length=255)
     note: str | None = Field(default=None, max_length=300)
+    overnight: bool = Field(default=False, description="Sạc qua đêm, chỉ cho `charging`")
+    key_spot: str | None = Field(
+        default=None,
+        max_length=200,
+        description="Chỗ để chìa khoá khi trả xe, bắt buộc nếu qua đêm",
+    )
+
+
+class HourlyIn(BaseModel):
+    """Thuê tài xế theo giờ. Nơi kết thúc là `dropoff`, gửi trùng `pickup` là quay về chỗ đón."""
+
+    minutes: int = Field(description="Một trong các gói ở `/pricing/hourly`", examples=[240])
+    note: str | None = Field(default=None, max_length=300)
 
 
 class TripCreate(BaseModel):
@@ -37,6 +50,7 @@ class TripCreate(BaseModel):
     scheduled_at: datetime | None = None
     vehicle: VehicleIn | None = None
     errand: ErrandIn | None = None
+    hourly: HourlyIn | None = None
     pay_with: Literal["cash", "transfer"] = "cash"
 
     rebook_trip_id: uuid.UUID | None = None
@@ -58,6 +72,19 @@ class TripCreate(BaseModel):
     def _ten(cls, v: str | None) -> str | None:
         v = (v or "").strip()
         return v or None
+
+
+class HireOut(BaseModel):
+    """Đồng hồ của chuyến thuê theo giờ, tính theo giờ máy chủ lúc trả lời."""
+
+    minutes: int
+    price: Decimal
+    overtime_per_minute: Decimal
+    overtime_max_minutes: int
+    running: bool
+    elapsed_seconds: int
+    overtime_minutes: int
+    overtime_fee: Decimal
 
 
 class TripOut(BaseModel):
@@ -117,6 +144,10 @@ class TripOut(BaseModel):
     errand_wait_minutes: int = 0
     errand_wait_fee: Decimal = Decimal("0")
     errand_tariff: dict | None = None
+    errand_overnight: bool = False
+    key_spot: str | None = None
+    prepaid_at: datetime | None = None
+    hire: HireOut | None = None
     amount_due: Decimal | None = None
     queued: bool = False
 

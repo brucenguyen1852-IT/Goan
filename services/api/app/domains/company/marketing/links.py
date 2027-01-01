@@ -8,7 +8,7 @@ import segno
 from fastapi import Depends, Query, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -244,7 +244,7 @@ async def add_notice(
     db: AsyncSession = Depends(get_db),
     staff: StaffUser = Depends(require_permission(WRITE)),
 ) -> CompanyNotice:
-    """Đăng một dòng tin lên đầu website và trang chủ app khách. Tin mới nhất thay tin cũ."""
+    """Đăng tin lên đầu website (tin mới thay tin cũ) và hộp thông báo của app khách."""
     if body.ends_on < service.today():
         raise AppError("Ngày kết thúc đã qua")
     row = CompanyNotice(**body.model_dump(), created_by=staff.id)
@@ -269,20 +269,24 @@ async def stop_notice(
     return row
 
 
+def running(place: Literal["web", "app"]) -> list[ColumnElement[bool]]:
+    today = service.today()
+    return [
+        CompanyNotice.stopped_at.is_(None),
+        CompanyNotice.starts_on <= today,
+        CompanyNotice.ends_on >= today,
+        (CompanyNotice.on_web if place == "web" else CompanyNotice.on_app).is_(True),
+    ]
+
+
 @public_router.get("/notice", response_model=PublicNotice | None)
 async def current_notice(
     place: Literal["web", "app"] = "web", db: AsyncSession = Depends(get_db)
 ) -> CompanyNotice | None:
     """Tin đang chạy cho website hoặc app khách; không có thì trả null."""
-    now = service.today()
     return await db.scalar(
         select(CompanyNotice)
-        .where(
-            CompanyNotice.stopped_at.is_(None),
-            CompanyNotice.starts_on <= now,
-            CompanyNotice.ends_on >= now,
-            (CompanyNotice.on_web if place == "web" else CompanyNotice.on_app).is_(True),
-        )
+        .where(*running(place))
         .order_by(CompanyNotice.created_at.desc())
         .limit(1)
     )

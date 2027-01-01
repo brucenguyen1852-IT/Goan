@@ -23,6 +23,7 @@ SITE_CSS = """
 .book .kind button{background:none;color:var(--soft);border-radius:0;padding:15px 0 12px;border-bottom:3px solid transparent;margin-bottom:-1px}
 .book .kind button:hover{color:var(--ink)}
 .book .kind [aria-pressed=true]{color:var(--ink);border-color:var(--road)}
+.book.hire{padding-top:20px}.hire h2{font-size:21px;margin:0}.hire dl{display:grid;grid-template-columns:1fr auto;margin:12px 0 0;font-size:19px}.hire dt,.hire dd{margin:0;padding:12px 0;border-top:1px solid var(--line)}.hire dd{font-weight:700}.hire p{margin:4px 0 18px;color:var(--soft);font-size:15px}.hire .button{display:block;text-align:center}
 .book form{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:end;margin:0}
 .book form>.f:nth-child(-n+2){grid-column:1/-1}
 .book label,.ask label,.calc label{display:block;font-weight:600;font-size:15px;margin-bottom:6px}
@@ -80,7 +81,7 @@ SITE_CSS = """
 .svc .main .shot{flex:1;height:auto;min-height:0;aspect-ratio:3/2}.svc .main h3{font-size:28px;margin:20px 0 4px}
 .svc ul,.three{list-style:none;margin:0;padding:0;display:grid}
 .svc ul{gap:24px}
-.svc li a{display:grid;grid-template-columns:200px 1fr;gap:24px;align-items:center}
+.svc li a{display:grid;grid-template-columns:160px 1fr;gap:24px;align-items:center}
 .svc li .shot{aspect-ratio:4/3;height:auto}
 .three{grid-template-columns:repeat(3,1fr);gap:32px;margin-top:28px}
 .three .shot{aspect-ratio:3/2;height:auto;margin-bottom:16px}

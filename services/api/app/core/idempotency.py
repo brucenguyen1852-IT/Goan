@@ -35,6 +35,7 @@ PROTECTED_SUFFIXES: tuple[str, ...] = (
     "/settle",
     "/pay",
     "/paid",
+    "/prepaid",
     "/commission-paid",
     "/close",
     "/approve",

@@ -5,13 +5,15 @@ import { useRouter, type Href } from "expo-router";
 import { useEffect } from "react";
 import { Alert, Linking, Platform } from "react-native";
 import { api } from "@/api";
+import { askUnread } from "@/inbox";
 import { CARD_SUPPORT } from "@/tripCard";
 import { useRider } from "@/store";
 
 Notifications.setNotificationHandler({
   handleNotification: async (n) => {
-    const loud = n.request.content.data?.type !== "trip_live";
-    return { shouldShowBanner: loud, shouldShowList: true, shouldPlaySound: loud, shouldSetBadge: false };
+    const data = n.request.content.data;
+    const live = data?.type === "trip_live";
+    return { shouldShowBanner: !live, shouldShowList: true, shouldPlaySound: !live && data?.quiet !== "1", shouldSetBadge: false };
   },
 });
 
@@ -31,6 +33,7 @@ async function register(): Promise<void> {
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
       showBadge: false,
     });
+    await Notifications.setNotificationChannelAsync("quiet", { name: tr("Báo nhẹ ban đêm"), importance: Notifications.AndroidImportance.LOW });
   }
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== "granted") status = (await Notifications.requestPermissionsAsync()).status;
@@ -64,10 +67,14 @@ export function usePushRegistration(signedIn: boolean): void {
     const open = (r: Notifications.NotificationResponse) => {
       if (opened.has(r.notification.request.identifier)) return;
       opened.add(r.notification.request.identifier);
-      const data = r.notification.request.content.data as { type?: string; trip_id?: string; conversation_id?: string; url?: string; send?: string; screen?: string; code?: string };
+      const data = r.notification.request.content.data as { type?: string; trip_id?: string; conversation_id?: string; url?: string; send?: string; screen?: string; code?: string; item?: string };
       if (data?.type === "trip_offer") router.navigate("/(tabs)");
       else if (data?.type === "offer") {
         if (data.send) api.post(`/offers/${encodeURIComponent(data.send)}/opened`).catch(() => undefined);
+        if (data.item) {
+          router.push(`/inbox/${encodeURIComponent(data.item)}`);
+          return;
+        }
         if (data.screen === "promotions" && data.code) useRider.getState().setDraft({ promoCode: data.code });
         router.navigate(OFFER_SCREENS.get(data.screen) ?? "/(tabs)");
       } else if (data?.type === "inspection_due") {
@@ -84,6 +91,7 @@ export function usePushRegistration(signedIn: boolean): void {
       else if (data?.trip_id) router.navigate(`/trip/${data.trip_id}`);
     };
     const sub = Notifications.addNotificationResponseReceivedListener(open);
+    const came = Notifications.addNotificationReceivedListener((n) => { if (n.request.content.data?.type === "offer") void askUnread(true); });
     if (Platform.OS !== "web") {
       Notifications.getLastNotificationResponseAsync().then((r) => {
         if (!r) return;
@@ -91,6 +99,6 @@ export function usePushRegistration(signedIn: boolean): void {
         Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
       }).catch(() => undefined);
     }
-    return () => sub.remove();
+    return () => { sub.remove(); came.remove(); };
   }, [signedIn, router]);
 }

@@ -34,6 +34,7 @@ from app.domains.partners import service as partners_service
 from app.domains.pricing import service as pricing_service
 from app.domains.safety.models import SafetyAlert
 from app.domains.trips import events as trip_events
+from app.domains.trips import hourly
 from app.domains.trips import repository as trips_repo
 from app.domains.trips.errands import ERRAND_NAMES
 from app.domains.trips.models import Trip
@@ -177,6 +178,8 @@ def _left_to_drive_km(profile: DriverProfile, running: Trip) -> Decimal | None:
         return None
     if running.service == "errand" and running.errand_left_at is None:
         return None
+    if running.service == hourly.HOURLY and running.settlement is None:
+        return None
     if profile.current_lat is None or profile.current_lng is None:
         return None
     return haversine_km(
@@ -310,6 +313,9 @@ def offer_details(trip: Trip) -> dict:
         "errand_type": trip.errand_type,
         "pay_with": trip.pay_with,
         "errand_note": trip.errand_note,
+        "errand_overnight": trip.errand_overnight,
+        "hire_minutes": trip.hire_minutes,
+        "scheduled_at": ensure_utc(trip.scheduled_at).isoformat() if trip.scheduled_at else None,
         "stop": {"lat": trip.stop_lat, "lng": trip.stop_lng, "address": trip.stop_address}
         if trip.stop_lat is not None
         else None,
@@ -403,6 +409,10 @@ async def send_wave(db: AsyncSession, redis: Redis, trip: Trip) -> list[NearbyDr
     fare = f"{int(trip.estimated_fare or 0):,}".replace(",", ".")
     what = ERRAND_NAMES.get(trip.errand_type or "")
     title = f"Có việc đưa xe đi {what}" if what else "Có chuyến lái hộ mới"
+    if trip.errand_overnight:
+        title = "Có việc sạc xe qua đêm"
+    elif trip.hire_minutes:
+        title = f"Có khách thuê {trip.hire_minutes // 60} giờ"
     for d in drivers:
         km = f"{d.distance_km}".replace(".", ",")
         where = "Gần điểm bạn sắp trả khách" if d.after_current else f"Cách bạn {km} km"
@@ -639,9 +649,6 @@ async def accept_offer(
                 profile.current_lat, profile.current_lng, trip.pickup_lat, trip.pickup_lng
             )
         )
-        trip.pickup_surcharge = pricing_service.calculate_pickup_surcharge(
-            trip.driver_to_pickup_distance_km
-        )
         rule = await pricing_service.rule_for_trip(db, trip)
         estimate = pricing_service.calculate_fare(
             distance_km=trip.distance_km or Decimal("0"),
@@ -652,6 +659,7 @@ async def accept_offer(
             driver_share_rate=trip.driver_share_rate,
         )
         trip.estimated_fare = estimate.final_fare
+        trip.pickup_surcharge = estimate.pickup_surcharge
 
     zone = await partners_service.find_new_zone_for_pickup(db, trip.pickup_lat, trip.pickup_lng)
     if zone is not None:

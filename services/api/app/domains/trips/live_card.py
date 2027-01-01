@@ -24,7 +24,7 @@ from app.domains.notifications.constants import CardSupport
 from app.domains.notifications.models import PushToken
 from app.domains.places.models import SavedPlace
 from app.domains.pricing.service import LOCAL_TZ
-from app.domains.trips import errands
+from app.domains.trips import errands, hourly
 from app.domains.trips.models import Trip
 from app.domains.users.models import DriverProfile
 from app.integrations import apns
@@ -76,6 +76,47 @@ def _wait_scene(stage: str, title: str, free: str, began: datetime, tariff: dict
     return scene
 
 
+def _span(minutes: int) -> str:
+    hours, rest = divmod(minutes, 60)
+    return " ".join(part for part, n in ((f"{hours} giờ", hours), (f"{rest} phút", rest)) if n)
+
+
+def _hire_scene(trip: Trip, tariff: dict, began: datetime, now: float) -> dict[str, Any]:
+    minutes = int(tariff["minutes"])
+    ends = ensure_utc(began) + timedelta(minutes=minutes)
+    left = ends.timestamp() - now
+    fee = _money(Decimal(tariff["overtime_per_minute"]))
+    if left <= 0:
+        used = minutes + int(-left // 60) + 1
+        over = hourly.overtime_minutes(trip, used)
+        scene: dict[str, Any] = {
+            "stage": "overtime",
+            "title": f"Quá giờ {_span(over)}",
+            "text": f"Phí thêm giờ {_money(hourly.overtime_fee(trip, used))}, {fee} mỗi phút",
+            "calm": ["Đã quá giờ thuê", "Đang tính phí thêm giờ, mở app để xem"],
+            "progress": 100,
+            "billed": over,
+        }
+        if over < int(tariff["overtime_max_minutes"]):
+            scene["due"] = (ends + timedelta(minutes=over)).timestamp()
+        return scene
+    until = ends.astimezone(LOCAL_TZ).strftime("%H:%M")
+    whole = f"Hết gói {_span(minutes)} lúc {until}"
+    ending = math.ceil(left / 60) <= settings.HOURLY_NOTICE_MINUTES
+    step = 5 if ending else 15
+    shown = math.ceil(left / 60 / step) * step
+    due = (ends - timedelta(minutes=shown - step)).timestamp()
+    return {
+        "stage": "hire",
+        "title": f"Còn khoảng {_span(shown)}",
+        "text": f"Từ {until} tính thêm {fee} mỗi phút" if ending else whole,
+        "calm": ["Đang thuê tài xế", whole],
+        "progress": min(99, int(100 - left / 60 / minutes * 100)),
+        "stale": int(due - now) + settings.LIVE_CARD_STALE_SECONDS,
+        "due": due,
+    }
+
+
 async def _goes_home(db: AsyncSession, trip: Trip) -> bool:
     if trip.passenger_phone or trip.dropoff_lat is None or trip.dropoff_lng is None:
         return False
@@ -102,7 +143,7 @@ def _road(stage: str, moving: str, calm: str, text: str, goal: tuple) -> dict[st
 async def _scene(db: AsyncSession, trip: Trip, now: float) -> dict[str, Any] | None:
     if trip.driver_id is None:
         return None
-    known = trip.service in ("ride", errands.ERRAND)
+    known = trip.service in ("ride", errands.ERRAND, hourly.HOURLY)
     if trip.queued:
         return {
             "stage": "queued",
@@ -126,6 +167,15 @@ async def _scene(db: AsyncSession, trip: Trip, now: float) -> dict[str, Any] | N
                 "text": "Mở app để bắt đầu chuyến",
                 "progress": 100,
             }
+        if trip.errand_overnight:
+            return {
+                "stage": "arrived",
+                "title": title,
+                "text": f"Trả tài xế {_money(trip.amount_due)} rồi giao xe"
+                if trip.amount_due
+                else "Giao xe và chìa khoá là xong phần bạn",
+                "progress": 100,
+            }
         return _wait_scene(
             "arrived",
             title,
@@ -146,7 +196,13 @@ async def _scene(db: AsyncSession, trip: Trip, now: float) -> dict[str, Any] | N
         return {
             "stage": "settling",
             "progress": 100,
-            "title": "Xe đã về với bạn" if errand else "Đã về tới nơi" if known else "Tới nơi",
+            "title": "Xe đã về với bạn"
+            if errand
+            else "Hết giờ thuê"
+            if trip.hourly_tariff
+            else "Đã về tới nơi"
+            if known
+            else "Tới nơi",
             "text": "Mở app để xem chi tiết"
             if not cash
             else f"Bạn trả tài xế {_money(trip.amount_due)}, tiền mặt hoặc chuyển khoản đều được"
@@ -154,7 +210,9 @@ async def _scene(db: AsyncSession, trip: Trip, now: float) -> dict[str, Any] | N
             else "Ưu đãi đã trả hết chuyến này",
             "amount": str(int(trip.amount_due)) if cash else None,
         }
-    if not known:
+    if trip.hourly_tariff and trip.started_at:
+        return _hire_scene(trip, trip.hourly_tariff, trip.started_at, now)
+    if not known or trip.service == hourly.HOURLY:
         return {
             "stage": "riding",
             "title": "Chuyến đang chạy",
@@ -174,7 +232,9 @@ async def _scene(db: AsyncSession, trip: Trip, now: float) -> dict[str, Any] | N
         return _wait_scene(
             "errand_wait",
             f"Xe đang ở nơi {work}",
-            f"Giá đã gồm {tariff['free_minutes']} phút chờ",
+            "Sạc xong xe về chỗ đỗ"
+            if trip.errand_overnight
+            else f"Giá đã gồm {tariff['free_minutes']} phút chờ",
             trip.errand_arrived_at,
             {
                 "free": int(tariff["free_minutes"]),
@@ -279,9 +339,9 @@ def _message(trip_id: str, card: dict, alert: bool) -> dict[str, str]:
         data["progress"] = str(card["progress"])
     if card.get("amount"):
         data["amount"] = card["amount"]
-    if card.get("minutes") is not None or card.get("billed"):
+    if card.get("minutes") is not None or card.get("billed") or card.get("stale"):
         data |= {
-            "stale_s": str(settings.LIVE_CARD_STALE_SECONDS),
+            "stale_s": str(card.get("stale") or settings.LIVE_CARD_STALE_SECONDS),
             "stale_title": card["calm"][0],
             "stale_text": card["calm"][1],
         }

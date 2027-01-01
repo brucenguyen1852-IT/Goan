@@ -35,16 +35,23 @@ KINDS = {
     "quan": "Quán nhậu, nhà hàng",
     "tiec": "Tiệc cưới, khách sạn",
     "gara": "Gara, rửa xe, đăng kiểm",
+    "congty": "Công ty đặt gói tiệc",
     "khac": "Khác",
 }
 
-LEAD_KINDS = {"quan": "restaurant", "tiec": "hotel", "gara": "garage", "khac": "other"}
+LEAD_KINDS = {
+    "quan": "restaurant",
+    "tiec": "hotel",
+    "gara": "garage",
+    "congty": "company",
+    "khac": "other",
+}
 
 
 class PartnerLead(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     venue: str = Field(min_length=2, max_length=120)
-    kind: Literal["quan", "tiec", "gara", "khac"]
+    kind: Literal["quan", "tiec", "gara", "congty", "khac"]
     address: str = Field(min_length=4, max_length=200)
     contact: str = Field(min_length=2, max_length=80)
     phone: str = Field(max_length=20)

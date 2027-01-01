@@ -46,9 +46,15 @@ class PushStyle:
 PLAIN = PushStyle()
 
 
+def _quiet(data: dict[str, str] | None) -> bool:
+    return (data or {}).get("quiet") == "1"
+
+
 def _channel(data: dict[str, str] | None, style: PushStyle) -> str:
     if style.silent:
         return "trip-live"
+    if _quiet(data):
+        return "quiet"
     return "offers" if (data or {}).get("type") == "offer" else "trip"
 
 
@@ -118,9 +124,10 @@ class ExpoPushProvider(PushProvider):
                 "title": title,
                 "body": body,
                 "data": data or {},
-                "priority": "high",
+                "priority": "normal" if _quiet(data) else "high",
                 "channelId": _channel(data, style),
-                **({"interruptionLevel": "passive"} if style.silent else {"sound": "default"}),
+                "sound": None if style.silent or _quiet(data) else "default",
+                **({"interruptionLevel": "passive"} if style.silent else {}),
                 **({"tag": style.tag, "collapseId": style.tag} if style.tag else {}),
                 **({"ttl": style.ttl} if style.ttl else {}),
             }
@@ -157,7 +164,7 @@ class FcmPushProvider(PushProvider):
         title: str, body: str, data: dict[str, str] | None, style: PushStyle
     ) -> dict[str, Any]:
         extra = {k: str(v) for k, v in (data or {}).items()}
-        android: dict[str, Any] = {"priority": "high"}
+        android: dict[str, Any] = {"priority": "normal" if _quiet(data) else "high"}
         if style.ttl:
             android["ttl"] = f"{style.ttl}s"
         if style.card:
@@ -165,7 +172,7 @@ class FcmPushProvider(PushProvider):
                 android["collapse_key"] = "trip_live"
             return {"data": extra, "android": android}
         shown: dict[str, Any] = {"channel_id": _channel(data, style)}
-        if not style.silent:
+        if not style.silent and not _quiet(data):
             shown["sound"] = "default"
         if style.tag:
             shown["tag"] = extra["tag"] = style.tag

@@ -135,7 +135,9 @@ async def erase(db: AsyncSession, user: User) -> None:
             delete(DriverActivationCode).where(DriverActivationCode.application_id == application)
         )
         await db.execute(delete(DriverApplication).where(DriverApplication.id == application))
-    for model in (PushToken, SavedPlace, WalletLink):
+    from app.domains.company.models import MarketingInbox, NoticeRead
+
+    for model in (PushToken, SavedPlace, WalletLink, MarketingInbox, NoticeRead):
         await db.execute(delete(model).where(model.user_id == user.id))
     await db.execute(
         update(Partner).where(Partner.created_by_driver_id == user.id).values(active=False)
@@ -146,7 +148,13 @@ async def erase(db: AsyncSession, user: User) -> None:
     await db.execute(
         update(Trip)
         .where(Trip.rider_id == user.id)
-        .values(passenger_name=None, passenger_phone=None, passenger_pin=None)
+        .values(
+            passenger_name=None,
+            passenger_phone=None,
+            passenger_pin=None,
+            key_spot=None,
+            errand_note=None,
+        )
     )
     from app.domains.company import files as company_files
     from app.domains.company.models import CompanyInvoice

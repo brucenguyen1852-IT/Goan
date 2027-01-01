@@ -347,10 +347,10 @@ export async function jpeg(canvas: HTMLCanvasElement) {
   throw new Error("Ảnh vẫn quá 4 MB sau khi nén. Chọn ảnh khác");
 }
 
-export async function lighter(file: File) {
-  if (file.size <= MAX_BYTES) return file;
+export async function lighter(file: File, max = MAX_BYTES, side = 2048) {
+  if (file.size <= max) return file;
   const image = await createImageBitmap(file).catch(() => { throw new Error("Không đọc được ảnh này. Chọn ảnh JPG hoặc PNG"); });
-  const scale = Math.min(1, 2048 / Math.max(image.width, image.height));
+  const scale = Math.min(1, side / Math.max(image.width, image.height));
   const { c, pen } = layer(Math.round(image.width * scale), Math.round(image.height * scale));
   pen.fillStyle = "#fff";
   pen.fillRect(0, 0, c.width, c.height);

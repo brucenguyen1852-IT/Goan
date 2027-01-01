@@ -166,7 +166,10 @@ async def submit_handover(
         raise ConflictError("Xong việc và đưa xe về rồi mới chụp ảnh trả xe")
 
     keys = list(dict.fromkeys(payload.photo_keys))
-    if len(keys) < settings.HANDOVER_MIN_PHOTOS:
+    if trip.errand_overnight and payload.phase == "dropoff":
+        if len(keys) < settings.OVERNIGHT_RETURN_MIN_PHOTOS:
+            raise AppError("Cần ít nhất 2 ảnh: xe ở chỗ đỗ và chỗ để chìa khoá")
+    elif len(keys) < settings.HANDOVER_MIN_PHOTOS:
         raise AppError(f"Cần ít nhất {settings.HANDOVER_MIN_PHOTOS} ảnh: trước, sau, hai bên xe")
     if len(keys) > settings.HANDOVER_MAX_PHOTOS:
         raise AppError(f"Tối đa {settings.HANDOVER_MAX_PHOTOS} ảnh")
@@ -485,6 +488,8 @@ async def public_track(db: AsyncSession, token: str) -> dict:
             label = "Xe đang ở nơi làm việc" if trip.errand_arrived_at else "Đang đưa xe đi"
         else:
             label = "Đang đưa xe về"
+    if trip.hire_minutes and trip.status is TripStatus.IN_PROGRESS:
+        label = f"Đang thuê tài xế {trip.hire_minutes // 60} giờ"
     if trip.queued:
         label = "Tài xế sắp xong chuyến trước, rồi tới đón"
     driver = None
@@ -500,12 +505,12 @@ async def public_track(db: AsyncSession, token: str) -> dict:
             else None,
         }
         if live and not trip.queued:
-            points = await trips_repo.list_gps_logs(db, trip.id)
-            if points:
+            last = await trips_repo.last_gps_log(db, trip.id)
+            if last is not None:
                 position = {
-                    "lat": points[-1].lat,
-                    "lng": points[-1].lng,
-                    "at": ensure_utc(points[-1].recorded_at).isoformat(),
+                    "lat": last.lat,
+                    "lng": last.lng,
+                    "at": ensure_utc(last.recorded_at).isoformat(),
                 }
             elif profile and profile.current_lat is not None:
                 position = {"lat": profile.current_lat, "lng": profile.current_lng, "at": None}
@@ -513,6 +518,7 @@ async def public_track(db: AsyncSession, token: str) -> dict:
         "status": trip.status.value,
         "status_label": label,
         "live": live,
+        "dropoff_label": "Nơi kết thúc" if trip.hire_minutes else "Điểm đến",
         "pickup": {"lat": trip.pickup_lat, "lng": trip.pickup_lng, "address": trip.pickup_address},
         "dropoff": {
             "lat": trip.stop_lat if to_stop else trip.dropoff_lat,
