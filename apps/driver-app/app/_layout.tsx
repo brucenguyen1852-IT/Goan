@@ -94,7 +94,8 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style={path === "/welcome" ? "light" : statusBarStyle()} />
       {signedIn ? <RealtimeBridge /> : null}
-      <Stack key={displayKey} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.paper } }}>
+      <Stack key={displayKey} screenOptions={{ headerShown: false, fullScreenGestureEnabled: false, contentStyle: { backgroundColor: color.paper } }}>
+        <Stack.Screen name="trip/[id]" options={{ gestureEnabled: false }} />
         <Stack.Screen name="selfie" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
       </Stack>
       <ChatWatch api={api} />

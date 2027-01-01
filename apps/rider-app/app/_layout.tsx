@@ -64,7 +64,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style={path === "/" ? (sky.deep ? "light" : "dark") : path.startsWith("/scan") || path === "/welcome" ? "light" : statusBarStyle()} />
-      <Stack key={displayKey} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.paper } }}>
+      <Stack key={displayKey} screenOptions={{ headerShown: false, fullScreenGestureEnabled: false, contentStyle: { backgroundColor: color.paper } }}>
         <Stack.Screen name="scan/[id]" options={{ presentation: "fullScreenModal" }} />
       </Stack>
       <ChatWatch api={api} />
