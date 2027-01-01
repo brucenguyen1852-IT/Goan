@@ -30,6 +30,7 @@ export default function InboxDetail() {
   const live = code && !item.code_over ? code : null;
   function go() {
     if (!action) return;
+    if (["/search", "/hourly", "/errand"].includes(String(action.to))) useRider.getState().newTrip();
     if (live) useRider.getState().setDraft({ promoCode: live });
     router.push(action.to);
   }

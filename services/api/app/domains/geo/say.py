@@ -101,9 +101,23 @@ LUNAR = (
     r"|\b(?:ngày \d+ )?(?:tháng (?:giêng|chạp|\d+) )?âm lịch\b|\btháng (?:giêng|chạp)\b|\bgiao thừa\b"
     r"|(?<!chợ )(?<!hoa )\b(?:(?:dịp|hôm|ngày) )?tết\b(?: (?:này|tây|nguyên đán|dương lịch))?"
 )
+EVENT = (
+    r"\b(?:xong|khi|rảnh|(?:bữa|ngày|hôm|chừng|chiều|tối|sáng) nào|hết (?:trận|phim|tiệc|ca|giờ|việc|nhạc|show|độ|buổi|đám)|tàn (?:tiệc|cuộc)|nghỉ làm)\b"
+    r"|\btan (?:tiệc|làm|ca|học|sở|hội|trận|việc|trường|cưới|cuộc|tầm|đám|họp)\b"
+    rf"|\b{AFTER} (?:tiệc|trận|bữa|buổi|đám|cuộc|ca|phim)\b|\blúc (?!\|)\S"
+    rf"|(?<!\|) thì (?:{RIDE}|về|gọi|đặt|kêu)\b"
+)
+DAY_AHEAD = {"mai": 1, "mot": 2, "kia": 2}
+SPEAKER = (
+    r"(?:^|\b(?:tôi|mình|tui|tớ|tao|cần|muốn|phải|định|tính|sớm|thì|là|vào|xe|xế|đặt|hẹn|để)|@) $"
+)
+NAME_BEFORE = (
+    r"\b(?:hoàng|bạch|thanh|trúc|hồng|xuân|phương|tuyết|ngọc|quỳnh|quán|tiệm|phố|đường|hoa|tên) $"
+)
+NAME_AFTER = r"^ (?:chí thọ|dịch|hắc đế|lão bạng|anh đào|linh|xuân thưởng|am|thúc loan|đăng chơn|động|châu|văn|lâm)\b"
 LEFT_VI = (
     r"(?<!chợ )(?<!phố )\bđêm\b|\b(?:trưa|chiều|khuya|tuần|tết|rằm|giáng sinh|noel|nghỉ lễ|ngày lễ|(?:năm|sang) (?:sau|tới|năm)|mùng|mồng|âm lịch|giờ|hôm|phút)\b"
-    r"|\btháng\b|(?:^|\| )(?:mai|mốt|kia)\b|\b(?:mai|mốt|kia)(?= \||$)"
+    r"|\btháng\b|(?:^|\| )(?:mốt|kia)\b|\b(?:mốt|kia)(?= \||$)"
 )
 STREET_DATE = (
     rf"\b(?:về|tới|đến|qua|ra|lên|xuống|ở|tại|đường|số|\d+)(?: đường)? {NUM} tháng {NUM}\b"
@@ -111,8 +125,8 @@ STREET_DATE = (
 )
 LEFT_EN = (
     r"\b(?:tomorrow|today|tonight|morning|afternoon|evening|midnight|noon|weekend|weeks?|months?|days?"
-    r"|hours?|minutes?|am|pm|lunar|tet|new year|christmas|easter|holidays?|year|later|after|before|monday|tuesday|wednesday|thursday"
-    r"|friday|saturday|sunday)\b|\bnight\b(?! market)"
+    r"|hours?|minutes?|am|pm|past|hundred|quarter|half|once|finish\w*|ends?|soon|o'?clock|\d+ish|lunar|tet|new year|christmas|easter|holidays?|year|later|after|before|monday|tuesday|wednesday|thursday"
+    r"|friday|saturday|sunday)\b|\bnight\b(?! market)|\bat (?:dawn|dusk|sunrise|sunset|breakfast|lunch|dinner)\b|\bhome (?:at )?\d"
 )
 ERRANDS: tuple[tuple[Errand, str], ...] = (
     ("inspection", r"đăng ki[ểế]m|đi kiểm định|kiểm định xe|khám xe"),
@@ -299,6 +313,32 @@ def _month_day(now: datetime, day: int, month: int | None) -> date | None:
     return None
 
 
+def _day_word(line: Line) -> tuple[re.Match[str], bool] | None:
+    for hit in re.finditer(r"\b(?:mai|mốt|mot|kia)\b", line.low):
+        before, after = line.part(0, hit.start()), line.part(hit.end())
+        before.low, after.low = f"{before.low} ".lstrip(), f" {after.low}"
+        clear = bool(before.find(SPEAKER))
+        if hit[0] != "mai" and (
+            not re.match(
+                r" (?:về|đi|ra|tới|đến|qua|lên|xuống|đưa|chở|đón|rước|@)(?= |$)", after.low
+            )
+            if line.accented
+            else not re.match(
+                r" (?:ve|di|ra|toi|den|qua|len|xuong|dua|cho|don|ruoc|@)(?= |$)", after.low
+            )
+        ):
+            continue
+        if hit[0] != "mai" and (not clear or (line.accented and hit[0] == "mot")):
+            continue
+        inside = before.low.strip()[-1:] not in ("", "|")
+        named = (inside and line.text[hit.start()].isupper()) or before.find(NAME_BEFORE)
+        if clear and not after.find(NAME_AFTER):
+            return hit, True
+        if not named and not after.find(NAME_AFTER):
+            return hit, False
+    return None
+
+
 def _when_vi(line: Line, now: datetime) -> When:
     when = When()
     line.drop(r"(?<=giờ )nửa(?= đêm\b)")
@@ -328,7 +368,15 @@ def _when_vi(line: Line, now: datetime) -> When:
         r"\b(?:(?:đầu|giữa|cuối) )?(?:tuần|tháng) (?:sau|tới)\b|\bcuối tuần(?: này)?\b", "|"
     ):
         when.vague = True
-    if line.drop(r"\b(?:(?:sáng|trưa|chiều|tối) )?(?:hôm|ngày|bữa) sau\b|\bmai mốt\b", "|"):
+    if line.drop(
+        r"\b(?:(?:sáng|trưa|chiều|tối) )?(?:hôm|ngày|bữa) sau\b|\bmai (?:mốt|này|kia)\b", "|"
+    ):
+        when.vague = True
+    if line.drop(
+        rf"(?:^|(?<=\| ))(?:chút|lát|tí|xíu|chốc)(?= (?:{RIDE}|{GO}|tôi|mình|@|gọi|đặt)(?: |$))"
+        r"|\b(?:chút|lát|chốc)(?= (?:đón|đưa|chở|rước)\b)",
+        "|",
+    ):
         when.vague = True
     if line.drop(r"\b(?:(?:lúc|vào|tới) )?nửa đêm\b(?: nay\b)?", "|"):
         when.clocks.append((0, 0, "dem"))
@@ -372,7 +420,7 @@ def _when_vi(line: Line, now: datetime) -> When:
     names = r"hai|ba|tư|năm|sáu|bảy|bẩy|[2-7]"
     follow = rf"(?:\||lúc|tầm|khoảng|sớm|{PERIOD}|tôi|mình|em|đặt|gọi|thuê|nhớ|lái|mang|đem|rửa|sạc|{RIDE}|{GO}|{AT})"
     day = (
-        rf"(?:\b(?:buổi )?(?P<per>{PERIOD}) )?(?:\b(?:vào )?(?:"
+        rf"(?:\b(?:buổi )?(?P<per>{PERIOD}|sớm) )?(?:\b(?:vào )?(?:"
         rf"(?P<far>(?:ngày|bữa|hôm) (?:mốt|kia))|(?P<next>(?:ngày|bữa|hôm) mai)|(?P<now>(?:hôm|bữa|ngày) nay)"
         rf"|thứ (?P<wd>{names})|(?P<sun>chủ nhật|cn)"
         rf"|ngày (?P<d>\d{{1,2}})(?:(?: tháng |/)(?P<mo>\d{{1,2}}))?)"
@@ -381,7 +429,7 @@ def _when_vi(line: Line, now: datetime) -> When:
     bare = (
         rf"(?:\b(?:buổi )?(?P<per>{PERIOD}) |\| |^|(?<=nhà )|(?<=công ty ))"
         rf"(?P<word>mai|nay|mốt|kia)(?= {follow}|$)"
-        rf"|\b(?P<per2>{PERIOD}) (?P<word2>mai|nay|mốt|kia)\b"
+        rf"|\b(?P<per2>{PERIOD}|sớm) (?P<word2>mai|nay|mốt|kia)\b"
     )
     short = rf"(?:^|(?<=\| ))(?P<d>\d{{1,2}})(?:/| tháng )(?P<mo>\d{{1,2}})(?= {follow}|$)"
     if hit := line.find(short):
@@ -406,6 +454,14 @@ def _when_vi(line: Line, now: datetime) -> When:
         word = _fold(hit["word"] or hit["word2"])
         when.day = now.date() + timedelta(days={"nay": 0, "mai": 1}.get(word, 2))
         line.put(*hit.span(), "|")
+    elif found := _day_word(line):
+        hit, clear = found
+        if clear or line.part(hit.end()).find(rf"^(?:{follow}|$)"):
+            when.day = now.date() + timedelta(days=DAY_AHEAD[_fold(hit[0])])
+            when.rough = when.rough or not clear
+            line.put(*hit.span(), "|")
+    if when.period == "som":
+        when.period = "sang"
     if (
         when.period is None
         and (hit := line.find(rf"(?:^|\| )(?P<per>{PERIOD})(?= \||$)"))
@@ -474,7 +530,9 @@ def _unread(line: Line, words: str, places: Sequence[Saved]) -> bool:
             rest.put(at, at + len(place.label), "|")
     while rest.drop(STREET_DATE):
         pass
-    return bool(rest.find(words) or (rest.accented and rest.find(r"\b(?:sáng|tối)\b")))
+    if words is LEFT_VI and (rest.find(EVENT) or _day_word(rest)):
+        return True
+    return bool(rest.find(words) or (rest.accented and rest.find(r"\b(?:sáng|tối|mơi)\b")))
 
 
 def _trim(line: Line) -> None:
@@ -610,7 +668,7 @@ def _people_vi(line: Line) -> bool:
     family = SELF.split("|tôi|")[0]
     if hit := line.find(rf"{give} (?:{family})\b"):
         line.put(*hit.span(), f"{hit['v']} @")
-    other = line.drop(rf"^(?:{OTHER}){MINE} (?=(?:cần|muốn|đang)\b)")
+    other = line.drop(rf"^(?:{OTHER}){MINE} (?=(?:cần|muốn|đang|phải|mai|mốt)\b)")
     while hit := line.find(rf"{give} (?:{OTHER}){MINE}(?= |$)"):
         line.put(*hit.span(), f"{hit['v']} @")
         other = True
@@ -647,8 +705,13 @@ def _vietnamese(text: str, now: datetime, places: Sequence[Saved]) -> Said:
     loose = line.find(
         rf"\b(?:thuê|mướn|bao) (?:(?:tài xế|người lái|lái xe|bác tài|xe) )?{NUM} ?(?:giờ|h)\b(?! nữa)"
     )
+    all_day = line.drop(
+        rf"\b(?:cả|nguyên|nửa) (?:ngày (?=(?:thứ|chủ|cn|hôm)\b)|(?=ngày (?:mai|mốt|kia|nay|\d)))"
+        rf"|\b(?:cả|nguyên) (?=(?:buổi )?(?:{PERIOD}) (?:mai|mốt|nay|hôm|thứ|chủ|ngày)\b)"
+    )
     when = _when_vi(line, now)
     hourly, hours = _hours_vi(line)
+    hourly = hourly or all_day
     if hire and hours is None and len(when.clocks) == 2:
         (start_h, start_m, part), (end_h, end_m, end_part) = when.clocks
         span = _hour(end_h, end_part) - _hour(start_h, part or end_part)
@@ -694,7 +757,7 @@ def _vietnamese(text: str, now: datetime, places: Sequence[Saved]) -> Said:
         if line.part(go.end()).find(r"^\| \d+\S* \D"):
             return UNKNOWN
         drop = _end_vi(rest, places)
-    elif to := line.find(r"\b(?:đưa|chở|cho) @ (?P<x>[^|]+)"):
+    elif not (hourly and driver) and (to := line.find(r"\b(?:đưa|chở|cho) @ (?P<x>[^|]+)")):
         drop = _end_vi(line.part(*to.span("x")), places)
     elif not start and not hire and not driver:
         whole = line.part(0)
@@ -762,6 +825,10 @@ EN_TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50}
 EN_NUM = (
     rf"(?:\d{{1,2}}|(?:{'|'.join(EN_TENS)})(?:[ -](?:{'|'.join(list(EN_UNITS)[:9])}))?"
     rf"|{'|'.join(sorted(EN_UNITS, key=len, reverse=True))})"
+)
+EN_MINUTE = (
+    rf"(?:{'|'.join(EN_TENS)})(?:[ -](?:{'|'.join(list(EN_UNITS)[:9])}))?|{'|'.join(list(EN_UNITS)[9:])}"
+    rf"|oh (?:{'|'.join(list(EN_UNITS)[:9])})|[1-5]\d"
 )
 EN_DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 EN_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
@@ -847,13 +914,28 @@ def _when_en(line: Line, now: datetime) -> When:
             when.day = now.date() + timedelta(days=int(tomorrow))
             when.period = "toi" if hit["word"] == "tonight" else when.period
         line.put(*hit.span(), "|")
-    if hit := line.find(rf"\b(?P<q>half|quarter) (?P<s>past|to) (?P<h>{EN_NUM})\b"):
-        ahead = 30 if hit["q"] == "half" else 15
-        hour = _en_number(hit["h"]) * 60 + (ahead if hit["s"] == "past" else -ahead)
-        line.put(*hit.span(), f"{hour // 60}:{hour % 60:02}")
+    if hit := line.find(
+        rf"(?P<lead>^|\b(?:at|by|around|about) |\| )(?:a )?(?P<q>half|quarter|{EN_NUM})(?: minutes?)?"
+        rf" (?P<s>past|after|to|til|till|before) (?P<h>{EN_NUM}|midnight|noon)"
+        r"(?= ?(?:\||$|am\b|pm\b|a m\b|p m\b|o'?clock\b|(?:take|pick|drive|bring|get|and|from|to|please)\b))"
+    ):
+        ahead = {"half": 30, "quarter": 15}.get(hit["q"]) or _en_number(hit["q"])
+        hour = 12 if hit["h"] in ("midnight", "noon") else _en_number(hit["h"])
+        total = hour * 60 + (ahead if hit["s"] in ("past", "after") else -ahead)
+        clock = f"at {total // 60 or 12}:{total % 60:02}"
+        if hit["h"] == "midnight":
+            when.clocks.append((*divmod(total + 720 if total < 720 else total - 720, 60), "dem"))
+            clock = "|"
+        elif hit["h"] == "noon":
+            when.clocks.append((*divmod(total, 60), "trua" if total >= 720 else "sang"))
+            clock = "|"
+        line.put(*hit.span(), clock)
+        when.vague = ahead > 59 or hour > 12
+        if when.clocks:
+            return when
     clock = (
         rf"\b(?P<at>(?:at|by|around|about|(?P<rough>after|before)) )*(?:(?P<word>noon|midnight)|(?P<h>{EN_NUM})"
-        rf"(?::(?P<mm>\d\d)| (?P<m>thirty|fifteen|forty[ -]five|[1-5]\d)(?= |$))?"
+        rf"(?::(?P<mm>\d\d)| (?P<m>{EN_MINUTE})(?= |$))?"
         r"(?P<clk> o'?clock)?(?: ?(?P<ap>am|pm|a m|p m))?)(?P<end>(?= \||$)|\b)"
     )
     for hit in re.finditer(clock, line.low):

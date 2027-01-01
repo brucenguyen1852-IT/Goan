@@ -75,9 +75,11 @@ export function usePushRegistration(signedIn: boolean): void {
           router.push(`/inbox/${encodeURIComponent(data.item)}`);
           return;
         }
+        if (data.screen === "errand") useRider.getState().newTrip();
         if (data.screen === "promotions" && data.code) useRider.getState().setDraft({ promoCode: data.code });
         router.navigate(OFFER_SCREENS.get(data.screen) ?? "/(tabs)");
       } else if (data?.type === "inspection_due") {
+        useRider.getState().newTrip();
         useRider.getState().setDraft({ errandType: "inspection" });
         router.navigate("/errand");
       } else if (data?.type === "passenger_pin") {
