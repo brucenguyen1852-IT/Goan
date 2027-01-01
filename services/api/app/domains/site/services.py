@@ -163,6 +163,10 @@ SERVICES = (
                 "Đi quá giờ",
                 f"{parts.dong(settings.HOURLY_OVERTIME_PER_MINUTE)} mỗi phút, tính nhiều nhất {settings.HOURLY_OVERTIME_MAX_MINUTES // 60} giờ.",
             ),
+            (
+                "Để tài xế chờ lúc đón",
+                f"{settings.WAIT_FREE_MINUTES} phút đầu miễn phí, sau đó {parts.dong(settings.WAIT_FEE_PER_MINUTE)} mỗi phút.",
+            ),
             ("Xăng, phí đường, gửi xe", "Bạn tự trả, không nằm trong giá gói."),
             (
                 "Kết thúc ở đâu",
