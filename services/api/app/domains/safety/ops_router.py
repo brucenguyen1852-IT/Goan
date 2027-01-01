@@ -34,6 +34,7 @@ class AlertOut(BaseModel):
     trip_status: str | None
     pickup_address: str | None
     dropoff_address: str | None
+    hire_minutes: int | None
     raised_by_role: str
     raised_by_name: str | None
     raised_by_phone: str | None
@@ -73,6 +74,7 @@ async def _out(db: AsyncSession, a: SafetyAlert, full_pii: bool) -> AlertOut:
         trip_status=trip.status.value if trip else None,
         pickup_address=trip.pickup_address if trip else None,
         dropoff_address=(trip.stop_address or trip.dropoff_address) if trip else None,
+        hire_minutes=trip.hire_minutes if trip else None,
         raised_by_role=a.raised_by_role,
         raised_by_name=raiser.full_name if raiser else None,
         raised_by_phone=show(raiser.phone) if raiser else None,

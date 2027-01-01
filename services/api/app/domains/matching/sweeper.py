@@ -7,6 +7,7 @@ from app.core import alerts
 from app.database import SessionFactory
 from app.domains.fraud import selfie
 from app.domains.matching import service as matching_service
+from app.domains.trips import hourly
 from app.domains.users import service as users_service
 from app.redis_client import get_redis
 
@@ -14,6 +15,7 @@ logger = logging.getLogger("goan.matching.sweeper")
 
 LOCK_KEY = "matching:sweep"
 IDLE_EVERY_SECONDS = 60
+HIRE_EVERY_SECONDS = 20
 LOCK_SECONDS = 30
 
 
@@ -29,6 +31,8 @@ async def run_once() -> None:
             if await redis.set("drivers:idle_sweep", "1", nx=True, ex=IDLE_EVERY_SECONDS):
                 await users_service.offline_idle_drivers(db, redis)
                 await selfie.sweep(db, redis)
+            if await redis.set("trips:hire_sweep", "1", nx=True, ex=HIRE_EVERY_SECONDS):
+                await hourly.sweep_notices(db)
     finally:
         took = time.monotonic() - started
         if took < LOCK_SECONDS:

@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { Button, Card, Empty, Field, Note, Screen, color, font, formatDate, formatVnd, paidAmount, tr, type, type Ticket, type Trip } from "@goan/mobile";
+import { Button, Card, Empty, Field, Note, Screen, color, font, formatDate, formatVnd, paidAmount, tr, tripTitle, type, type Ticket, type Trip } from "@goan/mobile";
 import { api } from "@/api";
 
 interface Buyer { company: string; tax: string; address: string; email: string }
@@ -53,7 +53,7 @@ export default function Invoices() {
       {trips?.map((t) => (
         <Card key={t.id}>
           <Pressable accessibilityRole="button" onPress={() => router.push(`/trip-detail/${t.id}`)} style={({ pressed }) => [{ flexDirection: "row", gap: 12 }, pressed && { opacity: 0.6 }]}>
-            <View style={{ flex: 1, gap: 2 }}><Text numberOfLines={1} style={type.bodyStrong}>{t.dropoff_address ?? tr("Chuyến lái hộ")}</Text><Text style={type.caption}>{formatDate(t.requested_at)}</Text></View>
+            <View style={{ flex: 1, gap: 2 }}><Text numberOfLines={1} style={type.bodyStrong}>{tripTitle(t)}</Text><Text style={type.caption}>{formatDate(t.requested_at)}</Text></View>
             <Text style={type.title}>{formatVnd(paidAmount(t))}</Text>
           </Pressable>
           {asked[t.id] ? <Text style={type.caption}>{tr("Đã yêu cầu hoá đơn VAT, mã {0}", asked[t.id]!)}</Text> : editing === t.id ? (

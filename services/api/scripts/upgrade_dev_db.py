@@ -64,6 +64,11 @@ NEW_COLUMNS = {
         "errand_wait_fee": "NUMERIC(12, 0) NOT NULL DEFAULT 0",
         "driver_share_rate": "NUMERIC(5, 4)",
         "settlement": "JSON",
+        "errand_overnight": "BOOLEAN NOT NULL DEFAULT 0",
+        "key_spot": "VARCHAR(200)",
+        "prepaid_at": "DATETIME",
+        "hourly_tariff": "JSON",
+        "hire_notice": "SMALLINT NOT NULL DEFAULT 0",
     },
 }
 

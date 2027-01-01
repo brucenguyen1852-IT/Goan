@@ -21,7 +21,7 @@ from app.domains.ops.schemas import (
     FleetTripOut,
     FleetWaitingOut,
 )
-from app.domains.trips import errands
+from app.domains.trips import errands, hourly
 from app.domains.trips import repository as trips_repo
 from app.domains.trips import service as trips_service
 from app.domains.trips.models import Trip
@@ -58,6 +58,8 @@ async def _last_seen(redis: Redis, driver_ids: list[str]) -> dict[str, datetime]
 def _parked(trip: Trip) -> bool:
     if trip.started_at is None:
         return trip.driver_arrived_at is not None
+    if trip.service == hourly.HOURLY:
+        return True
     return trip.errand_arrived_at is not None and trip.errand_left_at is None
 
 
@@ -148,7 +150,7 @@ def _goal(trip: Trip) -> tuple[Target, Spot] | None:
         and trip.stop_lng is not None
     ):
         return "stop", Spot(trip.stop_lat, trip.stop_lng)
-    if trip.dropoff_lat is None or trip.dropoff_lng is None:
+    if trip.dropoff_lat is None or trip.dropoff_lng is None or trip.service == hourly.HOURLY:
         return None
     return "dropoff", Spot(trip.dropoff_lat, trip.dropoff_lng)
 

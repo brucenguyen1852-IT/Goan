@@ -62,6 +62,10 @@ def _out(trip: Trip, viewer: User) -> TripOut:
         out.platform_commission = None
     elif viewer.id != trip.driver_id or trip.status in TERMINAL_TRIP_STATUSES:
         out.passenger_phone = None
+    if viewer.id != trip.rider_id and (
+        viewer.id != trip.driver_id or trip.status not in trips_service.ACTIVE_TRIP_STATUSES
+    ):
+        out.key_spot = None
     return out
 
 
@@ -377,6 +381,17 @@ async def errand_done(
     return TripOut.model_validate(trip)
 
 
+@router.post("/{trip_id}/prepaid", response_model=TripOut)
+async def trip_prepaid(
+    trip_id: uuid.UUID,
+    driver: User = Depends(get_current_driver),
+    db: AsyncSession = Depends(get_db),
+) -> TripOut:
+    """Sạc qua đêm: tài xế xác nhận đã nhận đủ tiền của khách trước khi lấy xe đi."""
+    trip = await trips_service.get_trip_for_user(db, trip_id, driver)
+    return _out(await errands.mark_prepaid(db, trip, driver), driver)
+
+
 @router.post("/{trip_id}/rate", response_model=RateTripResponse)
 async def rate_trip(
     trip_id: uuid.UUID,
@@ -449,7 +464,7 @@ async def ops_assign_driver(
     trip = await matching_service.assign_driver_manually(
         db, redis, trip, payload.driver_id, admin.id, payload.reason
     )
-    return TripOut.model_validate(trip)
+    return _out(trip, admin)
 
 
 @ops_router.post("/{trip_id}/cancel", response_model=TripOut)
@@ -468,4 +483,4 @@ async def ops_cancel_trip(
     if trip is None:
         raise NotFoundError("Không tìm thấy chuyến")
     trip = await trips_service.cancel_trip(db, trip, admin, payload.reason, on_behalf_of_ops=True)
-    return TripOut.model_validate(trip)
+    return _out(trip, admin)

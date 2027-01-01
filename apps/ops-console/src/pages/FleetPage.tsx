@@ -27,7 +27,7 @@ const hour = (ms: number) => new Date(ms).toLocaleTimeString("vi-VN", { timeZone
 const point = (lat: number | null, lng: number | null): LngLat | null => (lat == null || lng == null ? null : [lng, lat]);
 
 function pinsOf(t: FleetTrip): Pin[] {
-  const all = [["pickup", t.pickup_address ?? "Điểm đón", point(t.pickup_lat, t.pickup_lng)], ["stop", t.stop_address ?? "Điểm ghé", point(t.stop_lat, t.stop_lng)], ["dropoff", t.dropoff_address ?? "Điểm đến", t.service === "errand" ? null : point(t.dropoff_lat, t.dropoff_lng)]] as const;
+  const all = [["pickup", t.pickup_address ?? "Điểm đón", point(t.pickup_lat, t.pickup_lng)], ["stop", t.stop_address ?? "Điểm ghé", point(t.stop_lat, t.stop_lng)], ["dropoff", t.dropoff_address ?? "Điểm đến", t.service === "errand" || (t.hire && t.dropoff_lat === t.pickup_lat && t.dropoff_lng === t.pickup_lng) ? null : point(t.dropoff_lat, t.dropoff_lng)]] as const;
   return all.flatMap(([kind, label, at]) => (at ? [{ kind, label, at }] : []));
 }
 
@@ -131,7 +131,7 @@ export function FleetPage() {
           })}
           {waiting.map((w) => (
             <button key={w.id} type="button" className="lv-row" aria-current={w.id === picked} onClick={() => pick(w.id)}>
-              <i className="t">{w.requested_at ? clock(time - utc(w.requested_at).getTime()) : ""}</i><b>{w.rider_name_masked ?? "Khách"} chờ tài xế</b><small>{w.pickup_address ?? "Chưa rõ địa chỉ"}</small>
+              <i className="t">{w.requested_at ? clock(time - utc(w.requested_at).getTime()) : ""}</i><b>{w.rider_name_masked ?? "Khách"} chờ tài xế</b><small>{w.hire_minutes ? `Thuê ${w.hire_minutes / 60} giờ, ` : ""}{w.pickup_address ?? "Chưa rõ địa chỉ"}</small>
             </button>
           ))}
           {lost.map((d) => (
@@ -253,9 +253,10 @@ function DriverPanel({ driver, kind, track, signal, time, follow, alert, onFollo
         <>
           <ol className="lv-legs">
             <li data-at="pickup"><small>Đón {people?.rider_name ?? trip.rider_name_masked ?? "khách"}</small>{trip.pickup_address ?? "Chưa rõ địa chỉ"}</li>
-            {trip.stop_address ? <li data-at="stop"><small>Đưa xe đi việc</small>{trip.stop_address}</li> : null}
-            {trip.service === "errand" ? <li data-at="dropoff"><small>Trả xe</small>Về lại chỗ đón</li> : <li data-at="dropoff"><small>Đến</small>{trip.dropoff_address ?? "Chưa rõ địa chỉ"}</li>}
+            {trip.stop_address ? <li data-at="stop"><small>{trip.errand_overnight ? "Sạc qua đêm" : "Đưa xe đi việc"}</small>{trip.stop_address}</li> : null}
+            {trip.service === "errand" ? <li data-at="dropoff"><small>Trả xe</small>Về lại chỗ đón</li> : <li data-at="dropoff"><small>{trip.hire ? `Thuê ${trip.hire.minutes / 60} giờ, kết thúc ở` : "Đến"}</small>{trip.dropoff_address ?? "Chưa rõ địa chỉ"}</li>}
           </ol>
+          {trip.hire?.elapsed_seconds ? <p className="lv-line">Đã đi {clock(trip.hire.elapsed_seconds * 1000)}{trip.hire.overtime_minutes ? `, quá ${trip.hire.overtime_minutes} phút` : ""}</p> : null}
           {left != null ? (
             <div className="lv-eta">
               <p><b>{km(left)}</b> nữa {goal}{track?.eta_minutes != null ? <>, khoảng <b>{hour(time + track.eta_minutes * 60_000)}</b></> : null}</p>

@@ -13,7 +13,10 @@ export interface Offer {
   vehicle_gearbox?: string | null;
   driver_payout?: string | null;
   pay_with?: PayWith;
-  service?: "ride" | "errand";
+  service?: "ride" | "errand" | "hourly";
+  errand_overnight?: boolean;
+  hire_minutes?: number | null;
+  scheduled_at?: string | null;
   errand_type?: ErrandType | null;
   errand_note?: string | null;
   stop?: { lat: number; lng: number; address: string | null } | null;

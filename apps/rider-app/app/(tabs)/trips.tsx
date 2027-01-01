@@ -2,8 +2,9 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { isErrand, serviceName, tripPlace, Appear, Empty, Note, TAB_SPACE, TRIP_STATUS_LABEL, color, font, formatDate, formatTime, formatVnd, paidAmount, parseServerDate, tap, type, type Trip, tr, parseTs, RouteLines, elevation } from "@goan/mobile";
+import { isErrand, isHourly, serviceName, tripPlace, Appear, Empty, Note, TAB_SPACE, TRIP_STATUS_LABEL, color, font, formatDate, formatTime, formatVnd, paidAmount, parseServerDate, tap, type, type Trip, tr, parseTs, RouteLines, elevation } from "@goan/mobile";
 import { api } from "@/api";
+import { bookAgain } from "@/again";
 import { useRider } from "@/store";
 
 const LIVE = ["requested", "matching", "matched", "driver_arriving", "qr_verified", "in_progress"];
@@ -41,7 +42,7 @@ function TripCard({ t, onOpen, onRebook, onCancel }: { t: Trip; onOpen: () => vo
   return (
     <Pressable accessibilityRole="button" onPress={() => { tap(); onOpen(); }}
       style={({ pressed }) => [{ backgroundColor: color.paper, borderRadius: 20, padding: 16, paddingBottom: 6, gap: 12, ...elevation() }, pressed && { opacity: 0.85 }]}>
-      <RouteLines from={short(t.pickup_address)} to={isErrand(t) ? `${serviceName(t)}, ${short(tripPlace(t))}` : short(tripPlace(t))} />
+      <RouteLines from={short(t.pickup_address)} to={isErrand(t) ? `${serviceName(t)}, ${short(tripPlace(t))}` : isHourly(t) ? serviceName(t) : short(tripPlace(t))} />
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, minHeight: 56, borderTopWidth: 1, borderTopColor: color.line }}>
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 104, paddingVertical: 8 }}>
           <Text style={[type.caption, { fontFamily: font.semibold, color: status.tone }]}>{status.label}</Text>
@@ -81,20 +82,16 @@ export default function Trips() {
   }, [trips, filter]);
 
   function cancel(t: Trip) {
-    Alert.alert(tr("Huỷ chuyến hẹn?"), tr("{0} {1} · {2}. Huỷ lúc này không mất phí.", vnDay(t.scheduled_at!), formatTime(t.scheduled_at), short(tripPlace(t))), [
+    Alert.alert(tr("Huỷ chuyến hẹn?"), tr("{0} {1} · {2}. Huỷ lúc này không mất phí.", vnDay(t.scheduled_at!), formatTime(t.scheduled_at), isHourly(t) ? serviceName(t) : short(tripPlace(t))), [
       { text: tr("Giữ lại"), style: "cancel" },
       { text: tr("Huỷ hẹn"), style: "destructive", onPress: () => api.post(`/trips/${t.id}/cancel`, { reason: tr("Khách huỷ chuyến hẹn") }, { idempotent: true }).then(() => { tap(); load(); }).catch((e: Error) => setError(e.message)) },
     ]);
   }
   function rebook(t: Trip) {
-    if (isErrand(t)) {
-      setDraft({
-        pickup: { lat: t.pickup_lat, lng: t.pickup_lng, name: short(t.pickup_address), address: t.pickup_address ?? "" },
-        errandStop: { lat: t.stop_lat!, lng: t.stop_lng!, name: short(t.stop_address ?? null), address: t.stop_address ?? "" },
-        errandType: t.errand_type ?? "inspection",
-        garageToken: null, again: null,
-      });
-      return router.push("/errand");
+    if (isErrand(t) || isHourly(t)) {
+      const to = bookAgain(t, "");
+      setDraft({ again: null });
+      return router.push(to);
     }
     setDraft({
       pickup: { lat: t.pickup_lat, lng: t.pickup_lng, name: short(t.pickup_address), address: t.pickup_address ?? "" },

@@ -2,13 +2,14 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Linking, Pressable, Share, Text, TextInput, View } from "react-native";
 import { THANKS, mine,
-  RideBack, atErrand, errandWait, headingTo, isErrand, serviceName, tripPlace,
+  RideBack, atErrand, errandWait, headingTo, isErrand, isHourly, hoursName, useHire, workName, HireCard, tripPlace,
   Button, H1, Icon, Note, P, PayLine, TransferCard, PersonCard, Plate, QuickActions, ReasonSheet, RouteLines, SearchBar, SheetCard, TripMap, TripSheet, TripSteps,
   WAIT_FEE_PER_MINUTE, WAIT_FREE_MINUTES, billableWait, color, font, formatKm, formatTime, formatVnd, lz, parsePolyline, useLiveRoute, paidAmount, parseTs, pollDue, s, tap, tr, type, useRealtime,
-  type Conversation, type Handover, type LL, type Trip, type TripContact,
+  type Conversation, type Handover, type IconName, type LL, type Trip, type TripContact,
 } from "@goan/mobile";
 import { api } from "@/api";
-import { bookAgain } from "@/again";
+import { bookAgain, chargeTonight } from "@/again";
+import { isNight } from "@/booking";
 import { ReviewCard } from "@/offers";
 import { useRider } from "@/store";
 
@@ -51,7 +52,7 @@ export default function TripScreen() {
       if (began < loadedAt.current) return;
       loadedAt.current = began;
       if (mounted.current) { setTrip(t); setNetError(null); }
-      if (["driver_arriving", "in_progress"].includes(t.status)) {
+      if (["driver_arriving", "in_progress"].includes(t.status) || (t.errand_overnight && t.completed_at)) {
         const h = await api.get<Handover[]>(`/trips/${id}/handover`).catch(() => null);
         if (!h) loadedAt.current = 0;
         else if (mounted.current) setHandovers(h);
@@ -112,9 +113,10 @@ export default function TripScreen() {
   const toPickup = (st === "matched" || st === "driver_arriving") && !trip?.driver_arrived_at;
   const onRoad = st === "in_progress" || st === "qr_verified";
   const planned = useMemo(() => (trip?.route_polyline ? { points: parsePolyline(trip.route_polyline), km: Number(trip.distance_km ?? 0), min: trip.duration_minutes ?? 1, road: true } : null), [trip?.route_polyline, trip?.distance_km, trip?.duration_minutes]);
-  const goal = useMemo(() => (!trip ? null : toPickup ? { lat: trip.pickup_lat, lng: trip.pickup_lng } : onRoad && !atErrand(trip) ? headingTo(trip) : null), [trip?.id, toPickup, onRoad, trip?.errand_arrived_at, trip?.errand_left_at]);
+  const goal = useMemo(() => (!trip ? null : toPickup ? { lat: trip.pickup_lat, lng: trip.pickup_lng } : onRoad && !atErrand(trip) && !isHourly(trip) ? headingTo(trip) : null), [trip?.id, toPickup, onRoad, trip?.errand_arrived_at, trip?.errand_left_at]);
   const live = useLiveRoute(goal ? driverAt : null, goal, onRoad && !isErrand(trip) ? planned : null);
 
+  const hired = useHire(trip?.hire);
   const hasPassenger = !!trip?.passenger_phone;
   useEffect(() => {
     if (!hasPassenger) return;
@@ -160,7 +162,7 @@ export default function TripScreen() {
   async function shareTrip() {
     try {
       const { url } = await api.post<{ url: string }>(`/trips/${trip!.id}/share-link`);
-      await Share.share({ message: tr("Theo dõi chuyến lái hộ GoAn của mình{0}: {1}", trip!.dropoff_address ? tr(" về {0}", trip!.dropoff_address) : "", url) });
+      await Share.share({ message: tr("Theo dõi chuyến lái hộ GoAn của mình{0}: {1}", trip!.dropoff_address && !isHourly(trip) ? tr(" về {0}", trip!.dropoff_address) : "", url) });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -174,6 +176,8 @@ export default function TripScreen() {
   const due = Number(trip.amount_due ?? 0);
   const byTransfer = trip.pay_with === "transfer";
   const forOther = !!trip.passenger_phone;
+  const prepaying = arrived && trip.amount_due != null;
+  const returnH = handovers.find((h) => h.phase === "dropoff");
   const pickupH = handovers.find((h) => h.phase === "pickup");
   const waitedMin = arrived && trip.driver_arrived_at ? Math.max(0, Math.floor((now - parseTs(trip.driver_arrived_at).getTime()) / 60000)) : 0;
   const searchedSec = trip.requested_at ? Math.max(0, Math.floor((now - parseTs(trip.requested_at).getTime()) / 1000)) : 0;
@@ -183,7 +187,9 @@ export default function TripScreen() {
   const car = trip.vehicle_model ? { model: trip.vehicle_model, plate: trip.vehicle_plate } : vehicle ? { model: vehicle.model, plate: vehicle.plate } : null;
 
   const errand = isErrand(trip);
-  const work = errand ? serviceName(trip).toLowerCase() : "";
+  const hourly = isHourly(trip);
+  const overnight = !!trip.errand_overnight;
+  const work = workName(trip);
   const working = atErrand(trip);
   const wait = errandWait(trip, now, parseTs);
 
@@ -192,9 +198,11 @@ export default function TripScreen() {
     : st === "no_driver_found" ? tr("Chưa tìm được tài xế")
     : trip.queued ? (queuedMin != null ? tr("Tài xế tới sau khoảng {0} phút", queuedMin) : tr("Tài xế sắp tới đón bạn"))
     : coming ? (etaMin != null ? tr("Tài xế tới sau {0} phút", etaMin) : tr("Tài xế đang đến"))
+    : prepaying ? tr("Trả tiền rồi giao xe")
     : arrived ? tr("Tài xế đã tới điểm đón")
-    : settling ? (errand ? tr("Xe đã về với bạn") : tr("Bạn và xe đã về tới nơi"))
+    : settling ? (errand ? tr("Xe đã về với bạn") : hourly ? tr("Hết giờ thuê") : tr("Bạn và xe đã về tới nơi"))
     : riding && errand ? (working ? tr("Xe đang ở nơi {0}", work) : trip.errand_left_at ? tr("Đang đưa xe về") : tr("Đang đưa xe đi {0}", work))
+    : riding && hourly ? tr("Đang thuê tài xế")
     : riding ? tr("Đang trên đường về")
     : st === "completed" ? tr("Cảm ơn bạn đã đi cùng GoAn")
     : st === "rated" ? mine(THANKS, trip?.id)
@@ -204,14 +212,16 @@ export default function TripScreen() {
     : st === "no_driver_found" ? tr("Các tài xế gần đây đều đang bận. Bạn không mất phí.")
     : trip.queued ? tr("Tài xế đang trả khách ở gần bạn, xong là tới đón ngay.")
     : coming && km != null ? tr("Cách bạn {0}, tới lúc {1}", formatKm(km), arriveAt)
+    : working && overnight ? tr("Đã ở trạm {0} phút.", wait.waited)
     : working ? (wait.fee > 0 ? tr("Đã chờ {0} phút, phí chờ hiện {1}.", wait.waited, formatVnd(wait.fee)) : tr("Đã chờ {0} phút. Giá đã gồm {1} phút.", wait.waited, wait.free))
     : settling ? (due > 0 ? tr("Trả tài xế xong là chuyến hoàn thành.") : tr("Ưu đãi đã trả hết chuyến này."))
     : riding && km != null ? tr("Còn {0}, khoảng {1} phút, tới lúc {2}", formatKm(km), etaMin ?? 0, arriveAt)
+    : riding && hourly ? null
     : riding ? tr("Dự kiến {0}, khoảng {1} phút", formatKm(trip.distance_km), trip.duration_minutes ?? 0)
     : null;
 
   const canCancel = searching || coming || arrived || st === "no_driver_found";
-  const footer = arrived && !forOther ? <Button title={pickupH ? tr("Quét mã để bắt đầu") : tr("Chờ tài xế chụp ảnh xe")} disabled={!pickupH} onPress={() => router.push(`/scan/${trip.id}`)} />
+  const footer = arrived && !forOther ? <Button title={!pickupH ? tr("Chờ tài xế chụp ảnh xe") : prepaying ? tr("Chờ tài xế báo đã nhận tiền") : tr("Quét mã để bắt đầu")} disabled={!pickupH || prepaying} onPress={() => router.push(`/scan/${trip.id}`)} />
     : st === "no_driver_found" ? <Button title={tr("Tìm lại")} loading={busy} onPress={() => run(() => api.post(`/trips/${trip.id}/retry-matching`))} />
     : st === "completed" ? <Button title={stars ? tr("Gửi đánh giá") : tr("Chọn số sao để đánh giá")} disabled={!stars} loading={busy} onPress={() => run(() => api.post(`/trips/${trip.id}/rate`, { stars, comment: [tags.join(", "), comment.trim()].filter(Boolean).join(". ") || null }))} />
     : st.startsWith("cancelled") || st === "rated" ? <Button title={tr("Về trang chủ")} onPress={() => router.replace("/(tabs)")} />
@@ -227,15 +237,18 @@ export default function TripScreen() {
         </View>
         {searching ? <SearchBar /> : null}
         {searching && released ? <Note>{tr("Tài xế vừa nhận không tới được. GoAn đang tìm người khác, bạn không cần đặt lại.")}</Note> : null}
-        {tracking ? <TripSteps errand={errand} step={coming ? 0 : arrived ? 1 : trip.errand_left_at || settling ? 3 : 2} /> : null}
+        {tracking ? <TripSteps errand={errand} hourly={hourly} step={coming ? 0 : arrived ? 1 : trip.errand_left_at || settling ? 3 : 2} /> : null}
 
         {error ?? netError ? <Note tone="danger">{error ?? netError}</Note> : null}
         {riding && errand && !trip.errand_left_at ? <Note>{tr("Phí của gara hoặc trạm: bạn chuyển thẳng cho họ. Tài xế không ứng tiền thay bạn.")}</Note> : null}
-        {st === "no_driver_found" && !errand ? <RideBack title={tr("Đang vội?")} note={tr("Gọi taxi về trước, gửi xe lại quán. Đã uống thì đừng tự lái.")} /> : null}
+        {st === "no_driver_found" && !errand && !hourly ? <RideBack title={tr("Đang vội?")} note={tr("Gọi taxi về trước, gửi xe lại quán. Đã uống thì đừng tự lái.")} /> : null}
 
-        {settling && due > 0 ? <PayLine label={byTransfer && !noQr ? tr("Chuyển khoản cho tài xế") : tr("Trả tài xế tiền mặt")} amount={due} /> : null}
-        {settling && due > 0 && (byTransfer || showQr) ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="rider" onMissing={setNoQr} /> : null}
-        {settling && due > 0 && !byTransfer && !showQr ? <Button variant="secondary" title={tr("Muốn chuyển khoản? Xem mã QR")} onPress={() => setShowQr(true)} /> : null}
+        {riding && trip.hire ? <HireCard hire={trip.hire} /> : null}
+        {(settling || prepaying) && due > 0 ? <PayLine label={byTransfer && !noQr ? tr("Chuyển khoản cho tài xế") : tr("Trả tài xế tiền mặt")} amount={due} /> : null}
+        {(settling || prepaying) && due > 0 && (byTransfer || showQr) ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="rider" onMissing={setNoQr} /> : null}
+        {(settling || prepaying) && due > 0 && !byTransfer && !showQr ? <Button variant="secondary" title={tr("Muốn chuyển khoản? Xem mã QR")} onPress={() => setShowQr(true)} /> : null}
+        {trip.service === "ride" && !forOther && trip.dropoff_lat != null && isNight(new Date(now).getHours()) && (settling || (done && now - parseTs(trip.completed_at ?? "").getTime() < 3600_000))
+          ? <LinkRow icon="moon" label={tr("Sạc xe qua đêm")} onPress={() => { chargeTonight(trip, driver?.name ?? null); router.push("/errand"); }} /> : null}
 
         {forOther && passenger?.pin && (searching || coming || arrived) ? (
           <SheetCard style={{ gap: 4 }}>
@@ -261,15 +274,16 @@ export default function TripScreen() {
           <SheetCard style={{ gap: 6 }}>
             <Text style={type.bodyStrong}>{forOther ? tr("Nhắc người đi đọc mã cho tài xế") : pickupH ? tr("Kiểm tra tài xế rồi quét mã") : tr("Tài xế đang chụp ảnh xe")}</Text>
             <Text style={type.caption}>{forOther ? tr("Chuyến bắt đầu khi tài xế nhập đúng mã.") : pickupH ? tr("Mã khớp thì mới giao chìa khoá.") : tr("Chụp xong bốn góc xe là bạn quét được mã.")}</Text>
-            <Text style={type.caption}>
+            {overnight ? null : <Text style={type.caption}>
               {waitedMin > WAIT_FREE_MINUTES
                 ? tr("Đã chờ {0} phút, phí chờ hiện {1}.", waitedMin, formatVnd(billableWait(waitedMin) * WAIT_FEE_PER_MINUTE))
                 : tr("Đã chờ {0} phút. Miễn phí {1} phút đầu, sau đó {2}/phút.", waitedMin, WAIT_FREE_MINUTES, formatVnd(WAIT_FEE_PER_MINUTE))}
-            </Text>
+            </Text>}
           </SheetCard>
         ) : null}
 
-        {(arrived || riding) && pickupH ? <HandoverRow label={tr("Ảnh xe lúc nhận, {0} ảnh", pickupH.photo_urls.length)} onPress={() => router.push({ pathname: "/handover/[id]", params: { id: trip.id } })} /> : null}
+        {(arrived || riding) && pickupH ? <LinkRow icon="camera" label={tr("Ảnh xe lúc nhận, {0} ảnh", pickupH.photo_urls.length)} onPress={() => router.push({ pathname: "/handover/[id]", params: { id: trip.id } })} /> : null}
+        {done && returnH ? <LinkRow icon="camera" label={tr("Ảnh xe và chìa khoá lúc trả")} onPress={() => router.push({ pathname: "/handover/[id]", params: { id: trip.id, phase: "dropoff" } })} /> : null}
 
         {tracking ? (
           <QuickActions items={[
@@ -310,7 +324,7 @@ export default function TripScreen() {
         ) : null}
 
         {done && trip.final_fare ? <PayLine label={tr("Tiền chuyến đi")} amount={paidAmount(trip)} discount={trip.discount_amount} /> : null}
-        {done && !showPay && paidAmount(trip) > 0 ? <Button variant="secondary" title={tr("Chưa trả? Xem mã chuyển khoản")} onPress={() => setShowPay(true)} /> : null}
+        {done && !showPay && !trip.prepaid_at && paidAmount(trip) > 0 ? <Button variant="secondary" title={tr("Chưa trả? Xem mã chuyển khoản")} onPress={() => setShowPay(true)} /> : null}
         {done && showPay ? <TransferCard api={api} tripId={trip.id} role="rider" /> : null}
 
         {st === "rated" && driver?.name && !forOther ? (
@@ -322,10 +336,10 @@ export default function TripScreen() {
         ) : null}
         {st === "rated" ? <ReviewCard /> : null}
         {!done ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /></SheetCard> : null}
-        {!done && !settling && trip.estimated_fare ? (
+        {!done && !settling && !prepaying && trip.estimated_fare ? (
           <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 4 }}>
-            <Text style={type.caption}>{errand ? tr("Trả tài xế khi nhận lại xe") : tr("Cước ước tính, trả khi tới nơi")}</Text>
-            <Text style={type.bodyStrong}>{formatVnd(paidAmount(trip) + (working ? wait.fee : Number(trip.errand_wait_fee ?? 0)))}</Text>
+            <Text style={type.caption}>{trip.prepaid_at ? tr("Đã trả lúc giao xe") : overnight ? tr("Trả tài xế lúc giao xe") : errand ? tr("Trả tài xế khi nhận lại xe") : hourly ? (hired?.over ? tr("Tạm tính tới lúc này") : tr("Giá gói {0}, trả khi hết giờ", hoursName(trip.hire?.minutes ?? 0))) : tr("Cước ước tính, trả khi tới nơi")}</Text>
+            <Text style={type.bodyStrong}>{formatVnd(paidAmount(trip) + (working ? wait.fee : Number(trip.errand_wait_fee ?? 0)) + (hired?.fee ?? 0))}</Text>
           </View>
         ) : null}
         {st.startsWith("cancelled") && Number(trip.cancellation_fee) > 0 ? <P muted>{tr("Phí huỷ")} {formatVnd(trip.cancellation_fee)}</P> : null}
@@ -339,10 +353,10 @@ export default function TripScreen() {
   );
 }
 
-function HandoverRow({ label, onPress }: { label: string; onPress: () => void }) {
+function LinkRow({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: color.paper, opacity: pressed ? 0.75 : 1 })}>
-      <Icon name="camera" size={20} />
+      <Icon name={icon} size={20} />
       <Text style={[type.bodyStrong, { flex: 1 }]}>{label}</Text>
       <Icon name="chevron-right" size={18} color={color.muted} />
     </Pressable>

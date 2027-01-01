@@ -11,6 +11,7 @@ export default function Search() {
   const { k, go, id, q: typed } = useLocalSearchParams<{ k?: string; id?: string; go?: string; q?: string }>();
   const forPickup = k === "pickup";
   const forErrand = k === "errand";
+  const forEnd = k === "end";
   const saving = k === "home" || k === "work" || k === "other" ? k : null;
   const { pickup, recent, home, work, favorites, setDraft, rememberDropoff } = useRider();
   const savePlace = useSavePlace();
@@ -77,6 +78,11 @@ export default function Search() {
       router.back();
       return;
     }
+    if (forEnd) {
+      setDraft({ hireEnd: p });
+      router.back();
+      return;
+    }
     setDraft({ dropoff: p });
     await rememberDropoff(p);
     router.replace("/quote");
@@ -85,7 +91,7 @@ export default function Search() {
   const km = (h: PlaceHint) => (h.lat !== null && h.lng !== null ? formatKm(haversineKm(origin, { lat: h.lat, lng: h.lng })) : h.distance_m ? formatKm(h.distance_m / 1000) : "");
 
   return (
-    <Screen back title={saving === "home" ? tr("Địa chỉ nhà") : saving === "work" ? tr("Địa chỉ công ty") : saving === "other" ? (id ? tr("Đổi vị trí") : tr("Thêm địa chỉ quen")) : forPickup ? tr("Đón ở đâu?") : forErrand ? tr("Đưa xe tới đâu?") : tr("Về đâu?")}>
+    <Screen back title={saving === "home" ? tr("Địa chỉ nhà") : saving === "work" ? tr("Địa chỉ công ty") : saving === "other" ? (id ? tr("Đổi vị trí") : tr("Thêm địa chỉ quen")) : forPickup ? tr("Đón ở đâu?") : forErrand ? tr("Đưa xe tới đâu?") : forEnd ? tr("Kết thúc ở đâu?") : tr("Về đâu?")}>
       <View style={{ height: 54, borderRadius: 16, backgroundColor: color.paper, borderWidth: 1.5, borderColor: color.primary, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 14 }}>
         <Icon name="search" size={20} />
         <TextInput accessibilityLabel={tr("Tìm địa chỉ")} placeholderTextColor={color.hint} style={{ flex: 1, height: 51, fontFamily: font.regular, fontSize: 17, color: color.text }} placeholder={forErrand ? tr("Tên gara, trạm đăng kiểm, trạm sạc") : tr("Số nhà, tên đường, quán, toà nhà")} value={q} onChangeText={setQ} autoFocus returnKeyType="search" />

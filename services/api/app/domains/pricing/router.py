@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -13,6 +13,8 @@ from app.domains.pricing.schemas import (
     ErrandEstimateResponse,
     FareEstimateRequest,
     FareEstimateResponse,
+    HourlyPackageOut,
+    HourlyPackagesResponse,
 )
 from app.integrations import google_maps
 
@@ -61,6 +63,7 @@ async def estimate_errand(payload: ErrandEstimateRequest) -> ErrandEstimateRespo
     """Giá trọn gói đưa xe đi việc, báo trước khi khách đặt. Ngoài giờ vẫn báo giá để khách hẹn."""
     from app.domains.trips import errands
 
+    tariff = errands.current_tariff(payload.overnight)
     route = await errands.plan_route(
         payload.pickup.lat, payload.pickup.lng, payload.stop.lat, payload.stop.lng
     )
@@ -73,14 +76,35 @@ async def estimate_errand(payload: ErrandEstimateRequest) -> ErrandEstimateRespo
             distance_km=route.distance_km,
             duration_minutes=route.duration_minutes,
             time_band=TimeBand.NORMAL,
-            rule=errands.current_rule(),
+            rule=pricing_service.errand_rule(tariff),
         ),
-        included_km=settings.ERRAND_INCLUDED_KM,
-        price_per_km=settings.ERRAND_PRICE_PER_KM,
-        free_wait_minutes=settings.ERRAND_FREE_WAIT_MINUTES,
-        wait_fee_per_minute=settings.ERRAND_WAIT_FEE_PER_MINUTE,
-        max_wait_minutes=settings.ERRAND_WAIT_MAX_BILLABLE_MINUTES,
-        open_hour=settings.ERRAND_START_HOUR,
-        close_hour=settings.ERRAND_END_HOUR,
-        available=settings.ERRAND_START_HOUR <= hour < settings.ERRAND_END_HOUR,
+        included_km=tariff["a_km"],
+        price_per_km=tariff["b_price_per_km"],
+        free_wait_minutes=tariff["free_minutes"],
+        wait_fee_per_minute=tariff["fee_per_minute"],
+        max_wait_minutes=tariff["max_minutes"],
+        open_hour=settings.OVERNIGHT_START_HOUR
+        if payload.overnight
+        else settings.ERRAND_START_HOUR,
+        close_hour=settings.OVERNIGHT_END_HOUR if payload.overnight else settings.ERRAND_END_HOUR,
+        available=errands.is_open(hour, payload.overnight),
+    )
+
+
+@router.get("/hourly", response_model=HourlyPackagesResponse)
+async def hourly_packages(
+    at: datetime | None = Query(None, description="Giờ bắt đầu thuê, bỏ trống là bây giờ"),
+    db: AsyncSession = Depends(get_db),
+) -> HourlyPackagesResponse:
+    """Bốn gói thuê tài xế theo giờ, giá cuối cùng cho giờ bắt đầu đã chọn."""
+    from app.domains.trips import hourly
+
+    band = await pricing_service.resolve_time_band_db(db, at or datetime.now(timezone.utc))
+    tariffs = [hourly.tariff_for(minutes, band) for minutes in settings.HOURLY_PACKAGES]
+    return HourlyPackagesResponse(
+        time_band=band,
+        packages=[HourlyPackageOut(minutes=t["minutes"], price=t["price"]) for t in tariffs],
+        overtime_per_minute=tariffs[0]["overtime_per_minute"],
+        overtime_max_minutes=settings.HOURLY_OVERTIME_MAX_MINUTES,
+        end_radius_km=settings.HOURLY_END_RADIUS_KM,
     )

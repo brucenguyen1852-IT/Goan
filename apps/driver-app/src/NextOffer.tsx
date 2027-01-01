@@ -2,8 +2,8 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Appear, Button, color, elevation, font, formatVnd, tap, tr, type } from "@goan/mobile";
-import { offerPlace, skipOffer, takeOffer, useOfferClock } from "@/offer";
+import { isHourly, serviceName, Appear, Button, color, elevation, font, formatVnd, tap, tr, type } from "@goan/mobile";
+import { offerGoal, skipOffer, takeOffer, useOfferClock } from "@/offer";
 import { useShift } from "@/shift";
 
 export function NextOffer() {
@@ -41,7 +41,7 @@ export function NextOffer() {
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={type.title}>{tr("Chuyến tiếp theo gần đây")}</Text>
                     <Text numberOfLines={1} style={type.caption}>{tr("Đón: {0}", offer.pickup.address ?? tr("điểm đón"))}</Text>
-                    <Text numberOfLines={1} style={type.caption}>{tr("Đến: {0}", offerPlace(offer)?.address ?? tr("điểm đến"))}</Text>
+                    <Text numberOfLines={1} style={type.caption}>{isHourly(offer) ? `${serviceName(offer)}. ${offerGoal(offer)}` : tr("Đến: {0}", offerGoal(offer))}</Text>
                   </View>
                   <View style={{ alignItems: "flex-end" }}>
                     <Text style={type.caption}>{tr("Bạn nhận")}</Text>

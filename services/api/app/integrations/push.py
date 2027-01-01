@@ -34,7 +34,13 @@ class PushResult:
     unsure: bool = False
 
 
+def _quiet(data: dict[str, str] | None) -> bool:
+    return (data or {}).get("quiet") == "1"
+
+
 def _channel(data: dict[str, str] | None) -> str:
+    if _quiet(data):
+        return "quiet"
     return "offers" if (data or {}).get("type") == "offer" else "trip"
 
 
@@ -84,8 +90,8 @@ class ExpoPushProvider(PushProvider):
                 "title": title,
                 "body": body,
                 "data": data or {},
-                "sound": "default",
-                "priority": "high",
+                "sound": None if _quiet(data) else "default",
+                "priority": "normal" if _quiet(data) else "high",
                 "channelId": _channel(data),
             }
             for t in valid
@@ -173,11 +179,10 @@ class FcmPushProvider(PushProvider):
                             "notification": {"title": title, "body": body},
                             "data": {k: str(v) for k, v in (data or {}).items()},
                             "android": {
-                                "priority": "high",
-                                "notification": {
-                                    "channel_id": _channel(data),
-                                    "sound": "default",
-                                },
+                                "priority": "normal" if _quiet(data) else "high",
+                                "notification": {"channel_id": _channel(data)}
+                                if _quiet(data)
+                                else {"channel_id": _channel(data), "sound": "default"},
                             },
                         }
                     }
