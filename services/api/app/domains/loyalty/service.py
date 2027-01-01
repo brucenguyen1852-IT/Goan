@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import ColumnElement, Select, case, func, or_, select
+from sqlalchemy import ColumnElement, Select, and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import MemberTier, settings
@@ -64,7 +64,13 @@ async def rank_of(db: AsyncSession, user_id: uuid.UUID) -> Rank:
             select(func.count(Trip.id)).where(
                 Trip.rider_id == user_id,
                 Trip.status.in_(SETTLED_TRIP_STATUSES),
-                or_(Trip.service == HOURLY, Trip.distance_km >= settings.REFERRAL_MIN_TRIP_KM),
+                or_(
+                    and_(
+                        Trip.service == HOURLY,
+                        Trip.duration_minutes >= settings.REFERRAL_MIN_TRIP_MINUTES,
+                    ),
+                    Trip.distance_km >= settings.REFERRAL_MIN_TRIP_KM,
+                ),
                 Trip.requested_at >= since,
             )
         )

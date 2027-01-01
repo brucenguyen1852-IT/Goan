@@ -382,7 +382,7 @@ function TripRun({ id }: { id: string }) {
           </SheetCard>
         ) : null}
         {(riding || st === "completed" || st === "rated") && trip.hire ? <HireCard trip={trip} /> : null}
-        {settling || (prepaying && pickupDone) ? <PayLine label={due <= 0 ? tr("Không thu tiền của khách") : paid ? tr("Đã thu của khách") : byTransfer && !noQr ? tr("Khách chuyển khoản cho bạn") : tr("Thu tiền mặt của khách")} amount={due} /> : null}
+        {settling || (prepaying && pickupDone) ? <PayLine label={due <= 0 ? tr("Không thu tiền của khách") : paid ? tr("Đã thu của khách") : byTransfer && !noQr ? tr("Khách chuyển khoản cho bạn") : tr("Thu tiền mặt của khách")} amount={due} discount={trip.due_discount} /> : null}
         {(settling || (prepaying && pickupDone)) && !paid && due > 0 && !byTransfer && !showQr ? <Button variant="secondary" title={tr("Khách muốn chuyển khoản")} onPress={() => setShowQr(true)} /> : null}
         {(settling || (prepaying && pickupDone)) && !paid && due > 0 && (byTransfer || showQr) ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="driver" onAddAccount={() => router.push("/bank")} onMissing={setNoQr} /> : null}
         {settling && due <= 0 ? <P muted>{tr("Ưu đãi đã trả hết chuyến này, bạn không cần thu tiền.")}</P> : null}

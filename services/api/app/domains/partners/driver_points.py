@@ -97,7 +97,10 @@ async def pay_owner_bonus(db: AsyncSession, trip: Trip, *, partner_commission: D
     owner_id = point.created_by_driver_id if point is not None else None
     if owner_id is None:
         return Decimal("0")
-    if trip.service != HOURLY and (trip.distance_km or 0) < settings.INCENTIVE_MIN_TRIP_KM:
+    if trip.service == HOURLY:
+        if (trip.duration_minutes or 0) < settings.INCENTIVE_MIN_TRIP_MINUTES:
+            return Decimal("0")
+    elif (trip.distance_km or 0) < settings.INCENTIVE_MIN_TRIP_KM:
         return Decimal("0")
     owner = await db.get(User, owner_id)
     if owner is None or owner.status is not UserStatus.ACTIVE:

@@ -219,7 +219,9 @@ async def scan_off_app_payment_signals(
             or_(Trip.cancelled_at.is_(None), Trip.cancelled_at >= since),
         )
     )
+    hired: set[uuid.UUID] = set()
     for driver_id, hired_at, completed_at, cancelled_at in hires:
+        hired.add(driver_id)
         done = ensure_utc(completed_at or cancelled_at)
         for s in sessions:
             if s.driver_id == driver_id:
@@ -235,6 +237,7 @@ async def scan_off_app_payment_signals(
                 Trip.status.in_(SETTLED_TRIP_STATUSES),
                 Trip.completed_at >= since,
                 Trip.driver_id.is_not(None),
+                Trip.service != HOURLY,
             )
             .group_by(Trip.driver_id)
         )
@@ -245,7 +248,7 @@ async def scan_off_app_payment_signals(
         driver_id: online_hours_per_trip(seconds, trips_count.get(driver_id, 0))
         for driver_id, seconds in online_seconds.items()
     }
-    positive = [r for r in ratios.values() if r > 0]
+    positive = [r for d, r in ratios.items() if r > 0 and (d in trips_count or d not in hired)]
     if not positive:
         return []
     system_avg = sum(positive) / len(positive)

@@ -25,6 +25,7 @@ from app.domains.matching import service as matching
 from app.domains.notifications import service as notifications
 from app.domains.ops import fleet
 from app.domains.ops import router as ops_desk
+from app.domains.partners import driver_points
 from app.domains.partners.models import Partner
 from app.domains.payments.models import WalletTransaction
 from app.domains.pricing.models import PeakPeriod
@@ -50,7 +51,7 @@ from scripts.chain_e2e import (
     wait_offer,
 )
 
-GIO50, GIOKM = (f"{name}{uuid.uuid4().hex[:6].upper()}" for name in ("GIO", "KM"))
+GIO50, GIOKM, GIO10 = (f"{name}{uuid.uuid4().hex[:6].upper()}" for name in ("GIO", "KM", "PT"))
 VN = timezone(timedelta(hours=7))
 NORMAL = {120: 280000, 240: 450000, 360: 600000, 600: 850000}
 NIGHT = {120: 336000, 240: 540000, 360: 720000, 600: 1020000}
@@ -215,6 +216,7 @@ async def prepare() -> None:
     async with SessionFactory() as db:
         db.add(PeakPeriod(label="Thử giờ thuê", start_at=on(5, 9), end_at=on(5, 12), active=True))
         db.add(Promotion(code=GIO50, title="Giảm 50", amount_off=Decimal("50000")))
+        db.add(Promotion(code=GIO10, title="Giảm 10%", percent_off=10))
         db.add(
             Promotion(code=GIOKM, title="Từ 5 km", amount_off=Decimal("50000"), min_distance_km=5)
         )
@@ -260,10 +262,10 @@ async def prices_and_refusals() -> None:
 
 
 async def one_hire(
-    name: str, when: datetime, extra: int, fare: int, payout: int, promo: int = 0
+    name: str, when: datetime, extra: int, fare: int, payout: int, promo: int = 0, code: str = GIO50
 ) -> None:
     driver_id, driver, _, rider = await pair()
-    body = hire(rider, when, **({"promo_code": GIO50} if promo else {}))
+    body = hire(rider, when, **({"promo_code": code} if promo else {}))
     body.raise_for_status()
     trip_id = body.json()["trip"]["id"]
     offer = await accept(driver, trip_id)
@@ -286,6 +288,10 @@ async def one_hire(
     due = twice(lambda: driver.post(f"/trips/{trip_id}/payment-due", json=at(0)))
     amounts = {r.json().get("amount_due") for r in due}
     check(f"{name}: khách trả {fare - promo}đ", amounts == {str(fare - promo)}, amounts)
+    off = {r.json().get("due_discount") for r in due}
+    check(
+        f"{name}: màn trả tiền nói rõ đã giảm {promo}đ", off in ({str(promo)}, {f"{promo}.00"}), off
+    )
     once = key()
     done = twice(
         lambda: driver.post(f"/trips/{trip_id}/complete", json=at(0), headers=once)
@@ -320,6 +326,7 @@ async def hires() -> None:
     await one_hire("Đêm, quá 37 phút", night, 37, 607000, 498920)
     await one_hire("Cao điểm, quá 37 phút", peak, 37, 683000, 561385)
     await one_hire("Mã 50.000đ, quá 37 phút", day, 37, 506000, 415900, promo=50000)
+    await one_hire("Mã 10%, quá 37 phút", day, 37, 506000, 415900, promo=51000, code=GIO10)
 
 
 async def clock_and_notices() -> None:
@@ -818,6 +825,7 @@ async def hires_count() -> None:
     await accept(driver, trip_id)
     arrive(driver, trip_id)
     scan(driver, rider, trip_id).raise_for_status()
+    await run_for(trip_id, 30)
     driver.post(f"/trips/{trip_id}/payment-due", json=at(0)).raise_for_status()
     driver.post(f"/trips/{trip_id}/complete", json=at(0), headers=key()).raise_for_status()
     row = await trip_row(trip_id)
@@ -833,8 +841,19 @@ async def hires_count() -> None:
     check(f"Gói giờ chạy {row.distance_km} km: người đưa mã được 13.500đ", bonus == 13500, bonus)
     check("Gói giờ tính một chuyến vào hạng khách", rank.trips == 1, rank)
     check("Gói giờ tính một chuyến vào thưởng tài xế", counted == 1, counted)
-    real = promotions._is_real_trip(row, Decimal("0"), 1)
-    check("Gói giờ đã trả tiền luôn là chuyến thật với mã giới thiệu", real)
+    zero = Decimal("0")
+    real = [promotions._is_real_trip(row, zero, m) for m in (1, 30)]
+    check(
+        "Gói giờ là chuyến thật với mã giới thiệu khi chạy từ 5 phút", real == [False, True], real
+    )
+    await put(trip_id, duration_minutes=1)
+    async with SessionFactory() as db:
+        brief = (await loyalty.rank_of(db, rider_id)).trips
+        brief += await incentives.count_trips(db, driver_id, period)
+        brief += await driver_points.pay_owner_bonus(
+            db, await db.get(Trip, row.id), partner_commission=zero
+        )
+    check("Gói giờ kết thúc ngay không được tính thưởng, hạng", brief == 0, brief)
     driver.post("/drivers/me/offline")
 
 
@@ -868,6 +887,9 @@ async def online_hours() -> None:
     await shift("gói 10 giờ", 10.5, 10)
     await shift("đang thuê", 9, 8.75, running=True)
     await shift("rảnh", 12)
+    await shift("rảnh 6 giờ rồi thuê", 12, 6)
+    for n in range(12):
+        await shift(f"chỉ thuê {n}", 2.05, 2)
     async with SessionFactory() as db:
         db.add_all(made)
         await db.commit()
@@ -884,7 +906,11 @@ async def online_hours() -> None:
             )
             await db.commit()
     names = {name for name, driver_id in who.items() if driver_id in flagged}
-    check("Giờ đang thuê không bị coi là online bất thường", names == {"rảnh"}, names)
+    check(
+        "Giờ đang thuê không bị coi là online bất thường",
+        names == {"rảnh", "rảnh 6 giờ rồi thuê"},
+        names,
+    )
 
 
 async def after_a_ride() -> None:

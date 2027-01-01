@@ -150,6 +150,7 @@ class TripOut(BaseModel):
     prepaid_at: datetime | None = None
     hire: HireOut | None = None
     amount_due: Decimal | None = None
+    due_discount: Decimal | None = None
     queued: bool = False
 
 

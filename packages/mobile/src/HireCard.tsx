@@ -24,6 +24,7 @@ export function HireCard({ trip }: { trip: Trip }) {
       {waiting > 0 ? <KV k={tr("Phí chờ tại điểm đón")} v={formatVnd(waiting)} /> : null}
       {t.over ? <KV k={tr("Quá giờ {0}", spanText(t.over))} v={formatVnd(t.fee)} /> : null}
       {more && hire.running ? <KV k={tr("Tạm tính")} v={formatVnd(t.total)} /> : null}
+      {more && hire.running && Number(trip.discount_amount ?? 0) > 0 ? <Text style={type.caption}>{tr("Chưa trừ mã giảm giá")}</Text> : null}
     </SheetCard>
   );
 }

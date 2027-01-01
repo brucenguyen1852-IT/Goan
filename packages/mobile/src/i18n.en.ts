@@ -1,4 +1,5 @@
 export const EN: Record<string, string> = {
+  "Chưa trừ mã giảm giá": "Before your promo code",
  "Xe của khách": "Rider's car",
  "Còn {0} phút": "{0} min left",
  "Còn {0} giờ": "{0}h left",

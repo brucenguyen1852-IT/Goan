@@ -820,6 +820,7 @@ async def payment_due(
     amount = vnd(fare.final_fare - discount)
     trip.settlement = {
         "amount": str(amount),
+        "discount": str(discount),
         "distance_km": str(ride.distance_km),
         "duration_minutes": ride.duration_minutes,
         "pickup_km": None if ride.pickup_km is None else str(ride.pickup_km),

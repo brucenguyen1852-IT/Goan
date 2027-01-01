@@ -38,7 +38,7 @@ export interface Trip {
   stop_lat?: number | null; stop_lng?: number | null; stop_address?: string | null;
   errand_arrived_at?: string | null; errand_left_at?: string | null; errand_wait_minutes?: number; errand_wait_fee?: string;
   errand_tariff?: { free_minutes: number; fee_per_minute: string; max_minutes: number } | null;
-  amount_due?: string | null; pay_with?: PayWith; queued?: boolean;
+  amount_due?: string | null; due_discount?: string | null; pay_with?: PayWith; queued?: boolean;
   hire?: Hire | null; errand_overnight?: boolean; key_spot?: string | null; prepaid_at?: string | null;
 }
 export type PayWith = "cash" | "transfer";

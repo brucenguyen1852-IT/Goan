@@ -177,6 +177,12 @@ class Trip(Base, TimestampMixin):
         return Decimal(self.settlement["amount"])
 
     @property
+    def due_discount(self) -> Decimal | None:
+        if self.settlement is None or self.status is not TripStatus.IN_PROGRESS:
+            return None
+        return Decimal(self.settlement.get("discount") or 0)
+
+    @property
     def hire(self) -> dict | None:
         from app.domains.trips import hourly
 

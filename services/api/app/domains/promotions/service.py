@@ -172,7 +172,7 @@ async def _first_trip_promo_in_use(db: AsyncSession, rider_id: uuid.UUID) -> boo
 
 def _is_real_trip(trip: Trip, km: Decimal, minutes: int) -> bool:
     if trip.hourly_tariff is not None:
-        return True
+        return minutes >= settings.REFERRAL_MIN_TRIP_MINUTES
     return km >= settings.REFERRAL_MIN_TRIP_KM and minutes >= settings.REFERRAL_MIN_TRIP_MINUTES
 
 

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -53,12 +53,10 @@ async def count_trips(db: AsyncSession, driver_id: uuid.UUID, period: Period) ->
             Trip.status.in_(SETTLED_TRIP_STATUSES),
             Trip.completed_at >= period.start,
             Trip.completed_at < period.end,
+            Trip.duration_minutes >= settings.INCENTIVE_MIN_TRIP_MINUTES,
             or_(
                 Trip.service == HOURLY,
-                and_(
-                    Trip.distance_km >= settings.INCENTIVE_MIN_TRIP_KM,
-                    Trip.duration_minutes >= settings.INCENTIVE_MIN_TRIP_MINUTES,
-                ),
+                Trip.distance_km >= settings.INCENTIVE_MIN_TRIP_KM,
             ),
         )
         .group_by(Trip.rider_id)
