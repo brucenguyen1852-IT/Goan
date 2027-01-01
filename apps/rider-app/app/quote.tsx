@@ -13,7 +13,7 @@ export default function Quote() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { pickup: draftPickup, dropoff, partnerToken, promoCode, vehicle, scheduledAt, forOther, again, payWith, resetDraft, setDraft } = useRider();
+  const { pickup: draftPickup, dropoff, partnerToken, promoCode, vehicle, scheduledAt, forOther, again, payWith, partyCode, save, resetDraft, setDraft } = useRider();
   const pickup = draftPickup ?? (DEMO ? DEMO_START : null);
   const [est, setEst] = useState<FareEstimate | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +28,8 @@ export default function Quote() {
   const [timeOpen, setTimeOpen] = useState(!!scheduledAt?.startsWith("pick"));
   const { when, later } = time;
 
+  useEffect(() => { if (!promoCode && partyCode) setDraft({ promoCode: partyCode }); }, []);
+
   useEffect(() => {
     setPromo(null);
     setPromoError(null);
@@ -35,7 +37,11 @@ export default function Quote() {
     if (!promoCode || !est) return;
     let alive = true;
     api.post<PromotionCheck>("/promotions/check", { code: promoCode, fare: est.breakdown.final_fare, distance_km: est.distance_km, time_band: est.time_band })
-      .then((r) => { if (alive) setPromo(r); })
+      .then((r) => {
+        if (!alive) return;
+        setPromo(r);
+        if (r.promotion.kind === "party") save({ partyCode: r.promotion.code }).catch(() => undefined);
+      })
       .catch((e: Error) => { if (alive) setPromoError(e.message); });
     return () => { alive = false; };
   }, [promoCode, est?.breakdown.final_fare]);
@@ -91,6 +97,12 @@ export default function Quote() {
   const eta = est ? formatTime(new Date((when ? when.getTime() : Date.now() + 6 * 60000) + est.duration_minutes * 60000).toISOString()) : "";
   const price = est ? formatVnd(promo ? promo.fare_after : est.breakdown.final_fare) : "";
   const arrive = est ? (when ? tr("Đón lúc {0}", formatTime(when.toISOString())) : tr("Về tới khoảng {0}", eta)) : tr("Đang tính giá…");
+  const party = promo?.promotion.kind === "party" ? promo : null;
+  const free = !!promo && Number(promo.fare_after) <= 0;
+  const dropCode = () => {
+    setDraft({ promoCode: null });
+    if (promoCode === partyCode) save({ partyCode: null }).catch(() => undefined);
+  };
   const card = { backgroundColor: color.paper, borderRadius: 20, paddingHorizontal: 14 };
 
   return (
@@ -124,9 +136,9 @@ export default function Quote() {
           </View>
           <View style={card}>
             <Choice icon="clock" title={tr("Giờ đón")} value={time.label} onPress={() => setTimeOpen(true)} />
-            <PayRow />
+            {free ? null : <PayRow />}
             <Choice icon="user" title={tr("Người đi")} value={other ? other.name || other.phone : tr("Tôi")} onPress={() => setOtherOpen(true)} />
-            <Choice icon="ticket" title={promo && promoCode ? promoCode : tr("Ưu đãi")} value={promo ? `−${formatVnd(promo.discount)}` : promoError ? tr("Không dùng được") : tr("Thêm mã")} bad={!!promoError} onPress={() => router.push({ pathname: "/promotions", params: { pick: "1" } })} onClear={promoCode ? () => setDraft({ promoCode: null }) : undefined} last />
+            <Choice icon="ticket" title={party ? tr("Tiệc trả {0}", formatVnd(party.discount)) : promo && promoCode ? promoCode : tr("Ưu đãi")} sub={party ? tr("Bạn trả {0}", formatVnd(party.fare_after)) : undefined} value={party ? "" : promo ? `−${formatVnd(promo.discount)}` : promoError ? tr("Không dùng được") : tr("Thêm mã")} bad={!!promoError} onPress={() => router.push({ pathname: "/promotions", params: { pick: "1" } })} onClear={promoCode ? dropCode : undefined} last />
           </View>
         </ScrollView>
         <View style={{ backgroundColor: color.paper, paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 16), borderTopWidth: 1, borderTopColor: color.line, gap: 10 }}>

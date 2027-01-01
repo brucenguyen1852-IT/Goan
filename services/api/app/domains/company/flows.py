@@ -87,7 +87,14 @@ async def flows(
             add(day, "BK", f"{text}: phần tài xế hưởng", "driver_share", False, share)
         else:
             add(day, "BK", text, "commission", True, commission)
-        add(day, "BK", f"Voucher GoAn bù ngày {day:%d/%m/%Y}", "discounts", True, -discount)
+        add(
+            day,
+            "BK",
+            f"Voucher, gói tiệc trả thay khách ngày {day:%d/%m/%Y}",
+            "discounts",
+            True,
+            -discount,
+        )
     for year in fare_years:
         start, end = max(first, date(year, 1, 1)), min(after, date(year + 1, 1, 1))
         for day, n, (fee,) in await _by_day(
@@ -99,7 +106,7 @@ async def flows(
     for day, n, (total,) in await _by_day(
         db, RiderOrder.paid_at, first, after, (RiderOrder.amount,), RiderOrder.status == "paid"
     ):
-        text = f"Bán thẻ quà, hội viên ngày {day:%d/%m/%Y}, {n} đơn"
+        text = f"Bán thẻ quà, hội viên, gói tiệc ngày {day:%d/%m/%Y}, {n} đơn"
         add(day, "DH", text, "orders", True, total)
     for day, n, (total,) in await _by_day(
         db,

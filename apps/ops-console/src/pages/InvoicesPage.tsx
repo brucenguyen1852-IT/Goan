@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Badge, Button, Card, Empty, ErrorText } from "@goan/ui";
 import { ApiError, api } from "@/api/client";
 import { useAuth } from "@/auth/useAuth";
@@ -22,6 +22,7 @@ interface Invoice {
   corrections: { id: string; kind: "adjust" | "replace"; invoice_no: string | null; state: State }[];
 }
 interface Listing { items: Invoice[]; total: number; counts: Partial<Record<State, number>> }
+export type Seed = Partial<Record<"buyer_name" | "buyer_company" | "buyer_tax_code" | "buyer_address" | "buyer_email" | "buyer_phone" | "note", string | null>> & { line: string; total: string };
 interface Status { on: boolean; provider: string; template: string | null; series: string | null; form: "1" | "2"; missing: string[] }
 interface Bill { id: string; counterparty: string; tax_code: string | null; description: string; amount: string; left: string; vat_rate: string | null }
 
@@ -49,6 +50,8 @@ export function InvoicesPage() {
   const { can } = useAuth();
   const ask = useAsk();
   const [params, setParams] = useSearchParams();
+  const seed = (useLocation().state as { seed?: Seed } | null)?.seed;
+  const navigate = useNavigate();
   const view = params.get("xem") ?? "";
   const from = params.get("khoan");
   const write = can("company:ledger:write");
@@ -62,7 +65,7 @@ export function InvoicesPage() {
   const { busy, error: failed, send } = useSend(reload);
   const [box, setBox] = useState<{ way: "form" | "send" | "fix" | "see" | "settle"; v: Invoice | null } | { way: "month" } | null>(null);
   const [batch, setBatch] = useState("");
-  const close = () => { setBox(null); if (from) setParams({}); void reload(); };
+  const close = () => { setBox(null); if (seed) navigate("/invoices", { replace: true }); else if (from) setParams({}); void reload(); };
   const ready = status.data?.on && !status.data.missing.length;
   const sending = data?.items.some((v) => v.state === "sending");
   const here = useRef(true);
@@ -152,6 +155,7 @@ export function InvoicesPage() {
       {data && data.total > PAGE ? <div className="pager"><Button disabled={!page} onClick={() => setPage(page - 1)}>Trang trước</Button><span className="muted">{page * PAGE + 1} tới {page * PAGE + data.items.length}, trong {data.total} hoá đơn</span><Button disabled={(page + 1) * PAGE >= data.total} onClick={() => setPage(page + 1)}>Trang sau</Button></div> : null}
       </Card>
       {from && bill && !box ? <InvoiceForm key={bill.id} bill={bill} old={null} form={status.data?.form ?? "2"} onClose={close} onDone={close} /> : null}
+      {seed && write && status.data && !box ? <InvoiceForm seed={seed} old={null} form={status.data.form} onClose={close} onDone={close} /> : null}
       {box?.way === "form" ? <InvoiceForm old={box.v} form={status.data?.form ?? "2"} onClose={() => setBox(null)} onDone={close} /> : null}
       {box?.way === "month" ? <FromMonth onClose={() => setBox(null)} onDone={(text) => { toast(text); setParams({ xem: "draft" }); close(); }} /> : null}
       {box && "v" in box && box.v && box.way === "send" ? <SendBox v={box.v} onClose={close} onDone={close} onChange={reload} /> : null}
@@ -190,12 +194,13 @@ function Lines({ lines, form, onChange }: { lines: Item[]; form: string; onChang
 const clean = (lines: Item[]) => lines.map((l) => ({ ...l, name: l.name.trim(), unit: l.unit.trim(), quantity: String(Number(l.quantity)), price: String(Number(l.price || 0)), vat_rate: l.vat_rate === null ? null : Number(l.vat_rate) }));
 const tidy = (lines: Item[], form: string) => lines.map((l) => ({ ...l, quantity: String(Number(l.quantity)), price: String(Number(l.price)), vat_rate: form === "1" ? String(Number(l.vat_rate ?? 8)) : null }));
 
-function InvoiceForm({ old, bill, form, onClose, onDone }: { old: Invoice | null; bill?: Bill; form: string; onClose: () => void; onDone: () => void }) {
-  const [who, setWho] = useState<"none" | "person" | "company">(old ? (old.buyer_tax_code || old.buyer_company ? "company" : old.buyer_name ? "person" : "none") : bill ? "company" : "person");
-  const [f, setF] = useState({ buyer_name: old?.buyer_name ?? "", buyer_company: old?.buyer_company ?? bill?.counterparty ?? "", buyer_tax_code: old?.buyer_tax_code ?? bill?.tax_code ?? "", buyer_address: old?.buyer_address ?? "", buyer_email: old?.buyer_email ?? "", buyer_phone: old?.buyer_phone ?? "", note: old?.note ?? "" });
+function InvoiceForm({ old, bill, seed, form, onClose, onDone }: { old: Invoice | null; bill?: Bill; seed?: Seed; form: string; onClose: () => void; onDone: () => void }) {
+  const [who, setWho] = useState<"none" | "person" | "company">(old ? (old.buyer_tax_code || old.buyer_company ? "company" : old.buyer_name ? "person" : "none") : bill || seed?.buyer_company ? "company" : "person");
+  const [f, setF] = useState({ buyer_name: old?.buyer_name ?? seed?.buyer_name ?? "", buyer_company: old?.buyer_company ?? bill?.counterparty ?? seed?.buyer_company ?? "", buyer_tax_code: old?.buyer_tax_code ?? bill?.tax_code ?? seed?.buyer_tax_code ?? "", buyer_address: old?.buyer_address ?? seed?.buyer_address ?? "", buyer_email: old?.buyer_email ?? seed?.buyer_email ?? "", buyer_phone: old?.buyer_phone ?? seed?.buyer_phone ?? "", note: old?.note ?? seed?.note ?? "" });
   const [paid, setPaid] = useState(old?.paid ?? (bill ? !Number(bill.left) : true));
   const [lines, setLines] = useState<Item[]>(() => {
     if (old) return tidy(old.lines, form);
+    if (seed) return [{ ...blank(form), name: seed.line, price: String(Math.round(form === "1" ? (Number(seed.total) * 100) / 108 : Number(seed.total))) }];
     if (!bill) return [blank(form)];
     const rate = Number(bill.vat_rate ?? 0);
     return [{ ...blank(form), name: bill.description, price: String(Math.round(form === "1" ? (Number(bill.amount) * 100) / (100 + rate) : Number(bill.amount))), ...(form === "1" ? { vat_rate: String(rate) } : {}) }];

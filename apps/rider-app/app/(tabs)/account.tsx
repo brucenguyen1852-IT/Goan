@@ -35,7 +35,7 @@ export default function Account() {
     const { save, setDraft, resetDraft } = useRider.getState();
     resetDraft();
     setDraft({ pickup: null });
-    await save({ vehicle: null, emergency: null, inspectionDue: null, home: null, work: null, recent: [], favorites: [] });
+    await save({ vehicle: null, emergency: null, inspectionDue: null, home: null, work: null, recent: [], favorites: [], partyCode: null });
   }
 
   const value = (text: string) => <Text style={type.caption}>{text}</Text>;
@@ -51,6 +51,7 @@ export default function Account() {
             { icon: "ticket" as const, label: tr("Ưu đãi"), to: "/promotions" as const },
             { icon: "map-pin" as const, label: tr("Địa chỉ"), to: "/places" as const },
             { icon: "user-plus" as const, label: tr("Mời bạn"), to: "/referral" as const },
+            { icon: "calendar" as const, label: tr("Gói tiệc"), to: "/party" as const },
             ...(store?.open || store?.membership ? [{ icon: "star-solid" as const, label: tr("Hội viên"), to: "/membership" as const }] : []),
             ...(store?.open ? [{ icon: "gift" as const, label: tr("Thẻ quà tặng"), to: "/gift-cards" as const }] : []),
           ].map((x) => (

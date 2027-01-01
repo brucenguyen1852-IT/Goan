@@ -22,14 +22,16 @@ from app.domains.users.models import User
 logger = logging.getLogger("goan.loyalty")
 
 GIFT = "gift_card"
+PARTY = "party"
+PARTY_REFUND = "party_refund"
 _ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
-def _random(n: int) -> str:
+def random_code(n: int) -> str:
     return "".join(secrets.choice(_ALPHABET) for _ in range(n))
 
 
-def _dong(amount: Decimal) -> str:
+def dong(amount: Decimal) -> str:
     return f"{int(amount):,}đ".replace(",", ".")
 
 
@@ -116,21 +118,40 @@ async def create_order(
     )
     if waiting is not None:
         return waiting
-    order = RiderOrder(user_id=user.id, kind=kind, amount=price, code="MH" + _random(6))
+    order = RiderOrder(user_id=user.id, kind=kind, amount=price, code="MH" + random_code(6))
     db.add(order)
     await db.commit()
     return order
 
 
+PAID_TEXTS = {
+    GIFT: ("Thẻ quà tặng đã sẵn sàng", "Mở app để dùng hoặc gửi tặng."),
+    PARTY: ("Gói tiệc đã sẵn sàng", "Mở app để lấy mã QR gửi khách."),
+}
+MEMBER_TEXT = ("Bạn đã là hội viên GoAn", "Ưu đãi áp dụng từ chuyến tới.")
+
+
 async def pay_order(db: AsyncSession, code: str, amount: Decimal) -> RiderOrder | None:
-    order = await db.scalar(select(RiderOrder).where(RiderOrder.code == code).with_for_update())
+    order = await db.scalar(
+        select(RiderOrder)
+        .where(RiderOrder.code == code)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if order is None or order.status != "pending" or amount < order.amount:
         return None
     now = datetime.now(timezone.utc)
-    if order.kind == GIFT:
-        value = _dong(order.amount)
+    if order.kind == PARTY:
+        from app.domains.parties import service as parties
+
+        party_promo = await parties.voucher_for(db, order, now)
+        if party_promo is None:
+            return None
+        promo = party_promo
+    elif order.kind == GIFT:
+        value = dong(order.amount)
         promo = Promotion(
-            code="QT" + _random(8),
+            code="QT" + random_code(8),
             kind="reward",
             title=f"Thẻ quà tặng {value}",
             description="Dùng một lần cho một chuyến. Tặng được cho người khác qua số điện thoại.",
@@ -142,14 +163,15 @@ async def pay_order(db: AsyncSession, code: str, amount: Decimal) -> RiderOrder 
             ends_at=now + timedelta(days=settings.GIFT_CARD_VALID_DAYS),
         )
     else:
+        assert order.user_id is not None
         current = await active_membership(db, order.user_id)
         start = ensure_utc(current.ends_at) if current and current.ends_at else now
         promo = Promotion(
-            code="HV" + _random(8),
+            code="HV" + random_code(8),
             kind="member",
             title="Hội viên GoAn",
             description=f"Giảm {settings.MEMBERSHIP_PERCENT}% mỗi chuyến, "
-            f"tối đa {_dong(settings.MEMBERSHIP_MAX_DISCOUNT)}, "
+            f"tối đa {dong(settings.MEMBERSHIP_MAX_DISCOUNT)}, "
             f"{settings.MEMBERSHIP_TRIPS} chuyến trong {settings.MEMBERSHIP_DAYS} ngày.",
             percent_off=settings.MEMBERSHIP_PERCENT,
             max_discount=settings.MEMBERSHIP_MAX_DISCOUNT,

@@ -96,12 +96,15 @@ export function OtherSheet({ open, onClose, value, onChange }: { open: boolean; 
   );
 }
 
-export function Choice({ icon, title, value, bad, onPress, onClear, last }: { icon: IconName; title: string; value: string; bad?: boolean; onPress: () => void; onClear?: () => void; last?: boolean }) {
+export function Choice({ icon, title, sub, value, bad, onPress, onClear, last }: { icon: IconName; title: string; sub?: string; value: string; bad?: boolean; onPress: () => void; onClear?: () => void; last?: boolean }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", borderBottomWidth: last ? 0 : 1, borderBottomColor: color.line }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${title}: ${value}`} onPress={() => { tap(); onPress(); }} style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 54, opacity: pressed ? 0.6 : 1 })}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${title}: ${sub ?? value}`} onPress={() => { tap(); onPress(); }} style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 54, opacity: pressed ? 0.6 : 1 })}>
         <Icon name={icon} size={22} />
-        <Text numberOfLines={1} style={[type.body, { flex: 1, minWidth: 0 }]}>{title}</Text>
+        <View style={{ flex: 1, minWidth: 0, paddingVertical: sub ? 8 : 0 }}>
+          <Text numberOfLines={1} style={sub ? type.bodyStrong : type.body}>{title}</Text>
+          {sub ? <Text style={type.caption}>{sub}</Text> : null}
+        </View>
         <Text numberOfLines={1} style={[type.bodyStrong, { flexShrink: 0, maxWidth: "56%" }, bad && { color: color.danger }]}>{value}</Text>
         {onClear ? null : <Icon name="chevron-right" size={18} color={color.muted} />}
       </Pressable>

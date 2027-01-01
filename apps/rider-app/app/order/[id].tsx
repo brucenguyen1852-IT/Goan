@@ -1,8 +1,8 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, Text, View } from "react-native";
-import { Button, Card, Empty, KV, Note, P, Screen, color, formatVnd, tr, type, type RiderOrder } from "@goan/mobile";
+import { Button, Empty, Note, Screen, formatVnd, tr, type RiderOrder } from "@goan/mobile";
 import { api } from "@/api";
+import { BankTransfer } from "@/transfer";
 
 export default function OrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -29,23 +29,7 @@ export default function OrderScreen() {
   return (
     <Screen back title={tr("Chuyển khoản để hoàn tất")}>
       {error ? <Note tone="danger">{error}</Note> : null}
-      {o ? (
-        <>
-          <Card style={{ alignItems: "center", backgroundColor: "#FFFFFF" }}>
-            <Image accessibilityLabel={tr("Mã VietQR")} source={{ uri: o.qr_image_url }} style={{ width: "100%", maxWidth: 300, aspectRatio: 0.83 }} resizeMode="contain" />
-          </Card>
-          <Card>
-            <KV k={tr("Số tiền")} v={formatVnd(o.amount)} />
-            <KV k={tr("Số tài khoản")} v={o.account_no} />
-            <KV k={tr("Chủ tài khoản")} v={o.account_name} />
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: 8 }}>
-              <Text style={[type.body, { color: color.muted }]}>{tr("Nội dung")}</Text><Text selectable style={type.title}>{o.transfer_note}</Text>
-            </View>
-          </Card>
-          <View style={{ flexDirection: "row", gap: 10, alignItems: "center", justifyContent: "center" }}><ActivityIndicator color={color.primaryDeep} /><Text style={type.body}>{tr("Đang chờ tiền về")}</Text></View>
-          <P muted>{tr("Giữ đúng số tiền và nội dung để hệ thống tự nhận ra. Bạn rời trang này cũng được, GoAn sẽ báo khi xong.")}</P>
-        </>
-      ) : null}
+      {o ? <BankTransfer o={o} /> : null}
     </Screen>
   );
 }

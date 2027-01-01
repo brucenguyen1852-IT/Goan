@@ -14,7 +14,7 @@ class RiderOrder(Base):
     __table_args__ = (Index("ix_rider_orders_user_created", "user_id", "created_at"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"), nullable=True)
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
     code: Mapped[str] = mapped_column(String(12), unique=True, nullable=False)

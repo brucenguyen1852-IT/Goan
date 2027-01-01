@@ -16,7 +16,7 @@ from app.domains.company.models import CompanyEntry, CompanyLead, MarketingHit, 
 from app.domains.company.schemas import PERIOD, Dong
 from app.domains.iam.models import StaffUser
 from app.domains.partners.models import Partner
-from app.domains.promotions.models import ReferralReward
+from app.domains.promotions.models import Promotion, ReferralReward
 from app.domains.trips.models import Trip
 from app.domains.users.models import User
 
@@ -180,8 +180,13 @@ async def marketing_report(
                 cost_per_customer=cost / came if came and key else None,
             )
         )
+    ours = Trip.promo_code.not_in(select(Promotion.code).where(Promotion.budget.is_not(None)))
     discount = vnd(
-        await db.scalar(select(func.coalesce(func.sum(Trip.discount_amount), 0)).where(*in_month))
+        await db.scalar(
+            select(func.coalesce(func.sum(Trip.discount_amount), 0)).where(
+                *in_month, Trip.promo_code.is_not(None), ours
+            )
+        )
         or 0
     )
     used = await db.execute(
@@ -192,7 +197,7 @@ async def marketing_report(
             func.coalesce(func.sum(Trip.discount_amount), 0),
             func.coalesce(func.sum(Trip.platform_commission), 0),
         )
-        .where(*in_month, Trip.promo_code.is_not(None))
+        .where(*in_month, Trip.promo_code.is_not(None), ours)
         .group_by(Trip.promo_code)
         .order_by(func.count().desc())
         .limit(20)

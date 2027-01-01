@@ -224,6 +224,17 @@
             ],
             "title": "Handled Note"
           },
+          "hire_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hire Minutes"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -382,6 +393,7 @@
           "trip_status",
           "pickup_address",
           "dropoff_address",
+          "hire_minutes",
           "raised_by_role",
           "raised_by_name",
           "raised_by_phone",
@@ -1440,7 +1452,7 @@
             "type": "integer"
           },
           "total": {
-            "description": "Khách thuộc nhóm",
+            "description": "Khách thuộc nhóm, đều nhận trong hộp thông báo",
             "title": "Total",
             "type": "integer"
           }
@@ -3134,12 +3146,30 @@
             "title": "Body",
             "type": "string"
           },
+          "inbox_only": {
+            "default": false,
+            "description": "true: chỉ vào hộp thông báo, không gửi thông báo và email",
+            "title": "Inbox Only",
+            "type": "boolean"
+          },
           "name": {
             "description": "Tên nội bộ, khách không thấy",
             "maxLength": 120,
             "minLength": 3,
             "title": "Name",
             "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{32}\\.(jpg|png)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo"
           },
           "promo_code": {
             "anyOf": [
@@ -3152,6 +3182,27 @@
               }
             ],
             "title": "Promo Code"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "enum": [
+                  "search",
+                  "promotions",
+                  "errand",
+                  "referral",
+                  "membership",
+                  "hourly",
+                  "party"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nút trong tin mở màn nào. Trống thì theo voucher và nhóm khách",
+            "title": "Screen"
           },
           "send_at": {
             "anyOf": [
@@ -3232,6 +3283,16 @@
             "title": "Id",
             "type": "string"
           },
+          "inbox": {
+            "default": 0,
+            "description": "Đã vào hộp thông báo trong app",
+            "title": "Inbox",
+            "type": "integer"
+          },
+          "inbox_only": {
+            "title": "Inbox Only",
+            "type": "boolean"
+          },
           "missed": {
             "default": 0,
             "description": "Không gửi tới được",
@@ -3244,8 +3305,20 @@
           },
           "opened": {
             "default": 0,
+            "description": "Người đã mở, ở hộp thông báo hay thư đều tính",
             "title": "Opened",
             "type": "integer"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo"
           },
           "promo_code": {
             "anyOf": [
@@ -3280,6 +3353,26 @@
             "description": "Người nhận đi chuyến trong 7 ngày; không chứng minh là nhờ tin",
             "title": "Riders",
             "type": "integer"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "enum": [
+                  "search",
+                  "promotions",
+                  "errand",
+                  "referral",
+                  "membership",
+                  "hourly",
+                  "party"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screen"
           },
           "send_at": {
             "anyOf": [
@@ -3328,7 +3421,10 @@
           "review_note",
           "approved_at",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "photo",
+          "screen",
+          "inbox_only"
         ],
         "title": "CampaignOut",
         "type": "object"
@@ -3713,6 +3809,12 @@
               }
             ],
             "title": "Fare"
+          },
+          "hourly": {
+            "default": false,
+            "description": "Thử mã cho chuyến thuê theo giờ",
+            "title": "Hourly",
+            "type": "boolean"
           },
           "time_band": {
             "anyOf": [
@@ -4772,6 +4874,17 @@
             ],
             "title": "Fare"
           },
+          "hire_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hire Minutes"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -4822,6 +4935,7 @@
           "requested_at",
           "pickup_address",
           "dropoff_address",
+          "hire_minutes",
           "fare",
           "promo_code"
         ],
@@ -6498,6 +6612,11 @@
       },
       "ErrandEstimateRequest": {
         "properties": {
+          "overnight": {
+            "default": false,
+            "title": "Overnight",
+            "type": "boolean"
+          },
           "pickup": {
             "$ref": "#/components/schemas/Coordinate"
           },
@@ -6600,6 +6719,19 @@
       "ErrandIn": {
         "description": "Đưa xe đi việc: nhận xe ở điểm đón, tới `stop`, chờ xong rồi trả xe về điểm đón.",
         "properties": {
+          "key_spot": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chỗ để chìa khoá khi trả xe, bắt buộc nếu qua đêm",
+            "title": "Key Spot"
+          },
           "note": {
             "anyOf": [
               {
@@ -6611,6 +6743,12 @@
               }
             ],
             "title": "Note"
+          },
+          "overnight": {
+            "default": false,
+            "description": "Sạc qua đêm, chỉ cho `charging`",
+            "title": "Overnight",
+            "type": "boolean"
           },
           "stop": {
             "$ref": "#/components/schemas/Coordinate"
@@ -7616,6 +7754,21 @@
             ],
             "title": "Dropoff Lng"
           },
+          "errand_overnight": {
+            "default": false,
+            "title": "Errand Overnight",
+            "type": "boolean"
+          },
+          "hire": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HireOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -7745,6 +7898,17 @@
       },
       "FleetWaitingOut": {
         "properties": {
+          "hire_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hire Minutes"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -8639,6 +8803,55 @@
         "title": "HeldMoney",
         "type": "object"
       },
+      "HireOut": {
+        "description": "Đồng hồ của chuyến thuê theo giờ, tính theo giờ máy chủ lúc trả lời.",
+        "properties": {
+          "elapsed_seconds": {
+            "title": "Elapsed Seconds",
+            "type": "integer"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "overtime_fee": {
+            "title": "Overtime Fee",
+            "type": "string"
+          },
+          "overtime_max_minutes": {
+            "title": "Overtime Max Minutes",
+            "type": "integer"
+          },
+          "overtime_minutes": {
+            "title": "Overtime Minutes",
+            "type": "integer"
+          },
+          "overtime_per_minute": {
+            "title": "Overtime Per Minute",
+            "type": "string"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "minutes",
+          "price",
+          "overtime_per_minute",
+          "overtime_max_minutes",
+          "running",
+          "elapsed_seconds",
+          "overtime_minutes",
+          "overtime_fee"
+        ],
+        "title": "HireOut",
+        "type": "object"
+      },
       "HomeIn": {
         "properties": {
           "address": {
@@ -8760,6 +8973,89 @@
         "title": "HomeModeOut",
         "type": "object"
       },
+      "HourlyIn": {
+        "description": "Thuê tài xế theo giờ. Nơi kết thúc là `dropoff`, gửi trùng `pickup` là quay về chỗ đón.",
+        "properties": {
+          "minutes": {
+            "description": "Một trong các gói ở `/pricing/hourly`",
+            "examples": [
+              240
+            ],
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "minutes"
+        ],
+        "title": "HourlyIn",
+        "type": "object"
+      },
+      "HourlyPackageOut": {
+        "properties": {
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "minutes",
+          "price"
+        ],
+        "title": "HourlyPackageOut",
+        "type": "object"
+      },
+      "HourlyPackagesResponse": {
+        "properties": {
+          "end_radius_km": {
+            "title": "End Radius Km",
+            "type": "string"
+          },
+          "overtime_max_minutes": {
+            "title": "Overtime Max Minutes",
+            "type": "integer"
+          },
+          "overtime_per_minute": {
+            "title": "Overtime Per Minute",
+            "type": "string"
+          },
+          "packages": {
+            "items": {
+              "$ref": "#/components/schemas/HourlyPackageOut"
+            },
+            "title": "Packages",
+            "type": "array"
+          },
+          "time_band": {
+            "$ref": "#/components/schemas/TimeBand"
+          }
+        },
+        "required": [
+          "time_band",
+          "packages",
+          "overtime_per_minute",
+          "overtime_max_minutes",
+          "end_radius_km"
+        ],
+        "title": "HourlyPackagesResponse",
+        "type": "object"
+      },
       "IceServer": {
         "properties": {
           "credential": {
@@ -8798,80 +9094,34 @@
         "title": "IceServer",
         "type": "object"
       },
-      "InboxItem": {
+      "InboxPage": {
         "properties": {
-          "amount": {
+          "before": {
             "anyOf": [
               {
+                "format": "date-time",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Amount"
+            "description": "Gửi lại để lấy trang sau, trống là hết",
+            "title": "Before"
           },
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "blocked": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Vì sao người đang xem không tự duyệt",
-            "title": "Blocked"
-          },
-          "detail": {
-            "title": "Detail",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "payslip",
-              "campaign",
-              "voucher",
-              "payout",
-              "request"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "seen": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Gửi lại khi duyệt voucher",
-            "title": "Seen"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/app__domains__company__marketing__inbox__InboxItem"
+            },
+            "title": "Items",
+            "type": "array"
           }
         },
         "required": [
-          "kind",
-          "id",
-          "title",
-          "detail",
-          "at"
+          "items",
+          "before"
         ],
-        "title": "InboxItem",
+        "title": "InboxPage",
         "type": "object"
       },
       "IncentivesOut": {
@@ -12105,6 +12355,375 @@
         "title": "OpsNearbyDriver",
         "type": "object"
       },
+      "OpsPartyIn": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Budget"
+          },
+          "cap": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Cap"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "event_at": {
+            "format": "date-time",
+            "title": "Event At",
+            "type": "string"
+          },
+          "event_name": {
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Event Name",
+            "type": "string"
+          },
+          "guests": {
+            "anyOf": [
+              {
+                "maximum": 2000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guests"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "pattern": "^\\+?[\\d .-]{8,18}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "tax_code": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{10}(-\\d{3})?$|^\\d{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Code"
+          }
+        },
+        "required": [
+          "event_name",
+          "event_at",
+          "cap",
+          "budget"
+        ],
+        "title": "OpsPartyIn",
+        "type": "object"
+      },
+      "OpsPartyOut": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "budget": {
+            "title": "Budget",
+            "type": "string"
+          },
+          "buyer": {
+            "title": "Buyer",
+            "type": "string"
+          },
+          "cap": {
+            "title": "Cap",
+            "type": "string"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "event_at": {
+            "format": "date-time",
+            "title": "Event At",
+            "type": "string"
+          },
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          },
+          "from_app": {
+            "title": "From App",
+            "type": "boolean"
+          },
+          "guests": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guests"
+          },
+          "held": {
+            "description": "Đang giữ cho các chuyến chưa xong",
+            "title": "Held",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "left": {
+            "title": "Left",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "poster": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "state": {
+            "description": "waiting, upcoming, active, spent, ended, void",
+            "title": "State",
+            "type": "string"
+          },
+          "tax_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Code"
+          },
+          "transfer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartyTransfer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trips": {
+            "title": "Trips",
+            "type": "integer"
+          },
+          "used": {
+            "title": "Used",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "event_name",
+          "event_at",
+          "guests",
+          "cap",
+          "budget",
+          "used",
+          "held",
+          "left",
+          "trips",
+          "starts_at",
+          "ends_at",
+          "code",
+          "link",
+          "poster",
+          "transfer",
+          "created_at",
+          "from_app",
+          "buyer",
+          "company_name",
+          "tax_code",
+          "address",
+          "contact",
+          "phone",
+          "email",
+          "paid_at"
+        ],
+        "title": "OpsPartyOut",
+        "type": "object"
+      },
       "OpsPromotionOut": {
         "properties": {
           "a_price": {
@@ -12698,6 +13317,11 @@
             ],
             "title": "Errand Note"
           },
+          "errand_overnight": {
+            "default": false,
+            "title": "Errand Overnight",
+            "type": "boolean"
+          },
           "errand_type": {
             "anyOf": [
               {
@@ -12730,6 +13354,16 @@
               }
             ],
             "title": "Final Fare"
+          },
+          "hire": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HireOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "format": "uuid",
@@ -12768,6 +13402,18 @@
               }
             ],
             "title": "Pickup Lng"
+          },
+          "prepaid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prepaid At"
           },
           "requested_at": {
             "anyOf": [
@@ -13450,6 +14096,631 @@
         ],
         "title": "PartnerType",
         "type": "string"
+      },
+      "PartyDetail": {
+        "properties": {
+          "budget": {
+            "title": "Budget",
+            "type": "string"
+          },
+          "cap": {
+            "title": "Cap",
+            "type": "string"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "event_at": {
+            "format": "date-time",
+            "title": "Event At",
+            "type": "string"
+          },
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          },
+          "guests": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guests"
+          },
+          "held": {
+            "description": "Đang giữ cho các chuyến chưa xong",
+            "title": "Held",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "left": {
+            "title": "Left",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "poster": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster"
+          },
+          "qr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ảnh mã QR để khách của tiệc quét",
+            "title": "Qr"
+          },
+          "rides": {
+            "items": {
+              "$ref": "#/components/schemas/PartyRide"
+            },
+            "title": "Rides",
+            "type": "array"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "state": {
+            "description": "waiting, upcoming, active, spent, ended, void",
+            "title": "State",
+            "type": "string"
+          },
+          "transfer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartyTransfer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trips": {
+            "title": "Trips",
+            "type": "integer"
+          },
+          "used": {
+            "title": "Used",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "event_name",
+          "event_at",
+          "guests",
+          "cap",
+          "budget",
+          "used",
+          "held",
+          "left",
+          "trips",
+          "starts_at",
+          "ends_at",
+          "code",
+          "link",
+          "poster",
+          "transfer",
+          "created_at",
+          "qr",
+          "rides"
+        ],
+        "title": "PartyDetail",
+        "type": "object"
+      },
+      "PartyIn": {
+        "properties": {
+          "budget": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Budget"
+          },
+          "cap": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Cap"
+          },
+          "event_at": {
+            "format": "date-time",
+            "title": "Event At",
+            "type": "string"
+          },
+          "event_name": {
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Event Name",
+            "type": "string"
+          },
+          "guests": {
+            "anyOf": [
+              {
+                "maximum": 2000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guests"
+          }
+        },
+        "required": [
+          "event_name",
+          "event_at",
+          "cap",
+          "budget"
+        ],
+        "title": "PartyIn",
+        "type": "object"
+      },
+      "PartyInvite": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "event_name"
+        ],
+        "title": "PartyInvite",
+        "type": "object"
+      },
+      "PartyMoneyIn": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Amount"
+          },
+          "fund_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Quỹ nhận hoặc chi tiền",
+            "title": "Fund Id"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bỏ trống là hôm nay",
+            "title": "Paid On"
+          }
+        },
+        "title": "PartyMoneyIn",
+        "type": "object"
+      },
+      "PartyOffer": {
+        "properties": {
+          "budget_max": {
+            "title": "Budget Max",
+            "type": "string"
+          },
+          "budget_min": {
+            "title": "Budget Min",
+            "type": "string"
+          },
+          "caps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Caps",
+            "type": "array"
+          },
+          "guests_max": {
+            "title": "Guests Max",
+            "type": "integer"
+          },
+          "hours_before": {
+            "title": "Hours Before",
+            "type": "integer"
+          },
+          "open": {
+            "description": "Sai là chưa bán trên app, khách để lại thông tin",
+            "title": "Open",
+            "type": "boolean"
+          },
+          "trips_per_guest": {
+            "title": "Trips Per Guest",
+            "type": "integer"
+          },
+          "valid_days": {
+            "title": "Valid Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "open",
+          "caps",
+          "budget_min",
+          "budget_max",
+          "guests_max",
+          "trips_per_guest",
+          "valid_days",
+          "hours_before"
+        ],
+        "title": "PartyOffer",
+        "type": "object"
+      },
+      "PartyOut": {
+        "properties": {
+          "budget": {
+            "title": "Budget",
+            "type": "string"
+          },
+          "cap": {
+            "title": "Cap",
+            "type": "string"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "event_at": {
+            "format": "date-time",
+            "title": "Event At",
+            "type": "string"
+          },
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          },
+          "guests": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guests"
+          },
+          "held": {
+            "description": "Đang giữ cho các chuyến chưa xong",
+            "title": "Held",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "left": {
+            "title": "Left",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "poster": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "state": {
+            "description": "waiting, upcoming, active, spent, ended, void",
+            "title": "State",
+            "type": "string"
+          },
+          "transfer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartyTransfer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trips": {
+            "title": "Trips",
+            "type": "integer"
+          },
+          "used": {
+            "title": "Used",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "event_name",
+          "event_at",
+          "guests",
+          "cap",
+          "budget",
+          "used",
+          "held",
+          "left",
+          "trips",
+          "starts_at",
+          "ends_at",
+          "code",
+          "link",
+          "poster",
+          "transfer",
+          "created_at"
+        ],
+        "title": "PartyOut",
+        "type": "object"
+      },
+      "PartyRequestIn": {
+        "properties": {
+          "budget": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Budget"
+          },
+          "cap": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Cap"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "event_at": {
+            "format": "date-time",
+            "title": "Event At",
+            "type": "string"
+          },
+          "event_name": {
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Event Name",
+            "type": "string"
+          },
+          "guests": {
+            "anyOf": [
+              {
+                "maximum": 2000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guests"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 20,
+            "minLength": 8,
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_name",
+          "event_at",
+          "cap",
+          "budget",
+          "name",
+          "phone"
+        ],
+        "title": "PartyRequestIn",
+        "type": "object"
+      },
+      "PartyRide": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          }
+        },
+        "required": [
+          "at",
+          "amount"
+        ],
+        "title": "PartyRide",
+        "type": "object"
+      },
+      "PartyTransfer": {
+        "properties": {
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "account_no": {
+            "title": "Account No",
+            "type": "string"
+          },
+          "bank_bin": {
+            "title": "Bank Bin",
+            "type": "string"
+          },
+          "qr_image_url": {
+            "title": "Qr Image Url",
+            "type": "string"
+          },
+          "transfer_note": {
+            "title": "Transfer Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transfer_note",
+          "bank_bin",
+          "account_no",
+          "account_name",
+          "qr_image_url"
+        ],
+        "title": "PartyTransfer",
+        "type": "object"
       },
       "PassengerOut": {
         "description": "Thông tin người đi — chỉ người đặt chuyến xem được (có mã PIN).",
@@ -14600,6 +15871,11 @@
             ],
             "title": "Errand Note"
           },
+          "errand_overnight": {
+            "default": false,
+            "title": "Errand Overnight",
+            "type": "boolean"
+          },
           "errand_type": {
             "anyOf": [
               {
@@ -14619,6 +15895,17 @@
             "title": "Expires In Sec",
             "type": "integer"
           },
+          "hire_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hire Minutes"
+          },
           "pay_with": {
             "default": "cash",
             "title": "Pay With",
@@ -14626,6 +15913,17 @@
           },
           "pickup": {
             "$ref": "#/components/schemas/OfferPoint"
+          },
+          "scheduled_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled At"
           },
           "service": {
             "default": "ride",
@@ -17854,6 +19152,178 @@
         "title": "RouteLine",
         "type": "object"
       },
+      "SayEnd": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "here",
+              "home",
+              "work",
+              "saved",
+              "text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Địa chỉ đã lưu. `home`, `work` mà trống là khách chưa lưu"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "SayEnd",
+        "type": "object"
+      },
+      "SayIn": {
+        "properties": {
+          "language": {
+            "default": "vi",
+            "enum": [
+              "vi",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "timezone": {
+            "default": "Asia/Ho_Chi_Minh",
+            "maxLength": 40,
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "SayIn",
+        "type": "object"
+      },
+      "SayOut": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Trống là đi ngay, hoặc chưa rõ giờ nếu `at_sure` là sai",
+            "title": "At"
+          },
+          "at_sure": {
+            "title": "At Sure",
+            "type": "boolean"
+          },
+          "dropoff": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SayEnd"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Với `errand` là nơi làm việc"
+          },
+          "errand": {
+            "anyOf": [
+              {
+                "enum": [
+                  "inspection",
+                  "maintenance",
+                  "wash",
+                  "charging"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errand"
+          },
+          "for_other": {
+            "title": "For Other",
+            "type": "boolean"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "intent": {
+            "enum": [
+              "home",
+              "work",
+              "saved",
+              "place",
+              "hourly",
+              "errand",
+              "unknown"
+            ],
+            "title": "Intent",
+            "type": "string"
+          },
+          "pickup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SayEnd"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Trống là khách không nói chỗ đón"
+          }
+        },
+        "required": [
+          "intent",
+          "pickup",
+          "dropoff",
+          "at",
+          "at_sure",
+          "hours",
+          "errand",
+          "for_other"
+        ],
+        "title": "SayOut",
+        "type": "object"
+      },
       "ScanIn": {
         "description": "Phần app đọc được từ ảnh giấy tờ, chỉ để nhân viên biết chỗ nào cần xem kỹ.",
         "properties": {
@@ -20021,6 +21491,17 @@
             ],
             "title": "Fare"
           },
+          "hire_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hire Minutes"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -20335,6 +21816,16 @@
               }
             ]
           },
+          "hourly": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HourlyIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "idempotency_key": {
             "anyOf": [
               {
@@ -20547,7 +22038,8 @@
           "handover_disputed",
           "sos_raised",
           "errand_arrived",
-          "errand_done"
+          "errand_done",
+          "prepaid"
         ],
         "title": "TripEventType",
         "type": "string"
@@ -20734,6 +22226,11 @@
             ],
             "title": "Errand Note"
           },
+          "errand_overnight": {
+            "default": false,
+            "title": "Errand Overnight",
+            "type": "boolean"
+          },
           "errand_tariff": {
             "anyOf": [
               {
@@ -20788,6 +22285,16 @@
             ],
             "title": "Final Fare"
           },
+          "hire": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HireOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -20807,6 +22314,17 @@
           "insurance_voided": {
             "title": "Insurance Voided",
             "type": "boolean"
+          },
+          "key_spot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Spot"
           },
           "matched_at": {
             "anyOf": [
@@ -20891,6 +22409,18 @@
               }
             ],
             "title": "Platform Commission"
+          },
+          "prepaid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prepaid At"
           },
           "promo_code": {
             "anyOf": [
@@ -21293,6 +22823,19 @@
           "expires_at"
         ],
         "title": "TrustedDeviceOut",
+        "type": "object"
+      },
+      "UnreadOut": {
+        "properties": {
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unread"
+        ],
+        "title": "UnreadOut",
         "type": "object"
       },
       "UploadOut": {
@@ -22383,6 +23926,108 @@
         "title": "ApproveIn",
         "type": "object"
       },
+      "app__domains__company__marketing__inbox__InboxItem": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "code_over": {
+            "default": false,
+            "description": "Mã không còn dùng được, chỉ có khi mở tin",
+            "title": "Code Over",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "notice là tin công ty đang chạy",
+            "enum": [
+              "offer",
+              "notice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url"
+          },
+          "promo_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promo Code"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "enum": [
+                  "search",
+                  "promotions",
+                  "errand",
+                  "referral",
+                  "membership",
+                  "hourly",
+                  "party"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Màn mà nút trong tin mở ra",
+            "title": "Screen"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "body",
+          "screen",
+          "at",
+          "unread"
+        ],
+        "title": "InboxItem",
+        "type": "object"
+      },
       "app__domains__company__marketing__links__LinkOut": {
         "properties": {
           "channel": {
@@ -22468,6 +24113,82 @@
           "closed_at"
         ],
         "title": "LinkOut",
+        "type": "object"
+      },
+      "app__domains__company__schemas__InboxItem": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Vì sao người đang xem không tự duyệt",
+            "title": "Blocked"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "payslip",
+              "campaign",
+              "voucher",
+              "payout",
+              "request"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Gửi lại khi duyệt voucher",
+            "title": "Seen"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "detail",
+          "at"
+        ],
+        "title": "InboxItem",
         "type": "object"
       },
       "app__domains__promotions__router__ApproveIn": {
@@ -27559,6 +29280,55 @@
         ]
       }
     },
+    "/api/v1/driver/trips/{trip_id}/prepaid": {
+      "post": {
+        "description": "Sạc qua đêm: tài xế xác nhận đã nhận đủ tiền của khách trước khi lấy xe đi.",
+        "operationId": "trip_prepaid_api_v1_driver_trips__trip_id__prepaid_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Trip Prepaid",
+        "tags": [
+          "driver"
+        ]
+      }
+    },
     "/api/v1/driver/trips/{trip_id}/share-link": {
       "post": {
         "description": "Link theo dõi chuyến trực tiếp cho người nhà (không cần cài app).",
@@ -29639,6 +31409,54 @@
         ]
       }
     },
+    "/api/v1/geo/say": {
+      "post": {
+        "deprecated": true,
+        "description": "Hiểu một câu khách nói để app điền sẵn màn đặt, không tạo chuyến. Không chắc thì trả `unknown`.",
+        "operationId": "understand_sentence_api_v1_geo_say_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Understand Sentence",
+        "tags": [
+          "geo"
+        ]
+      }
+    },
     "/api/v1/geo/search": {
       "get": {
         "deprecated": true,
@@ -29804,6 +31622,176 @@
         "summary": "Suggest Address",
         "tags": [
           "geo"
+        ]
+      }
+    },
+    "/api/v1/inbox": {
+      "get": {
+        "deprecated": true,
+        "description": "Hộp thông báo của khách, mới nhất trước. Trang đầu có thêm tin công ty đang chạy.",
+        "operationId": "my_inbox_api_v1_inbox_get",
+        "parameters": [
+          {
+            "description": "Lấy tin cũ hơn mốc này",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Lấy tin cũ hơn mốc này",
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Inbox",
+        "tags": [
+          "inbox"
+        ]
+      }
+    },
+    "/api/v1/inbox/seen": {
+      "post": {
+        "deprecated": true,
+        "description": "Khách vừa mở hộp thông báo: xoá con số trên chuông.",
+        "operationId": "inbox_seen_api_v1_inbox_seen_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Inbox Seen",
+        "tags": [
+          "inbox"
+        ]
+      }
+    },
+    "/api/v1/inbox/unread": {
+      "get": {
+        "deprecated": true,
+        "description": "Số tin tới sau lần cuối khách mở hộp thông báo.",
+        "operationId": "inbox_unread_api_v1_inbox_unread_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Inbox Unread",
+        "tags": [
+          "inbox"
+        ]
+      }
+    },
+    "/api/v1/inbox/{item_id}/open": {
+      "post": {
+        "deprecated": true,
+        "description": "Mở một tin và ghi nhận khách đã mở. Tin của người khác, tin đã gỡ thì không thấy.",
+        "operationId": "open_inbox_item_api_v1_inbox__item_id__open_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__domains__company__marketing__inbox__InboxItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Open Inbox Item",
+        "tags": [
+          "inbox"
         ]
       }
     },
@@ -33594,7 +35582,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/InboxItem"
+                    "$ref": "#/components/schemas/app__domains__company__schemas__InboxItem"
                   },
                   "title": "Response Company Inbox Api V1 Ops Company Inbox Get",
                   "type": "array"
@@ -34775,7 +36763,7 @@
     },
     "/api/v1/ops/company/marketing/campaigns/{campaign_id}/stop": {
       "post": {
-        "description": "Dừng gửi ngay, ai chưa nhận thì không nhận nữa. Bản nháp thì bỏ luôn.",
+        "description": "Dừng gửi và ẩn tin khỏi hộp thông báo của mọi khách. Bản nháp thì bỏ luôn.",
         "operationId": "stop_campaign_api_v1_ops_company_marketing_campaigns__campaign_id__stop_post",
         "parameters": [
           {
@@ -35119,7 +37107,7 @@
         ]
       },
       "post": {
-        "description": "Đăng một dòng tin lên đầu website và trang chủ app khách. Tin mới nhất thay tin cũ.",
+        "description": "Đăng tin lên đầu website (tin mới thay tin cũ) và hộp thông báo của app khách.",
         "operationId": "add_notice_api_v1_ops_company_marketing_notices_post",
         "requestBody": {
           "content": {
@@ -39170,6 +41158,332 @@
         "summary": "Overview",
         "tags": [
           "ops-risk"
+        ]
+      }
+    },
+    "/api/v1/ops/parties": {
+      "get": {
+        "operationId": "list_parties_api_v1_ops_parties_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OpsPartyOut"
+                  },
+                  "title": "Response List Parties Api V1 Ops Parties Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Parties",
+        "tags": [
+          "ops-parties"
+        ]
+      },
+      "post": {
+        "description": "Tạo gói cho công ty. Mã chỉ chạy khi tiền về, không có cách nào bật tay mà không có tiền.",
+        "operationId": "ops_create_party_api_v1_ops_parties_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsPartyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsPartyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Create Party",
+        "tags": [
+          "ops-parties"
+        ]
+      }
+    },
+    "/api/v1/ops/parties/offer": {
+      "get": {
+        "operationId": "ops_party_offer_api_v1_ops_parties_offer_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyOffer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Party Offer",
+        "tags": [
+          "ops-parties"
+        ]
+      }
+    },
+    "/api/v1/ops/parties/{party_id}": {
+      "put": {
+        "operationId": "ops_edit_party_api_v1_ops_parties__party_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "party_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Party Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsPartyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsPartyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Edit Party",
+        "tags": [
+          "ops-parties"
+        ]
+      }
+    },
+    "/api/v1/ops/parties/{party_id}/paid": {
+      "post": {
+        "description": "Kế toán xác nhận đã cầm tiền: ghi một phiếu thu rồi mã chạy.",
+        "operationId": "ops_party_paid_api_v1_ops_parties__party_id__paid_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "party_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Party Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyMoneyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsPartyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Party Paid",
+        "tags": [
+          "ops-parties"
+        ]
+      }
+    },
+    "/api/v1/ops/parties/{party_id}/refund": {
+      "post": {
+        "description": "Trả lại phần chưa dùng: một phiếu chi, ngân sách giảm đúng số đó. Hoàn hết thì gói huỷ.",
+        "operationId": "ops_party_refund_api_v1_ops_parties__party_id__refund_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "party_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Party Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyMoneyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsPartyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Party Refund",
+        "tags": [
+          "ops-parties"
+        ]
+      }
+    },
+    "/api/v1/ops/parties/{party_id}/void": {
+      "post": {
+        "description": "Chỉ huỷ được gói chưa nhận tiền. Đã nhận thì kế toán hoàn phần chưa dùng.",
+        "operationId": "ops_void_party_api_v1_ops_parties__party_id__void_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "party_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Party Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsPartyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Void Party",
+        "tags": [
+          "ops-parties"
         ]
       }
     },
@@ -43444,6 +45758,263 @@
         ]
       }
     },
+    "/api/v1/parties": {
+      "get": {
+        "deprecated": true,
+        "operationId": "my_parties_api_v1_parties_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PartyOut"
+                  },
+                  "title": "Response My Parties Api V1 Parties Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Parties",
+        "tags": [
+          "parties"
+        ]
+      },
+      "post": {
+        "deprecated": true,
+        "description": "Tạo gói tiệc và đơn chuyển khoản. Mã cho khách chỉ có khi ngân hàng báo tiền đã về.",
+        "operationId": "create_party_api_v1_parties_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Party",
+        "tags": [
+          "parties"
+        ]
+      }
+    },
+    "/api/v1/parties/invite/{token}": {
+      "get": {
+        "deprecated": true,
+        "description": "Khách quét mã QR của tiệc ngay trong app.",
+        "operationId": "party_invite_api_v1_parties_invite__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyInvite"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Party Invite",
+        "tags": [
+          "parties"
+        ]
+      }
+    },
+    "/api/v1/parties/offer": {
+      "get": {
+        "deprecated": true,
+        "description": "Các mức của gói tiệc. `open` sai thì app gửi yêu cầu để GoAn gọi lại thay vì tạo đơn.",
+        "operationId": "party_offer_api_v1_parties_offer_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyOffer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Party Offer",
+        "tags": [
+          "parties"
+        ]
+      }
+    },
+    "/api/v1/parties/request": {
+      "post": {
+        "deprecated": true,
+        "description": "Chưa bán trên app thì khách để lại thông tin; lưu vào Đang chào mời và báo qua email.",
+        "operationId": "request_party_api_v1_parties_request_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyRequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Request Party Api V1 Parties Request Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Request Party",
+        "tags": [
+          "parties"
+        ]
+      }
+    },
+    "/api/v1/parties/{party_id}": {
+      "get": {
+        "deprecated": true,
+        "description": "Chủ tiệc theo dõi: đã dùng bao nhiêu, mấy chuyến. Không có tên hay số của khách.",
+        "operationId": "my_party_api_v1_parties__party_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "party_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Party Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Party",
+        "tags": [
+          "parties"
+        ]
+      }
+    },
     "/api/v1/partners/qr/{token}": {
       "get": {
         "deprecated": true,
@@ -43911,6 +46482,60 @@
           }
         },
         "summary": "Estimate Fare",
+        "tags": [
+          "pricing"
+        ]
+      }
+    },
+    "/api/v1/pricing/hourly": {
+      "get": {
+        "deprecated": true,
+        "description": "Bốn gói thuê tài xế theo giờ, giá cuối cùng cho giờ bắt đầu đã chọn.",
+        "operationId": "hourly_packages_api_v1_pricing_hourly_get",
+        "parameters": [
+          {
+            "description": "Giờ bắt đầu thuê, bỏ trống là bây giờ",
+            "in": "query",
+            "name": "at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Giờ bắt đầu thuê, bỏ trống là bây giờ",
+              "title": "At"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HourlyPackagesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hourly Packages",
         "tags": [
           "pricing"
         ]
@@ -45533,6 +48158,53 @@
         ]
       }
     },
+    "/api/v1/rider/geo/say": {
+      "post": {
+        "description": "Hiểu một câu khách nói để app điền sẵn màn đặt, không tạo chuyến. Không chắc thì trả `unknown`.",
+        "operationId": "understand_sentence_api_v1_rider_geo_say_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Understand Sentence",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
     "/api/v1/rider/geo/search": {
       "get": {
         "description": "Tìm địa chỉ, quán, toà nhà quanh Đà Nẵng. `level`: `exact` đúng số nhà, `near` suy từ nhà bên cạnh, `street` chỉ đúng tên đường.",
@@ -45694,6 +48366,172 @@
           }
         ],
         "summary": "Suggest Address",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/inbox": {
+      "get": {
+        "description": "Hộp thông báo của khách, mới nhất trước. Trang đầu có thêm tin công ty đang chạy.",
+        "operationId": "my_inbox_api_v1_rider_inbox_get",
+        "parameters": [
+          {
+            "description": "Lấy tin cũ hơn mốc này",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Lấy tin cũ hơn mốc này",
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Inbox",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/inbox/seen": {
+      "post": {
+        "description": "Khách vừa mở hộp thông báo: xoá con số trên chuông.",
+        "operationId": "inbox_seen_api_v1_rider_inbox_seen_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Inbox Seen",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/inbox/unread": {
+      "get": {
+        "description": "Số tin tới sau lần cuối khách mở hộp thông báo.",
+        "operationId": "inbox_unread_api_v1_rider_inbox_unread_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Inbox Unread",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/inbox/{item_id}/open": {
+      "post": {
+        "description": "Mở một tin và ghi nhận khách đã mở. Tin của người khác, tin đã gỡ thì không thấy.",
+        "operationId": "open_inbox_item_api_v1_rider_inbox__item_id__open_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__domains__company__marketing__inbox__InboxItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Open Inbox Item",
         "tags": [
           "rider"
         ]
@@ -46270,6 +49108,257 @@
         ]
       }
     },
+    "/api/v1/rider/parties": {
+      "get": {
+        "operationId": "my_parties_api_v1_rider_parties_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PartyOut"
+                  },
+                  "title": "Response My Parties Api V1 Rider Parties Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Parties",
+        "tags": [
+          "rider"
+        ]
+      },
+      "post": {
+        "description": "Tạo gói tiệc và đơn chuyển khoản. Mã cho khách chỉ có khi ngân hàng báo tiền đã về.",
+        "operationId": "create_party_api_v1_rider_parties_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Party",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/parties/invite/{token}": {
+      "get": {
+        "description": "Khách quét mã QR của tiệc ngay trong app.",
+        "operationId": "party_invite_api_v1_rider_parties_invite__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyInvite"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Party Invite",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/parties/offer": {
+      "get": {
+        "description": "Các mức của gói tiệc. `open` sai thì app gửi yêu cầu để GoAn gọi lại thay vì tạo đơn.",
+        "operationId": "party_offer_api_v1_rider_parties_offer_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyOffer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Party Offer",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/parties/request": {
+      "post": {
+        "description": "Chưa bán trên app thì khách để lại thông tin; lưu vào Đang chào mời và báo qua email.",
+        "operationId": "request_party_api_v1_rider_parties_request_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyRequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Request Party Api V1 Rider Parties Request Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Request Party",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/parties/{party_id}": {
+      "get": {
+        "description": "Chủ tiệc theo dõi: đã dùng bao nhiêu, mấy chuyến. Không có tên hay số của khách.",
+        "operationId": "my_party_api_v1_rider_parties__party_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "party_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Party Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Party",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
     "/api/v1/rider/payment-methods": {
       "get": {
         "operationId": "my_payment_methods_api_v1_rider_payment_methods_get",
@@ -46672,6 +49761,59 @@
           }
         },
         "summary": "Estimate Fare",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/pricing/hourly": {
+      "get": {
+        "description": "Bốn gói thuê tài xế theo giờ, giá cuối cùng cho giờ bắt đầu đã chọn.",
+        "operationId": "hourly_packages_api_v1_rider_pricing_hourly_get",
+        "parameters": [
+          {
+            "description": "Giờ bắt đầu thuê, bỏ trống là bây giờ",
+            "in": "query",
+            "name": "at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Giờ bắt đầu thuê, bỏ trống là bây giờ",
+              "title": "At"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HourlyPackagesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hourly Packages",
         "tags": [
           "rider"
         ]
@@ -49579,6 +52721,56 @@
           }
         ],
         "summary": "Payment Due",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/prepaid": {
+      "post": {
+        "deprecated": true,
+        "description": "Sạc qua đêm: tài xế xác nhận đã nhận đủ tiền của khách trước khi lấy xe đi.",
+        "operationId": "trip_prepaid_api_v1_trips__trip_id__prepaid_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Trip Prepaid",
         "tags": [
           "trips"
         ]

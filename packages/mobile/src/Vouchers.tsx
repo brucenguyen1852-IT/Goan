@@ -18,6 +18,7 @@ export function promoHeadline(p: Promotion): string {
     return tr("Giá ưu đãi: {0}", parts.join(", "));
   }
   if (p.percent_off) return tr("Giảm {0}%{1}", p.percent_off, p.max_discount ? tr(", tối đa {0}", formatVnd(p.max_discount)) : "");
+  if (p.kind === "party") return tr("Tiệc trả tới {0} mỗi chuyến", formatVnd(p.amount_off ?? 0));
   return tr("Giảm {0}", formatVnd(p.amount_off ?? 0));
 }
 

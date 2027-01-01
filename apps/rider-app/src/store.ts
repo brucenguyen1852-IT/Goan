@@ -23,7 +23,7 @@ export const dayOffset = (d: Date): number => Math.round((new Date(d).setHours(0
 export interface Vehicle { model: string; plate: string; gearbox: "auto" | "manual" }
 export interface EmergencyContact { name: string; phone: string }
 
-interface LocalProfile { vehicle: Vehicle | null; emergency: EmergencyContact | null; inspectionDue: string | null; home: Place | null; work: Place | null; recent: Place[]; favorites: Place[]; payWith: PayWith }
+interface LocalProfile { vehicle: Vehicle | null; emergency: EmergencyContact | null; inspectionDue: string | null; home: Place | null; work: Place | null; recent: Place[]; favorites: Place[]; payWith: PayWith; partyCode: string | null }
 
 interface Draft { pickup: Place | null; dropoff: Place | null; partnerToken: string | null; garageToken: string | null; promoCode: string | null; scheduledAt: string | null; forOther: boolean; errandStop: Place | null; errandType: ErrandType; errandOvernight: boolean; hireMinutes: number; hireEnd: Place | null; again: { tripId: string; name: string } | null }
 
@@ -53,6 +53,7 @@ export const useRider = create<State>((set, get) => ({
   recent: [],
   favorites: [],
   payWith: "cash",
+  partyCode: null,
   pickup: null,
   dropoff: null,
   partnerToken: null,
@@ -76,8 +77,8 @@ export const useRider = create<State>((set, get) => ({
   },
   async save(patch) {
     set(patch);
-    const { vehicle, emergency, inspectionDue, home, work, recent, favorites, payWith } = get();
-    await AsyncStorage.setItem(KEY, JSON.stringify({ vehicle, emergency, inspectionDue, home, work, recent, favorites, payWith }));
+    const { vehicle, emergency, inspectionDue, home, work, recent, favorites, payWith, partyCode } = get();
+    await AsyncStorage.setItem(KEY, JSON.stringify({ vehicle, emergency, inspectionDue, home, work, recent, favorites, payWith, partyCode }));
   },
   setDraft(patch) {
     set(patch);

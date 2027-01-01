@@ -12,6 +12,7 @@ import { InvoicesPage } from "@/pages/InvoicesPage";
 import { LeadsPage } from "@/pages/LeadsPage";
 import { LedgerPage } from "@/pages/LedgerPage";
 import { MarketingPage } from "@/pages/MarketingPage";
+import { PartiesPage } from "@/pages/PartiesPage";
 import { PayrollPage } from "@/pages/PayrollPage";
 import { PilotOtpPage } from "@/pages/PilotOtpPage";
 import { PricingPage } from "@/pages/PricingPage";
@@ -58,6 +59,7 @@ export const PAGES: Record<string, { permission?: string | string[]; element: Re
   "/promotions": { permission: ["pricing:promo:write", "pricing:rule:write"], element: <PromotionsPage /> },
   "/venue-banners": { permission: "pricing:promo:write", element: <VenueBannersPage /> },
   "/qr-points": { permission: "partner:partner:read", element: <QrPointsPage /> },
+  "/parties": { permission: "partner:partner:read", element: <PartiesPage /> },
   "/leads": { permission: "company:lead:write", element: <LeadsPage /> },
   "/tasks": { permission: ["iam:staff:write", "company:ledger:write", "driver:profile:approve", "company:document:write", "company:lead:write", "support:conversation:read_all"], element: <TasksPage /> },
   "/ledger": { permission: "company:ledger:read", element: <LedgerPage /> },
@@ -91,7 +93,7 @@ const ROOMS: Room[] = [
   room("ketoan", "Kế toán", "Thu chi, công nợ, lương, chứng từ", "company:ledger:write", {
     "": [["/accounting", "Tổng quan", "overview"]],
     "Tiền": [["/ledger", "Thu chi", "ledger"], ["/funds", "Quỹ", "wallet"], ["/debts", "Công nợ", "debts"]],
-    "Chứng từ": [["/invoices", "Hoá đơn", "invoice"], ["/requests", "Đề xuất", "approvals"], ["/qr-points", "Hoa hồng quán", "percent"]],
+    "Chứng từ": [["/invoices", "Hoá đơn", "invoice"], ["/requests", "Đề xuất", "approvals"], ["/qr-points", "Hoa hồng quán", "percent"], ["/parties", "Gói tiệc", "calendar"]],
     "Lương và sổ": [["/payroll", "Lương", "payroll"], ["/books", "Sổ sách", "books"]],
     "Hành chính": [["/documents", "Giấy tờ", "documents"], ["/files", "Kho tệp", "files"], ["/tasks", "Việc của phòng", "tasks"]],
   }),
@@ -104,7 +106,7 @@ const ROOMS: Room[] = [
   room("kinhdoanh", "Kinh doanh", "Quán, gara, bảng giá, voucher", "company:lead:write", {
     "": [["/sales", "Tổng quan", "overview"]],
     "Điểm bán": [["/leads", "Đang chào mời", "leads"], ["/qr-points", "Quán và gara", "qr"], ["/venue-banners", "Banner quán", "photo"]],
-    "Giá và ưu đãi": [["/pricing", "Bảng giá", "tag"], ["/promotions", "Voucher", "promo"]],
+    "Giá và ưu đãi": [["/pricing", "Bảng giá", "tag"], ["/promotions", "Voucher", "promo"], ["/parties", "Gói tiệc", "calendar"]],
     "Hành chính": [["/files", "Kho tệp", "files"], ["/tasks", "Việc của phòng", "tasks"]],
   }),
   room("marketing", "Marketing", "Lịch đăng, gửi khách, hiệu quả", "company:marketing:write", {
