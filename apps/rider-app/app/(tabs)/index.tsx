@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, FlatList, Image, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { HELLO, mine, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Pressy, color, font, formatDate, formatTime, formatVnd, tap, type, type Promotion, type Trip, type User, type HotVenue, formatKm, type FareEstimate, haversineKm, tr, Icon, type IconName, parseTs, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, StopDot, TAB_SPACE, elevation, addressAt } from "@goan/mobile";
+import { HELLO, mine, isErrand, isHourly, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Pressy, color, font, formatDate, formatTime, formatVnd, tap, type, type Promotion, type Trip, type User, type HotVenue, formatKm, type FareEstimate, haversineKm, tr, Icon, type IconName, parseTs, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, StopDot, TAB_SPACE, elevation, addressAt } from "@goan/mobile";
 import { api } from "@/api";
 import { Bell } from "@/Bell";
 import { AskCard } from "@/offers";
@@ -280,7 +280,7 @@ export default function Home() {
           <TakeMeHome home={home} atHome={atHome} fare={homeFare} onPress={() => (atHome ? startSearch() : home ? go(home) : router.push({ pathname: "/search", params: { k: "home", go: "1" } }))} />
         </View>
 
-        {upcoming ? <Slim icon="calendar" title={tr("Đã hẹn {0}", `${formatTime(upcoming.scheduled_at)}, ${formatDate(upcoming.scheduled_at)}`)} sub={`${isErrand(upcoming) ? serviceName(upcoming) : short(upcoming.pickup_address)} → ${short(tripPlace(upcoming))}`} onPress={() => router.push("/(tabs)/trips")} /> : null}
+        {upcoming ? <Slim icon="calendar" title={tr("Đã hẹn {0}", `${formatTime(upcoming.scheduled_at)}, ${formatDate(upcoming.scheduled_at)}`)} sub={`${isErrand(upcoming) || isHourly(upcoming) ? serviceName(upcoming) : short(upcoming.pickup_address)} → ${short(tripPlace(upcoming))}`} onPress={() => router.push("/(tabs)/trips")} /> : null}
         {unrated && !active ? <Slim icon="star-solid" title={tr("Đánh giá chuyến vừa rồi")} onPress={() => router.push(`/trip/${unrated.id}`)} /> : null}
         {inspectionDue && !active ? <InspectionCard due={inspectionDue} onBook={() => { setDraft({ errandType: "inspection" }); router.push("/errand"); }} onUpdate={() => router.push("/vehicle")} /> : null}
 

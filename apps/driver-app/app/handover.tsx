@@ -10,7 +10,7 @@ import { uploadHandoverPhoto } from "@/upload";
 const SHOTS = lz(() => ([tr("Đầu xe"), tr("Đuôi xe"), tr("Bên trái"), tr("Bên phải"), tr("Đồng hồ km & xăng"), tr("Nội thất")]));
 const ART: IconName[] = ["car-front", "car-rear", "car-left", "car-right", "gauge", "seat"];
 const RETURN_SHOTS = lz(() => ([tr("Xe ở chỗ đỗ"), tr("Chỗ để chìa khoá")]));
-const RETURN_ART: IconName[] = ["car", "home"];
+const RETURN_ART: IconName[] = ["car", "key"];
 const GAP = 12;
 
 type Shot = { uri: string; key: string | null; error?: string };

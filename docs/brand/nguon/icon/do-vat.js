@@ -221,5 +221,12 @@ bell:g=>{const G=new T.Group();g.add(G);const o=M(0xffa51f,{roughness:.26}),L=ne
  add(L,cyl(.68,.03,.012),M(0x8f3d00,{roughness:.85}),[0,-.6,0]);add(L,sph(.2),M(C.blue,{roughness:.28}),[0,-.7,0]);add(L,tor(.12,.045),M(C.blue,{roughness:.28}),[0,.82,0]);L.rotation.z=-.2;
  add(G,sph(.25),M(C.red,{roughness:.28}),[.5,.56,.42]);
  return{yaw:20,pitch:12,fill:.84}},
+key:g=>{const G=new T.Group();g.add(G);const K=new T.Group();G.add(K);K.rotation.z=.72;
+ add(K,ext(rrect(.86,1.06,.3),.34,.09),M(C.blue,{roughness:.28}),[0,.62,0]);add(K,ext(rrect(.56,.24,.1),.05,.018),M(C.white,{roughness:.45}),[0,.84,.17]);add(K,ext(rrect(.56,.24,.1),.05,.018),M(C.orange,{roughness:.4}),[0,.5,.17]);
+ add(K,ext(rrect(.1,.1,.03),.03,.008),M(C.blue),[0,.84,.2]);add(K,ext(rrect(.2,.055,.025),.03,.008),M(C.white),[0,.5,.2]);
+ add(K,ext(rrect(.5,.18,.06),.26,.05),M(0x17263b,{roughness:.5}),[0,.04,0]);
+ const s=new T.Shape();s.moveTo(-.14,0);s.lineTo(-.14,-1.02);s.lineTo(0,-1.2);s.lineTo(.14,-1.02);s.lineTo(.14,-.92);s.lineTo(.26,-.84);s.lineTo(.26,-.72);s.lineTo(.14,-.64);s.lineTo(.14,-.56);s.lineTo(.22,-.5);s.lineTo(.22,-.4);s.lineTo(.14,-.34);s.lineTo(.14,0);s.closePath();add(K,ext(s,.12,.025),metal(0xdfe6ee,.24),[0,0,0]);add(K,ext(rrect(.05,.66,.02),.13,.01),M(0xaab6c4,{roughness:.4}),[-.03,-.46,0]);
+ add(K,tor(.24,.045),metal(0xe8edf3,.18),[0,1.3,0],[0,.5,0]);
+ return{yaw:22,pitch:12,fill:.88}},
 };
 run(I);
