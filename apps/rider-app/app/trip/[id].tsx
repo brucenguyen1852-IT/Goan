@@ -27,6 +27,7 @@ export default function TripScreen() {
   const [driver, setDriver] = useState<TripContact | null>(null);
   const [driverAt, setDriverAt] = useState<LL | null>(null);
   const [serverMin, setServerMin] = useState<number | null>(null);
+  const [serverEta, setServerEta] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [netError, setNetError] = useState<string | null>(null);
   const [released, setReleased] = useState(false);
@@ -81,13 +82,13 @@ export default function TripScreen() {
     return () => clearInterval(t);
   }, [load, searching, ended]);
 
-  useEffect(() => { setServerMin(null); }, [st, trip?.queued, trip?.driver_id, trip?.driver_arrived_at, trip?.errand_arrived_at, trip?.errand_left_at]);
+  useEffect(() => { setServerMin(null); setServerEta(null); }, [st, trip?.queued, trip?.driver_id, trip?.driver_arrived_at, trip?.errand_arrived_at, trip?.errand_left_at]);
   useEffect(() => {
     if (!tracking) return;
     const tick = () => {
       const began = Date.now();
-      return api.get<{ lat: number | null; lng: number | null; eta_minutes?: number | null }>(`/trips/${id}/driver-location`)
-        .then((p) => { if (began < spotAt.current) return; if (mounted.current) setServerMin(p.eta_minutes ?? null); spotAt.current = began; if (mounted.current && p.lat != null && p.lng != null) setDriverAt({ lat: p.lat, lng: p.lng }); })
+      return api.get<{ lat: number | null; lng: number | null; eta_minutes?: number | null; eta_at?: number | null }>(`/trips/${id}/driver-location`)
+        .then((p) => { if (began < spotAt.current) return; if (mounted.current) { setServerMin(p.eta_minutes ?? null); setServerEta(p.eta_at ?? null); } spotAt.current = began; if (mounted.current && p.lat != null && p.lng != null) setDriverAt({ lat: p.lat, lng: p.lng }); })
         .catch(() => { spotAt.current = 0; });
     };
     tick();
@@ -133,6 +134,7 @@ export default function TripScreen() {
     if (m.type === "driver_location" && typeof m.lat === "number" && typeof m.lng === "number") {
       spotAt.current = Date.now();
       setServerMin(typeof m.eta_minutes === "number" ? m.eta_minutes : null);
+      setServerEta(typeof m.eta_at === "number" ? m.eta_at : null);
       return setDriverAt({ lat: m.lat, lng: m.lng });
     }
     if ((m as { driver_released?: boolean }).driver_released) setReleased(true);
@@ -188,8 +190,9 @@ export default function TripScreen() {
   const waitedMin = arrived && trip.driver_arrived_at ? Math.max(0, Math.floor((now - parseTs(trip.driver_arrived_at).getTime()) / 60000)) : 0;
   const searchedSec = trip.requested_at ? Math.max(0, Math.floor((now - parseTs(trip.requested_at).getTime()) / 1000)) : 0;
   const km = live?.km ?? null;
-  const etaMin = trip.queued ? null : serverMin ?? live?.min ?? null;
-  const arriveAt = etaMin != null ? formatTime(new Date(now + etaMin * 60000).toISOString()) : "";
+  const lands = serverEta && serverEta > now ? serverEta : null;
+  const etaMin = trip.queued ? null : lands ? Math.max(1, Math.round((lands - now) / 60000)) : serverMin ?? live?.min ?? null;
+  const arriveAt = etaMin != null ? formatTime(new Date(lands ?? now + etaMin * 60000).toISOString()) : "";
   const car = trip.vehicle_model ? { model: trip.vehicle_model, plate: trip.vehicle_plate } : vehicle ? { model: vehicle.model, plate: vehicle.plate } : null;
 
   const errand = isErrand(trip);

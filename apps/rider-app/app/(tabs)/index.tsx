@@ -8,9 +8,11 @@ import { Bell } from "@/Bell";
 import { AskCard } from "@/offers";
 import { SayButton } from "@/Say";
 import { useRider, type Place } from "@/store";
+import { syncCard } from "@/tripCard";
 import { useVenuePhoto } from "@/venues";
 
 const LIVE: Trip["status"][] = ["requested", "matching", "matched", "driver_arriving", "qr_verified", "in_progress"];
+const running = (t: Trip) => LIVE.includes(t.status) && !isScheduled(t);
 const fallback = (): Place => ({ lat: 16.0544, lng: 108.2022, name: tr("Vị trí hiện tại"), address: tr("Hải Châu, Đà Nẵng") });
 
 function greeting(dark: boolean): string {
@@ -188,14 +190,20 @@ export default function Home() {
     return () => sub.remove();
   }, [locate]));
 
+  const load = useCallback(() => {
+    api.get<Trip[]>("/trips").then((t) => { setTrips(t); setTripsKnown(true); syncCard(t.find(running)?.id); }).catch(() => undefined);
+  }, []);
+
   useFocusEffect(useCallback(() => {
-    api.get<Trip[]>("/trips").then((t) => { setTrips(t); setTripsKnown(true); }).catch(() => undefined);
+    load();
+    const sub = AppState.addEventListener("change", (s) => { if (s === "active") load(); });
     api.get<HotVenue[]>("/places/hot").then(setVenues).catch(() => undefined);
     const list = (path: string) => api.get<Promotion[]>(path).catch(() => null);
     Promise.all([list("/promotions/today"), list("/promotions")]).then(([today, all]) => {
       if (today || all) setVouchers([...(today ?? []), ...(all ?? []).filter((x) => x.usable && !today?.some((t) => t.code === x.code) && (!today || !x.featured)).slice(0, 2)]);
     });
-  }, []));
+    return () => sub.remove();
+  }, [load]));
 
   const here = pickup ?? fallback();
   const atHome = !!(home && pickup && haversineKm(pickup, home) < AT_HOME_KM);
@@ -211,7 +219,12 @@ export default function Home() {
   const sky = useSky();
   const weather = useWeather((s) => s.weather);
   useWeatherAt(api, here);
-  const active = trips.find((t) => LIVE.includes(t.status) && !isScheduled(t));
+  const active = trips.find(running);
+  useFocusEffect(useCallback(() => {
+    if (!active?.id) return;
+    const timer = setInterval(() => { if (AppState.currentState === "active") load(); }, 20000);
+    return () => clearInterval(timer);
+  }, [active?.id, load]));
   const unrated = trips.find((t) => t.status === "completed");
   const upcoming = trips.filter(isScheduled).sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!))[0];
   function go(p: Place) {

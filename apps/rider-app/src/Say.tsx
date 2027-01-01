@@ -215,7 +215,7 @@ function SaySheet({ onClose }: { onClose: () => void }) {
             setCanSpeak(false);
             return write(error === "not-allowed" ? tr("GoAn chưa được dùng micro. Bật trong Cài đặt, hoặc gõ vào đây.") : tr("Điện thoại này chưa nghe được câu nói. Gõ vào đây."));
           }
-          stop(tr("Micro đang bận. Nói lại hoặc gõ chữ."));
+          stop(tr("Lúc này chưa nghe được. Nói lại hoặc gõ chữ."));
         })),
       ];
       const limit = setTimeout(() => s.stop(), MAX_LISTEN_MS);

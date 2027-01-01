@@ -1588,7 +1588,7 @@ export const EN: Record<string, string> = {
   "GoAn chưa được dùng micro. Bật trong Cài đặt, hoặc gõ vào đây.": "GoAn can't use the microphone. Turn it on in Settings, or type here.",
   "GoAn chưa nghe thấy gì.": "GoAn didn't hear anything.",
   "Mạng yếu nên chưa nghe được. Nói lại hoặc gõ chữ.": "Weak connection. Try again or type instead.",
-  "Micro đang bận. Nói lại hoặc gõ chữ.": "The microphone is busy. Try again or type instead.",
+  "Lúc này chưa nghe được. Nói lại hoặc gõ chữ.": "Could not hear you just now. Try again or type instead.",
   "Bạn không phải trả tiền chuyến này": "You pay nothing for this trip",
   "Bạn trả {0}": "You pay {0}",
   "Chưa tới giờ": "Not open yet",

@@ -705,8 +705,9 @@ async def peek(trip_id: uuid.UUID) -> dict | None:
 
 
 def eta_of(card: dict | None) -> dict[str, int]:
-    minutes = (card or {}).get("minutes")
-    return {"eta_minutes": minutes} if minutes else {}
+    if not card or not card.get("minutes"):
+        return {}
+    return {"eta_minutes": card["minutes"], "eta_at": int(card["eta"] * 1000)}
 
 
 async def moved_soon(trip_id: uuid.UUID, lat: float, lng: float) -> None:

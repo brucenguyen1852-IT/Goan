@@ -38,6 +38,7 @@ struct TripCardWidget: Widget {
 }
 
 struct TripCardView: View {
+  @Environment(\.isLuminanceReduced) private var dimmed
   let state: TripCardAttributes.ContentState
   let stale: Bool
 
@@ -45,6 +46,7 @@ struct TripCardView: View {
 
   private var title: Text {
     if calm { return Text(verbatim: state.card["stale_title"] ?? "") }
+    if dimmed, state.eta != nil, let still = state.card["stale_title"] { return Text(verbatim: still) }
     if let lead = state.card["lead"], let eta = state.eta, eta > .now {
       return Text("\(lead) \(Text(timerInterval: Date.now...eta, countsDown: true, showsHours: false))")
     }

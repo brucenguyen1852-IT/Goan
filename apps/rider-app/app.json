@@ -11,6 +11,7 @@
       "bundleIdentifier": "vn.goan.rider",
       "supportsTablet": false,
       "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "GoAn dùng camera để quét mã QR trên điện thoại tài xế trước khi bắt đầu chuyến.",
         "NSLocationWhenInUseUsageDescription": "GoAn dùng vị trí để đặt điểm đón và hiển thị tài xế gần bạn.",
         "NSMicrophoneUsageDescription": "GoAn dùng micro để bạn gọi cho tài xế và nói nơi muốn đến ngay trong app.",

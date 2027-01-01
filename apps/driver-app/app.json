@@ -11,6 +11,7 @@
       "bundleIdentifier": "vn.goan.driver",
       "supportsTablet": false,
       "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "GoAn dùng camera để chụp giấy tờ, selfie xác minh và gọi video với nhân viên GoAn.",
         "NSLocationWhenInUseUsageDescription": "GoAn dùng vị trí để gửi chuyến gần bạn.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Khi đang chở khách, GoAn ghi vị trí cả lúc khoá màn hình để tính cước đúng quãng đường.",

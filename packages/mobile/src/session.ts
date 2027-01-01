@@ -1,5 +1,5 @@
 import * as SecureStore from "expo-secure-store";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import { create } from "./store";
 
 const KEY = "goan.session.v1";
@@ -7,7 +7,7 @@ const KEY = "goan.session.v1";
 export const secureStore = Platform.OS === "web"
   ? {
       getItemAsync: async (k: string) => globalThis.localStorage?.getItem(k) ?? null,
-      setItemAsync: async (k: string, v: string) => globalThis.localStorage?.setItem(k, v),
+      setItemAsync: async (k: string, v: string, _?: object) => globalThis.localStorage?.setItem(k, v),
       deleteItemAsync: async (k: string) => globalThis.localStorage?.removeItem(k),
     }
   : SecureStore;
@@ -52,13 +52,17 @@ export const useSession = create<SessionState>((set, get) => ({
         return;
       }
     } catch {
+      if (AppState.currentState !== "active") {
+        const sub = AppState.addEventListener("change", (s) => { if (s === "active") { sub.remove(); void get().hydrate(); } });
+        return;
+      }
     }
     set({ ready: true });
   },
   async setTokens(accessToken, refreshToken, phone) {
     const next = { phone: phone ?? get().phone, accessToken, refreshToken };
     set(next);
-    await secureStore.setItemAsync(KEY, JSON.stringify(next));
+    await secureStore.setItemAsync(KEY, JSON.stringify(next), { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK });
   },
   async clear() {
     set({ phone: null, accessToken: null, refreshToken: null });

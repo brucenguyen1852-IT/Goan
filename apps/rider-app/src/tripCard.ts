@@ -19,6 +19,16 @@ export const allowCards = (on: boolean): void => { CARD?.allow(on).catch(() => u
 
 const sync = (tripId: string, token?: string) => api.post<Card | null>(`/trips/${tripId}/live-activity`, token ? { token } : {});
 
+if (Platform.OS === "ios") CARD?.addListener?.("onToken", (e) => { sync(e.tripId, e.token).catch(() => undefined); });
+
+const refresh = (tripId: string) => sync(tripId).then((card) => (card ? CARD?.show?.(card, true) : CARD?.end(tripId))).catch(() => undefined);
+
+export function syncCard(tripId: string | undefined): void {
+  if (Platform.OS !== "ios" || !CARD?.show) return;
+  if (tripId) void refresh(tripId);
+  else CARD.allow(false).catch(() => undefined);
+}
+
 async function clear(tripId: string): Promise<void> {
   await CARD?.end(tripId);
   const shown = await Notifications.getPresentedNotificationsAsync();
@@ -27,15 +37,8 @@ async function clear(tripId: string): Promise<void> {
 
 export function useTripCard(tripId: string, tracking: boolean, ended: boolean, stamp: string): void {
   useEffect(() => {
-    if (Platform.OS !== "ios" || !CARD?.addListener) return;
-    const sub = CARD.addListener("onToken", (e) => { sync(e.tripId, e.token).catch(() => undefined); });
-    return () => sub.remove();
-  }, []);
-  useEffect(() => {
     if (Platform.OS === "web") return;
     if (ended) clear(tripId).catch(() => undefined);
-    else if (tracking && Platform.OS === "ios" && CARD?.show) {
-      sync(tripId).then((card) => (card ? CARD.show?.(card, true) : CARD.end(tripId))).catch(() => undefined);
-    }
+    else if (tracking && Platform.OS === "ios" && CARD?.show) void refresh(tripId);
   }, [tripId, tracking, ended, stamp]);
 }

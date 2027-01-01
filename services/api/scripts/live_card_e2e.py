@@ -274,6 +274,7 @@ async def run(bases: list[str], phones: str) -> bool:
     )
     spot = rider.get(f"/trips/{trip_id}/driver-location").json()
     check("App hỏi vị trí thì nhận cùng số phút", spot.get("eta_minutes") == 12, spot)
+    check("và cùng giờ tới với thẻ", str(spot.get("eta_at")) == cards(full, 0)[-1]["eta"], spot)
 
     base = len(got)
     drive(driver, trip_id, 0, 4 - 10 / 3)
