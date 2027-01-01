@@ -38,6 +38,7 @@ Backend chạy trong `services/api` với venv đã kích hoạt (`source .venv/
 | Sổ kế toán: quỹ, công nợ, khoá sổ, đề xuất | `make -C services/api books` — cần Postgres, tự dựng cơ sở dữ liệu và máy chủ riêng rồi xoá |
 | Chấm công, bảo hiểm, thuế, phiếu lương | `make -C services/api payroll` — cần Postgres, máy chủ riêng có đồng hồ chỉnh được |
 | Thuê theo giờ, sạc qua đêm | `make -C services/api hourly` — cần server đang chạy |
+| Gói tiệc: ngân sách, đặt cùng lúc, hoàn tiền | `make -C services/api party` — cần Postgres, tự dựng và tự dọn |
 | Hộp thông báo của khách | `make -C services/api inbox` — cần Postgres |
 | Nói một câu để đặt | `make -C services/api say` — cần server đang chạy |
 | Hoá đơn điện tử với S-Invoice giả | `make -C services/api invoices` — cần Postgres, tự dựng và tự dọn |
@@ -64,7 +65,7 @@ không biết HTTP. Domain hiện có: `auth`, `users`, `pricing`, `trips`, `mat
 `escrow`, `payments`, `partners`, `notifications`, `audit`, `iam`, `approvals`, `ops`,
 `chat`, `support`, `safety` (biên bản xe, SOS, link theo dõi), `onboarding`, `contracts`,
 `promotions`, `incentives`, `places` (địa chỉ đã lưu), `geo` (tìm địa chỉ), `calls` (gọi trong app), `weather`, `loyalty` (hạng, thẻ quà,
-hội viên của khách), `wallets` (liên kết ZaloPay), `company` (việc phòng ban, thu chi, lương, giấy tờ, tệp PDF, chào mời, marketing).
+hội viên của khách), `parties` (gói tiệc), `wallets` (liên kết ZaloPay), `company` (việc phòng ban, thu chi, lương, giấy tờ, tệp PDF, chào mời, marketing).
 
 **Bề mặt API chia theo đối tượng**: `/api/v1/{rider,driver,ops,partner,public}/...`, dựng tự động
 từ bảng `AUDIENCES` (tên hàm handler → nhóm) trong `app/api/__init__.py`; đường dẫn không tiền tố
@@ -116,6 +117,9 @@ lưu ở `trips.driver_share_rate`; mọi chỗ tính lại cước phải truy�
 **Thẻ quà và gói hội viên là voucher, không phải ví.** Đơn (`rider_orders`) trả bằng chuyển khoản nội dung `GOAN MH…`,
 webhook ngân hàng khớp rồi mới sinh mã. Bán hàng tắt tới khi đặt `RIDER_STORE_OPEN=true` và có tài khoản ngân hàng. ZaloPay
 mới chỉ **liên kết** ví (cần `ZALOPAY_*`), chưa thu cước chuyến qua ví; trạng thái liên kết chỉ tin khi hỏi thẳng ZaloPay.
+
+**Gói tiệc** (`domains/parties`) là voucher loại `party` có `budget`: giữ tiền lúc đặt, trừ số thật lúc chốt, trả lại khi huỷ hay không tìm thấy tài xế, luôn dưới khoá dòng `promotions`. Chưa nhận tiền thì không có mã. Tiền vào là `order_in`, hoàn là `order_refund`, chỉ kế toán ghi.
+Mã tiệc chỉ dùng cho chuyến lái xe về, không dùng cho thuê theo giờ hay đưa xe đi việc. Khách dự tiệc không bao giờ thấy ngân sách. Đổi phần này thì chạy `make party` và `make books`.
 
 **Tài xế nhận chuyển khoản qua VietQR** (`payments/banks.py`, `driver_bank.py`): mã tự dựng, tiền đi thẳng từ khách tới tài xế, chỉ mở 12 giờ
 sau chuyến. Rút tiền ví mở ticket cho kế toán chuyển tay. Mã QR tài xế đưa quán, gara là `Partner` có `created_by_driver_id`

@@ -20,7 +20,7 @@ export default function PartyCode() {
     }).catch((e: Error) => setError(e.message));
   }, [code]);
 
-  const go = () => router.replace("/search");
+  const go = () => { useRider.getState().newTrip(); router.replace("/search"); };
   return (
     <Screen back title={tr("Mã tiệc")} footer={found || error ? <Button title={found?.usable ? tr("Chọn điểm đến") : tr("Về trang chủ")} onPress={found?.usable ? go : () => router.replace("/(tabs)")} /> : undefined}>
       {error ? <Note tone="danger">{error}</Note> : null}

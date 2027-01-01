@@ -78,7 +78,7 @@ function Start() {
     <Screen back title={tr("Gói tiệc")} footer={<>{error ? <Note tone="danger">{error}</Note> : null}<Button title={offer.open ? tr("Mua gói {0}", formatVnd(budget || 0)) : tr("Gửi yêu cầu")} loading={busy} onPress={submit} /></>}>
       {mine.length ? (
         <Section title={tr("Tiệc của bạn")}>
-          {mine.map((p, i) => <MenuRow key={p.id} icon="calendar" title={p.event_name} subtitle={p.state === "waiting" ? STATE.waiting : tr("{0}, còn {1}", STATE[p.state], formatVnd(p.left))} onPress={() => router.push({ pathname: "/party", params: { id: p.id } })} last={i === mine.length - 1} />)}
+          {mine.map((p, i) => <MenuRow key={p.id} icon="party" title={p.event_name} subtitle={p.state === "waiting" ? STATE.waiting : tr("{0}, còn {1}", STATE[p.state], formatVnd(p.left))} onPress={() => router.push({ pathname: "/party", params: { id: p.id } })} last={i === mine.length - 1} />)}
         </Section>
       ) : null}
       <Text style={type.body}>{tr("Trả trước một lần để khách của bạn về nhà an toàn.")}</Text>

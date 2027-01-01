@@ -46,6 +46,7 @@ class When:
     late: bool = False
     relative: timedelta | None = None
     vague: bool = False
+    rough: bool = False
 
 
 UNKNOWN = Said("unknown")
@@ -70,6 +71,7 @@ MINE = "(?: (?:của )?(?:tôi|mình|em|tui|anh|cháu|con|@))?"
 GO = "về|dìa|tới|đến|đi|ra|qua|sang|lên|xuống|vô|vào|lại|ghé"
 AT = "ở|tại|từ|trước|ngay|bên|chỗ|ngoài|trong|gần"
 RIDE = "đưa|chở|cho|đón|rước"
+PARKED = "để|đậu|đỗ|gửi|nằm"
 NOT_NAME = (
     f"{GO}|{AT}|{RIDE}|với|nhé|nha|lúc|xin|đặt|gọi|thuê|một|hỏi|cần|muốn|kêu|tài|xe|lái|giùm|dùm|hộ|giúp"
     "|đang|phải|định|sẽ|có|không|nhanh|lẹ|mau|gấp|quay|được|chuyến|người|chiếc|này|ơi"
@@ -91,6 +93,26 @@ LEAD_IN = r"(?:ờ|ờm|à|ừ|ừm|ơ|ê|nè|này|alo|a lô|dạ|ok|(?:goan|go 
 TAIL = (
     r"giùm|dùm|giúp|nhé|nhen|nghen|nghe|hen|với|ạ|cái|nào|đi|luôn|liền|ngay|gấp|nhanh|thôi|đó|hả"
     r"|(?:(?:giá|hết|mất|thì|là) )*(?:bao nhiêu|nhiêu)(?: tiền)?|(?:có )?được (?:không|hông|hok|ko)|không|hông|(?:cho|giùm|dùm|giúp|hộ) (?:tôi|mình|em|anh|tui|@)"
+)
+AFTER = "(?<!tuần )(?<!hôm )(?<!ngày )(?<!tháng )sau"
+LUNAR = (
+    rf"\b(?:ngày )?(?:(?:mùng|mồng) {NUM}|(?<!chợ )(?<!hoa )rằm)(?: (?:này|tới))?"
+    rf"(?: tháng (?:giêng|chạp|{NUM}))?(?: (?:âm lịch|âm|tết))?\b"
+    r"|\b(?:ngày \d+ )?(?:tháng (?:giêng|chạp|\d+) )?âm lịch\b|\btháng (?:giêng|chạp)\b|\bgiao thừa\b"
+    r"|(?<!chợ )(?<!hoa )\b(?:(?:dịp|hôm|ngày) )?tết\b(?: (?:này|tây|nguyên đán|dương lịch))?"
+)
+LEFT_VI = (
+    r"(?<!chợ )(?<!phố )\bđêm\b|\b(?:trưa|chiều|khuya|tuần|tết|rằm|giáng sinh|noel|nghỉ lễ|ngày lễ|(?:năm|sang) (?:sau|tới|năm)|mùng|mồng|âm lịch|giờ|hôm|phút)\b"
+    r"|\btháng\b|(?:^|\| )(?:mai|mốt|kia)\b|\b(?:mai|mốt|kia)(?= \||$)"
+)
+STREET_DATE = (
+    rf"\b(?:về|tới|đến|qua|ra|lên|xuống|ở|tại|đường|số|\d+)(?: đường)? {NUM} tháng {NUM}\b"
+    r"|\bcách mạng tháng \S+"
+)
+LEFT_EN = (
+    r"\b(?:tomorrow|today|tonight|morning|afternoon|evening|midnight|noon|weekend|weeks?|months?|days?"
+    r"|hours?|minutes?|am|pm|lunar|tet|new year|christmas|easter|holidays?|year|later|after|before|monday|tuesday|wednesday|thursday"
+    r"|friday|saturday|sunday)\b|\bnight\b(?! market)"
 )
 ERRANDS: tuple[tuple[Errand, str], ...] = (
     ("inspection", r"đăng ki[ểế]m|đi kiểm định|kiểm định xe|khám xe"),
@@ -206,6 +228,7 @@ def resolve(when: When, now: datetime) -> tuple[datetime | None, bool]:
         return None, False
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
     base = today if when.day is None else today + (when.day - now.date())
+    night = when.clocks and (when.clocks[0][2] or when.period) in ("toi", "dem", "khuya")
     small_hours = now.hour < 4 and when.day is not None and (when.day - now.date()).days == 1
     if small_hours and not when.weekday:
         base = today
@@ -221,8 +244,13 @@ def resolve(when: When, now: datetime) -> tuple[datetime | None, bool]:
     period = own or period
     if hour > 24 or not 0 <= minute < 60:
         return None, False
-    sure = (period is not None or hour == 0 or hour > 12) and not small_hours and not when.vague
-    sure = sure and len(when.clocks) == 1
+    soon = now.hour < 4 and when.day is not None and 0 < (when.day - now.date()).days < 3
+    sure = (
+        (period is not None or hour == 0 or hour > 12)
+        and (when.weekday or not soon)
+        and not when.vague
+    )
+    sure = sure and len(when.clocks) == 1 and not when.rough
     if period is None and 0 < hour <= 12:
         options = [base + timedelta(hours=hour, minutes=minute)]
         if when.day is None or when.day == now.date():
@@ -231,10 +259,15 @@ def resolve(when: When, now: datetime) -> tuple[datetime | None, bool]:
             options.append(options[0] + timedelta(days=1))
         later = [o for o in options if o > now]
         return (later[0] if later else None), False
+    sure = sure and not (now.hour < 5 and hour in (0, 12, 24) and night)
     hour = _hour(hour % 24 if hour == 24 else hour, period)
     at = base + timedelta(hours=hour, minutes=minute)
-    if when.day is not None and hour < 5 and period in ("toi", "dem", "khuya"):
-        at += timedelta(days=1)
+    if when.day is not None and hour < 5 and night:
+        if now.hour < 5 and when.day == now.date():
+            if at > now:
+                return at, sure
+            sure = False
+        at, sure = at + timedelta(days=1), sure and when.day == now.date()
     if when.day is None:
         return (at if at > now else at + timedelta(days=1)), sure
     if when.weekday and when.day == now.date():
@@ -268,12 +301,19 @@ def _month_day(now: datetime, day: int, month: int | None) -> date | None:
 
 def _when_vi(line: Line, now: datetime) -> When:
     when = When()
-    about = r"(?:(?:khoảng|tầm|chừng|cỡ|độ|trong|sau|vòng) )*"
+    line.drop(r"(?<=giờ )nửa(?= đêm\b)")
+    line.drop(r"^giờ(?= \D)")
+    while line.drop(LUNAR, "|"):
+        when.vague = True
+    about = rf"(?:(?:khoảng|tầm|chừng|cỡ|độ|trong|{AFTER}|vòng) )*"
     span = (
         rf"(?:(?P<h>{NUM}|nửa) ?(?:tiếng|giờ|h)(?: đồng hồ)?(?P<half> rưỡi)?)?"
         rf" ?(?:(?P<m>{NUM}) ?(?:phút|ph|p))?"
     )
-    for tail in (rf"\b{about}(?=\S){span} (?:nữa|nửa)\b", rf"\bsau (?=\S){span}(?= |$)"):
+    for tail in (
+        rf"\b{about}(?=\S){span} (?:nữa|nửa)\b",
+        rf"\b{AFTER} (?=\S){span.replace('tiếng|giờ|h', 'tiếng')}(?= |$)",
+    ):
         hit = line.find(tail)
         if hit and (hit["h"] or hit["m"]):
             half = _fold(hit["h"] or "") == "nua"
@@ -288,6 +328,11 @@ def _when_vi(line: Line, now: datetime) -> When:
         r"\b(?:(?:đầu|giữa|cuối) )?(?:tuần|tháng) (?:sau|tới)\b|\bcuối tuần(?: này)?\b", "|"
     ):
         when.vague = True
+    if line.drop(r"\b(?:(?:sáng|trưa|chiều|tối) )?(?:hôm|ngày|bữa) sau\b|\bmai mốt\b", "|"):
+        when.vague = True
+    if line.drop(r"\b(?:(?:lúc|vào|tới) )?nửa đêm\b(?: nay\b)?", "|"):
+        when.clocks.append((0, 0, "dem"))
+        when.rough = True
     days_on = rf"\b(?:(?:khoảng|tầm|chừng|sau|trong|độ) )*(?P<n>{NUM}) (?P<u>ngày|bữa|hôm|tuần|tháng) (?:nữa|nửa)\b"
     if hit := line.find(days_on):
         ahead = number(hit["n"]) * (7 if _fold(hit["u"]) == "tuan" else 1)
@@ -297,7 +342,10 @@ def _when_vi(line: Line, now: datetime) -> When:
     line.drop(r"\b(?:ngay )?(?:bây giờ|lập tức|lúc này|giờ này)\b", "|")
     line.drop(rf"\b(?:liền|luôn|gấp|ngay)(?= (?:{GO}|{RIDE})\b)")
 
-    lead = r"(?:(?:lúc|hồi|vào|khoảng|tầm|cỡ|chừng|đúng|trước|bắt đầu|từ|đến|tới) )*"
+    lead = (
+        r"(?:(?:lúc|hồi|vào|khoảng|tầm|cỡ|chừng|đúng|bắt đầu|từ|đến|tới"
+        rf"|(?P<rough>trước|{AFTER})) )*"
+    )
     period = rf"(?: (?:buổi )?(?P<per>{PERIOD})\b(?! hôm qua))?"
     clock = (
         rf"(?<![\w/:-]){lead}(?:(?P<h1>\d{{1,2}}) ?(?:h|g|:)(?P<m1>\d{{2}})(?: phút)?\b"
@@ -318,6 +366,7 @@ def _when_vi(line: Line, now: datetime) -> When:
             if re.match(r" (?:ve|di|can|muon|dang|o|ra)\b", follow):
                 when.vague = True
         when.clocks.append((hour, minute, said))
+        when.rough = when.rough or bool(hit["rough"])
         line.put(*hit.span(), "|")
 
     names = r"hai|ba|tư|năm|sáu|bảy|bẩy|[2-7]"
@@ -326,7 +375,7 @@ def _when_vi(line: Line, now: datetime) -> When:
         rf"(?:\b(?:buổi )?(?P<per>{PERIOD}) )?(?:\b(?:vào )?(?:"
         rf"(?P<far>(?:ngày|bữa|hôm) (?:mốt|kia))|(?P<next>(?:ngày|bữa|hôm) mai)|(?P<now>(?:hôm|bữa|ngày) nay)"
         rf"|thứ (?P<wd>{names})|(?P<sun>chủ nhật|cn)"
-        rf"|(?:ngày|mùng|mồng) (?P<d>\d{{1,2}})(?:(?: tháng |/)(?P<mo>\d{{1,2}}))?)"
+        rf"|ngày (?P<d>\d{{1,2}})(?:(?: tháng |/)(?P<mo>\d{{1,2}}))?)"
         rf"(?: (?P<week>tuần (?:sau|tới))| này| tới(?= \||$))?\b)"
     )
     bare = (
@@ -417,6 +466,17 @@ def _saved_end(place: Saved) -> End:
     return End(kind, place=place)
 
 
+def _unread(line: Line, words: str, places: Sequence[Saved]) -> bool:
+    rest = line.part(0)
+    for place in places:
+        at = rest.low.find(place.label.lower())
+        if at >= 0:
+            rest.put(at, at + len(place.label), "|")
+    while rest.drop(STREET_DATE):
+        pass
+    return bool(rest.find(words) or (rest.accented and rest.find(r"\b(?:sáng|tối)\b")))
+
+
 def _trim(line: Line) -> None:
     while line.find(rf"^(?:{LEAD_IN}|\|) ") and line.drop(rf"^(?:{LEAD_IN}|\|) "):
         pass
@@ -465,6 +525,8 @@ def _pickup_vi(line: Line, places: Sequence[Saved]) -> End | None:
     stop = rf"(?= (?:\||{RIDE}|{GO}|muốn|cần|đặt|gọi|kêu|thuê|lái|mang|đem|chạy)(?: |$)|$)"
     named = rf"(?P<x>(?:(?:quán|nhà hàng|tiệm) (?:{GO}) \S+|\S+?)(?: \S+?)*?)"
     shapes = (
+        rf"\bxe (?:(?:của )?(?:tôi|mình|em|tui|@) )?(?:đang )?(?:{PARKED})(?: (?:{AT}))* {named}{stop}",
+        rf"\b(?:{PARKED}) xe(?: (?:{AT}))+ {named}{stop}",
         rf"(?:^|\b(?:{RIDE}) |(?<=\| ))(?:tôi |mình |em |@ )?đang (?:ở|ngồi|đứng|nhậu)(?: (?:ở|tại))? {named}{stop}",
         rf"(?:^|(?<=\| )|(?<=xe ))(?:{GO})(?: (?:{GO}))* {named} (?:đón|rước|lấy|nhận)(?: @| xe)(?= |$)",
         rf"\b(?:đón|rước|lấy|nhận)(?: @)?(?: xe)?(?: \|)?(?: (?:{AT}))+ {named}{stop}",
@@ -490,6 +552,12 @@ def _errand_vi(line: Line, places: Sequence[Saved]) -> tuple[Errand, End | None,
             break
     if not found:
         return None
+    fetch = line.find(
+        rf"\b(?:lấy|nhận|đón) xe (?:ở|tại|từ) \S+(?: \S+)*?(?= (?:{GO}|đưa|mang|đem)\b)"
+    )
+    every = "|".join(words for _, words in ERRANDS)
+    if fetch and not line.part(fetch.end()).find(rf"\b(?:{every})\b"):
+        return None
     with_car = bool(line.find(rf"\b{CAR}\b"))
     if not with_car:
         if line.find(rf"\b(?:{RIDE}) @ (?!(?:đi )?(?:{found[1][0]})\b)"):
@@ -511,6 +579,7 @@ def _errand_vi(line: Line, places: Sequence[Saved]) -> tuple[Errand, End | None,
     stop = None
     for shape in (
         rf"\b(?:{words}|xe)\b.*?\b(?:ở|tại|bên|chỗ|tới|đến|qua|ra|vô|vào|lên|xuống) (?P<x>[^|]+)",
+        rf"\bđi (?P<x>(?:{STATION}) [^|]+)",
     ):
         if hit := line.find(shape):
             place = line.part(*hit.span("x"))
@@ -587,7 +656,7 @@ def _vietnamese(text: str, now: datetime, places: Sequence[Saved]) -> Said:
             hourly, hours = True, span
             when.clocks = [(start_h, start_m, part or end_part)]
     at, sure = resolve(when, now)
-    sure = sure and not (loose and hours is None)
+    sure = sure and not (loose and hours is None) and not _unread(line, LEFT_VI, places)
     line.drop(r"\b(?:từ|lúc|vào|bắt đầu)(?= \|)")
     line.drop(rf"\| (?={AT}|{GO})")
     line.drop(r"(?<=@ )\| |(?<=về )\| |(?<=tới )\| |(?<=đến )\| |(?<=đi )\| ")
@@ -611,6 +680,8 @@ def _vietnamese(text: str, now: datetime, places: Sequence[Saved]) -> Said:
     asked = bool(line.find(r"\b(?:đón|rước)\b"))
     driver = bool(line.find(r"\b(?:tài xế|người lái|lái xe|bác tài|xế|lái)\b"))
     start = _pickup_vi(line, places)
+    if line.find(rf"\bxe (?:\S+ )?(?:đang )?(?:{PARKED})\b|\b(?:{PARKED}) xe\b"):
+        return UNKNOWN
     drop = None
     go = line.find(rf"(?:^|\b)(?:{GO})(?: (?:{GO}))* (?P<x>[^|]+)")
     if go:
@@ -732,6 +803,10 @@ def _when_en(line: Line, now: datetime) -> When:
         when.relative = timedelta(hours=hours, minutes=minutes)
         line.put(*hit.span(), "|")
         return when
+    if line.find(r"\b(?:lunar|tet|new year)\b"):
+        when.vague = True
+    if line.drop(r"\b(?:the )?day after (?:tomorrow|tmr)\b", "|"):
+        when.day = now.date() + timedelta(days=2)
     if line.drop(
         r"\b(?:later|in a (?:bit|while|moment)|(?:next|this) (?:week|weekend|month)|on \d{1,2}/\d{1,2})\b",
         "|",
@@ -777,7 +852,7 @@ def _when_en(line: Line, now: datetime) -> When:
         hour = _en_number(hit["h"]) * 60 + (ahead if hit["s"] == "past" else -ahead)
         line.put(*hit.span(), f"{hour // 60}:{hour % 60:02}")
     clock = (
-        rf"\b(?P<at>(?:at|by|around|about) )*(?:(?P<word>noon|midnight)|(?P<h>{EN_NUM})"
+        rf"\b(?P<at>(?:at|by|around|about|(?P<rough>after|before)) )*(?:(?P<word>noon|midnight)|(?P<h>{EN_NUM})"
         rf"(?::(?P<mm>\d\d)| (?P<m>thirty|fifteen|forty[ -]five|[1-5]\d)(?= |$))?"
         r"(?P<clk> o'?clock)?(?: ?(?P<ap>am|pm|a m|p m))?)(?P<end>(?= \||$)|\b)"
     )
@@ -792,6 +867,7 @@ def _when_en(line: Line, now: datetime) -> When:
             )
         ):
             continue
+        when.rough = bool(hit["rough"])
         if hit["word"]:
             when.clocks.append((12, 0, "trua" if hit["word"] == "noon" else "dem"))
         else:
@@ -854,6 +930,7 @@ def _english(text: str, now: datetime, places: Sequence[Saved]) -> Said:
     hourly = bool(length) or line.drop(r"\bby the hour\b|\bhourly\b", "|")
     when = _when_en(line, now)
     at, sure = resolve(when, now)
+    sure = sure and not _unread(line, LEFT_EN, places)
     said = Said("unknown", at=at, at_sure=sure, for_other=other)
     for kind, words in EN_ERRANDS:
         hit = line.find(rf"\b(?:{words})\b")

@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from "expo";
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { AppState, BackHandler, Linking, Platform, Pressable, Text, Vibration, View, useWindowDimensions, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -165,13 +166,10 @@ function Session({ target, api: a }: { target: Target; api: Api }) {
   }, [linked === "no", over]);
 
   useEffect(() => {
-    if (over) return;
-    let awake: typeof import("expo-keep-awake") | null = null;
-    try {
-      awake = require("expo-keep-awake") as typeof import("expo-keep-awake");
-      awake.activateKeepAwakeAsync(KEEP).catch(() => undefined);
-    } catch { }
-    return () => { awake?.deactivateKeepAwake(KEEP).catch(() => undefined); };
+    if (over || (Platform.OS !== "web" && !requireOptionalNativeModule("ExpoKeepAwake"))) return;
+    const awake = require("expo-keep-awake") as typeof import("expo-keep-awake");
+    awake.activateKeepAwakeAsync(KEEP).catch(() => undefined);
+    return () => { awake.deactivateKeepAwake(KEEP).catch(() => undefined); };
   }, [over]);
 
   const retry = !!over && !!target.phone && sec === 0 && call?.end_reason !== "cancelled";
