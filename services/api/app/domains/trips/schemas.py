@@ -85,6 +85,7 @@ class HireOut(BaseModel):
     elapsed_seconds: int
     overtime_minutes: int
     overtime_fee: Decimal
+    round_to: Decimal
 
 
 class TripOut(BaseModel):

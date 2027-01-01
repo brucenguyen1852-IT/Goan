@@ -139,8 +139,20 @@ async def shrink_photos(db: AsyncSession, trip_id: uuid.UUID) -> int:
     return count
 
 
-async def list_handovers(db: AsyncSession, trip: Trip) -> list[HandoverOut]:
-    return [_to_out(h) for h in await repo.list_handovers(db, trip.id)]
+async def list_handovers(
+    db: AsyncSession, trip: Trip, viewer: User | None = None
+) -> list[HandoverOut]:
+    hide_key = (
+        trip.errand_overnight
+        and viewer is not None
+        and viewer.id == trip.driver_id
+        and trip.status is not TripStatus.IN_PROGRESS
+    )
+    return [
+        _to_out(h)
+        for h in await repo.list_handovers(db, trip.id)
+        if not (hide_key and h.phase == "dropoff")
+    ]
 
 
 async def _tell_handover(trip: Trip, user_id: uuid.UUID | None) -> None:

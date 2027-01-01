@@ -33,6 +33,7 @@ interface OpsTrip {
   errand_note?: string | null;
   errand_overnight?: boolean;
   prepaid_at?: string | null;
+  waiting_fee?: string;
   hire?: { minutes: number; price: string; overtime_minutes: number; overtime_fee: string } | null;
   stop_address?: string | null;
   pickup_lat?: number | null;
@@ -52,6 +53,7 @@ interface NearbyDriver {
   name: string | null;
   phone_masked: string | null;
   distance_km: string;
+  old_app?: boolean;
 }
 
 interface GpsPoint {
@@ -269,7 +271,7 @@ function TripPanel({ trip, canAssign, canCancel, onClose, onChanged }: { trip: O
             <dt>Tài xế</dt><dd>{trip.driver_name ?? "—"} <span className="muted">{trip.driver_phone_masked}</span></dd>
             <dt>Xe</dt><dd>{trip.vehicle_model ? `${trip.vehicle_model}, ${trip.vehicle_plate ?? "chưa có biển số"}` : "—"}</dd>
             <dt>Cước</dt><dd>{vnd(trip.final_fare ?? trip.estimated_fare)}{trip.final_fare ? "" : " (ước tính)"}{trip.driver_payout ? `, tài xế nhận ${vnd(trip.driver_payout)}` : ""}</dd>
-            {trip.hire ? <><dt>Gói</dt><dd>{vnd(trip.hire.price)}{trip.hire.overtime_minutes ? `, quá ${trip.hire.overtime_minutes} phút thêm ${vnd(trip.hire.overtime_fee)}` : ""}</dd></> : null}
+            {trip.hire ? <><dt>Gói</dt><dd>{vnd(trip.hire.price)}{trip.hire.overtime_minutes ? `, quá ${trip.hire.overtime_minutes} phút thêm ${vnd(trip.hire.overtime_fee)}` : ""}{Number(trip.waiting_fee ?? 0) > 0 ? `, chờ ở điểm đón thêm ${vnd(trip.waiting_fee ?? null)}` : ""}</dd></> : null}
             {trip.errand_overnight ? <><dt>Trả trước</dt><dd>{trip.prepaid_at ? when(trip.prepaid_at) : "Chưa"}</dd></> : null}
             <dt>Quãng đường</dt><dd>{trip.distance_km ? `${Number(trip.distance_km).toLocaleString("vi-VN")} km` : "—"}</dd>
             <dt>Lúc đặt</dt><dd>{when(trip.requested_at)}</dd>
@@ -283,10 +285,13 @@ function TripPanel({ trip, canAssign, canCancel, onClose, onChanged }: { trip: O
                 drivers === null ? <p className="muted small">Đang tìm tài xế rảnh gần điểm đón…</p>
                 : drivers.length === 0 ? <p className="muted small">Không có tài xế nào đang rảnh trong 12 km.</p>
                 : (
+                  <>
                   <select aria-label="Chọn tài xế" value={picked} onChange={(e) => setPicked(e.target.value)}>
                     <option value="">Chọn tài xế để gán</option>
-                    {drivers.map((d) => <option key={d.driver_id} value={d.driver_id}>{`${d.name ?? "Tài xế"} (${d.phone_masked}), cách ${Number(d.distance_km).toLocaleString("vi-VN")} km`}</option>)}
+                    {drivers.map((d) => <option key={d.driver_id} value={d.driver_id} disabled={d.old_app}>{`${d.name ?? "Tài xế"} (${d.phone_masked}), cách ${Number(d.distance_km).toLocaleString("vi-VN")} km${d.old_app ? ", app bản cũ" : ""}`}</option>)}
                   </select>
+                  {drivers.some((d) => d.old_app) ? <p className="muted small">App bản cũ chưa chạy được thuê theo giờ và sạc qua đêm nên không gán được. Nhờ tài xế cập nhật rồi mở lại app.</p> : null}
+                  </>
                 )
               )}
               <input aria-label="Lý do" placeholder="Lý do, ví dụ: khách gọi tổng đài" value={reason} onChange={(e) => setReason(e.target.value)} />

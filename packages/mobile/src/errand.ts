@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { hireBill } from "./hire";
 import { lz, tr } from "./i18n";
 import type { LL } from "./route";
 import type { ErrandType, Hire, Trip } from "./types";
@@ -34,7 +35,7 @@ export function spanText(minutes: number): string {
   return !h ? tr("{0} phút", m) : m ? tr("{0} giờ {1} phút", h, m) : tr("{0} giờ", h);
 }
 
-export function useHire(hire: Hire | null | undefined): { used: number; left: number; over: number; fee: number } | null {
+export function useHire(hire: Hire | null | undefined, waiting = 0): { used: number; left: number; over: number; fee: number; total: number } | null {
   const got = useMemo(() => Date.now(), [hire]);
   const [now, setNow] = useState(got);
   useEffect(() => {
@@ -44,8 +45,7 @@ export function useHire(hire: Hire | null | undefined): { used: number; left: nu
   }, [hire?.running]);
   if (!hire) return null;
   const used = Math.ceil((hire.elapsed_seconds + (hire.running ? Math.max(0, now - got) / 1000 : 0)) / 60);
-  const over = Math.max(0, Math.min(used - hire.minutes, hire.overtime_max_minutes));
-  return { used, left: Math.max(0, hire.minutes - used), over, fee: over * Number(hire.overtime_per_minute) };
+  return { used, left: Math.max(0, hire.minutes - used), ...hireBill(hire, used, waiting) };
 }
 
 export function stopOf(t: ErrandTrip): LL | null {

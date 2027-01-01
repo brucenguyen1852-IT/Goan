@@ -274,21 +274,33 @@ async def mark_prepaid(db: AsyncSession, trip: Trip, driver: User) -> Trip:
     return trip
 
 
-async def open_refund_ticket(db: AsyncSession, trip: Trip) -> None:
+async def open_prepay_ticket(db: AsyncSession, trip: Trip) -> None:
     from app.domains.support import service as support_service
     from app.domains.support.constants import TicketCategory, TicketPriority
 
     rider = await db.get(User, trip.rider_id)
     if rider is None:
         raise ConflictError("Không tìm thấy khách của chuyến")
-    money = f"{int(trip.estimated_fare or 0):,}".replace(",", ".")
+    money = f"{int(trip.estimated_fare or 0):,}đ".replace(",", ".")
+    if trip.prepaid_at is not None:
+        subject = f"Chuyến đã trả trước {money} bị huỷ"
+        body = (
+            f"Chuyến sạc qua đêm bị huỷ sau khi tài xế xác nhận đã nhận {money}. "
+            "GoAn mở phiếu này để theo dõi việc trả lại tiền. Nhận lại đủ tiền rồi thì nhắn vào đây."
+        )
+    else:
+        subject = f"Chuyến huỷ lúc đang chờ trả {money}"
+        body = (
+            f"Chuyến sạc qua đêm bị huỷ khi app đang hiện số tiền {money}, tài xế chưa xác nhận đã "
+            "nhận. GoAn mở phiếu này để hỏi lại hai bên. Nếu đã trả tiền thì nhắn vào đây."
+        )
     await support_service.create_ticket(
         db,
         user=rider,
-        subject=f"Khách đã trả trước {money}đ, chuyến bị huỷ",
+        subject=subject,
         category=TicketCategory.PAYMENT,
         priority=TicketPriority.HIGH,
         trip_id=trip.id,
-        body=f"Đã trả trước {money}đ cho tài xế, chuyến sạc qua đêm bị huỷ. "
-        "Nhờ GoAn xem tài xế đã trả lại tiền chưa.",
+        body=body,
+        follow_up=True,
     )

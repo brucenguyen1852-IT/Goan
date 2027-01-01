@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +13,7 @@ from app.core.constants import SETTLED_TRIP_STATUSES
 from app.core.logging import log_event
 from app.domains.incentives.models import IncentiveAward
 from app.domains.incentives.programs import PROGRAMS, Program
+from app.domains.trips.hourly import HOURLY
 from app.domains.trips.models import Trip, TripRating
 
 logger = logging.getLogger("goan.incentives")
@@ -52,8 +53,13 @@ async def count_trips(db: AsyncSession, driver_id: uuid.UUID, period: Period) ->
             Trip.status.in_(SETTLED_TRIP_STATUSES),
             Trip.completed_at >= period.start,
             Trip.completed_at < period.end,
-            Trip.distance_km >= settings.INCENTIVE_MIN_TRIP_KM,
-            Trip.duration_minutes >= settings.INCENTIVE_MIN_TRIP_MINUTES,
+            or_(
+                Trip.service == HOURLY,
+                and_(
+                    Trip.distance_km >= settings.INCENTIVE_MIN_TRIP_KM,
+                    Trip.duration_minutes >= settings.INCENTIVE_MIN_TRIP_MINUTES,
+                ),
+            ),
         )
         .group_by(Trip.rider_id)
     )

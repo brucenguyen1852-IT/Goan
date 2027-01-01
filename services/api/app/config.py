@@ -134,6 +134,7 @@ class Settings(BaseSettings):
     CHAIN_HANDOVER_MINUTES: int = 5
     CHAIN_MAX_WAIT_MINUTES: int = 25
     CHAIN_READY_SECONDS: int = 900
+    HOURLY_READY_SECONDS: int = 86400
     MATCHING_SWEEP_SECONDS: float = 3.0
     DRIVER_MAP_RADIUS_KM: int = 3
     DRIVER_MAP_CELL_M: int = 200
