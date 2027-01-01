@@ -979,8 +979,8 @@ async def sending(sales: httpx.Client, boss: httpx.Client) -> None:
     await expire(code)
     await job(campaigns.send_due)
     check(
-        "Voucher hết hạn thì tin tự dừng",
-        seen(third)["state"] == "stopped" and await got(third["id"], mail) is None,
+        "Voucher hết hạn thì thôi gửi, tin đã vào hộp vẫn giữ",
+        seen(third)["state"] == "done" and await got(third["id"], mail) is None,
     )
     fresh = await voucher()
     sent_before = len(mails)

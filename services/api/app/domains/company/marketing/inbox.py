@@ -14,7 +14,7 @@ from app.core.exceptions import AppError, NotFoundError
 from app.core.timeutil import ensure_utc
 from app.database import get_db
 from app.deps import get_current_rider
-from app.domains.company import service
+from app.domains.company import ledger, service
 from app.domains.company.marketing import campaigns
 from app.domains.company.marketing.base import now, public_voucher
 from app.domains.company.marketing.links import running
@@ -22,12 +22,14 @@ from app.domains.company.models import (
     CompanyNotice,
     MarketingCampaign,
     MarketingInbox,
+    MarketingSend,
     NoticeRead,
 )
 from app.domains.users.models import User
 
 inbox_router = APIRouter(prefix="/inbox", tags=["inbox"])
 
+PURGE_LOCK = 5_305_301
 NOTICE_SCREENS: dict[str | None, campaigns.Screen] = {
     "/dich-vu/lai-ho": "search",
     "/dich-vu/hen-gio": "search",
@@ -97,8 +99,12 @@ async def my_inbox(
     db: AsyncSession = Depends(get_db),
 ) -> InboxPage:
     """Hộp thông báo của khách, mới nhất trước. Trang đầu có thêm tin công ty đang chạy."""
+    try:
+        edge = before and ensure_utc(before)
+    except OverflowError as exc:
+        raise AppError("Mốc thời gian không hợp lệ") from exc
     items: list[InboxItem] = []
-    if before is None:
+    if edge is None:
         notices = await db.execute(
             select(CompanyNotice, NoticeRead.opened_at)
             .outerjoin(
@@ -110,8 +116,8 @@ async def my_inbox(
         )
         items = [_notice(row, opened is None) for row, opened in notices.tuples()]
     mine = [MarketingInbox.user_id == user.id, MarketingInbox.created_at > _oldest()]
-    if before is not None:
-        mine.append(MarketingInbox.created_at < ensure_utc(before))
+    if edge is not None:
+        mine.append(MarketingInbox.created_at < edge)
     rows = (
         await db.execute(
             select(MarketingCampaign, MarketingInbox.created_at, MarketingInbox.opened_at)
@@ -232,7 +238,20 @@ async def open_inbox_item(
 
 
 async def purge(db: AsyncSession) -> int:
+    await ledger.one_at_a_time(db, PURGE_LOCK)
     old = MarketingInbox.created_at <= _oldest()
+    await db.execute(
+        update(MarketingSend)
+        .where(
+            MarketingSend.campaign_id == MarketingInbox.campaign_id,
+            MarketingSend.user_id == MarketingInbox.user_id,
+            MarketingSend.opened_at.is_(None),
+            MarketingInbox.opened_at.is_not(None),
+            old,
+        )
+        .values(opened_at=MarketingInbox.opened_at)
+        .execution_options(synchronize_session=False)
+    )
     for campaign_id, (total, opened, riders) in (await campaigns.inbox_tally(db, old)).items():
         await db.execute(
             update(MarketingCampaign)
