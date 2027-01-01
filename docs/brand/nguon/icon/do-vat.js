@@ -198,5 +198,28 @@ gift:g=>{const G=new T.Group();g.add(G);const o=M(C.orange,{roughness:.36}),b=M(
  for(const r of[0,H]){add(G,box(.27,.93,1.262,.03),b,[0,.462,0],[0,r,0]);add(G,box(.27,.335,1.445,.05),b,[0,1.04,0],[0,r,0])}
  for(const k of[-1,1]){const e=new T.TorusGeometry(.25,.075,28,90);e.scale(1.28,.86,1.5);e.computeVertexNormals();add(G,e,b,[k*.3,1.42,0],[0,k*.35,k*.42])}add(G,sph(.13),b,[0,1.3,0],[0,0,0],[1.1,.9,1.1]);
  return{yaw:32,pitch:20,fill:.84}},
+party:g=>{const G=new T.Group();g.add(G);const P=new T.Group();G.add(P);P.rotation.z=-.62;P.position.set(-.3,-.34,0);
+ const cone=lathe([[0,-.86],[.035,-.85],[.09,-.72],[.2,-.38],[.33,.02],[.44,.36],[.47,.45]]);add(P,cone,new T.MeshPhysicalMaterial({color:C.orange,roughness:.34,side:T.DoubleSide}));
+ const R=y=>.2+(y+.38)*.328;for(const y of[-.42,-.1,.22]){const r0=R(y-.065)+.006,r1=R(y+.065)+.006,b=new T.CylinderGeometry(r1,r0,.13,96,1,true);add(P,b,M(C.blue,{roughness:.32}),[0,y,0])}
+ add(P,tor(.465,.045),M(C.white,{roughness:.45}),[0,.45,0],[H,0,0]);add(P,cyl(.44,.03,.01),M(0x7a2c00,{roughness:.9}),[0,.36,0]);
+ const S=(pts,c,r=.042)=>add(P,tube(pts,r),M(c,{roughness:.34}));
+ S([[-.12,.38,.05],[-.3,.72,.12],[-.12,.95,.2],[-.34,1.2,.12],[-.2,1.42,.05]],C.blue);S([[.14,.38,.08],[.2,.7,.2],[.46,.86,.16],[.44,1.12,.05],[.7,1.26,0]],C.amber);S([[.02,.38,-.05],[.06,.8,-.1],[.2,1.08,-.05],[.1,1.36,0]],C.red,.036);
+ add(P,ext(starS(.2),.1,.035),M(0xffc02e,{roughness:.3}),[-.02,1.68,.1],[0,0,.3]);
+ for(const[x,y,z,c,a]of[[-.52,.86,.1,C.amber,.4],[-.56,1.3,0,C.red,1.1],[.3,1.5,.1,C.blue,.7],[.66,.72,.1,C.blue,.2],[.84,1.0,.05,C.red,.9],[.52,1.46,-.05,C.orange,1.3],[-.3,1.62,0,C.orange,.5]])add(P,box(.13,.13,.06,.025),M(c,{roughness:.4}),[x,y,z],[.5,a,a]);
+ for(const[x,y,z,c]of[[-.46,1.06,.16,C.blue],[.3,1.2,.2,C.white],[.72,1.5,0,C.amber],[-.08,1.14,.24,C.orange]])add(P,sph(.062),M(c,{roughness:.35}),[x,y,z]);
+ return{yaw:18,pitch:12,fill:.88}},
+charger:g=>{const G=new T.Group();g.add(G);
+ add(G,ext(rrect(1.3,.92,.22),.16,.05),M(0xb9c8d9,{roughness:.6}),[.08,-.02,.0],[-H,0,0]);
+ add(G,ext(rrect(.86,1.84,.2),.56,.07),M(C.blue,{roughness:.3}),[-.08,.98,0]);add(G,ext(rrect(.68,.62,.11),.06,.02),M(C.white,{roughness:.45}),[-.08,1.44,.28]);add(G,ext(rrect(.57,.51,.08),.05,.015),M(0x0c2340,{roughness:.3}),[-.08,1.44,.3]);
+ const B=shape("M6 -46 L-26 8 L-3 8 L-9 46 L26 -10 L3 -10 Z"),e=ext(B,8,2,8);e.scale(.0052,-.0052,.0052);e.computeVertexNormals();add(G,e,new T.MeshPhysicalMaterial({color:0,emissive:0xffb028,emissiveIntensity:2.4,roughness:.4,side:T.DoubleSide}),[-.08,1.44,.34]);
+ for(let i=0;i<3;i++)add(G,ext(rrect(.15,.065,.03),.04,.012),glow(i<2?0x3ee08a:0x2b4a6b,i<2?2:.5),[-.28+i*.2,.96,.28]);
+ add(G,tube([[.35,.62,.05],[.56,.5,.1],[.72,.62,.14],[.78,.95,.16],[.76,1.16,.16]],.05),M(0x17263b,{roughness:.5}));add(G,cyl(.075,.1,.02),M(0x17263b,{roughness:.5}),[.33,.63,.04],[0,0,H]);
+ const K=new T.Group();K.position.set(.76,1.34,.16);G.add(K);add(K,box(.3,.34,.26,.08),M(C.orange,{roughness:.34}),[0,0,0]);add(K,cyl(.13,.1,.03),M(C.white,{roughness:.5}),[0,.2,0]);for(const k of[-1,1])add(K,cyl(.032,.2,.012),metal(0xe5ebf1,.2),[k*.065,.33,0]);
+ return{yaw:26,pitch:12,fill:.88}},
+bell:g=>{const G=new T.Group();g.add(G);const o=M(0xffa51f,{roughness:.26}),L=new T.Group();G.add(L);
+ add(L,lathe([[0,.72],[.12,.71],[.3,.63],[.43,.44],[.49,.16],[.53,-.16],[.62,-.38],[.74,-.5],[.76,-.56],[.72,-.6],[.4,-.6],[0,-.6]]),o);add(L,tor(.73,.05),M(C.orange,{roughness:.3}),[0,-.545,0],[H,0,0]);add(L,tor(.505,.03),M(C.orange,{roughness:.3}),[0,-.02,0],[H,0,0]);
+ add(L,cyl(.68,.03,.012),M(0x8f3d00,{roughness:.85}),[0,-.6,0]);add(L,sph(.2),M(C.blue,{roughness:.28}),[0,-.7,0]);add(L,tor(.12,.045),M(C.blue,{roughness:.28}),[0,.82,0]);L.rotation.z=-.2;
+ add(G,sph(.25),M(C.red,{roughness:.28}),[.5,.56,.42]);
+ return{yaw:20,pitch:12,fill:.84}},
 };
 run(I);
