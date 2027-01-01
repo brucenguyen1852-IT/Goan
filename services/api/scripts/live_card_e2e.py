@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import contextlib
 import json
 import os
 import re
@@ -31,13 +32,22 @@ PRIVATE = re.compile(
     "|".join(map(re.escape, [PLATE, CAR, STREET, CALLER, KEYS])) + r"|(?<!\d)0\d{8,9}"
 )
 got: list[tuple[float, str, dict]] = []
+answering = threading.Event()
+answering.set()
+hung: list[float] = []
 
 
 class Phone(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         raw = self.rfile.read(int(self.headers["Content-Length"]))
         answer: dict = {"access_token": "x", "expires_in": 3600}
-        if self.path.endswith("messages:send"):
+        status = 200
+        if self.path.startswith("/3/device/"):
+            status = {"gone": 410, "loi": 500}.get(self.path.rsplit("/", 1)[1], 200)
+        elif self.path.endswith("messages:send"):
+            if not answering.is_set():
+                hung.append(time.time())
+                answering.wait(90)
             message = json.loads(raw)["message"]
             got.append((time.time(), message["token"], message))
             answer = {"name": "ok"}
@@ -46,10 +56,11 @@ class Phone(BaseHTTPRequestHandler):
             got.extend((time.time(), m["to"], m) for m in messages)
             answer = {"data": [{"status": "ok"} for _ in messages]}
         body = json.dumps(answer).encode()
-        self.send_response(200)
+        self.send_response(status)
         self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        with contextlib.suppress(OSError):
+            self.end_headers()
+            self.wfile.write(body)
 
     def log_message(self, *_: object) -> None:
         return
@@ -64,11 +75,12 @@ def serve(port: int, phones: str) -> None:
 
     save = live_card._save
 
-    async def slow_save(*args) -> None:
+    async def slow_save(*args, **more) -> None:
         await asyncio.sleep(0.06)
-        await save(*args)
+        await save(*args, **more)
 
     live_card._save = slow_save
+    live_card.RETRY_SECONDS = 4
     FcmPushProvider.HOST, ExpoPushProvider.URL = phones, f"{phones}/expo"
     uvicorn.run(app, port=port, log_level="warning", access_log=False)
 
@@ -92,6 +104,7 @@ def start(phones: str) -> tuple[list[str], list[subprocess.Popen]]:
         "FCM_SERVICE_ACCOUNT_B64": base64.b64encode(json.dumps(account).encode()).decode(),
         "LIVE_CARD_GAP_SECONDS": str(int(GAP)),
         "LIVE_CARD_REFRESH_SECONDS": str(REFRESH),
+        "LIVE_CARD_SEND_SLOTS": "8",
         "MATCHING_SWEEP_SECONDS": "1",
         "MAPS_PROVIDER": "haversine",
         "GOOGLE_MAPS_API_KEY": "",
@@ -132,18 +145,30 @@ def line(data: dict) -> str:
     return data.get("title", "hết") + loud
 
 
-async def run(bases: list[str]) -> bool:
+async def run(bases: list[str], phones: str) -> bool:
     os.environ["GOAN_BASE_URL"] = bases[0]
-    from sqlalchemy import update
+    import httpx
+    from sqlalchemy import select, update
 
     from app.config import Settings, settings
-    from app.core.constants import UserRole
+    from app.core.constants import TERMINAL_TRIP_STATUSES, TimeBand, TripStatus, UserRole
+    from app.core.security import create_access_token, create_refresh_token
     from app.database import SessionFactory, engine
+    from app.domains.notifications import service as notifications
+    from app.domains.notifications.models import PushToken
     from app.domains.places.models import SavedPlace
     from app.domains.trips import live_card
     from app.domains.trips.models import Trip
+    from app.domains.users.models import DriverProfile, User
     from app.integrations import apns
-    from app.redis_client import TRIP_CARD_KEY, TRIP_CARDS_DUE_KEY, get_redis
+    from app.integrations.push import PushResult
+    from app.redis_client import (
+        TRIP_ACTIVITY_KEY,
+        TRIP_CARD_KEY,
+        TRIP_CARD_LOCK_KEY,
+        TRIP_CARDS_DUE_KEY,
+        get_redis,
+    )
     from scripts import chain_e2e as kit
 
     check, at = kit.check, kit.at
@@ -224,6 +249,15 @@ async def run(bases: list[str]) -> bool:
         cards(full),
     )
     first = cards(full)[0]
+    check(
+        "Trạng thái thẻ trong Redis có hạn",
+        0 < await get_redis().ttl(TRIP_CARD_KEY.format(trip_id=trip_id)) <= 12 * 3600,
+    )
+    theirs = PushToken(user_id=driver_id, token="x", platform="android", card="live")
+    check(
+        "Máy của tài xế không bao giờ nhận thẻ của khách",
+        await live_card.announce(trip_id, [theirs]) is None,
+    )
     lands = datetime.fromtimestamp(int(first["eta"]) / 1000, ZoneInfo("Asia/Ho_Chi_Minh"))
     check(
         "Giờ tới và số phút khớp nhau",
@@ -251,9 +285,13 @@ async def run(bases: list[str]) -> bool:
     check("Tiến độ 16%", cards(full, base)[-1]["progress"] in ("16", "17"), cards(full, base))
     base = len(got)
     for i in range(8):
-        ping(driver, trip_id, 4 - 10 / 3 + (0.1 if i % 2 else -0.1))
+        ping(driver, trip_id, 4 - 3.5 + (0.06 if i % 2 else -0.06))
         settle(0.45)
-    check("GPS nhảy quanh một chỗ thì số phút đứng yên", not cards(full, base), cards(full, base))
+    check(
+        "GPS nhảy qua lại đúng ranh giới 10 và 11 phút thì số phút đứng yên",
+        not cards(full, base),
+        cards(full, base),
+    )
     settle(REFRESH - 3.6)
     ping(driver, trip_id, 4 - 10 / 3)
     settle(0.25)
@@ -324,13 +362,18 @@ async def run(bases: list[str]) -> bool:
     await get_redis().zadd(TRIP_CARDS_DUE_KEY, {trip_id: 0})
     settle(2.5)
     check(
-        "Quá giờ miễn phí: 2 phút, 2.000đ mỗi phút, im lặng",
-        [(c["text"], c["alert"]) for c in cards(full, base)]
-        == [("Đã chờ 12 phút, phí chờ 4.000đ", "0")],
+        "Quá giờ miễn phí: 2 phút, 2.000đ mỗi phút, im lặng, kèm giờ tính",
+        [(c["text"][10:], c["alert"]) for c in cards(full, base)]
+        == [("phí chờ 4.000đ, 2.000đ mỗi phút", "0")]
+        and re.match(r"Tới \d\d:\d\d ", cards(full, base)[0]["text"]),
         cards(full, base),
     )
     due = await get_redis().zscore(TRIP_CARDS_DUE_KEY, trip_id)
-    check("Hẹn cập nhật ở phút thứ 13", due and 50 < due - time.time() < 56, due)
+    check(
+        "Lần sau là phút chờ thứ 16, không phải mỗi phút",
+        due and 225 < due - time.time() < 236,
+        due,
+    )
 
     for north in (3.5, 3.75, 4.0):
         ping(driver, trip_id, north)
@@ -490,8 +533,6 @@ async def run(bases: list[str]) -> bool:
     accept(second, trip_id)
     settle()
     token = second.headers["Authorization"]
-    import httpx
-
     twins = [
         httpx.Client(base_url=b + "/api/v1", headers={"Authorization": token}, timeout=30)
         for b in bases
@@ -530,7 +571,7 @@ async def run(bases: list[str]) -> bool:
     ping(
         second,
         trip_id,
-        6.0,
+        5.0,
         recorded_at=stale.isoformat(),
         sent_at=sent.isoformat(),
     )
@@ -721,9 +762,9 @@ async def run(bases: list[str]) -> bool:
     over = cards(hire, base)[-1]
     fee = f"{int(float(clock['overtime_fee'])):,}đ".replace(",", ".")
     check(
-        "Quá giờ: số phút và phí khớp app",
-        over["title"] == f"Quá giờ {clock['overtime_minutes']} phút"
-        and over["text"].startswith(f"Phí thêm giờ {fee},")
+        "Quá giờ: phí khớp app",
+        over["title"] == "Đã quá giờ thuê"
+        and over["text"][10:].startswith(f"phí thêm giờ {fee}, ")
         and clock["overtime_minutes"] == 6,
         (over, clock),
     )
@@ -731,6 +772,8 @@ async def run(bases: list[str]) -> bool:
         if any(c["alert"] == "1" for c in cards(hire, base)):
             break
         settle(0.5)
+    due = await get_redis().zscore(TRIP_CARDS_DUE_KEY, hired)
+    check("Quá giờ: năm phút mới cập nhật một lần", due and 200 < due - time.time() < 312, due)
     base = len(got)
     kit.finish(second, hired, 7).raise_for_status()
     settle()
@@ -822,6 +865,180 @@ async def run(bases: list[str]) -> bool:
     )
     second.post("/drivers/me/offline")
 
+    print("\n== Đăng xuất")
+
+    def session(user_id, role: UserRole, label: str, card: str | None):
+        family = uuid.uuid4().hex
+        token = create_access_token(str(user_id), role.value, family=family)
+        client = httpx.Client(
+            base_url=bases[0] + "/api/v1", headers={"Authorization": f"Bearer {token}"}, timeout=30
+        )
+        body = {"token": name(label), "platform": "android"} | ({"card": card} if card else {})
+        client.post("/notifications/devices", json=body).raise_for_status()
+        return client, create_refresh_token(str(user_id), role.value, family=family)
+
+    def log_out(refresh: str) -> int:
+        return httpx.post(
+            bases[0] + "/api/v1/public/auth/logout", json={"refresh_token": refresh}, timeout=30
+        ).status_code
+
+    async def alive(label: str) -> bool:
+        async with SessionFactory() as db:
+            return bool(
+                await db.scalar(select(PushToken.is_active).where(PushToken.token == name(label)))
+            )
+
+    owner_id, _ = await kit.person(UserRole.RIDER, CALLER)
+    here, here_out = session(owner_id, UserRole.RIDER, "may1", "live")
+    there, there_out = session(owner_id, UserRole.RIDER, "may2", "live")
+    third_id, third = await driver_at(0)
+    trip_id = book(here, 4, 9)
+    accept(third, trip_id)
+    settle()
+    key = TRIP_ACTIVITY_KEY.format(trip_id=trip_id)
+    there.post(f"/trips/{trip_id}/live-activity", json={"token": "cd" * 32}).raise_for_status()
+    check("Đăng xuất máy một", log_out(here_out) == 204)
+    check(
+        "Máy một thôi nhận tin, máy hai và khoá của máy hai còn nguyên",
+        not await alive("may1")
+        and await alive("may2")
+        and (await get_redis().get(key) or "").endswith("cd" * 32),
+    )
+    base = len(got)
+    drive(third, trip_id, 0, 1.5)
+    check(
+        "Thẻ chỉ còn chạy ở máy hai",
+        cards(name("may2"), base) and not seen(name("may1"), base),
+        (seen(name("may1"), base), seen(name("may2"), base)),
+    )
+    log_out(there_out)
+    check("Máy hai đăng xuất: khoá của chuyến cũng mất", not await get_redis().exists(key))
+    here, _ = session(owner_id, UserRole.RIDER, "may1", "live")
+    base = len(got)
+    drive(third, trip_id, 1.5, 2.2)
+    check(
+        "Đăng nhập lại thì thẻ chạy tiếp ở máy một, máy hai im",
+        cards(name("may1"), base) and not seen(name("may2"), base),
+        (seen(name("may1"), base), seen(name("may2"), base)),
+    )
+    _, third_out = session(third_id, UserRole.DRIVER, "xe1", None)
+    session(third_id, UserRole.DRIVER, "xe2", None)
+    log_out(third_out)
+    check("App tài xế cũng vậy", not await alive("xe1") and await alive("xe2"))
+    here.post(f"/trips/{trip_id}/cancel", json={"reason": "Đổi ý"}, headers=kit.key())
+    settle()
+
+    print("\n== FCM treo, 30 chuyến cùng chạy")
+    rides = []
+    async with SessionFactory() as db:
+        for i in range(30):
+            pair = [
+                User(phone=kit.phone(), full_name=CALLER, role=role, phone_verified=True)
+                for role in (UserRole.DRIVER, UserRole.RIDER)
+            ]
+            db.add_all(pair)
+            await db.flush()
+            begin, mid, end = (at(20 + i + d) for d in (0, 4, 9))
+            db.add(
+                DriverProfile(
+                    user_id=pair[0].id,
+                    license_number=uuid.uuid4().hex[:12],
+                    current_lat=begin["lat"],
+                    current_lng=begin["lng"],
+                )
+            )
+            db.add(
+                PushToken(
+                    user_id=pair[1].id, token=name(f"treo{i}"), platform="android", card="live"
+                )
+            )
+            trip = Trip(
+                rider_id=pair[1].id,
+                driver_id=pair[0].id,
+                status=TripStatus.DRIVER_ARRIVING,
+                pickup_lat=mid["lat"],
+                pickup_lng=mid["lng"],
+                dropoff_lat=end["lat"],
+                dropoff_lng=end["lng"],
+                time_band=next(iter(TimeBand)),
+                distance_km=5,
+                duration_minutes=15,
+                estimated_fare=100_000,
+            )
+            db.add(trip)
+            await db.flush()
+            rides.append([str(trip.id), *(create_access_token(str(u.id), u.role) for u in pair)])
+        await db.commit()
+    took: list[float] = []
+    codes: set[int] = set()
+
+    async def hit(client, path: str, token: str, body: dict) -> httpx.Response:
+        began = time.perf_counter()
+        r = await client.post(path, json=body, headers={"Authorization": f"Bearer {token}"})
+        took.append(time.perf_counter() - began)
+        codes.add(r.status_code)
+        return r
+
+    answering.clear()
+    await get_redis().zadd(TRIP_CARDS_DUE_KEY, {ride[0]: 1 for ride in rides})
+    async with httpx.AsyncClient(base_url=bases[0] + "/api/v1", timeout=60) as client:
+        for lap in range(8):
+            await asyncio.gather(
+                *(
+                    hit(client, f"/trips/{t}/gps-ping", driving, at(20 + i + lap * 0.28))
+                    for i, (t, driving, _) in enumerate(rides)
+                )
+            )
+            await asyncio.sleep(1)
+        check(
+            "GPS không chờ FCM: mọi lượt dưới 1,5 giây, không lỗi",
+            codes == {204} and max(took) < 1.5,
+            (codes, max(took)),
+        )
+        most = max(sum(t <= x < t + 4.5 for x in hung) for t in hung)
+        check("Lượt gửi treo cùng lúc không quá 8 mỗi tiến trình", 8 <= most <= 16, most)
+        took.clear()
+        opened = await asyncio.gather(
+            *(hit(client, f"/trips/{t}/live-activity", owner, {}) for t, _, owner in rides[:6])
+        )
+        arrived = await asyncio.gather(
+            *(
+                hit(client, f"/trips/{t}/arrived", driving, at(24 + i))
+                for i, (t, driving, _) in enumerate(rides[:6])
+            )
+        )
+        check(
+            "Mở thẻ và báo tới nơi cũng không chờ",
+            all(r.status_code == 200 for r in [*opened, *arrived])
+            and all(r.json()["op"] == "show" for r in opened)
+            and max(took) < 1.5,
+            ([r.text[:90] for r in [*opened, *arrived]], max(took)),
+        )
+    answering.set()
+    base = len(got)
+    for _ in range(60):
+        settle(0.5)
+        missing = [i for i in range(30) if not cards(name(f"treo{i}"), base)]
+        if not missing:
+            break
+    check("FCM sống lại thì lượt nhắc kế tiếp gửi đủ cho 30 máy", not missing, missing)
+    latest = [cards(name(f"treo{i}"))[-1]["stage"] for i in range(6)]
+    check("Bản gửi lại là bản mới nhất", set(latest) == {"arrived"}, latest)
+    held = rides[10]
+    async with (
+        get_redis().lock(TRIP_CARD_LOCK_KEY.format(trip_id=held[0]), timeout=30),
+        httpx.AsyncClient(base_url=bases[0] + "/api/v1", timeout=30) as client,
+    ):
+        r = await hit(client, f"/trips/{held[0]}/live-activity", held[2], {})
+    check("Khoá thẻ đang bận: vẫn trả thẻ hiện có", r.status_code == 200 and r.json(), r.text)
+    async with SessionFactory() as db:
+        await db.execute(
+            update(Trip)
+            .where(Trip.id.in_([uuid.UUID(ride[0]) for ride in rides]))
+            .values(status=next(iter(TERMINAL_TRIP_STATUSES)))
+        )
+        await db.commit()
+
     print("\n== Riêng tư và mặc định")
     shown = [
         " ".join((*words(m), m["data"].get("stale_title", ""), m["data"].get("stale_text", "")))
@@ -855,6 +1072,37 @@ async def run(bases: list[str]) -> bool:
         and apns._body(1_800_000_000_123, None)["aps"]["event"] == "end",
         body,
     )
+    settings.APNS_HOST = phones
+    told = [await apns.update(t, 1, first) for t in ("ok", "gone", "loi")]
+    check("APNs: chỉ 200 là đã hiện, 410 là khoá chết", told == ["shown", "gone", "failed"], told)
+    sends: list[list[str]] = []
+
+    async def recorder(rows, **_) -> PushResult:
+        sends.append([row.token for row in rows])
+        return PushResult(delivered=len(rows))
+
+    real, notifications.send_to = notifications.send_to, recorder
+    devices = [
+        PushToken(user_id=rider_id, token=t, platform=p, card=c)
+        for t, p, c in (("android", "android", "live"), ("iphone", "ios", "replace"))
+    ]
+    card = {"rev": 1, "stage": "arrived", "title": "a", "text": "b"}
+
+    async def through(token: str) -> set[str]:
+        sends.clear()
+        parcel = live_card.Parcel(str(uuid.uuid4()), card, devices, activity=f"x:{token}")
+        await live_card._deliver(parcel)
+        return {t for group in sends for t in group}
+
+    check("APNs nhận rồi thì iPhone không nhận thêm thông báo", await through("ok") == {"android"})
+    everyone = {"android", "iphone"}
+    check("APNs từ chối thì vẫn báo đủ máy", await through("loi") == everyone)
+    settings.APNS_HOST = "http://127.0.0.1:9"
+    check("APNs không nối được thì vẫn báo đủ máy", await through("ok") == everyone)
+    settings.APNS_KEY_B64 = "hong"
+    apns._signed = (0.0, "")
+    check("Khoá Apple hỏng thì vẫn báo đủ máy", await through("ok") == everyone)
+    notifications.send_to = real
     print("\nTrình tự thẻ của chuyến trọn vòng:")
     for card in cards(full):
         print(
@@ -872,7 +1120,8 @@ def main() -> int:
         return 0
     phones = ThreadingHTTPServer(("127.0.0.1", 0), Phone)
     threading.Thread(target=phones.serve_forever, daemon=True).start()
-    bases, children = start(f"http://127.0.0.1:{phones.server_port}")
+    url = f"http://127.0.0.1:{phones.server_port}"
+    bases, children = start(url)
     try:
         import httpx
 
@@ -883,7 +1132,7 @@ def main() -> int:
                     break
                 except httpx.HTTPError:
                     time.sleep(0.2)
-        return 0 if asyncio.run(run(bases)) else 1
+        return 0 if asyncio.run(run(bases, url)) else 1
     finally:
         for child in children:
             child.terminate()

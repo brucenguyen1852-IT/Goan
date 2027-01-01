@@ -25,5 +25,6 @@ class PushToken(Base, TimestampMixin):
         pg_enum(DevicePlatform, "device_platform"), nullable=False
     )
     card: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    login: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

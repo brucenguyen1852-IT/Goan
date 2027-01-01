@@ -24672,7 +24672,7 @@
     "/api/v1/auth/logout": {
       "post": {
         "deprecated": true,
-        "description": "Đăng xuất thiết bị hiện tại. Không lỗi nếu token đã hết hạn — đăng xuất luôn thành công.",
+        "description": "Đăng xuất thiết bị hiện tại và ngừng gửi thông báo tới nó. Token đã hết hạn cũng không báo lỗi.",
         "operationId": "logout_api_v1_auth_logout_post",
         "requestBody": {
           "content": {
@@ -46918,7 +46918,7 @@
     },
     "/api/v1/public/auth/logout": {
       "post": {
-        "description": "Đăng xuất thiết bị hiện tại. Không lỗi nếu token đã hết hạn — đăng xuất luôn thành công.",
+        "description": "Đăng xuất thiết bị hiện tại và ngừng gửi thông báo tới nó. Token đã hết hạn cũng không báo lỗi.",
         "operationId": "logout_api_v1_public_auth_logout_post",
         "requestBody": {
           "content": {

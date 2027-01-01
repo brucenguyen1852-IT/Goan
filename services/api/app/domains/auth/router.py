@@ -132,15 +132,19 @@ async def refresh(
 
 
 @router.post("/logout", status_code=204)
-async def logout(payload: RefreshRequest, redis: Redis = Depends(get_redis)) -> None:
-    """Đăng xuất thiết bị hiện tại. Không lỗi nếu token đã hết hạn — đăng xuất luôn thành công."""
+async def logout(
+    payload: RefreshRequest,
+    redis: Redis = Depends(get_redis),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """Đăng xuất thiết bị hiện tại và ngừng gửi thông báo tới nó. Token đã hết hạn cũng không báo lỗi."""
     from app.core.security import REFRESH_TOKEN
 
     try:
         claims = decode_token(payload.refresh_token, expected_type=REFRESH_TOKEN)
     except Exception:
         return None
-    await auth_service.logout(redis, claims)
+    await auth_service.logout(db, redis, claims)
     return None
 
 

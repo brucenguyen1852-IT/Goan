@@ -18,7 +18,7 @@ function useAuthGate(ready: boolean) {
   const signedIn = useSession((s) => !!s.accessToken);
   const segments = useSegments();
   const router = useRouter();
-  usePushRegistration(signedIn && ready);
+  usePushRegistration(ready, signedIn);
   const path = usePathname();
   const { code } = useGlobalSearchParams<{ code?: string }>();
   const after = useRef<string | null>(null);

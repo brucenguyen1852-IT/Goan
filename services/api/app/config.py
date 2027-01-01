@@ -256,6 +256,9 @@ class Settings(BaseSettings):
     LIVE_CARD_KEEP_SECONDS: int = 2700
     LIVE_CARD_REROUTE_SECONDS: int = 60
     LIVE_CARD_MARKS: list[int] = [10, 5, 2]
+    LIVE_CARD_FEE_STEP_MINUTES: int = 5
+    LIVE_CARD_SEND_SECONDS: float = 5
+    LIVE_CARD_SEND_SLOTS: int = 20
     LIVE_CARD_HOME_RADIUS_M: int = 150
 
     SMS_PROVIDER: str = "log"

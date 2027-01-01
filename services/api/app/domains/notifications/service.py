@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime, timezone
 from typing import Any, Literal
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import log_event
@@ -53,6 +53,7 @@ async def register_push_token(
     token: str,
     platform: DevicePlatform,
     card: CardSupport | None = None,
+    login: str | None = None,
 ) -> PushToken:
     row = (await db.execute(select(PushToken).where(PushToken.token == token))).scalar_one_or_none()
     if row is None:
@@ -61,6 +62,7 @@ async def register_push_token(
     row.user_id = user.id
     row.platform = platform
     row.card = card.value if card else None
+    row.login = login
     row.is_active = True
     row.last_used_at = datetime.now(timezone.utc)
     await db.commit()
@@ -75,6 +77,28 @@ async def revoke_push_token(db: AsyncSession, user_id: uuid.UUID, token: str) ->
     if row is not None:
         row.is_active = False
         await db.commit()
+
+
+async def forget_login(db: AsyncSession, user_id: uuid.UUID, login: str) -> None:
+    from app.domains.trips import live_card
+
+    await db.execute(
+        update(PushToken)
+        .where(PushToken.user_id == user_id, PushToken.login == login)
+        .values(is_active=False)
+    )
+    await db.commit()
+    await live_card.forget_login(db, user_id, login)
+
+
+async def drop_tokens(db: AsyncSession, user_id: uuid.UUID, tokens: Sequence[str]) -> None:
+    await db.execute(
+        update(PushToken)
+        .where(PushToken.user_id == user_id, PushToken.token.in_(tokens))
+        .values(is_active=False)
+    )
+    await db.commit()
+    log_event(logger, "push_tokens_revoked", count=len(tokens), user_id=str(user_id))
 
 
 async def active_tokens(db: AsyncSession, user_id: uuid.UUID) -> list[PushToken]:
@@ -168,24 +192,34 @@ async def push_outcome(
     if trip_id and (data or {}).get("type") == "trip_status" and any(row.card for row in rows):
         from app.domains.trips import live_card
 
-        delivered = await live_card.announce(db, trip_id, rows)
+        told = await live_card.announce(trip_id, rows)
         swap = [row for row in rows if row.card == CardSupport.REPLACE]
         groups = [
             ([row for row in rows if row not in swap], PLAIN),
             (swap, PushStyle(tag=live_card.tag_of(trip_id))),
         ]
-        if delivered:
+        if told and (told.delivered or told.unsure):
+            delivered, unsure = told.delivered, told.unsure
             groups = [([row for row in rows if not row.card], PLAIN)]
     for group, style in groups:
         if not group:
             continue
         try:
-            result = await send_to(db, group, title=title, body=body, data=data, style=style)
+            result = await send_to(group, title=title, body=body, data=data, style=style)
         except Exception as exc:
             logger.warning("push failed user=%s", user_id, exc_info=True)
             if delivered:
                 break
             return "down" if isinstance(exc, PushNotReady) else "unsure", 0
+        bad = set(result.invalid_tokens)
+        for row in group:
+            if row.token in bad:
+                row.is_active = False
+            else:
+                row.last_used_at = datetime.now(timezone.utc)
+        await db.commit()
+        if bad:
+            log_event(logger, "push_tokens_revoked", count=len(bad), user_id=str(user_id))
         delivered += result.delivered
         unsure = unsure or result.unsure
     log_event(logger, "push_delivered", user_id=str(user_id), count=delivered)
@@ -197,24 +231,13 @@ async def push_outcome(
 
 
 async def send_to(
-    db: AsyncSession,
-    rows: list[PushToken],
+    rows: Sequence[PushToken],
     *,
     title: str,
     body: str,
     data: dict[str, str] | None = None,
     style: PushStyle = PLAIN,
 ) -> PushResult:
-    result = await get_push().send(
+    return await get_push().send(
         [row.token for row in rows], title=title, body=body, data=data, style=style
     )
-    bad = set(result.invalid_tokens)
-    for row in rows:
-        if row.token in bad:
-            row.is_active = False
-        else:
-            row.last_used_at = datetime.now(timezone.utc)
-    await db.commit()
-    if bad:
-        log_event(logger, "push_tokens_revoked", count=len(bad), user_id=str(rows[0].user_id))
-    return result

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.deps import get_current_user
+from app.deps import get_current_user, get_login
 from app.domains.notifications import service
 from app.domains.notifications.schemas import PushTokenOut, RegisterPushTokenRequest
 from app.domains.users.models import User
@@ -15,10 +15,11 @@ async def register_device(
     body: RegisterPushTokenRequest,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
+    login: str | None = Depends(get_login),
 ) -> PushTokenOut:
     """Đăng ký token thiết bị. Gửi lại cùng token thì cập nhật, không tạo dòng thứ hai."""
     row = await service.register_push_token(
-        db, user, token=body.token, platform=body.platform, card=body.card
+        db, user, token=body.token, platform=body.platform, card=body.card, login=login
     )
     return PushTokenOut.model_validate(row)
 

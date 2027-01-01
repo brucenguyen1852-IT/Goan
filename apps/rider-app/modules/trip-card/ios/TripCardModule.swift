@@ -14,6 +14,10 @@ public class TripCardModule: Module {
     AsyncFunction("end") { (tripId: String) in
       await self.end { $0 == tripId }
     }
+
+    AsyncFunction("allow") { (on: Bool) in
+      if !on { await self.end { _ in true } }
+    }
   }
 
   private func show(_ card: [String: String], withToken: Bool) async throws {

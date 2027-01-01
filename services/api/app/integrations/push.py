@@ -39,7 +39,6 @@ class PushStyle:
     tag: str | None = None
     silent: bool = False
     card: bool = False
-    collapse: bool = False
     ttl: int | None = None
 
 
@@ -168,8 +167,6 @@ class FcmPushProvider(PushProvider):
         if style.ttl:
             android["ttl"] = f"{style.ttl}s"
         if style.card:
-            if style.collapse:
-                android["collapse_key"] = "trip_live"
             return {"data": extra, "android": android}
         shown: dict[str, Any] = {"channel_id": _channel(data, style)}
         if not style.silent and not _quiet(data):

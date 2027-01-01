@@ -2,7 +2,7 @@ import Constants from "expo-constants";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { AccountHeader, ActionGrid, ArtTile, BrandBanner, DriverCard, Icon, MenuGroup, MenuRow, Note, Screen, closeRealtime, color, font, formatDate, formatVnd, langName, lz, tap, themeName, tr, type, useChats, useDisplay, useSession, type BankAccount, type Contract, type DriverProfile, type Ticket, type User, type Wallet } from "@goan/mobile";
+import { AccountHeader, ActionGrid, ArtTile, BrandBanner, DriverCard, Icon, MenuGroup, MenuRow, Note, Screen, color, font, formatDate, formatVnd, langName, logout, lz, tap, themeName, tr, type, useChats, useDisplay, type BankAccount, type Contract, type DriverProfile, type Ticket, type User, type Wallet } from "@goan/mobile";
 import { api } from "@/api";
 import { useShift } from "@/shift";
 
@@ -29,14 +29,11 @@ export default function Account() {
     api.get<Wallet>("/drivers/me/wallet").then(setWallet).catch(() => undefined);
   }, []));
 
-  async function logout() {
+  async function leave() {
     if (profile?.online_status === "on_trip") return setError(tr("Đang có chuyến, chưa thể đăng xuất."));
-    await api.post("/drivers/me/offline").catch(() => undefined);
-    const { refreshToken, clear } = useSession.getState();
-    await api.post("/auth/logout", { refresh_token: refreshToken }).catch(() => undefined);
+    await api.post("/drivers/me/offline", {}, { timeoutMs: 5000 }).catch(() => undefined);
+    await logout();
     useShift.getState().setQr(null);
-    closeRealtime();
-    await clear();
   }
 
   const chats = useChats((s) => s.list);
@@ -96,7 +93,7 @@ export default function Account() {
         </MenuGroup>
 
         <View style={{ alignItems: "center", gap: 6 }}>
-          <Pressable accessibilityRole="button" onPress={() => { tap(); void logout(); }} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 20 }, pressed && { opacity: 0.6 }]}>
+          <Pressable accessibilityRole="button" onPress={() => { tap(); void leave(); }} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 20 }, pressed && { opacity: 0.6 }]}>
             <Icon name="log-out" size={26} /><Text style={type.title}>{tr("Đăng xuất")}</Text>
           </Pressable>
           <Text style={[type.caption, { textAlign: "center" }]}>{tr("Phiên bản {0}", Constants.expoConfig?.version ?? "")}</Text>

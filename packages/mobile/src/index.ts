@@ -2,6 +2,7 @@ export * from "./api";
 export * from "./format";
 export * from "./realtime";
 export * from "./session";
+export * from "./logout";
 export * from "./theme";
 export * from "./types";
 export * from "./ui";

@@ -1,5 +1,6 @@
 import hmac
 import logging
+import uuid
 from datetime import datetime, timezone
 
 from redis.asyncio import Redis
@@ -28,6 +29,7 @@ from app.core.security import (
 )
 from app.domains.auth import tokens as token_store
 from app.domains.auth.schemas import TokenPair
+from app.domains.notifications import service as notifications
 from app.domains.users import repository as users_repo
 from app.domains.users.models import DriverProfile, User
 from app.redis_client import OTP_KEY, OTP_QUOTA_KEY
@@ -274,10 +276,13 @@ async def refresh_tokens(db: AsyncSession, redis: Redis, refresh_token: str) -> 
     return await issue_tokens(redis, user, family=family)
 
 
-async def logout(redis: Redis, access_or_refresh_payload: dict) -> None:
+async def logout(db: AsyncSession, redis: Redis, access_or_refresh_payload: dict) -> None:
     family = access_or_refresh_payload.get("fam")
     if family:
         await token_store.revoke_family(redis, family)
+        await notifications.forget_login(
+            db, uuid.UUID(access_or_refresh_payload["sub"]), str(family)
+        )
         log_event(
             logger,
             "logout",

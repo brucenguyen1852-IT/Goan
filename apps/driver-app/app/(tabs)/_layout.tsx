@@ -1,7 +1,7 @@
 import { Redirect, Tabs, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
-import { AppTabBar, Button, H1, P, Screen, color, type DriverProfile, tr, unreadSupport, useChats, useSession } from "@goan/mobile";
+import { AppTabBar, Button, H1, P, Screen, color, type DriverProfile, tr, unreadSupport, useChats, logout } from "@goan/mobile";
 import { api } from "@/api";
 import { lastGate, saveGate, type Gate } from "@/gate";
 
@@ -17,7 +17,7 @@ export default function TabsLayout() {
   if (gate === "onboarding") return <Redirect href="/onboarding" />;
   if (gate === "loading") return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.canvas }}><ActivityIndicator color={color.primary} /></View>;
   if (gate === "failed") return (
-    <Screen footer={<><Button title={tr("Thử lại")} onPress={() => { setGate("loading"); check(); }} /><Button variant="secondary" title={tr("Đăng xuất")} onPress={() => useSession.getState().clear()} /></>}>
+    <Screen footer={<><Button title={tr("Thử lại")} onPress={() => { setGate("loading"); check(); }} /><Button variant="secondary" title={tr("Đăng xuất")} onPress={logout} /></>}>
       <H1>{tr("Chưa kết nối được GoAn")}</H1>
       <P muted>{tr("Kiểm tra mạng rồi thử lại.")}</P>
     </Screen>
