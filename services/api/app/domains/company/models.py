@@ -20,6 +20,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     event,
+    false,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -480,6 +481,37 @@ class MarketingCampaign(Base, TimestampMixin):
     created_by: Mapped[uuid.UUID | None] = _staff_fk()
     approved_by: Mapped[uuid.UUID | None] = _staff_fk()
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    photo: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    screen: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    inbox_only: Mapped[bool] = mapped_column(default=False, server_default=false(), nullable=False)
+    inbox_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    inbox_past: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    opened_past: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    riders_past: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+
+
+class MarketingInbox(Base):
+    __tablename__ = "marketing_inbox"
+    __table_args__ = (Index("ix_marketing_inbox_user", "user_id", "created_at"),)
+
+    campaign_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("marketing_campaigns.id"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class NoticeRead(Base):
+    __tablename__ = "notice_reads"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), primary_key=True)
+    notice_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("company_notices.id"), primary_key=True
+    )
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class MarketingSend(Base):

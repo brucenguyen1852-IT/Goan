@@ -37,6 +37,7 @@ from app.domains.company.models import (
     MarketingCampaign,
     MarketingChannel,
     MarketingConsent,
+    MarketingInbox,
     MarketingLink,
     MarketingPost,
     MarketingSend,
@@ -278,6 +279,7 @@ async def clean() -> None:
         mine = select(MarketingCampaign.id).where(MarketingCampaign.created_by.in_(testers))
         for rows in (
             delete(MarketingSend).where(MarketingSend.campaign_id.in_(mine)),
+            delete(MarketingInbox).where(MarketingInbox.campaign_id.in_(mine)),
             delete(MarketingCampaign).where(MarketingCampaign.created_by.in_(testers)),
             delete(MarketingPost).where(MarketingPost.created_by.in_(testers)),
         ):
@@ -1445,7 +1447,7 @@ async def outages(
     sent = works.sent  # type: ignore[attr-defined]
     for more, want in (
         ({"promo_code": code}, ("promotions", code)),
-        ({**plain, "audience": "all"}, ("home", "")),
+        ({**plain, "audience": "all"}, ("search", "")),
         ({**plain, "audience": "inspection"}, ("errand", "")),
     ):
         row = launch(name="Nội dung thông báo", **more)

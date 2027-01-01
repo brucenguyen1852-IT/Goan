@@ -7,9 +7,12 @@ import { Head } from "@/components/Head";
 import { Icon } from "@/components/Icon";
 import { utc, when } from "@/lib";
 import { FormEnd, Pick, orNull, useData, useOnceKey, useSend } from "../company";
+import { lighter } from "./draw";
+import { photoUrl, sendPhoto } from "./posts";
 import { BASE } from "./shared";
 
 type Group = "all" | "never" | "sleeping" | "frequent" | "inspection" | "debut";
+type Target = "search" | "promotions" | "errand" | "referral" | "membership" | "hourly" | "party";
 type State = "draft" | "pending" | "approved" | "rejected" | "done" | "stopped";
 
 export interface Campaign {
@@ -25,6 +28,10 @@ export interface Campaign {
   review_note: string | null;
   approved_at: string | null;
   updated_at: string;
+  photo: string | null;
+  screen: Target | null;
+  inbox_only: boolean;
+  inbox: number;
   push: number;
   email: number;
   missed: number;
@@ -48,40 +55,63 @@ const meaning = (g: Group, auto: boolean) =>
     debut: "Mới đi đúng 1 chuyến, xong từ 2 giờ tới 3 ngày trước.",
   })[g];
 
-const opensAt = (g: Group, code: string) => (code ? "mục Ưu đãi" : g === "debut" ? "mục Giới thiệu bạn bè" : g === "inspection" ? "mục Đưa xe đi việc" : "trang chủ app");
+const TARGET: Record<Target, string> = { search: "Đặt tài xế", promotions: "Ưu đãi", errand: "Đưa xe đi việc", referral: "Giới thiệu bạn bè", membership: "Gói hội viên", hourly: "Thuê theo giờ", party: "Gói tiệc" };
+const ACTION: Record<Target, string> = { search: "Đặt tài xế", promotions: "Xem ưu đãi", errand: "Đưa xe đi việc", referral: "Giới thiệu bạn bè", membership: "Xem gói hội viên", hourly: "Thuê theo giờ", party: "Xem gói tiệc" };
+const usual = (g: Group, code: string): Target => (code ? "promotions" : g === "debut" ? "referral" : g === "inspection" ? "errand" : "search");
+const PHOTO_BYTES = 300 * 1024;
 const countPath = (g: Group, auto: boolean) => `${BASE}/campaigns/audience?audience=${g}&auto=${auto}`;
 const words = (body: string, code: string) => (!code ? body : body.includes("{ma}") ? body.replace(/\{ma\}/g, code) : `${body} Mã ${code}.`);
 const localInput = (iso: string) => new Date(utc(iso).getTime() + 7 * 3_600_000).toISOString().slice(0, 16);
 
-function Reach({ n, auto }: { n: Count; auto: boolean }) {
+function Reach({ n, auto, inboxOnly }: { n: Count; auto: boolean; inboxOnly: boolean }) {
   return (
     <div className="mk-c-reach">
-      <p><b>{n.total.toLocaleString("vi-VN")} khách trong nhóm, {n.agreed.toLocaleString("vi-VN")} người đã đồng ý nhận.</b></p>
-      {n.agreed ? (
-        <p>{n.push} người qua thông báo, {n.email} người chỉ tới được bằng email. Ai vừa nhận tin khác thì đợi đủ ngày mới nhận tiếp.</p>
-      ) : (
-        <p>Khách chỉ được tính khi tự bật Nhận ưu đãi trong app. {auto ? "Hiện chưa ai nhận, tin tự động sẽ gửi khi có người bật và vào nhóm." : "Gửi lúc này sẽ không tới ai."}</p>
+      <dl className="mk-c-count">
+        <div><dt>Hộp thông báo</dt><dd>{n.total.toLocaleString("vi-VN")}</dd></div>
+        <div><dt>Thông báo</dt><dd>{inboxOnly ? 0 : n.push.toLocaleString("vi-VN")}</dd></div>
+        <div><dt>Email</dt><dd>{inboxOnly ? 0 : n.email.toLocaleString("vi-VN")}</dd></div>
+      </dl>
+      <p className="hint">{inboxOnly ? "Không gửi thông báo hay email cho ai." : "Thông báo và email chỉ tới người đã tự bật Nhận ưu đãi. Ai vừa nhận tin khác thì đợi đủ ngày mới nhận tiếp."}{auto ? " Ai vào nhóm sau cũng nhận." : ""}</p>
+    </div>
+  );
+}
+
+type Draft = Pick<Campaign, "title" | "body" | "audience" | "photo" | "inbox_only"> & { code: string; screen: Target | "" | null };
+
+function Preview({ c }: { c: Draft }) {
+  const title = c.title || "Tiêu đề";
+  const text = words(c.body || "Nội dung tin", c.code);
+  const target = c.screen || usual(c.audience, c.code);
+  return (
+    <div className="mk-c-preview">
+      <p className="hint">Trong hộp thông báo của app</p>
+      <div className="mk-c-phone">
+        <div className="mk-c-item">
+          {c.photo ? <img src={photoUrl(c.photo)} alt="" /> : null}
+          <div><b>{title}</b><span>{text}</span></div>
+          <i aria-hidden />
+        </div>
+      </div>
+      <p className="hint">Khi khách mở tin</p>
+      <div className="mk-c-phone mk-c-open">
+        {c.photo ? <img src={photoUrl(c.photo)} alt="Ảnh của tin" /> : null}
+        <b>{title}</b>
+        <span>{text}</span>
+        {c.code ? <code>{c.code}</code> : null}
+        <em>{target === "promotions" && c.code ? "Dùng mã này" : ACTION[target]}</em>
+      </div>
+      {c.inbox_only ? null : (
+        <>
+          <p className="hint">Thông báo trên màn hình khoá</p>
+          <div className="mk-c-push"><b>{title}</b><span>{text}</span></div>
+          <p className="hint">Email có cùng nội dung, tiêu đề mở đầu bằng [QC], kèm link ngừng nhận.</p>
+        </>
       )}
     </div>
   );
 }
 
-function Preview({ title, body, code, group }: { title: string; body: string; code: string; group: Group }) {
-  return (
-    <div className="mk-c-preview">
-      <p className="hint">Thông báo trên điện thoại</p>
-      <div className="mk-c-push">
-        <b>{title || "Tiêu đề"}</b>
-        <span>{words(body || "Nội dung tin", code)}</span>
-      </div>
-      <p className="hint">Bấm vào thông báo thì mở {opensAt(group, code)}.</p>
-      <p>Tiêu đề email: <b>[QC] {title || "Tiêu đề"}</b></p>
-      <p className="hint">Email có cùng nội dung, thêm link xem thêm, thông tin công ty và link ngừng nhận.</p>
-    </div>
-  );
-}
-
-const SENT = [["push", "Thông báo"], ["email", "Email"], ["missed", "Không tới"], ["opened", "Đã mở"], ["riders", "Có đi chuyến"]] as const;
+const SENT = [["inbox", "Vào hộp"], ["opened", "Đã mở"], ["push", "Thông báo"], ["email", "Email"], ["riders", "Có đi chuyến"]] as const;
 
 function Rules() {
   const { data } = useData<string[]>(`${BASE}/campaigns/rules`);
@@ -97,8 +127,8 @@ export async function approveCampaign(ask: ReturnType<typeof useAsk>, c: Campaig
     body: (
       <>
         <p>Gửi cho: {GROUP[c.audience]}. {meaning(c.audience, c.auto)}</p>
-        <Preview title={c.title} body={c.body} code={c.promo_code ?? ""} group={c.audience} />
-        <Reach n={n} auto={c.auto} />
+        <Preview c={{ ...c, code: c.promo_code ?? "" }} />
+        <Reach n={n} auto={c.auto} inboxOnly={c.inbox_only} />
         <p>{c.auto ? "Đây là tin tự động: duyệt xong nó chạy mãi, ai mới vào nhóm cũng nhận, tới khi bạn bấm Dừng." : later ? `Bắt đầu gửi lúc ${later}.` : "Duyệt xong là bắt đầu gửi. Ngoài giờ gửi thì đợi tới giờ."}</p>
       </>
     ),
@@ -141,7 +171,8 @@ export function CampaignsTab() {
 
   async function stop(c: Campaign) {
     const draft = c.state === "draft" || c.state === "rejected";
-    const ok = await ask({ title: draft ? `Bỏ bản nháp "${c.name}"?` : `Dừng "${c.name}"?`, body: draft ? "Bỏ rồi không mở lại được." : "Ai chưa nhận thì không nhận nữa. Dừng rồi không chạy lại được, muốn gửi tiếp phải soạn tin mới.", confirm: draft ? "Bỏ bản nháp" : "Dừng gửi", danger: true });
+    const done = c.state === "done";
+    const ok = await ask({ title: draft ? `Bỏ bản nháp "${c.name}"?` : done ? `Gỡ "${c.name}" khỏi hộp thông báo?` : `Dừng "${c.name}"?`, body: draft ? "Bỏ rồi không mở lại được." : done ? "Tin ẩn ngay ở mọi máy và không hiện lại được. Thông báo, email đã gửi thì không rút về được." : "Ai chưa nhận thì không nhận nữa, ai đã nhận thì tin ẩn khỏi hộp thông báo. Muốn gửi tiếp phải soạn tin mới.", confirm: draft ? "Bỏ bản nháp" : done ? "Gỡ khỏi hộp" : "Dừng gửi", danger: true });
     if (ok !== null) await act(c, () => step(c, "stop"));
   }
 
@@ -161,11 +192,12 @@ export function CampaignsTab() {
                 const later = c.state === "approved" && c.send_at && utc(c.send_at).getTime() > Date.now();
                 return (
                   <tr key={c.id}>
-                    <td>
+                    <td className="mk-c-cell">
                       <b>{c.name}</b>
-                      <div className="small muted">{[GROUP[c.audience], c.auto ? "tự động" : "gửi một lần", c.send_at ? `hẹn ${when(c.send_at)}` : null, c.promo_code ? `mã ${c.promo_code}` : null].filter(Boolean).join(", ")}</div>
+                      <div className="small muted">{[GROUP[c.audience], c.auto ? "tự động" : "gửi một lần", c.inbox_only ? "chỉ vào hộp" : null, c.send_at ? `hẹn ${when(c.send_at)}` : null, c.promo_code ? `mã ${c.promo_code}` : null].filter(Boolean).join(", ")}</div>
                       <div className="small mk-c-text">{c.title}<br />{words(c.body, c.promo_code ?? "")}</div>
                       {c.review_note && c.state !== "pending" ? <div className="mk-c-note">{c.state === "rejected" ? `Boss trả lại: ${c.review_note}` : c.review_note}</div> : null}
+                      {c.missed ? <div className="small muted">{c.missed.toLocaleString("vi-VN")} người không gửi thông báo, email tới được</div> : null}
                       {at === c.id ? <ErrorText>{failed}</ErrorText> : null}
                     </td>
                     {SENT.map(([k, label]) => <td key={k} className="num" data-l={label}>{c.approved_at ? c[k].toLocaleString("vi-VN") : null}</td>)}
@@ -177,6 +209,7 @@ export function CampaignsTab() {
                       {draft || c.state === "pending" ? <Button disabled={busy} onClick={() => setForm(c)}>Sửa</Button> : null}
                       {draft ? <Button disabled={busy} onClick={() => void stop(c)}>Bỏ</Button> : null}
                       {c.state === "approved" || c.state === "pending" ? <Button kind="danger" disabled={busy} onClick={() => void stop(c)}>Dừng</Button> : null}
+                      {c.state === "done" && c.inbox ? <Button disabled={busy} onClick={() => void stop(c)}>Gỡ khỏi hộp</Button> : null}
                     </div></td>
                   </tr>
                 );
@@ -185,7 +218,7 @@ export function CampaignsTab() {
           </table></div>
         )}
         <Rules />
-        {data?.some((c) => c.approved_at) ? <p className="foot">Có đi chuyến là người nhận có chuyến trong 7 ngày sau khi nhận tin, không chứng minh họ đi là nhờ tin.</p> : null}
+        {data?.some((c) => c.approved_at) ? <p className="foot">Có đi chuyến là người nhận có chuyến trong 7 ngày sau khi nhận tin, không chứng minh họ đi là nhờ tin. Đã mở tính mỗi người một lần, mở ở hộp hay từ thư đều vậy.</p> : null}
       </Card>
       {form ? <CampaignForm row={form === "new" ? null : form} onClose={() => setForm(null)} onDone={() => { setForm(null); setAt(""); void reload(); }} /> : null}
     </>
@@ -205,10 +238,14 @@ function CampaignForm({ row, onClose, onDone }: { row: Campaign | null; onClose:
     body: row?.body ?? "",
     promo_code: row?.promo_code ?? "",
     send_at: row?.send_at ? localInput(row.send_at) : "",
+    photo: row?.photo ?? null,
+    screen: row?.screen ?? ("" as Target | ""),
+    inbox_only: row?.inbox_only ?? false,
   });
   const [f, setF] = useState(start);
   const key = useOnceKey(f);
   const count = useData<Count>(countPath(f.audience, f.auto));
+  const photo = useSend(() => undefined);
 
   async function close() {
     if (JSON.stringify(f) === JSON.stringify(start) || (await ask({ title: "Bỏ phần đang soạn?", body: "Những gì bạn vừa gõ chưa được lưu.", confirm: "Bỏ", danger: true })) !== null) onClose();
@@ -222,7 +259,7 @@ function CampaignForm({ row, onClose, onDone }: { row: Campaign | null; onClose:
   }
 
   function save() {
-    const data = { ...f, promo_code: orNull(f.promo_code), send_at: f.send_at && !f.auto ? `${f.send_at}:00+07:00` : null };
+    const data = { ...f, promo_code: orNull(f.promo_code), screen: orNull(f.screen), send_at: f.send_at && !f.auto ? `${f.send_at}:00+07:00` : null };
     void send(() => (row ? api.put(`${BASE}/campaigns/${row.id}`, data) : api.post(`${BASE}/campaigns`, data, key)));
   }
 
@@ -245,16 +282,25 @@ function CampaignForm({ row, onClose, onDone }: { row: Campaign | null; onClose:
             <label>Tiêu đề<input required minLength={3} maxLength={60} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /><span className="hint">{f.title.length}/60 ký tự</span></label>
             <label>Nội dung<textarea required rows={4} minLength={10} maxLength={300} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /><span className="hint">{f.body.length}/300 ký tự. Gõ {"{ma}"} ở chỗ muốn hiện mã voucher; không gõ thì mã nằm ở cuối tin.</span></label>
             <label>Mã voucher đi kèm, nếu có<input maxLength={32} required={f.body.includes("{ma}")} autoComplete="off" spellCheck={false} value={f.promo_code} onChange={(e) => setF({ ...f, promo_code: e.target.value.toUpperCase() })} /></label>
+            <Pick label="Nút trong tin mở" value={f.screen} options={{ "": `Tự chọn: ${TARGET[usual(f.audience, f.promo_code.trim())]}`, ...TARGET }} onChange={(v) => setF({ ...f, screen: v as Target | "" })} />
+            <div>
+              <div className="actions">
+                <label className="btn file">{f.photo ? "Đổi ảnh khác" : "Thêm ảnh"}<input type="file" accept="image/jpeg,image/png" disabled={photo.busy} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void photo.send(async () => { const name = await sendPhoto(await lighter(file, PHOTO_BYTES, 1200)); setF((old) => ({ ...old, photo: name })); }); }} /></label>
+                {f.photo ? <Button disabled={photo.busy} onClick={() => setF({ ...f, photo: null })}>Bỏ ảnh</Button> : null}
+              </div>
+              <ErrorText>{photo.error}</ErrorText>
+            </div>
+            <label className="inline"><input type="checkbox" checked={f.inbox_only} onChange={(e) => setF({ ...f, inbox_only: e.target.checked })} />Chỉ vào hộp thông báo, không gửi thông báo và email</label>
           </div>
           <div>
-            <Preview title={f.title} body={f.body} code={f.promo_code.trim()} group={f.audience} />
+            <Preview c={{ ...f, code: f.promo_code.trim() }} />
             <div aria-live="polite">
-              {count.data ? <Reach n={count.data} auto={f.auto} /> : count.error ? <ErrorText>{count.error}</ErrorText> : <p className="hint">Đang đếm khách…</p>}
+              {count.data ? <Reach n={count.data} auto={f.auto} inboxOnly={f.inbox_only} /> : count.error ? <ErrorText>{count.error}</ErrorText> : <p className="hint">Đang đếm khách…</p>}
             </div>
           </div>
         </div>
         <Rules />
-        <FormEnd busy={busy} error={error} onClose={() => void close()} save="Lưu nháp" />
+        <FormEnd busy={busy || photo.busy} error={error} onClose={() => void close()} save="Lưu nháp" />
       </form>
     </Modal>
   );

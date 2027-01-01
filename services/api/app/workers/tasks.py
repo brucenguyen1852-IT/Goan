@@ -130,9 +130,12 @@ def deliver_chat_push(message_id: str, user_id: str) -> int:
 @celery_app.task(name="app.workers.tasks.anonymize_expired_chat")
 def anonymize_expired_chat() -> int:
     from app.domains.chat import service as chat_service
+    from app.domains.company.marketing import inbox
 
     async def run(db):
-        return await chat_service.anonymize_expired_conversations(db)
+        hidden = await chat_service.anonymize_expired_conversations(db)
+        await inbox.purge(db)
+        return hidden
 
     return _run(run)
 

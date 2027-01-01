@@ -1,11 +1,25 @@
 import time
 import uuid
 from datetime import datetime, timedelta
-from typing import Literal
+from typing import Literal, cast
 
 from fastapi import Depends, Query, status
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
-from sqlalchemy import ColumnElement, and_, case, exists, false, func, or_, select
+from sqlalchemy import (
+    ColumnElement,
+    DateTime,
+    Uuid,
+    and_,
+    case,
+    exists,
+    false,
+    func,
+    literal,
+    or_,
+    select,
+)
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,7 +31,7 @@ from app.database import get_db
 from app.deps import require_permission
 from app.domains.auth import email_login
 from app.domains.company import service
-from app.domains.company.marketing import templates
+from app.domains.company.marketing import posts, templates
 from app.domains.company.marketing.base import (
     SEND,
     VIETNAM,
@@ -26,7 +40,7 @@ from app.domains.company.marketing.base import (
     public_voucher,
     router,
 )
-from app.domains.company.models import MarketingCampaign, MarketingSend
+from app.domains.company.models import MarketingCampaign, MarketingInbox, MarketingSend
 from app.domains.company.schemas import Line, Optional, Text
 from app.domains.iam.models import StaffUser
 from app.domains.notifications import service as notifications
@@ -40,6 +54,7 @@ from app.redis_client import get_redis
 
 Audience = Literal["all", "never", "sleeping", "frequent", "inspection", "debut"]
 State = Literal["draft", "pending", "approved", "rejected", "done", "stopped"]
+Screen = Literal["search", "promotions", "errand", "referral", "membership", "hourly", "party"]
 AUTO = ("never", "sleeping", "debut")
 EDITABLE = ("draft", "pending", "rejected")
 FREQUENT_TRIPS = 5
@@ -52,7 +67,7 @@ PUSH_REST = "marketing:push-rest"
 PUSH_MISSES = "marketing:push-misses"
 PUSH_PATIENCE = 3
 REST_SECONDS = 1800
-SCREENS = {"debut": "referral", "inspection": "errand"}
+SCREENS: dict[str, "Screen"] = {"debut": "referral", "inspection": "errand"}
 
 
 class CampaignIn(BaseModel):
@@ -65,6 +80,13 @@ class CampaignIn(BaseModel):
     )
     promo_code: Optional = Field(default=None, max_length=32)
     send_at: AwareDatetime | None = Field(default=None, description="Trống là gửi ngay khi duyệt")
+    photo: str | None = Field(default=None, pattern=posts.PHOTO_NAME)
+    screen: Screen | None = Field(
+        default=None, description="Nút trong tin mở màn nào. Trống thì theo voucher và nhóm khách"
+    )
+    inbox_only: bool = Field(
+        default=False, description="true: chỉ vào hộp thông báo, không gửi thông báo và email"
+    )
 
 
 class ApproveIn(BaseModel):
@@ -91,17 +113,21 @@ class CampaignOut(BaseModel):
     approved_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    photo: str | None
+    screen: Screen | None
+    inbox_only: bool
+    inbox: int = Field(default=0, description="Đã vào hộp thông báo trong app")
     push: int = Field(default=0, description="Tới máy bằng thông báo")
     email: int = Field(default=0, description="Đã gửi qua email")
     missed: int = Field(default=0, description="Không gửi tới được")
-    opened: int = 0
+    opened: int = Field(default=0, description="Người đã mở, ở hộp thông báo hay thư đều tính")
     riders: int = Field(
         default=0, description="Người nhận đi chuyến trong 7 ngày; không chứng minh là nhờ tin"
     )
 
 
 class AudienceOut(BaseModel):
-    total: int = Field(description="Khách thuộc nhóm")
+    total: int = Field(description="Khách thuộc nhóm, đều nhận trong hộp thông báo")
     agreed: int = Field(description="Đã đồng ý và đang liên lạc được")
     push: int
     email: int = Field(description="Chỉ tới được bằng email")
@@ -159,8 +185,43 @@ _by_email = and_(User.offers_email.is_(True), User.login_email.is_not(None))
 def _waiting(row: MarketingCampaign) -> list[ColumnElement[bool]]:
     return [
         *_group(row.audience, row.auto),
+        exists().where(MarketingInbox.campaign_id == row.id, MarketingInbox.user_id == User.id),
         ~exists().where(MarketingSend.campaign_id == row.id, MarketingSend.user_id == User.id),
     ]
+
+
+async def inbox_tally(
+    db: AsyncSession, *where: ColumnElement[bool]
+) -> dict[uuid.UUID, tuple[int, int, int]]:
+    rode = exists().where(
+        Trip.rider_id == MarketingInbox.user_id,
+        Trip.status.in_(SETTLED_TRIP_STATUSES),
+        Trip.requested_at >= MarketingInbox.created_at,
+        Trip.requested_at < MarketingInbox.created_at + timedelta(days=RESULT_DAYS),
+    )
+    rows = await db.execute(
+        select(
+            MarketingInbox.campaign_id,
+            func.count(),
+            *(
+                func.sum(case((and_(*when), 1), else_=0))
+                for when in (
+                    (MarketingInbox.opened_at.is_not(None), MarketingSend.opened_at.is_(None)),
+                    (MarketingSend.via.is_(None), rode),
+                )
+            ),
+        )
+        .outerjoin(
+            MarketingSend,
+            and_(
+                MarketingSend.campaign_id == MarketingInbox.campaign_id,
+                MarketingSend.user_id == MarketingInbox.user_id,
+            ),
+        )
+        .where(*where)
+        .group_by(MarketingInbox.campaign_id)
+    )
+    return {key: (total, opened, riders) for key, total, opened, riders in rows.tuples()}
 
 
 async def _outs(db: AsyncSession, rows: list[MarketingCampaign]) -> list[CampaignOut]:
@@ -201,11 +262,15 @@ async def _outs(db: AsyncSession, rows: list[MarketingCampaign]) -> list[Campaig
         .tuples()
         .all()
     )
+    kept = await inbox_tally(db, MarketingInbox.campaign_id.in_(ids))
     out = []
     for row in rows:
         item = CampaignOut.model_validate(row)
         item.push, item.email, item.missed, item.opened = sent.get(row.id, (0, 0, 0, 0))
-        item.riders = rode.get(row.id, 0)
+        inbox, opened, riders = kept.get(row.id, (0, 0, 0))
+        item.inbox = row.inbox_past + inbox
+        item.opened += row.opened_past + opened
+        item.riders = rode.get(row.id, 0) + row.riders_past + riders
         out.append(item)
     return out
 
@@ -235,6 +300,7 @@ async def _checked(db: AsyncSession, body: CampaignIn) -> dict[str, object]:
     opens, closes = settings.MARKETING_START_HOUR, settings.MARKETING_END_HOUR
     if body.send_at and not opens <= (ensure_utc(body.send_at) + VIETNAM).hour < closes:
         raise AppError(f"Chọn giờ gửi từ {opens} đến trước {closes} giờ, giờ Việt Nam")
+    posts.assert_photo(body.photo)
     code = await public_voucher(db, body.promo_code)
     templates.assert_slots(body.body, code, (templates.VOUCHER,))
     if templates.SLOT.search(body.title):
@@ -252,12 +318,16 @@ async def campaign_rules(_: StaffUser = Depends(require_permission(WRITE))) -> l
         if await redis.exists(key)
     ]
     return resting + [
-        "Chỉ gửi cho khách đã tự bật Nhận ưu đãi trong app.",
-        f"Mỗi khách nhận nhiều nhất 1 tin trong {settings.MARKETING_GAP_DAYS} ngày.",
-        f"Chỉ gửi từ {settings.MARKETING_START_HOUR} giờ đến {settings.MARKETING_END_HOUR} giờ.",
+        "Mọi khách trong nhóm đều nhận tin ở hộp thông báo trong app. "
+        "Thông báo ra màn hình và email chỉ gửi cho người đã tự bật Nhận ưu đãi.",
+        f"Thông báo và email: mỗi khách nhiều nhất 1 tin trong {settings.MARKETING_GAP_DAYS} ngày. "
+        "Hộp thông báo không tính vào hạn này.",
+        f"Tin bắt đầu đi từ {settings.MARKETING_START_HOUR} giờ "
+        f"đến {settings.MARKETING_END_HOUR} giờ.",
         "Email chỉ dùng khi không gửi được thông báo, "
         f"nhiều nhất {settings.MARKETING_EMAILS_PER_DAY} thư một ngày.",
-        f"Tin một lần ngừng sau {settings.MARKETING_CAMPAIGN_DAYS} ngày gửi.",
+        f"Tin một lần thôi gửi thông báo và email sau {settings.MARKETING_CAMPAIGN_DAYS} ngày.",
+        f"Tin nằm trong hộp {settings.INBOX_DAYS} ngày. Bấm Dừng hoặc Gỡ khỏi hộp là tin ẩn ngay.",
     ]
 
 
@@ -332,10 +402,14 @@ async def edit_campaign(
     row = await _locked(db, campaign_id)
     if row.state not in EDITABLE:
         raise ConflictError("Tin đã duyệt thì không sửa được. Dừng tin này rồi soạn tin mới")
+    old = row.photo
     for field, value in data.items():
         setattr(row, field, value)
     row.state = "draft"
-    return await _one(db, row)
+    out = await _one(db, row)
+    if old != row.photo:
+        await posts.drop_photo(db, old)
+    return out
 
 
 @router.post("/campaigns/{campaign_id}/submit", response_model=CampaignOut)
@@ -396,9 +470,9 @@ async def stop_campaign(
     db: AsyncSession = Depends(get_db),
     _: StaffUser = Depends(require_permission(WRITE)),
 ) -> CampaignOut:
-    """Dừng gửi ngay, ai chưa nhận thì không nhận nữa. Bản nháp thì bỏ luôn."""
+    """Dừng gửi và ẩn tin khỏi hộp thông báo của mọi khách. Bản nháp thì bỏ luôn."""
     row = await _locked(db, campaign_id)
-    if row.state in ("done", "stopped"):
+    if row.state == "stopped" or (row.state == "done" and row.inbox_at is None):
         raise ConflictError("Tin này đã xong hoặc đã dừng")
     row.state = "stopped"
     return await _one(db, row)
@@ -448,6 +522,8 @@ async def _run(db: AsyncSession, campaign_id: uuid.UUID, deadline: float) -> int
         row.state, row.review_note = "stopped", f"Tự dừng: {exc.message}"
         await db.commit()
         return 0
+    if not await _fill(db, row):
+        return 0
     recently = now() - timedelta(days=settings.MARKETING_GAP_DAYS)
     ways = [
         way
@@ -481,6 +557,37 @@ async def _run(db: AsyncSession, campaign_id: uuid.UUID, deadline: float) -> int
     if not row.auto:
         await _finish(db, row)
     return sent
+
+
+async def _fill(db: AsyncSession, row: MarketingCampaign) -> bool:
+    if row.inbox_at is not None and not row.auto:
+        return True
+    await db.refresh(row, with_for_update=True)
+    if row.state != "approved":
+        await db.rollback()
+        return False
+    at = now()
+    insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+    await db.execute(
+        insert(MarketingInbox)
+        .from_select(
+            ["campaign_id", "user_id", "created_at"],
+            select(literal(row.id, Uuid()), User.id, literal(at, DateTime(timezone=True)))
+            .outerjoin(done_trips, done_trips.c.rider_id == User.id)
+            .where(
+                *_group(row.audience, row.auto),
+                ~exists().where(
+                    MarketingInbox.campaign_id == row.id, MarketingInbox.user_id == User.id
+                ),
+            ),
+        )
+        .on_conflict_do_nothing()
+    )
+    row.inbox_at = row.inbox_at or at
+    if row.inbox_only and not row.auto:
+        row.state = "done"
+    await db.commit()
+    return not row.inbox_only
 
 
 async def _finish(db: AsyncSession, row: MarketingCampaign) -> None:
@@ -526,11 +633,12 @@ async def _send(db: AsyncSession, row: MarketingCampaign, user_id: uuid.UUID) ->
             db,
             user.id,
             title=row.title,
-            body=_words(row),
+            body=words(row),
             data={
                 "type": "offer",
                 "send": str(claim.id),
-                "screen": "promotions" if row.promo_code else SCREENS.get(row.audience, "home"),
+                "item": str(row.id),
+                "screen": screen_of(row),
                 "code": row.promo_code or "",
             },
         )
@@ -562,7 +670,13 @@ def _mailable(user: User) -> bool:
     return user.status is UserStatus.ACTIVE and user.offers_email and bool(user.login_email)
 
 
-def _words(row: MarketingCampaign) -> str:
+def screen_of(row: MarketingCampaign) -> Screen:
+    if row.screen:
+        return cast(Screen, row.screen)
+    return "promotions" if row.promo_code else SCREENS.get(row.audience, "search")
+
+
+def words(row: MarketingCampaign) -> str:
     if row.promo_code and templates.VOUCHER not in row.body:
         return f"{row.body} Mã {row.promo_code}."
     return row.body.replace(templates.VOUCHER, row.promo_code or "")
@@ -592,7 +706,7 @@ async def _mail(
     base = settings.PUBLIC_BASE_URL.rstrip("/")
     stop = f"{base}/t/ngung/{send_id}"
     lines = [
-        _words(row),
+        words(row),
         f"Xem thêm: {base}/t/m/{send_id}",
         "\n".join(
             part
