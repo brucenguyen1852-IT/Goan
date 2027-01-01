@@ -193,11 +193,14 @@ def _waiting(row: MarketingCampaign) -> list[ColumnElement[bool]]:
 async def inbox_tally(
     db: AsyncSession, *where: ColumnElement[bool]
 ) -> dict[uuid.UUID, tuple[int, int, int]]:
-    rode = exists().where(
-        Trip.rider_id == MarketingInbox.user_id,
-        Trip.status.in_(SETTLED_TRIP_STATUSES),
-        Trip.requested_at >= MarketingInbox.created_at,
-        Trip.requested_at < MarketingInbox.created_at + timedelta(days=RESULT_DAYS),
+    after_inbox, after_send = (
+        exists().where(
+            Trip.rider_id == MarketingInbox.user_id,
+            Trip.status.in_(SETTLED_TRIP_STATUSES),
+            Trip.requested_at >= since,
+            Trip.requested_at < since + timedelta(days=RESULT_DAYS),
+        )
+        for since in (MarketingInbox.created_at, MarketingSend.sent_at)
     )
     rows = await db.execute(
         select(
@@ -207,7 +210,7 @@ async def inbox_tally(
                 func.sum(case((and_(*when), 1), else_=0))
                 for when in (
                     (MarketingInbox.opened_at.is_not(None), MarketingSend.opened_at.is_(None)),
-                    (MarketingSend.via.is_(None), rode),
+                    (after_inbox, or_(MarketingSend.via.is_(None), ~after_send)),
                 )
             ),
         )
@@ -519,7 +522,11 @@ async def _run(db: AsyncSession, campaign_id: uuid.UUID, deadline: float) -> int
     try:
         await public_voucher(db, row.promo_code, live=True)
     except AppError as exc:
-        row.state, row.review_note = "stopped", f"Tự dừng: {exc.message}"
+        await db.refresh(row, with_for_update=True)
+        if row.state == "approved":
+            kept = row.inbox_at is not None and not row.auto
+            row.state = "done" if kept else "stopped"
+            row.review_note = f"{'Thôi gửi' if kept else 'Tự dừng'}: {exc.message}"
         await db.commit()
         return 0
     if not await _fill(db, row):

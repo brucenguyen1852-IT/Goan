@@ -226,6 +226,16 @@ async def consent(desk: Desk) -> None:
         shown,
     )
 
+    edges = [
+        k.get("/inbox", params={"before": edge}).status_code
+        for edge in (
+            "9999-12-31T23:59:59-12:00",
+            "0001-01-01T00:00:00+14:00",
+            "9999-12-31T23:59:59Z",
+            "0001-01-01T00:00:00Z",
+        )
+    ]
+    check("Mốc lật trang vô lý bị từ chối, không sập", edges == [400, 400, 200, 200], edges)
     page = k.get("/inbox", params={"limit": 1}).json()
     rest = k.get("/inbox", params={"limit": 1, "before": page["before"]}).json()
     check(
@@ -257,7 +267,7 @@ async def consent(desk: Desk) -> None:
             .values(requested_at=Trip.requested_at - timedelta(days=settings.INBOX_DAYS))
         )
         await db.commit()
-    await job(inbox.purge)
+    await asyncio.gather(*(job(inbox.purge) for _ in range(6)))
     await job(inbox.purge)
     kept = desk.seen(row)
     same = ("inbox", "opened", "push", "email", "riders")
@@ -265,6 +275,95 @@ async def consent(desk: Desk) -> None:
         "Việc đêm xoá tin cũ mà kết quả không đổi",
         await rows(row["id"]) == 0 and all(kept[x] == before_old[x] for x in same),
         (before_old, kept),
+    )
+
+
+async def purged(desk: Desk) -> None:
+    keen, k = await rider(token="may")
+    k.put("/offers", json={"via": "push", "granted": True, "lang": "vi"})
+    await rider()
+    row = desk.launch(title="Dọn cùng lúc")
+    await job(campaigns.send_due)
+    async with SessionFactory() as db:
+        send = await db.scalar(
+            select(MarketingSend.id).where(
+                MarketingSend.campaign_id == uuid.UUID(row["id"]), MarketingSend.user_id == keen
+            )
+        )
+    check("Khách đồng ý nhận cả thông báo", send is not None)
+    k.post(f"/inbox/{row['id']}/open")
+    at = datetime.now(timezone.utc) - timedelta(days=settings.INBOX_DAYS + 1)
+    async with SessionFactory() as db:
+        where = MarketingSend.campaign_id == uuid.UUID(row["id"])
+        sent_at = at + timedelta(days=2)
+        await db.execute(update(MarketingSend).where(where).values(sent_at=sent_at))
+        await db.commit()
+    await age(row["id"], settings.INBOX_DAYS + 1)
+    fields = ("inbox", "opened", "push", "riders")
+    start = [desk.seen(row)[x] for x in fields]
+    async with SessionFactory() as db:
+        db.add(m.trip(keen, at + timedelta(days=1)))
+        await db.commit()
+    before = [desk.seen(row)[x] for x in fields]
+    check(
+        "Đi chuyến trước lúc thông báo tới vẫn được tính",
+        before == [*start[:3], start[3] + 1],
+        (start, before),
+    )
+    await job(inbox.purge)
+    after = [desk.seen(row)[x] for x in fields]
+    check("Dọn xong thì kết quả giữ nguyên", after == before, (before, after))
+    k.post(f"/offers/{send}/opened")
+    opened = desk.seen(row)["opened"]
+    check("Mở link thư sau khi dọn không tính thêm người", opened == 1, opened)
+
+    crowd = desk.launch(title="Bốn lượt dọn", inbox_only=True)
+    await job(campaigns.send_due)
+    k.post(f"/inbox/{crowd['id']}/open")
+    await age(crowd["id"], settings.INBOX_DAYS + 1)
+    before = [desk.seen(crowd)[x] for x in fields]
+    async with SessionFactory() as holder:
+        await holder.execute(select(MarketingCampaign.id).with_for_update())
+        runs = [asyncio.create_task(job(inbox.purge)) for _ in range(4)]
+        await asyncio.sleep(1)
+        await holder.rollback()
+    await asyncio.gather(*runs)
+    after = [desk.seen(crowd)[x] for x in fields]
+    check("Bốn lượt dọn cùng lúc chỉ cộng một lần", after == before, (before, after))
+
+
+async def halted(desk: Desk) -> None:
+    _, me = await rider()
+    row = desk.launch(title="Dừng trước lúc ghi", inbox_only=True)
+    async with SessionFactory() as db:
+        campaign = await db.get(MarketingCampaign, uuid.UUID(row["id"]))
+        desk.stop(row)
+        filled = await campaigns._fill(db, campaign)  # type: ignore[arg-type]
+    state = desk.seen(row)["state"]
+    check(
+        "Dừng ngay trước lúc ghi thì không ai có tin",
+        (filled, state, await rows(row["id"])) == (False, "stopped", 0),
+        (filled, state),
+    )
+
+    row = desk.launch(title="Dừng giữa lúc ghi", inbox_only=True)
+    async with SessionFactory() as db:
+        campaign = await db.get(MarketingCampaign, uuid.UUID(row["id"]))
+        real, stops = db.commit, []
+
+        async def slow() -> None:
+            stops.append(asyncio.create_task(asyncio.to_thread(desk.stop, row)))
+            await asyncio.sleep(0.5)
+            await real()
+
+        db.commit = slow  # type: ignore[method-assign]
+        await campaigns._fill(db, campaign)  # type: ignore[arg-type]
+        code = await stops[0]
+    state = desk.seen(row)["state"]
+    check(
+        "Dừng giữa lúc đang ghi vẫn là dừng và ẩn",
+        (code, state) == (200, "stopped") and row["id"] not in ids(me),
+        (code, state),
     )
 
 
@@ -301,6 +400,27 @@ async def cut_off(desk: Desk) -> None:
     await m.expire(code)
     item = me.post(f"/inbox/{gift['id']}/open").json()
     check("Mã hết hạn thì tin nói rõ", item["code_over"] is True, item)
+
+    _, waiting = await rider(token="may")
+    waiting.put("/offers", json={"via": "push", "granted": True, "lang": "vi"})
+    code = await m.voucher()
+    half = desk.launch(title="Mã hết giữa chừng", promo_code=code)
+    async with SessionFactory() as db:
+        await campaigns._fill(db, await db.get(MarketingCampaign, uuid.UUID(half["id"])))  # type: ignore[arg-type]
+    await m.expire(code)
+    seen = []
+    phones = len(get_push().sent)  # type: ignore[attr-defined]
+    for state in ("approved", "done"):
+        r = waiting.post(f"/inbox/{half['id']}/open")
+        seen.append((desk.seen(half)["state"], r.status_code, r.json().get("code_over")))
+        check(f"Mã hết lúc tin {state}: tin còn trong hộp", half["id"] in ids(waiting))
+        await job(campaigns.send_due)
+    sent = len(get_push().sent) - phones  # type: ignore[attr-defined]
+    check(
+        "Mã hết giữa chừng: thôi gửi, tin vẫn mở được và nói mã đã hết",
+        seen == [("approved", 200, True), ("done", 200, True)] and sent == 0,
+        (seen, sent, desk.seen(half)["review_note"]),
+    )
 
     code = await m.voucher()
     dying = desk.launch(
@@ -431,6 +551,13 @@ async def writing(desk: Desk) -> None:
     desk.sales.put(f"/marketing/campaigns/{row['id']}", json=body | {"photo": None})
     check("Ảnh bài đăng đang dùng thì giữ", (posts.PHOTOS / second).is_file())
     desk.sales.put(f"/marketing/campaigns/{row['id']}", json=body).raise_for_status()
+    third = upload()
+    twins = [desk.draft(photo=third) for _ in range(2)]
+    kept = []
+    for twin in twins:
+        desk.sales.put(f"/marketing/campaigns/{twin['id']}", json=PLAIN).raise_for_status()
+        kept.append((posts.PHOTOS / third).is_file())
+    check("Ảnh chung của hai tin chỉ dọn khi không tin nào dùng", kept == [True, False], kept)
     row = desk.act(desk.sales, row, "submit").json()
     desk.act(desk.boss, row, "approve", seen=row["updated_at"]).raise_for_status()
     await job(campaigns.send_due)
@@ -526,16 +653,15 @@ async def main() -> int:
     started = time.monotonic()
     await m.clean()
     desk = Desk(await m.staff("sales"), await m.staff("super_admin"))
-    await consent(desk)
-    await cut_off(desk)
-    await notices(desk)
-    await writing(desk)
-    await crowd(desk)
-    await nightly()
-    await m.clean()
-    async with SessionFactory() as db:
-        await db.execute(delete(Trip).where(Trip.id.in_(m.trips_made)))
-        await db.commit()
+    try:
+        for part in (consent, purged, halted, cut_off, notices, writing, crowd):
+            await part(desk)
+        await nightly()
+    finally:
+        await m.clean()
+        async with SessionFactory() as db:
+            await db.execute(delete(Trip).where(Trip.id.in_(m.trips_made)))
+            await db.commit()
     await engine.dispose()
     print(f"\n{sum(results)}/{len(results)} đạt, {time.monotonic() - started:.0f} giây")
     return 0 if all(results) else 1
