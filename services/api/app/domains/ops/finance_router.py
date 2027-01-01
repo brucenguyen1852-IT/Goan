@@ -210,6 +210,7 @@ async def match_transfer(
     row = await _loose_transfer(db, transfer_id)
     code = body.code.upper().replace(" ", "").removeprefix("GOAN")
     owner: uuid.UUID | None
+    data = {"type": "order_paid"}
     if code.startswith("MH"):
         order = await loyalty.pay_order(db, code, row.amount)
         if order is None:
@@ -217,6 +218,7 @@ async def match_transfer(
         row.order_id, owner = order.id, order.user_id
         split_surplus(db, row, order.amount)
         title, text = "GoAn đã nhận tiền của bạn", "Mở app để xem đơn của bạn."
+        data = await loyalty.paid_data(db, order)
     else:
         owner_id = await db.scalar(
             select(DriverProfile.user_id).where(DriverProfile.debt_code == code)
@@ -231,9 +233,7 @@ async def match_transfer(
     await db.commit()
     log_event(logger, "bank_transfer_matched", id=str(row.id), amount=str(row.amount))
     if owner is not None:
-        await notifications.send_push(
-            db, owner, title=title, body=text, data={"type": "order_paid"}
-        )
+        await notifications.send_push(db, owner, title=title, body=text, data=data)
 
 
 @router.post("/loose-transfers/{transfer_id}/close", status_code=204, response_model=None)

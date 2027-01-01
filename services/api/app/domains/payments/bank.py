@@ -129,9 +129,8 @@ async def _pay_rider_order(
     log_event(logger, "bank_transfer", ref=ref, amount=str(amount), matched=order is not None)
     if order is not None and order.user_id is not None:
         title, body = loyalty.PAID_TEXTS.get(order.kind, loyalty.MEMBER_TEXT)
-        await notifications.send_push(
-            db, order.user_id, title=title, body=body, data={"type": "order_paid"}
-        )
+        data = await loyalty.paid_data(db, order)
+        await notifications.send_push(db, order.user_id, title=title, body=body, data=data)
     return {"success": True, "matched": order is not None}
 
 

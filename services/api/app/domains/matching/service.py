@@ -933,7 +933,7 @@ async def assign_driver_manually(
         )
 
     if trip.status is TripStatus.NO_DRIVER_FOUND:
-        await promotions_service.hold_again(db, trip)
+        await promotions_service.hold_again(db, trip, by_staff=True)
         assert_transition(trip.status, TripStatus.MATCHING)
         trip.status = TripStatus.MATCHING
 

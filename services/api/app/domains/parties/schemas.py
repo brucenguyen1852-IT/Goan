@@ -56,6 +56,10 @@ class OpsPartyIn(PartyIn):
         return self
 
 
+class OpsPartyEdit(OpsPartyIn):
+    seen: str = Field(max_length=64, description="`version` của bản đang mở để sửa")
+
+
 class PartyOffer(BaseModel):
     open: bool = Field(description="Sai là chưa bán trên app, khách để lại thông tin")
     caps: list[Decimal]
@@ -87,7 +91,9 @@ class PartyTransfer(BaseModel):
 
 class PartyOut(BaseModel):
     id: uuid.UUID
-    state: str = Field(description="waiting, upcoming, active, spent, ended, void")
+    state: str = Field(
+        description="waiting, expired (quá hạn mà chưa trả tiền), upcoming, active, spent, ended, void"
+    )
     event_name: str
     event_at: datetime
     guests: int | None
@@ -95,7 +101,7 @@ class PartyOut(BaseModel):
     budget: Dong
     used: Dong
     held: Dong = Field(description="Đang giữ cho các chuyến chưa xong")
-    left: Dong
+    left: Dong = Field(description="Bằng 0 khi chưa nhận tiền")
     trips: int
     starts_at: datetime
     ends_at: datetime
@@ -121,6 +127,13 @@ class OpsPartyOut(PartyOut):
     phone: str | None
     email: str | None
     paid_at: datetime | None
+    version: str = Field(description="Dấu của nội dung, gửi lại ở `seen` khi sửa")
+
+
+class OpsPartyList(BaseModel):
+    items: list[OpsPartyOut]
+    total: int
+    counts: dict[str, int] = Field(description="Số gói theo từng `state`, đã lọc theo `q`")
 
 
 class PartyMoneyIn(BaseModel):

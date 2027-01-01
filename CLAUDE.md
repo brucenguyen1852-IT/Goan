@@ -122,7 +122,7 @@ webhook ngân hàng khớp rồi mới sinh mã. Bán hàng tắt tới khi đ�
 mới chỉ **liên kết** ví (cần `ZALOPAY_*`), chưa thu cước chuyến qua ví; trạng thái liên kết chỉ tin khi hỏi thẳng ZaloPay.
 
 **Gói tiệc** (`domains/parties`) là voucher loại `party` có `budget`: giữ tiền lúc đặt, trừ số thật lúc chốt, trả lại khi huỷ hay không tìm thấy tài xế, luôn dưới khoá dòng `promotions`. Chưa nhận tiền thì không có mã. Tiền vào là `order_in`, hoàn là `order_refund`, chỉ kế toán ghi.
-Mã tiệc chỉ dùng cho chuyến lái xe về, không dùng cho thuê theo giờ hay đưa xe đi việc. Khách dự tiệc không bao giờ thấy ngân sách. Đổi phần này thì chạy `make party` và `make books`.
+Mã tiệc chỉ dùng cho chuyến lái xe về, không dùng cho thuê theo giờ hay đưa xe đi việc. Khách dự tiệc không bao giờ thấy ngân sách. Tiền giảm của mã trả trước (gói tiệc, thẻ quà) không phải tiền GoAn bỏ ra: báo cáo nào cộng giảm giá phải dùng `loyalty.given_away()`. Khách có tối đa `PARTY_UNPAID_MAX` gói chưa trả; quá hạn chưa trả là `expired`. Đổi phần này thì chạy `make party` và `make books`.
 
 **Thẻ chuyến trên màn hình khoá** (`trips/live_card.py`, `apps/rider-app/modules/trip-card`): số phút do máy chủ tính, app và thẻ dùng chung `eta_minutes`. Chuyến giữ chỗ chỉ có câu trung tính, không bao giờ có vị trí hay số phút. Thẻ không ghi tên, địa chỉ, biển số, số điện thoại.
 Loại chuyến mới phải thêm vào `_scene()`. Máy khai `card` lúc đăng ký thông báo: `live` tự vẽ thẻ, `replace` thay tin cũ, trống là app cũ. Live Activity trên iPhone tắt tới khi có `APNS_*`. Đổi phần này thì chạy `make livecard`.

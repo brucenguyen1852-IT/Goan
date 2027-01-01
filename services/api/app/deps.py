@@ -2,13 +2,14 @@ import uuid
 from collections.abc import Awaitable, Callable
 
 from fastapi import Depends
+from fastapi.requests import HTTPConnection
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import UserRole, UserStatus
-from app.core.exceptions import PermissionDeniedError, UnauthorizedError
+from app.core.exceptions import NotFoundError, PermissionDeniedError, UnauthorizedError
 from app.core.security import decode_token
 from app.database import get_db
 from app.domains.auth import tokens as token_store
@@ -19,6 +20,11 @@ from app.redis_client import get_redis as _get_redis
 bearer_scheme = HTTPBearer(
     auto_error=False, description="Dán access_token từ /api/v1/auth/verify-otp"
 )
+
+
+async def reject_nul_path(connection: HTTPConnection) -> None:
+    if "\x00" in connection.scope["path"]:
+        raise NotFoundError("Không tìm thấy trang này")
 
 
 async def get_redis() -> Redis:

@@ -51,6 +51,7 @@ NEW_COLUMNS = {
         "portal_key_hash": "VARCHAR(64)",
     },
     "promotions": {"budget": "NUMERIC(12, 0)"},
+    "company_leads": {"user_id": "CHAR(32)"},
     "bank_transfers": {
         "order_id": "CHAR(32)",
         "handled_at": "DATETIME",

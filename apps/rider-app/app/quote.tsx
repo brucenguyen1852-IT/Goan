@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button, DEMO, DEMO_START, FareBreakdownView, MapButton, RoutePreview, Note, P, TIME_BAND_LABEL, color, formatKm, formatTime, formatVnd, parsePolyline, tap, type, uuid, addressAt, type FareEstimate, type PromotionCheck, type TripCreateResponse, tr, Icon, StopDot } from "@goan/mobile";
+import { Button, DEMO, DEMO_START, FareBreakdownView, MapButton, RoutePreview, Note, P, TIME_BAND_LABEL, color, formatKm, formatTime, formatVnd, parsePolyline, tap, type, uuid, addressAt, type FareEstimate, type PromotionCheck, type TripCreateResponse, type VoucherLookup, tr, Icon, StopDot } from "@goan/mobile";
 import { api } from "@/api";
 import { AgainLine } from "@/again";
 import { Choice, OtherSheet, TimeSheet, fullAddress, usePickTime, type Other } from "@/booking";
@@ -42,7 +42,13 @@ export default function Quote() {
         setPromo(r);
         if (r.promotion.kind === "party") save({ partyCode: r.promotion.code }).catch(() => undefined);
       })
-      .catch((e: Error) => { if (alive) setPromoError(e.message); });
+      .catch(async (e: Error) => {
+        const saved = promoCode === partyCode ? await api.get<VoucherLookup>(`/vouchers/${encodeURIComponent(promoCode)}`).catch(() => null) : null;
+        if (!alive) return;
+        if (!saved || saved.usable) return setPromoError(e.message);
+        setDraft({ promoCode: null });
+        if (saved.status !== "upcoming") save({ partyCode: null }).catch(() => undefined);
+      });
     return () => { alive = false; };
   }, [promoCode, est?.breakdown.final_fare]);
 

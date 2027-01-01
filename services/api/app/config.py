@@ -230,6 +230,7 @@ class Settings(BaseSettings):
     PARTY_VALID_DAYS: int = 30
     PARTY_BOOK_AHEAD_DAYS: int = 365
     PARTY_REQUESTS_PER_HOUR: int = 5
+    PARTY_UNPAID_MAX: int = 3
 
     FARE_NIGHT_FACTOR: Decimal = Decimal("1.2")
     FARE_PEAK_FACTOR: Decimal = Decimal("1.35")

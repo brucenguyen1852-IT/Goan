@@ -533,18 +533,25 @@ async def resize(db: AsyncSession, trip: Trip) -> None:
     trip.discount_amount = red.discount_amount
 
 
-async def hold_again(db: AsyncSession, trip: Trip) -> None:
+async def hold_again(db: AsyncSession, trip: Trip, *, by_staff: bool = False) -> None:
     held = await _budgeted(db, trip, "released")
     if held is None:
         return
     red, promo = held
     rider = await db.get_one(User, trip.rider_id)
     error = await eligibility_error(db, promo, rider, trip.estimated_fare)
+    wanted = compute_discount(promo, trip.estimated_fare or Decimal("0"))
+    discount = await _within_budget(db, promo, wanted)
+    if not error and discount < min(wanted, red.discount_amount):
+        error = "Ngân sách tiệc không còn đủ cho chuyến này"
+    if error and by_staff:
+        raise ConflictError(
+            f"Mã tiệc {promo.code} của chuyến này không dùng lại được. "
+            "Gọi khách đặt chuyến mới rồi gán tài xế"
+        )
     if error:
         raise ConflictError(f"{error}. Bạn đặt chuyến mới giúp GoAn nhé")
-    if await _within_budget(db, promo, red.discount_amount) < red.discount_amount:
-        raise ConflictError("Ngân sách tiệc không còn đủ cho chuyến này. Bạn đặt chuyến mới nhé")
-    red.status = "reserved"
+    red.status, red.discount_amount = "reserved", discount
     trip.discount_amount = red.discount_amount
 
 

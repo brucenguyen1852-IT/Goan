@@ -52,6 +52,16 @@ SENSITIVE_FIELDS = frozenset(
         "sdp",
     }
 )
+PARTY_FIELDS = SENSITIVE_FIELDS | {
+    "event_name",
+    "name",
+    "company",
+    "company_name",
+    "tax_code",
+    "contact",
+    "phone",
+    "email",
+}
 REDACTED = "***"
 MAX_PAYLOAD_BYTES = 8_000
 
@@ -69,16 +79,16 @@ def storable(text: str) -> str:
     return text.replace("\x00", "").encode("utf-8", "replace").decode("utf-8")
 
 
-def redact(value: Any, _depth: int = 0) -> Any:
+def redact(value: Any, _depth: int = 0, hide: frozenset[str] = SENSITIVE_FIELDS) -> Any:
     if _depth > 6:
         return REDACTED
     if isinstance(value, dict):
         return {
-            key: (REDACTED if key.lower() in SENSITIVE_FIELDS else redact(v, _depth + 1))
+            key: (REDACTED if key.lower() in hide else redact(v, _depth + 1, hide))
             for key, v in ((storable(k), v) for k, v in value.items())
         }
     if isinstance(value, list):
-        return [redact(v, _depth + 1) for v in value[:50]]
+        return [redact(v, _depth + 1, hide) for v in value[:50]]
     if isinstance(value, float) and not math.isfinite(value):
         return str(value)
     if isinstance(value, str):
@@ -113,7 +123,8 @@ async def record(
     duration_ms: int | None = None,
 ) -> AuditLog:
     resource_type, resource_id = resolve_resource(path)
-    safe_payload = redact(payload) if payload is not None else None
+    hide = PARTY_FIELDS if "/parties" in path else SENSITIVE_FIELDS
+    safe_payload = redact(payload, hide=hide) if payload is not None else None
     if safe_payload is not None and len(str(safe_payload)) > MAX_PAYLOAD_BYTES:
         safe_payload = {"_truncated": True, "_size": len(str(safe_payload))}
 

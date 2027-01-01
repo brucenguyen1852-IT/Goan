@@ -12407,6 +12407,148 @@
         "title": "OpsNearbyDriver",
         "type": "object"
       },
+      "OpsPartyEdit": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Budget"
+          },
+          "cap": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Cap"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "event_at": {
+            "format": "date-time",
+            "title": "Event At",
+            "type": "string"
+          },
+          "event_name": {
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Event Name",
+            "type": "string"
+          },
+          "guests": {
+            "anyOf": [
+              {
+                "maximum": 2000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guests"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "pattern": "^\\+?[\\d .-]{8,18}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "seen": {
+            "description": "`version` của bản đang mở để sửa",
+            "maxLength": 64,
+            "title": "Seen",
+            "type": "string"
+          },
+          "tax_code": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{10}(-\\d{3})?$|^\\d{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Code"
+          }
+        },
+        "required": [
+          "event_name",
+          "event_at",
+          "cap",
+          "budget",
+          "seen"
+        ],
+        "title": "OpsPartyEdit",
+        "type": "object"
+      },
       "OpsPartyIn": {
         "properties": {
           "address": {
@@ -12542,6 +12684,36 @@
         "title": "OpsPartyIn",
         "type": "object"
       },
+      "OpsPartyList": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Số gói theo từng `state`, đã lọc theo `q`",
+            "title": "Counts",
+            "type": "object"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpsPartyOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "counts"
+        ],
+        "title": "OpsPartyList",
+        "type": "object"
+      },
       "OpsPartyOut": {
         "properties": {
           "address": {
@@ -12656,6 +12828,7 @@
             "type": "string"
           },
           "left": {
+            "description": "Bằng 0 khi chưa nhận tiền",
             "title": "Left",
             "type": "string"
           },
@@ -12710,7 +12883,7 @@
             "type": "string"
           },
           "state": {
-            "description": "waiting, upcoming, active, spent, ended, void",
+            "description": "waiting, expired (quá hạn mà chưa trả tiền), upcoming, active, spent, ended, void",
             "title": "State",
             "type": "string"
           },
@@ -12742,6 +12915,11 @@
           "used": {
             "title": "Used",
             "type": "string"
+          },
+          "version": {
+            "description": "Dấu của nội dung, gửi lại ở `seen` khi sửa",
+            "title": "Version",
+            "type": "string"
           }
         },
         "required": [
@@ -12771,7 +12949,8 @@
           "contact",
           "phone",
           "email",
-          "paid_at"
+          "paid_at",
+          "version"
         ],
         "title": "OpsPartyOut",
         "type": "object"
@@ -14216,6 +14395,7 @@
             "type": "string"
           },
           "left": {
+            "description": "Bằng 0 khi chưa nhận tiền",
             "title": "Left",
             "type": "string"
           },
@@ -14266,7 +14446,7 @@
             "type": "string"
           },
           "state": {
-            "description": "waiting, upcoming, active, spent, ended, void",
+            "description": "waiting, expired (quá hạn mà chưa trả tiền), upcoming, active, spent, ended, void",
             "title": "State",
             "type": "string"
           },
@@ -14555,6 +14735,7 @@
             "type": "string"
           },
           "left": {
+            "description": "Bằng 0 khi chưa nhận tiền",
             "title": "Left",
             "type": "string"
           },
@@ -14586,7 +14767,7 @@
             "type": "string"
           },
           "state": {
-            "description": "waiting, upcoming, active, spent, ended, void",
+            "description": "waiting, expired (quá hạn mà chưa trả tiền), upcoming, active, spent, ended, void",
             "title": "State",
             "type": "string"
           },
@@ -41273,21 +41454,88 @@
     },
     "/api/v1/ops/parties": {
       "get": {
+        "description": "Mới nhất trước. `live` là gói đã nhận tiền và còn hạn, `over` là hết hạn hoặc đã huỷ.",
         "operationId": "list_parties_api_v1_ops_parties_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "waiting",
+                    "live",
+                    "over"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Group"
+            }
+          },
+          {
+            "description": "Tên tiệc, người mua, mã số thuế, mã tiệc, mã chuyển khoản; hoặc đủ số điện thoại",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Tên tiệc, người mua, mã số thuế, mã tiệc, mã chuyển khoản; hoặc đủ số điện thoại",
+              "maxLength": 100,
+              "pattern": "^[^\\x00]*$",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/OpsPartyOut"
-                  },
-                  "title": "Response List Parties Api V1 Ops Parties Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/OpsPartyList"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -41373,7 +41621,54 @@
       }
     },
     "/api/v1/ops/parties/{party_id}": {
+      "get": {
+        "operationId": "ops_see_party_api_v1_ops_parties__party_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "party_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Party Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsPartyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops See Party",
+        "tags": [
+          "ops-parties"
+        ]
+      },
       "put": {
+        "description": "`seen` khác `version` đang lưu thì báo 409.",
         "operationId": "ops_edit_party_api_v1_ops_parties__party_id__put",
         "parameters": [
           {
@@ -41391,7 +41686,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OpsPartyIn"
+                "$ref": "#/components/schemas/OpsPartyEdit"
               }
             }
           },
@@ -46125,6 +46420,49 @@
         ]
       }
     },
+    "/api/v1/parties/{party_id}/drop": {
+      "post": {
+        "deprecated": true,
+        "description": "Chủ tiệc bỏ gói chưa trả tiền. Đã trả thì báo 409.",
+        "operationId": "drop_party_api_v1_parties__party_id__drop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "party_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Party Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Drop Party",
+        "tags": [
+          "parties"
+        ]
+      }
+    },
     "/api/v1/partners/qr/{token}": {
       "get": {
         "deprecated": true,
@@ -49464,6 +49802,48 @@
           }
         ],
         "summary": "My Party",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/parties/{party_id}/drop": {
+      "post": {
+        "description": "Chủ tiệc bỏ gói chưa trả tiền. Đã trả thì báo 409.",
+        "operationId": "drop_party_api_v1_rider_parties__party_id__drop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "party_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Party Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Drop Party",
         "tags": [
           "rider"
         ]
