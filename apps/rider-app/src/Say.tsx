@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from "expo";
 import { useRouter, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, AppState, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
@@ -18,11 +19,8 @@ const MIC = 76;
 let speech: Speech | null | undefined;
 function recognizer(): Speech | null {
   if (speech === undefined) {
-    try {
-      speech = (require("expo-speech-recognition") as typeof import("expo-speech-recognition")).ExpoSpeechRecognitionModule;
-    } catch {
-      speech = null;
-    }
+    speech = Platform.OS === "web" || requireOptionalNativeModule("ExpoSpeechRecognition")
+      ? (require("expo-speech-recognition") as typeof import("expo-speech-recognition")).ExpoSpeechRecognitionModule : null;
   }
   try {
     return speech?.isRecognitionAvailable() ? speech : null;
@@ -41,7 +39,8 @@ const link = (path: string, params: Record<string, string | number | null | unde
   return query ? `${path}?${query}` : path;
 };
 
-function pickTime({ at, at_sure }: Said): string | null {
+function pickTime({ at, at_sure, book_ahead_days }: Said): string | null {
+  if (book_ahead_days) return `pick far${book_ahead_days}`;
   if (!at) return at_sure ? null : "pick";
   const ms = new Date(at).getTime();
   if (ms - Date.now() < NOW_MS) return at_sure ? null : "pick";
@@ -62,7 +61,9 @@ async function useMySpot(): Promise<boolean> {
 }
 
 async function routeFor(said: Said): Promise<string> {
-  const { setDraft } = useRider.getState();
+  const { pickup, partnerToken, newTrip, setDraft } = useRider.getState();
+  newTrip();
+  if (said.pickup && said.pickup.kind !== "here") setDraft({ before: { pickup, partnerToken } });
   const time = pickTime(said);
   const end = said.dropoff;
   const spot = end && known(end);
@@ -195,26 +196,27 @@ function SaySheet({ onClose }: { onClose: () => void }) {
       }
       let heard = "";
       const stop = (why: string) => { quiet(); setNote(why); setPhase("stopped"); };
+      const on = <T,>(run: (e: T) => void) => (e: T) => { if (mine === turn.current) run(e); };
       const subs = [
-        s.addListener("start", () => setPhase("listening")),
-        s.addListener("volumechange", ({ value }) => {
+        s.addListener("start", on(() => setPhase("listening"))),
+        s.addListener("volumechange", on(({ value }) => {
           if (!calm.current) Animated.timing(level, { toValue: Math.min(1, Math.max(0, value / 8)), duration: 140, useNativeDriver: true }).start();
-        }),
-        s.addListener("result", (e) => {
+        })),
+        s.addListener("result", on((e) => {
           heard = e.results[0]?.transcript ?? heard;
           setText(heard);
           if (e.isFinal && heard.trim()) void understand(heard);
-        }),
-        s.addListener("end", () => (heard.trim() ? void understand(heard) : stop(tr("GoAn chưa nghe thấy gì.")))),
-        s.addListener("error", ({ error }) => {
+        })),
+        s.addListener("end", on(() => (heard.trim() ? void understand(heard) : stop(tr("GoAn chưa nghe thấy gì."))))),
+        s.addListener("error", on(({ error }) => {
           if (error === "no-speech" || error === "speech-timeout") return heard.trim() ? void understand(heard) : stop(tr("GoAn chưa nghe thấy gì."));
           if (error === "network") return stop(tr("Mạng yếu nên chưa nghe được. Nói lại hoặc gõ chữ."));
           if (error === "not-allowed" || error === "service-not-allowed" || error === "language-not-supported") {
             setCanSpeak(false);
-            return write();
+            return write(error === "not-allowed" ? tr("GoAn chưa được dùng micro. Bật trong Cài đặt, hoặc gõ vào đây.") : tr("Điện thoại này chưa nghe được câu nói. Gõ vào đây."));
           }
           stop(tr("Micro đang bận. Nói lại hoặc gõ chữ."));
-        }),
+        })),
       ];
       const limit = setTimeout(() => s.stop(), MAX_LISTEN_MS);
       release.current = () => {
@@ -231,7 +233,7 @@ function SaySheet({ onClose }: { onClose: () => void }) {
       });
       tap();
     } catch {
-      if (mine === turn.current) { setCanSpeak(false); write(); }
+      if (mine === turn.current) { setCanSpeak(false); write(tr("Điện thoại này chưa nghe được câu nói. Gõ vào đây.")); }
     }
   }
 
@@ -240,6 +242,7 @@ function SaySheet({ onClose }: { onClose: () => void }) {
     void listen();
     return quiet;
   }, []);
+  useEffect(() => { if (note && Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(note); }, [note]);
   const interrupted = useRef(() => undefined as void);
   interrupted.current = () => {
     if (phase !== "starting" && phase !== "listening") return;
@@ -261,18 +264,20 @@ function SaySheet({ onClose }: { onClose: () => void }) {
 
   return (
     <BottomSheet open onClose={close} title={tr("Bạn muốn đi đâu?")}>
+      <View accessibilityLiveRegion="polite" style={{ gap: 12 }}>
       {phase === "typing" ? (
         <TextInput autoFocus multiline submitBehavior="blurAndSubmit" maxLength={200} value={text} onChangeText={setText} onSubmitEditing={() => { if (text.trim()) void understand(text); }}
           accessibilityLabel={tr("Nói hoặc gõ nơi muốn đến")} placeholder={tr("Đưa tôi về nhà lúc chín giờ tối")} placeholderTextColor={color.hint} returnKeyType="go"
           style={{ minHeight: 84, maxHeight: 160, borderRadius: 16, borderWidth: 1.5, borderColor: color.primary, backgroundColor: color.paper, paddingHorizontal: 14, paddingVertical: 12, textAlignVertical: "top", fontFamily: font.semibold, fontSize: 20, lineHeight: 27, color: color.text }} />
       ) : (
         <ScrollView style={{ maxHeight: 170, flexGrow: 0 }} contentContainerStyle={{ minHeight: 70, justifyContent: "center" }}>
-          <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.bold, letterSpacing: -0.4, ...size, color: text ? color.text : color.hint }}>
+          <Text style={{ fontFamily: font.bold, letterSpacing: -0.4, ...size, color: text ? color.text : color.hint }}>
             {text || (hearing ? tr("Đang nghe…") : tr("Chưa có câu nào"))}
           </Text>
         </ScrollView>
       )}
       {note ? <Note tone="warning">{note}</Note> : null}
+      </View>
 
       {hearing ? (
         <View style={{ height: 132, alignItems: "center", justifyContent: "center" }}>
@@ -298,7 +303,7 @@ function SaySheet({ onClose }: { onClose: () => void }) {
       {phase === "thinking" ? <Button title={tr("Đang tìm…")} loading /> : null}
       {phase === "typing" ? <Button title={tr("Tiếp tục")} disabled={!text.trim()} onPress={() => void understand(text)} /> : null}
       {phase === "stopped" && canSpeak ? <Button title={tr("Nói lại")} onPress={() => void listen()} /> : null}
-      {phase === "stopped" && canSearch ? <Button variant="secondary" title={tr("Tìm địa chỉ theo câu này")} onPress={() => { const q = text; close(); useRider.getState().setDraft({ scheduledAt: null, forOther: false, again: null }); router.push(link("/search", { q }) as Href); }} /> : null}
+      {phase === "stopped" && canSearch ? <Button variant="secondary" title={tr("Tìm địa chỉ theo câu này")} onPress={() => { const q = text; close(); useRider.getState().newTrip(); router.push(link("/search", { q }) as Href); }} /> : null}
       {hearing || phase === "stopped" ? <Button variant={canSpeak ? "secondary" : "primary"} title={tr("Gõ chữ")} onPress={() => write()} /> : null}
     </BottomSheet>
   );

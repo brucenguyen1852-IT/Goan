@@ -19243,6 +19243,18 @@
             "title": "At Sure",
             "type": "boolean"
           },
+          "book_ahead_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chỉ có khi ngày khách nói quá xa: đặt trước được tối đa bấy nhiêu ngày",
+            "title": "Book Ahead Days"
+          },
           "dropoff": {
             "anyOf": [
               {
@@ -19317,6 +19329,7 @@
           "dropoff",
           "at",
           "at_sure",
+          "book_ahead_days",
           "hours",
           "errand",
           "for_other"

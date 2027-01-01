@@ -1564,6 +1564,8 @@ export const EN: Record<string, string> = {
   "Ảnh trả xe": "Return photos",
   "Ảnh xe lúc trả": "Return photos",
   "Ảnh xe và chìa khoá lúc trả": "Return photos of car and key",
+  "Chỉ hẹn trước được {0} ngày.": "You can book up to {0} days ahead.",
+  "Điện thoại này chưa nghe được câu nói. Gõ vào đây.": "This phone can't turn speech into text. Type here instead.",
   "Nói nơi muốn đến": "Say where you want to go",
   "Nói hoặc gõ nơi muốn đến": "Say or type where you want to go",
   "Nói xong": "Done speaking",

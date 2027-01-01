@@ -1,9 +1,12 @@
-import { Tabs, useRouter } from "expo-router";
+import { Tabs, useFocusEffect, useRouter } from "expo-router";
+import { useCallback } from "react";
 import { AppTabBar, color, tr, unreadSupport, useChats } from "@goan/mobile";
+import { useRider } from "@/store";
 
 export default function TabsLayout() {
   const router = useRouter();
   const unread = useChats((s) => unreadSupport(s.list));
+  useFocusEffect(useCallback(() => useRider.getState().newTrip(), []));
   return (
     <Tabs
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.canvas } }}
