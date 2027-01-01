@@ -110,7 +110,7 @@ const ROOMS: Room[] = [
     "Hành chính": [["/files", "Kho tệp", "files"], ["/tasks", "Việc của phòng", "tasks"]],
   }),
   room("marketing", "Marketing", "Lịch đăng, gửi khách, hiệu quả", "company:marketing:write", {
-    "Nội dung": [["/marketing?tab=posts", "Lịch đăng", "calendar"], ["/marketing?tab=campaigns", "Gửi khách", "send"], ["/marketing?tab=links", "Link, QR và tin", "link"]],
+    "Nội dung": [["/marketing?tab=posts", "Lịch đăng", "calendar"], ["/marketing?tab=campaigns", "Gửi khách", "send"], ["/marketing?tab=banners", "Banner app", "photo"], ["/marketing?tab=links", "Link, QR và tin", "link"]],
     "Đo lường": [["/marketing?tab=report", "Hiệu quả", "chart"], ["/marketing?tab=channels", "Kênh", "share"]],
   }),
 ];

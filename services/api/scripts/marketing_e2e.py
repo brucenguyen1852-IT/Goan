@@ -1717,6 +1717,29 @@ async def address(user_id: uuid.UUID) -> str | None:
         return await db.scalar(select(User.login_email).where(User.id == user_id))
 
 
+async def banners(sales: httpx.Client, books: httpx.Client) -> None:
+    _, me = await rider()
+    had = sales.get("/marketing/banners").json()
+    check("Có banner mẫu", len(had["items"]) == 4 and had["limit"] == 5, had)
+    shown = [b["title"] for b in me.get("/offers/banners").json()]
+    check("App khách thấy đúng thứ tự", shown == [b["title"] for b in had["items"]], shown)
+    new = {"title": "Banner thử", "theme": "sea", "art": "car", "screen": "search", "position": 9}
+    check("Kế toán không thêm được", books.post("/marketing/banners", json=new).status_code == 403)
+    strange = sales.post("/marketing/banners", json=new | {"screen": "https://a.vn"})
+    check("Không mở link ngoài", strange.status_code == 422, strange.text)
+    lost = sales.post("/marketing/banners", json=new | {"photo": "0" * 32 + ".jpg"})
+    check("Ảnh không có thì từ chối", 400 <= lost.status_code < 500, lost.text)
+    made = sales.post("/marketing/banners", json=new)
+    check("Thêm banner thứ năm", made.status_code == 201, made.text)
+    path = f"/marketing/banners/{made.json()['id']}"
+    check("Banner thứ sáu bị chặn", sales.post("/marketing/banners", json=new).status_code == 409)
+    check("App thấy năm banner", len(me.get("/offers/banners").json()) == 5)
+    sales.put(path, json=new | {"active": False})
+    check("Ẩn thì app không thấy", len(me.get("/offers/banners").json()) == 4)
+    check("Xoá banner", sales.delete(path).status_code == 204)
+    check("Xoá lần nữa là không có", sales.delete(path).status_code == 404)
+
+
 async def doors(sales: httpx.Client, boss: httpx.Client, books: httpx.Client) -> None:
     paths = ("report?period=2026-12", "links", "templates", "channels", "campaigns")
     check(
@@ -1788,6 +1811,7 @@ async def main() -> int:
     await mail_stages()
     sales, boss, books = [await staff(r) for r in ("sales", "super_admin", "accountant")]
     await doors(sales, boss, books)
+    await banners(sales, books)
     await measuring(sales, books)
     await posting(sales)
     await sending(sales, boss)

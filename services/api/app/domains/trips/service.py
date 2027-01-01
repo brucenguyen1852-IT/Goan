@@ -595,6 +595,7 @@ async def verify_qr(
             await db.commit()
             raise ConflictError("Bạn và tài xế đang ở xa nhau. Chỉ quét mã khi đã gặp tài xế")
 
+    profile.active_qr_token = None
     await _begin_ride(db, trip, profile, TripActorType.RIDER, rider.id, TripEventType.QR_VERIFIED)
     log_event(logger, "trip_qr_verified", trip_id=str(trip.id), driver_id=str(trip.driver_id))
     return trip

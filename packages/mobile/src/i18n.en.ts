@@ -1636,4 +1636,12 @@ export const EN: Record<string, string> = {
   "Bỏ gói này?": "Drop this pack?",
   "Bỏ gói": "Drop pack",
   "Nếu bạn đã chuyển khoản thì đừng bỏ, tiền sẽ tự khớp sau ít phút.": "If you already sent the transfer, keep it. We match payments within minutes.",
+  "Tiệc vui, về an toàn": "Great party, safe rides home",
+  "Gói tài xế cho cả bàn tiệc": "Drivers for all your guests",
+  "Tài xế riêng theo giờ": "Your driver, by the hour",
+  "Đi nhiều nơi, giá chốt từ đầu": "Many stops, one fixed price",
+  "Ngủ ngon, sáng dậy đầy pin": "Sleep well, wake up charged",
+  "Tài xế đưa xe đi sạc qua đêm": "We charge your car overnight",
+  "Góc ưu đãi GoAn": "GoAn offers",
+  "Xem mã dùng được hôm nay": "See codes you can use today",
 };

@@ -2029,6 +2029,185 @@
         "title": "BankLineUpdate",
         "type": "object"
       },
+      "BannerIn": {
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "art": {
+            "default": "car",
+            "enum": [
+              "car",
+              "party",
+              "clock",
+              "calendar",
+              "home",
+              "gift",
+              "ticket",
+              "steering",
+              "charger",
+              "shield"
+            ],
+            "title": "Art",
+            "type": "string"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{32}\\.(jpg|png)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ảnh phủ kín banner; có ảnh thì app không vẽ chữ và hình",
+            "title": "Photo"
+          },
+          "position": {
+            "default": 1,
+            "maximum": 99.0,
+            "minimum": 1.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "screen": {
+            "description": "Chạm vào banner thì mở màn nào",
+            "enum": [
+              "search",
+              "promotions",
+              "errand",
+              "referral",
+              "membership",
+              "hourly",
+              "party"
+            ],
+            "title": "Screen",
+            "type": "string"
+          },
+          "theme": {
+            "default": "sea",
+            "enum": [
+              "sea",
+              "night",
+              "sunset",
+              "mint"
+            ],
+            "title": "Theme",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 40,
+            "minLength": 3,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "screen"
+        ],
+        "title": "BannerIn",
+        "type": "object"
+      },
+      "BannerOut": {
+        "properties": {
+          "art": {
+            "enum": [
+              "car",
+              "party",
+              "clock",
+              "calendar",
+              "home",
+              "gift",
+              "ticket",
+              "steering",
+              "charger",
+              "shield"
+            ],
+            "title": "Art",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url"
+          },
+          "screen": {
+            "enum": [
+              "search",
+              "promotions",
+              "errand",
+              "referral",
+              "membership",
+              "hourly",
+              "party"
+            ],
+            "title": "Screen",
+            "type": "string"
+          },
+          "theme": {
+            "enum": [
+              "sea",
+              "night",
+              "sunset",
+              "mint"
+            ],
+            "title": "Theme",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "line",
+          "theme",
+          "art",
+          "screen"
+        ],
+        "title": "BannerOut",
+        "type": "object"
+      },
       "BillIn": {
         "properties": {
           "amount": {
@@ -12099,6 +12278,133 @@
           "driver_id"
         ],
         "title": "OpsAssignRequest",
+        "type": "object"
+      },
+      "OpsBannerList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpsBannerOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit",
+          "items"
+        ],
+        "title": "OpsBannerList",
+        "type": "object"
+      },
+      "OpsBannerOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "art": {
+            "enum": [
+              "car",
+              "party",
+              "clock",
+              "calendar",
+              "home",
+              "gift",
+              "ticket",
+              "steering",
+              "charger",
+              "shield"
+            ],
+            "title": "Art",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "screen": {
+            "enum": [
+              "search",
+              "promotions",
+              "errand",
+              "referral",
+              "membership",
+              "hourly",
+              "party"
+            ],
+            "title": "Screen",
+            "type": "string"
+          },
+          "theme": {
+            "enum": [
+              "sea",
+              "night",
+              "sunset",
+              "mint"
+            ],
+            "title": "Theme",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "line",
+          "theme",
+          "art",
+          "screen",
+          "photo",
+          "active",
+          "position"
+        ],
+        "title": "OpsBannerOut",
         "type": "object"
       },
       "OpsCreateTicketRequest": {
@@ -32807,6 +33113,38 @@
         ]
       }
     },
+    "/api/v1/offers/banners": {
+      "get": {
+        "deprecated": true,
+        "description": "Dải banner ở trang chủ app khách, dưới hàng dịch vụ.",
+        "operationId": "home_banners_api_v1_offers_banners_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BannerOut"
+                  },
+                  "title": "Response Home Banners Api V1 Offers Banners Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Home Banners",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
     "/api/v1/offers/source": {
       "post": {
         "deprecated": true,
@@ -36677,6 +37015,175 @@
           }
         ],
         "summary": "Edit Lead",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/marketing/banners": {
+      "get": {
+        "description": "Mọi banner trang chủ, cả banner đang ẩn.",
+        "operationId": "list_banners_api_v1_ops_company_marketing_banners_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsBannerList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Banners",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "post": {
+        "description": "Thêm banner. Đủ số tối đa, kể cả banner đang ẩn, thì phải xoá bớt trước.",
+        "operationId": "add_banner_api_v1_ops_company_marketing_banners_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BannerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsBannerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Banner",
+        "tags": [
+          "ops-company"
+        ]
+      }
+    },
+    "/api/v1/ops/company/marketing/banners/{banner_id}": {
+      "delete": {
+        "operationId": "delete_banner_api_v1_ops_company_marketing_banners__banner_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Banner Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Banner",
+        "tags": [
+          "ops-company"
+        ]
+      },
+      "put": {
+        "operationId": "edit_banner_api_v1_ops_company_marketing_banners__banner_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Banner Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BannerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsBannerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Banner",
         "tags": [
           "ops-company"
         ]
@@ -49480,6 +49987,37 @@
           }
         ],
         "summary": "Set Offer",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
+    "/api/v1/rider/offers/banners": {
+      "get": {
+        "description": "Dải banner ở trang chủ app khách, dưới hàng dịch vụ.",
+        "operationId": "home_banners_api_v1_rider_offers_banners_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BannerOut"
+                  },
+                  "title": "Response Home Banners Api V1 Rider Offers Banners Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Home Banners",
         "tags": [
           "rider"
         ]

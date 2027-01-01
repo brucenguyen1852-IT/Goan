@@ -12,10 +12,9 @@ struct TripCardWidgets: WidgetBundle {
 struct TripCardWidget: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: TripCardAttributes.self) { context in
-      TripCardView(state: context.state, stale: context.isStale)
-        .padding(16)
-        .activityBackgroundTint(Color("Paper"))
-        .activitySystemActionForegroundColor(Color("Done"))
+      TripCardLock(state: context.state, stale: context.isStale)
+        .activityBackgroundTint(.white)
+        .activitySystemActionForegroundColor(Color(red: 0.07, green: 0.35, blue: 0.58))
         .widgetURL(URL(string: "goan://trip/\(context.attributes.tripId)"))
     } dynamicIsland: { context in
       DynamicIsland {
@@ -34,6 +33,19 @@ struct TripCardWidget: Widget {
       .keylineTint(Color("Done"))
       .widgetURL(URL(string: "goan://trip/\(context.attributes.tripId)"))
     }
+  }
+}
+
+struct TripCardLock: View {
+  @Environment(\.isLuminanceReduced) private var dimmed
+  let state: TripCardAttributes.ContentState
+  let stale: Bool
+
+  var body: some View {
+    TripCardView(state: state, stale: stale)
+      .padding(16)
+      .background(Color("Paper"))
+      .environment(\.colorScheme, dimmed ? .dark : .light)
   }
 }
 
@@ -63,7 +75,7 @@ struct TripCardView: View {
         .minimumScaleFactor(0.8)
       Text(verbatim: state.card[calm ? "stale_text" : "text"] ?? "")
         .font(.subheadline)
-        .foregroundStyle(Color("Ink").opacity(0.72))
+        .foregroundStyle(Color("Ink").opacity(0.86))
         .lineLimit(2)
         .minimumScaleFactor(0.85)
       if let progress = state.progress {

@@ -2,9 +2,10 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, FlatList, Image, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { HELLO, mine, isErrand, isHourly, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Pressy, color, font, formatDate, formatTime, formatVnd, tap, type, type Promotion, type Trip, type User, type HotVenue, formatKm, type FareEstimate, haversineKm, tr, Icon, type IconName, parseTs, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, StopDot, TAB_SPACE, elevation, addressAt } from "@goan/mobile";
+import { HELLO, mine, isErrand, isHourly, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Pressy, color, font, formatDate, formatTime, formatVnd, tap, type, type Promotion, type Trip, type User, type HomeBanner, type HotVenue, formatKm, type FareEstimate, haversineKm, tr, Icon, type IconName, parseTs, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, StopDot, TAB_SPACE, elevation, addressAt } from "@goan/mobile";
 import { api } from "@/api";
 import { Bell } from "@/Bell";
+import { HomeBanners } from "@/HomeBanners";
 import { AskCard } from "@/offers";
 import { SayButton } from "@/Say";
 import { useRider, type Place } from "@/store";
@@ -49,8 +50,8 @@ function Slim({ icon, title, sub, onPress }: { icon: IconName; title: string; su
 function Service({ icon, title, onPress }: { icon: IconName; title: string; onPress: () => void }) {
   return (
     <View style={{ width: "33.33%", paddingHorizontal: 4 }}>
-      <Pressy accessibilityLabel={title} onPress={onPress} style={{ alignItems: "center", gap: 8 }}>
-        <View style={{ width: 60, height: 60, borderRadius: 20, backgroundColor: color.paper, alignItems: "center", justifyContent: "center", ...elevation() }}><Icon name={icon} size={42} /></View>
+      <Pressy accessibilityLabel={title} onPress={onPress} style={{ alignItems: "center", gap: 4 }}>
+        <View style={{ width: 68, height: 62, alignItems: "center", justifyContent: "center" }}><Icon name={icon} size={56} /></View>
         <Text numberOfLines={2} style={{ fontFamily: font.semibold, fontSize: 13, lineHeight: 17, textAlign: "center", color: color.text }}>{title}</Text>
       </Pressy>
     </View>
@@ -160,6 +161,7 @@ export default function Home() {
   const [tripsKnown, setTripsKnown] = useState(false);
   const [vouchers, setVouchers] = useState<Promotion[]>([]);
   const [venues, setVenues] = useState<HotVenue[]>([]);
+  const [banners, setBanners] = useState<HomeBanner[]>([]);
 
   useEffect(() => {
     syncPlaces().catch(() => undefined);
@@ -198,6 +200,7 @@ export default function Home() {
     load();
     const sub = AppState.addEventListener("change", (s) => { if (s === "active") load(); });
     api.get<HotVenue[]>("/places/hot").then(setVenues).catch(() => undefined);
+    api.get<HomeBanner[]>("/offers/banners").then(setBanners).catch(() => undefined);
     const list = (path: string) => api.get<Promotion[]>(path).catch(() => null);
     Promise.all([list("/promotions/today"), list("/promotions")]).then(([today, all]) => {
       if (today || all) setVouchers([...(today ?? []), ...(all ?? []).filter((x) => x.usable && !today?.some((t) => t.code === x.code) && (!today || !x.featured)).slice(0, 2)]);
@@ -297,7 +300,7 @@ export default function Home() {
         {unrated && !active ? <Slim icon="star-solid" title={tr("Đánh giá chuyến vừa rồi")} onPress={() => router.push(`/trip/${unrated.id}`)} /> : null}
         {inspectionDue && !active ? <InspectionCard due={inspectionDue} onBook={() => { setDraft({ errandType: "inspection" }); router.push("/errand"); }} onUpdate={() => router.push("/vehicle")} /> : null}
 
-        <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 16, paddingVertical: 8 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 10, paddingVertical: 0 }}>
           <Service icon="calendar" title={tr("Hẹn giờ")} onPress={() => startSearch({ later: true })} />
           <Service icon="pickup" title={tr("Đặt hộ")} onPress={() => startSearch({ forOther: true })} />
           <Service icon="clock" title={tr("Thuê theo giờ")} onPress={() => router.push("/hourly")} />
@@ -305,6 +308,8 @@ export default function Home() {
           <Service icon="party" title={tr("Gói tiệc")} onPress={() => router.push("/party")} />
           <Service icon="steering" title={tr("Tài xế quanh đây")} onPress={() => router.push("/nearby")} />
         </View>
+
+        {banners.length && !active ? <HomeBanners items={banners} screenWidth={width} /> : null}
 
         {venues.length && !active ? (
           <View style={{ paddingTop: 4 }}>

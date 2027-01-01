@@ -31,6 +31,7 @@ from app.domains.company.marketing.base import (
     router,
 )
 from app.domains.company.models import (
+    MarketingBanner,
     MarketingCampaign,
     MarketingHit,
     MarketingLink,
@@ -195,7 +196,7 @@ def assert_photo(name: str | None) -> None:
 
 
 async def drop_photo(db: AsyncSession, name: str | None) -> None:
-    for model in (MarketingPost, MarketingCampaign):
+    for model in (MarketingPost, MarketingCampaign, MarketingBanner):
         if not name or await db.scalar(select(model.id).where(model.photo == name).limit(1)):
             return
     (PHOTOS / str(name)).unlink(missing_ok=True)

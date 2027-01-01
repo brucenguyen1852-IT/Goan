@@ -532,6 +532,20 @@ class MarketingSend(Base):
     opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class MarketingBanner(Base, TimestampMixin):
+    __tablename__ = "marketing_banners"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    title: Mapped[str] = mapped_column(String(40), nullable=False)
+    line: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    theme: Mapped[str] = mapped_column(String(16), nullable=False)
+    art: Mapped[str] = mapped_column(String(16), nullable=False)
+    photo: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    screen: Mapped[str] = mapped_column(String(16), nullable=False)
+    active: Mapped[bool] = mapped_column(default=True, nullable=False)
+    position: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+
+
 class MarketingConsent(Base):
     __tablename__ = "marketing_consents"
 

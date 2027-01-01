@@ -198,7 +198,7 @@ bảng, và kiểm lại `SETTLED_TRIP_STATUSES` / `TERMINAL_TRIP_STATUSES` tron
 hiện ở cả hai app và `complete` tính đúng số đó. Tài xế xác nhận đã thu rồi vuốt `SwipeBar`. "Chưa tới, chạy tiếp" là `DELETE` cùng đường dẫn. Ảnh xe chỉ bắt buộc lúc nhận xe, lúc trả thì không.
 
 **Chuyến không được kẹt giữa đường.** Kết thúc cách điểm đến quá `TRIP_COMPLETE_RADIUS_M` trả lỗi `far_from_dropoff`; app hỏi lý do rồi
-gửi lại kèm `far_reason`, chuyến vào hàng chờ xem lại. Mã QR lúc đón lấy từ `GET /driver/trips/{id}/meet-code`, không tin mã nhớ trên máy.
+gửi lại kèm `far_reason`, chuyến vào hàng chờ xem lại. Mã QR lúc đón lấy từ `GET /driver/trips/{id}/meet-code`, không tin mã nhớ trên máy. Mỗi mã chỉ dùng cho một chuyến, quét đúng là bỏ.
 Nút theo bước ở app tài xế phải gửi vị trí mới bằng `reportSpot()` trước, vì điểm GPS cuối trên máy chủ có thể đã cũ.
 
 **Thêm ORM model thì phải import vào `app/models_registry.py`.** Alembic autogenerate và
@@ -235,6 +235,8 @@ Beat chỉ được chạy **một** bản, tách khỏi worker: hai bản là t
 **Quán nhậu hot ở trang chủ app khách, dưới hàng dịch vụ** (`places/venues.py`, bảng `venue_banners`) sửa ở Console, mục Banner quán, tối đa `VENUE_BANNERS_MAX` quán. `app/data/hot_venues.json` chỉ là danh sách ban đầu do migration
 nạp một lần. Ảnh GoAn tải lên (`var/venue-photos`) được dùng trước; chưa có thì hỏi ảnh Google theo `google_place_id`: thẻ nhỏ ở trang chủ không ghi tên người chụp, nhưng chạm vào phải mở trang quán (`app/venue/[id].tsx`) có ảnh lớn kèm tên người chụp và chữ Google Maps (điều kiện của Google, đừng bỏ); không lưu ảnh lẫn link ảnh (Google trả `no-cache`), và có trần `photo` trong `GOOGLE_DAILY_CAPS` vì mỗi ảnh là hai lượt
 gọi tính tiền. Không chép số sao hay lời khen của Google. Giới thiệu quán và món ăn, không quảng cáo rượu bia; quán trả tiền thì bật `sponsored` để app ghi chữ Quảng cáo.
+
+**Banner trang chủ app khách** (`company/marketing/banners.py`, `apps/rider-app/src/HomeBanners.tsx`) sửa ở Console, phòng Marketing, mục Banner app, tối đa `HOME_BANNERS_MAX` kể cả banner đang ẩn. Máy tự vẽ từ màu và hình có sẵn, hoặc một ảnh phủ kín (1080×450, chữ nằm sẵn trong ảnh). Chỉ mở màn trong `Screen`, không mở link ngoài. Màu khai hai nơi, `LOOK` ở app và ở `BannersTab.tsx`: sửa thì sửa cả hai. Câu mẫu có bản tiếng Anh ở `i18n.en.ts`, câu Marketing tự gõ thì không.
 
 **Chat và hỗ trợ có bốn ràng buộc không được đụng vào.** (1) Khử trùng theo
 `(conversation_id, client_msg_id)` — ràng buộc UNIQUE ở DB, kèm nhánh bắt `IntegrityError`;

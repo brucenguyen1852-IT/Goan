@@ -60,6 +60,11 @@ export interface CallState {
   ice_servers: { urls: string[]; username: string | null; credential: string | null }[];
 }
 export interface HotVenue { id: string; name: string; address: string; lat: number; lng: number; dishes: string | null; sponsored: boolean; photo_url: string | null; google: boolean; google_photo: number }
+export interface HomeBanner {
+  id: string; title: string; line: string | null; theme: "sea" | "night" | "sunset" | "mint";
+  art: "car" | "party" | "clock" | "calendar" | "home" | "gift" | "ticket" | "steering" | "charger" | "shield";
+  screen: InboxScreen; photo_url: string | null;
+}
 export interface VenuePhoto { url: string; credit: string }
 export interface DriversAround { radius_km: number; count: number; spots: { lat: number; lng: number }[] }
 

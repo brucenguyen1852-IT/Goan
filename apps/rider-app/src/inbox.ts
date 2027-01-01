@@ -33,7 +33,7 @@ useSession.subscribe(() => {
   useInbox.setState({ unread: 0, opened: [] });
 });
 
-const SCREENS: Record<InboxScreen, { to: string; label: () => string }> = {
+export const SCREENS: Record<InboxScreen, { to: string; label: () => string }> = {
   search: { to: "/search", label: () => tr("Đặt tài xế") },
   promotions: { to: "/promotions", label: () => tr("Xem ưu đãi") },
   errand: { to: "/errand", label: () => tr("Đưa xe đi việc") },

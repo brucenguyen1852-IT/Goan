@@ -37,6 +37,7 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "trip_passenger": ("rider",),
     "list_places": ("rider",),
     "hot_venues": ("rider",),
+    "home_banners": ("rider",),
     "hot_venue_photo": ("rider",),
     "update_me": ("rider", "driver"),
     "link_login_email": ("rider", "driver"),
