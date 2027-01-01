@@ -24,8 +24,8 @@ export default function Quote() {
   const [promoError, setPromoError] = useState<string | null>(null);
   const [other, setOther] = useState<Other | null>(null);
   const [otherOpen, setOtherOpen] = useState(forOther);
-  const [timeOpen, setTimeOpen] = useState(!!scheduledAt);
-  const time = usePickTime(!!scheduledAt);
+  const time = usePickTime(scheduledAt);
+  const [timeOpen, setTimeOpen] = useState(!!scheduledAt?.startsWith("pick"));
   const { when, later } = time;
 
   useEffect(() => {

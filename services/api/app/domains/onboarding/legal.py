@@ -8,7 +8,7 @@ from app.config import settings
 
 router = APIRouter(prefix="/public/legal", tags=["public"])
 info_router = APIRouter(prefix="/info", tags=["info"])
-UPDATED = "12/2026"
+UPDATED = "01/2027"
 
 _DOCS = {
     "terms": (
@@ -78,7 +78,11 @@ _DOCS = {
             ),
             (
                 "Tin ưu đãi",
-                "GoAn chỉ gửi tin ưu đãi qua thông báo hoặc email khi bạn tự bật ở mục Nhận ưu đãi trong app, nhiều nhất một tin mỗi tuần. Tắt được bất cứ lúc nào trong app hoặc bằng link cuối mỗi email. GoAn lưu thời điểm và câu chữ bạn đã đồng ý, và biết bạn có mở tin hay không.",
+                "GoAn chỉ gửi tin ưu đãi qua thông báo hoặc email khi bạn tự bật ở mục Nhận ưu đãi trong app, nhiều nhất một tin mỗi tuần. Tắt được bất cứ lúc nào trong app hoặc bằng link cuối mỗi email. GoAn lưu thời điểm và câu chữ bạn đã đồng ý, và biết bạn có mở tin hay không. Hộp thông báo trong app là nơi để bạn tự vào xem nên khách nào cũng có, không cần bật.",
+            ),
+            (
+                "Nói để đặt tài xế",
+                "Khi bạn bấm micro để nói nơi muốn đến, điện thoại đổi lời nói thành chữ bằng dịch vụ nhận dạng của máy; tuỳ máy, âm thanh có thể được gửi tới Apple hoặc Google. GoAn không nhận và không lưu âm thanh, chỉ nhận câu chữ để điền sẵn màn đặt và không lưu câu đó.",
             ),
             (
                 "Đo lượt xem",

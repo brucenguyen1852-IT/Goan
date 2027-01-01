@@ -168,7 +168,10 @@ SERVICES = (
                 "Kết thúc ở đâu",
                 f"Chỗ đã đón, hoặc nơi khác trong vòng {parts.number(settings.HOURLY_END_RADIUS_KM)} km.",
             ),
-            ("Ban đêm và ngày lễ", "Giá tính theo giờ bắt đầu. App hiện số cuối cùng trước khi đặt."),
+            (
+                "Ban đêm và ngày lễ",
+                "Giá tính theo giờ bắt đầu. App hiện số cuối cùng trước khi đặt.",
+            ),
         ),
         faq=(
             (
@@ -268,7 +271,10 @@ SERVICES = (
                 "Công ty đặt thì làm thế nào?",
                 "Để lại số điện thoại, GoAn gọi lại hỏi ngày, số khách rồi gửi thông tin chuyển khoản.",
             ),
-            ("Khách chưa có app thì sao?", "Mã QR mở một trang có nút tải app và sẵn mã của buổi tiệc."),
+            (
+                "Khách chưa có app thì sao?",
+                "Mã QR mở một trang có nút tải app và sẵn mã của buổi tiệc.",
+            ),
         ),
     ),
 )

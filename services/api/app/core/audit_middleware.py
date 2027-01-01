@@ -21,7 +21,14 @@ STAFF_ROLE = "staff"
 logger = logging.getLogger("goan.audit")
 
 AUDITED_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
-SKIP_PATHS = frozenset({"/api/v1/auth/request-otp", "/api/v1/public/site/partner-lead"})
+SKIP_PATHS = frozenset(
+    {
+        "/api/v1/auth/request-otp",
+        "/api/v1/public/site/partner-lead",
+        "/api/v1/geo/say",
+        "/api/v1/rider/geo/say",
+    }
+)
 MAX_BODY_BYTES = 32_000
 
 

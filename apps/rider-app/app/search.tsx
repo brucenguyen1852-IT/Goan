@@ -3,12 +3,13 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { api } from "@/api";
 import { sharpen, type PlaceHint, CITY_CENTER, DEMO, DEMO_START, Empty, Note, Screen, color, font, formatKm, haversineKm, searchPlaces, type, tr, Icon } from "@goan/mobile";
-import { useSavePlace } from "@/saving";
+import { onward, useSavePlace } from "@/saving";
 import { useRider, type Place } from "@/store";
 
 export default function Search() {
   const router = useRouter();
-  const { k, go, id, q: typed } = useLocalSearchParams<{ k?: string; id?: string; go?: string; q?: string }>();
+  const { k, go, id, q: typed, next } = useLocalSearchParams<{ k?: string; id?: string; go?: string; q?: string; next?: string }>();
+  const carry = { ...(go ? { go } : {}), ...(id ? { id } : {}), ...(next ? { next } : {}) };
   const forPickup = k === "pickup";
   const forErrand = k === "errand";
   const forEnd = k === "end";
@@ -55,7 +56,7 @@ export default function Search() {
       const p = await sharpen(api, h);
       if (p.level && (forPickup || saving || p.level !== "exact")) {
         const { lat, lng, name, address, level } = p;
-        return router.replace({ pathname: "/pick-point", params: { k: k ?? "dropoff", ...(go ? { go } : {}), ...(id ? { id } : {}), lat: String(lat), lng: String(lng), name, address, level, q } });
+        return router.replace({ pathname: "/pick-point", params: { k: k ?? "dropoff", ...carry, lat: String(lat), lng: String(lng), name, address, level, q } });
       }
       await take(p);
     } catch (e) {
@@ -67,16 +68,15 @@ export default function Search() {
 
   async function take({ lat, lng, name, address }: Place) {
     const p: Place = { lat, lng, name, address };
-    if (saving) return savePlace(saving, p, { id, go });
+    const then = onward(next);
+    if (saving) return savePlace(saving, p, { id, go, next });
     if (forPickup) {
       setDraft({ pickup: p, partnerToken: null });
-      router.back();
-      return;
+      return then ? router.replace(then) : router.back();
     }
     if (forErrand) {
       setDraft({ errandStop: p, garageToken: null });
-      router.back();
-      return;
+      return then ? router.replace(then) : router.back();
     }
     if (forEnd) {
       setDraft({ hireEnd: p });
@@ -97,7 +97,7 @@ export default function Search() {
         <TextInput accessibilityLabel={tr("Tìm địa chỉ")} placeholderTextColor={color.hint} style={{ flex: 1, height: 51, fontFamily: font.regular, fontSize: 17, color: color.text }} placeholder={forErrand ? tr("Tên gara, trạm đăng kiểm, trạm sạc") : tr("Số nhà, tên đường, quán, toà nhà")} value={q} onChangeText={setQ} autoFocus returnKeyType="search" />
         {q ? <Pressable accessibilityRole="button" accessibilityLabel={tr("Xoá chữ đã gõ")} onPress={() => setQ("")} style={{ width: 44, height: 51, alignItems: "center", justifyContent: "center" }}><Icon name="x" size={18} color={color.muted} /></Pressable> : null}
       </View>
-      <Pressable accessibilityRole="button" onPress={() => router.replace({ pathname: "/pick-point", params: { k: k ?? "dropoff", ...(go ? { go } : {}), ...(id ? { id } : {}) } })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44, paddingHorizontal: 14, opacity: pressed ? 0.6 : 1 })}>
+      <Pressable accessibilityRole="button" onPress={() => router.replace({ pathname: "/pick-point", params: { k: k ?? "dropoff", ...carry } })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44, paddingHorizontal: 14, opacity: pressed ? 0.6 : 1 })}>
         <Icon name="map-pin" size={20} />
         <Text style={[type.bodyStrong, { flex: 1, color: color.primaryDeep }]}>{tr("Chọn trên bản đồ")}</Text>
       </Pressable>

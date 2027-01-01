@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Button, DEMO, DEMO_START, Field, Note, P, Screen, Section, addressAt, color, formatTime, formatVnd, hoursName, tap, tr, type, uuid, type HourlyPackages, type PromotionCheck, type TripCreateResponse } from "@goan/mobile";
@@ -12,6 +12,7 @@ const ask = (at: Date | null) => api.get<HourlyPackages>(`/pricing/hourly${at ? 
 
 export default function Hourly() {
   const router = useRouter();
+  const { hours, at } = useLocalSearchParams<{ hours?: string; at?: string }>();
   const { pickup: draft, hireEnd, hireMinutes, partnerToken, promoCode, vehicle, again, payWith, setDraft, resetDraft } = useRider();
   const pickup = draft ?? (DEMO ? DEMO_START : null);
   const [offer, setOffer] = useState<HourlyPackages | null>(null);
@@ -20,11 +21,11 @@ export default function Hourly() {
   const [note, setNote] = useState("");
   const [other, setOther] = useState<Other | null>(null);
   const [otherOpen, setOtherOpen] = useState(false);
-  const [timeOpen, setTimeOpen] = useState(false);
+  const [timeOpen, setTimeOpen] = useState(!!at?.startsWith("pick"));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [idem] = useState(uuid);
-  const time = usePickTime(false);
+  const time = usePickTime(at);
   const { when } = time;
   const chosen = offer?.packages.find((p) => p.minutes === hireMinutes) ?? null;
 
@@ -33,6 +34,13 @@ export default function Hourly() {
     ask(when).then((r) => { if (alive) { setOffer(r); setError(null); } }).catch((e: Error) => { if (alive) setError(e.message); });
     return () => { alive = false; };
   }, [when?.getTime()]);
+
+  const sizes = offer?.packages.map((p) => p.minutes);
+  useEffect(() => {
+    const want = Number(hours) * 60;
+    if (!want || !sizes?.length) return;
+    setDraft({ hireMinutes: sizes.find((m) => m >= want) ?? sizes[sizes.length - 1]! });
+  }, [hours, !!sizes]);
 
   useEffect(() => {
     setPromo(null);

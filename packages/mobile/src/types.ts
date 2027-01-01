@@ -212,3 +212,16 @@ export interface HourlyPackages {
   time_band: string; packages: { minutes: number; price: string }[];
   overtime_per_minute: string; overtime_max_minutes: number; end_radius_km: string;
 }
+
+export interface SaidPlace { kind: "home" | "work" | "other"; id: string; label: string; address: string; lat: number; lng: number; icon: string | null }
+export interface SaidEnd { kind: "here" | "home" | "work" | "saved" | "text"; text: string | null; place: SaidPlace | null }
+export interface Said {
+  intent: "home" | "work" | "saved" | "place" | "hourly" | "errand" | "unknown";
+  pickup: SaidEnd | null;
+  dropoff: SaidEnd | null;
+  at: string | null;
+  at_sure: boolean;
+  hours: number | null;
+  errand: ErrandType | null;
+  for_other: boolean;
+}

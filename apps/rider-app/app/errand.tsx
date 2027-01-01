@@ -1,17 +1,23 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { Appear, Button, DEMO, DEMO_START, ERRAND_NAME, Field, KV, Note, P, Screen, Section, color, font, formatKm, formatTime, formatVnd, addressAt, RoundingLine, tap, tr, type, uuid, type ErrandEstimate, type ErrandType, type TripCreateResponse } from "@goan/mobile";
+import { Appear, Button, DEMO, DEMO_START, ERRAND_NAME, Field, KV, Note, P, Screen, Section, color, font, formatDate, formatKm, formatTime, formatVnd, addressAt, RoundingLine, tap, tr, type, uuid, type ErrandEstimate, type ErrandType, type TripCreateResponse } from "@goan/mobile";
 import { api } from "@/api";
 import { PayRow } from "@/pay";
 import { AgainLine } from "@/again";
 import { OVERNIGHT, PlaceLine, isNight } from "@/booking";
-import { useRider, type Place } from "@/store";
+import { askedTime, dayOffset, useRider, type Place } from "@/store";
 
 const TYPES: ErrandType[] = ["inspection", "maintenance", "wash", "charging"];
 const DAYTIME = { open: 7, close: 17 };
 
-function slotsFor(day: 0 | 1, open: number, close: number): Date[] {
+function dayOf(at: Date, open: number, close: number): number | null {
+  const hour = at.getHours();
+  const early = close <= open && hour < close;
+  return early || (hour >= open && (close <= open || hour < close)) ? dayOffset(at) - (early ? 1 : 0) : null;
+}
+
+function slotsFor(day: number, open: number, close: number, asked?: Date | null): Date[] {
   const out: Date[] = [];
   for (let m = open * 60; m < (close > open ? close : close + 24) * 60; m += 30) {
     const d = new Date();
@@ -19,13 +25,16 @@ function slotsFor(day: 0 | 1, open: number, close: number): Date[] {
     d.setHours(Math.floor(m / 60), m % 60, 0, 0);
     if (d.getTime() >= Date.now() + 40 * 60000) out.push(d);
   }
-  return out;
+  if (!asked || dayOf(asked, open, close) !== day) return out;
+  return [asked, ...out.filter((d) => d.getTime() !== asked.getTime())];
 }
 
 const line = (p: Place) => (p.name && p.address && !p.address.startsWith(p.name) && p.name !== tr("Vị trí hiện tại") ? `${p.name}, ${p.address}` : p.address || p.name);
 
 export default function Errand() {
   const router = useRouter();
+  const { at } = useLocalSearchParams<{ at?: string }>();
+  const [asked] = useState(() => askedTime(at));
   const { pickup: draft, errandStop, errandType, errandOvernight, garageToken, vehicle, again, setDraft, payWith, resetDraft } = useRider();
   const pickup = draft ?? (DEMO ? DEMO_START : null);
   const [note, setNote] = useState("");
@@ -39,16 +48,19 @@ export default function Errand() {
   const open = est?.open_hour ?? usual.open, close = est?.close_hour ?? usual.close;
   const hour = new Date().getHours();
   const canNow = night ? isNight(hour) : hour >= open && hour < close;
-  const [later, setLater] = useState(!canNow);
-  const [day, setDay] = useState<0 | 1>(slotsFor(0, usual.open, usual.close).length ? 0 : 1);
-  const slots = useMemo(() => slotsFor(day, open, close), [day, open, close]);
-  const [slot, setSlot] = useState<Date | null>(null);
-  const when = later ? slot ?? slots[0] ?? null : null;
+  const askedDay = asked ? dayOf(asked, open, close) : null;
+  const shut = !!asked && askedDay === null;
+  const startDay = () => askedDay ?? (slotsFor(0, usual.open, usual.close).length ? 0 : 1);
+  const [later, setLater] = useState(!canNow || !!at);
+  const [day, setDay] = useState(startDay);
+  const slots = useMemo(() => slotsFor(day, open, close, asked), [day, open, close, asked]);
+  const [slot, setSlot] = useState(asked);
+  const when = later ? slots.find((d) => d.getTime() === slot?.getTime()) ?? slots[0] ?? null : null;
 
   useEffect(() => {
-    setLater(!canNow);
-    setDay(slotsFor(0, usual.open, usual.close).length ? 0 : 1);
-    setSlot(null);
+    setLater(!canNow || !!at);
+    setDay(startDay());
+    setSlot(asked);
   }, [night]);
 
   useEffect(() => {
@@ -129,10 +141,11 @@ export default function Errand() {
         <PlaceLine kind="dropoff" label={errandType === "charging" ? tr("Trạm sạc") : tr("Nơi làm việc")} value={errandStop ? line(errandStop) : null} empty={errandType === "charging" ? tr("Chọn trạm sạc") : tr("Chọn gara, trạm đăng kiểm")} onPress={() => router.push({ pathname: "/search", params: { k: "errand" } })} last />
       </Section>
 
-      <View style={{ flexDirection: "row", gap: 8 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <Pressable accessibilityRole="button" accessibilityState={{ selected: !later, disabled: !canNow }} disabled={!canNow} onPress={() => { tap(); setLater(false); }} style={[chip(!later), !canNow && { opacity: 0.45 }]}><Text style={chipText(!later)}>{tr("Đi ngay")}</Text></Pressable>
-        {slotsFor(0, open, close).length ? <Pressable accessibilityRole="button" accessibilityState={{ selected: later && day === 0 }} onPress={() => { tap(); setLater(true); setDay(0); setSlot(null); }} style={chip(later && day === 0)}><Text style={chipText(later && day === 0)}>{night ? tr("Tối nay") : tr("Hôm nay")}</Text></Pressable> : null}
+        {slotsFor(0, open, close, asked).length ? <Pressable accessibilityRole="button" accessibilityState={{ selected: later && day === 0 }} onPress={() => { tap(); setLater(true); setDay(0); setSlot(null); }} style={chip(later && day === 0)}><Text style={chipText(later && day === 0)}>{night ? tr("Tối nay") : tr("Hôm nay")}</Text></Pressable> : null}
         <Pressable accessibilityRole="button" accessibilityState={{ selected: later && day === 1 }} onPress={() => { tap(); setLater(true); setDay(1); setSlot(null); }} style={chip(later && day === 1)}><Text style={chipText(later && day === 1)}>{night ? tr("Tối mai") : tr("Ngày mai")}</Text></Pressable>
+        {asked && askedDay && askedDay > 1 ? <Pressable accessibilityRole="button" accessibilityState={{ selected: later && day === askedDay }} onPress={() => { tap(); setLater(true); setDay(askedDay); setSlot(asked); }} style={chip(later && day === askedDay)}><Text style={chipText(later && day === askedDay)}>{formatDate(asked.toISOString())}</Text></Pressable> : null}
       </View>
       {later ? (
         <Appear>
@@ -144,7 +157,7 @@ export default function Errand() {
           </ScrollView>
         </Appear>
       ) : null}
-      {!canNow ? <P muted>{tr("Nhận việc từ {0} giờ đến {1} giờ.", open, close)}</P> : null}
+      {!canNow || shut ? <P muted>{tr("Nhận việc từ {0} giờ đến {1} giờ.", open, close)}</P> : null}
 
       {night ? <Field label={tr("Chỗ để chìa khoá khi trả xe")} value={keySpot} onChangeText={setKeySpot} maxLength={200} placeholder={tr("Hộp thư cạnh cổng")} /> : null}
       <Field label={tr("Dặn tài xế")} value={note} onChangeText={setNote} maxLength={300} placeholder={tr("Giấy tờ xe ở hộc ghế phụ")} />

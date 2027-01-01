@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
-import { BottomSheet, Button, Field, H1, Icon, P, StopDot, color, font, formatTime, tap, tr, type, type IconName } from "@goan/mobile";
+import { BottomSheet, Button, Field, H1, Icon, P, StopDot, color, font, formatDate, formatTime, tap, tr, type, type IconName } from "@goan/mobile";
+import { askedTime, dayOffset } from "@/store";
 
 export const OVERNIGHT = { open: 20, close: 2 };
 export const isNight = (hour: number) => hour >= OVERNIGHT.open || hour < OVERNIGHT.close;
@@ -14,7 +15,7 @@ export function fullAddress(p: { name?: string; address?: string }): string {
   return addr ? `${name}, ${addr}` : name;
 }
 
-function slotsFor(day: 0 | 1): Date[] {
+function slotsFor(day: number, asked: Date | null): Date[] {
   const base = new Date();
   base.setDate(base.getDate() + day);
   const out: Date[] = [];
@@ -24,26 +25,29 @@ function slotsFor(day: 0 | 1): Date[] {
     d.setHours(Math.floor(m / 60), m % 60, 0, 0);
     if (d.getTime() >= earliest) out.push(d);
   }
-  return out;
+  if (asked && dayOffset(asked) === day && !out.some((d) => d.getTime() === asked.getTime())) out.push(asked);
+  return out.sort((a, b) => a.getTime() - b.getTime());
 }
 
-export function usePickTime(scheduled: boolean) {
-  const [later, setLater] = useState(scheduled);
-  const [day, setDay] = useState<0 | 1>(slotsFor(0).length ? 0 : 1);
-  const slots = useMemo(() => slotsFor(day), [day]);
-  const [slot, setSlot] = useState<Date | null>(null);
+export function usePickTime(scheduledAt?: string | null) {
+  const [asked] = useState(() => askedTime(scheduledAt));
+  const [later, setLater] = useState(!!scheduledAt);
+  const [day, setDay] = useState(() => (asked ? dayOffset(asked) : slotsFor(0, null).length ? 0 : 1));
+  const slots = useMemo(() => slotsFor(day, asked), [day, asked]);
+  const [slot, setSlot] = useState(asked);
   const when = later ? slot ?? slots[0] ?? null : null;
-  const label = when ? `${day === 0 ? tr("Hôm nay") : tr("Ngày mai")}, ${formatTime(when.toISOString())}` : tr("Đi ngay");
-  const pickDay = (d: 0 | 1) => { setLater(true); setDay(d); setSlot(null); };
-  return { later, setLater, day, pickDay, slots, setSlot, when, label };
+  const label = when ? `${day === 0 ? tr("Hôm nay") : day === 1 ? tr("Ngày mai") : formatDate(when.toISOString())}, ${formatTime(when.toISOString())}` : tr("Đi ngay");
+  const pickDay = (d: number) => { setLater(true); setDay(d); setSlot(null); };
+  return { asked, later, setLater, day, pickDay, slots, setSlot, when, label };
 }
 
-export function TimeSheet({ open, onClose, title, later, setLater, day, pickDay, slots, setSlot, when }: ReturnType<typeof usePickTime> & { open: boolean; onClose: () => void; title: string }) {
+export function TimeSheet({ open, onClose, title, asked, later, setLater, day, pickDay, slots, setSlot, when }: ReturnType<typeof usePickTime> & { open: boolean; onClose: () => void; title: string }) {
+  const askedDay = asked ? dayOffset(asked) : 0;
   return (
     <BottomSheet open={open} onClose={onClose} title={title}>
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {[{ on: !later, t: tr("Đi ngay"), run: () => setLater(false), show: true }, { on: later && day === 0, t: tr("Hôm nay"), run: () => pickDay(0), show: slotsFor(0).length > 0 }, { on: later && day === 1, t: tr("Ngày mai"), run: () => pickDay(1), show: true }].filter((o) => o.show).map((o) => (
-          <Pressable key={o.t} accessibilityRole="button" accessibilityState={{ selected: o.on }} onPress={() => { tap(); o.run(); }} style={{ flex: 1, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: o.on ? color.ink : color.field }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {[{ on: !later, t: tr("Đi ngay"), run: () => setLater(false), show: true }, { on: later && day === 0, t: tr("Hôm nay"), run: () => pickDay(0), show: slotsFor(0, asked).length > 0 }, { on: later && day === 1, t: tr("Ngày mai"), run: () => pickDay(1), show: true }, { on: later && day > 1, t: asked ? formatDate(asked.toISOString()) : "", run: () => pickDay(askedDay), show: askedDay > 1 }].filter((o) => o.show).map((o) => (
+          <Pressable key={o.t} accessibilityRole="button" accessibilityState={{ selected: o.on }} onPress={() => { tap(); o.run(); }} style={{ flex: 1, minWidth: 84, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: o.on ? color.ink : color.field }}>
             <Text style={{ fontFamily: font.semibold, fontSize: 15, color: o.on ? color.onInk : color.text }}>{o.t}</Text>
           </Pressable>
         ))}

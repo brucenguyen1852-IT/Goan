@@ -13,7 +13,7 @@
       "infoPlist": {
         "NSCameraUsageDescription": "GoAn dùng camera để quét mã QR trên điện thoại tài xế trước khi bắt đầu chuyến.",
         "NSLocationWhenInUseUsageDescription": "GoAn dùng vị trí để đặt điểm đón và hiển thị tài xế gần bạn.",
-        "NSMicrophoneUsageDescription": "GoAn dùng micro để bạn gọi cho tài xế ngay trong app.",
+        "NSMicrophoneUsageDescription": "GoAn dùng micro để bạn gọi cho tài xế và nói nơi muốn đến ngay trong app.",
         "NSPhotoLibraryUsageDescription": "GoAn dùng ảnh bạn chọn để gửi cho tài xế hoặc CSKH."
       },
       "buildNumber": "2"
@@ -42,13 +42,20 @@
         "expo-camera",
         {
           "cameraPermission": "GoAn dùng camera để quét mã QR trên điện thoại tài xế.",
-          "microphonePermission": "GoAn dùng micro để bạn gọi cho tài xế ngay trong app."
+          "microphonePermission": "GoAn dùng micro để bạn gọi cho tài xế và nói nơi muốn đến ngay trong app."
         }
       ],
       [
         "expo-location",
         {
           "locationWhenInUsePermission": "GoAn dùng vị trí để đặt điểm đón."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "GoAn dùng micro để bạn gọi cho tài xế và nói nơi muốn đến ngay trong app.",
+          "speechRecognitionPermission": "GoAn dùng tính năng nhận dạng giọng nói của điện thoại để đổi lời bạn nói thành chữ khi đặt tài xế."
         }
       ],
       "expo-font",

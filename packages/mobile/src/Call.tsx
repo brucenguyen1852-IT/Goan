@@ -31,6 +31,8 @@ interface CallStore {
 }
 const useCall = create<CallStore>(() => ({ call: null, target: null, over: null, small: false, n: 0 }));
 
+export const useInCall = (): boolean => useCall((s) => !!s.target);
+
 let api: Api | null = null;
 const reset = () => useCall.setState({ call: null, target: null, over: null, small: false });
 
