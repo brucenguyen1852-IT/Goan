@@ -22447,6 +22447,17 @@
             ],
             "title": "Dropoff Lng"
           },
+          "due_discount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Discount"
+          },
           "duration_minutes": {
             "anyOf": [
               {
