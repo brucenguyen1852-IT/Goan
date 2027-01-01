@@ -110,6 +110,8 @@ lưu ở `trips.driver_share_rate`; mọi chỗ tính lại cước phải truy�
 đường đã báo chứ không theo GPS. Chỗ nào hiện "điểm đến" phải xét trường hợp này; hai app dùng `packages/mobile/src/errand.ts`.
 
 **Thuê theo giờ (`trips/hourly.py`) là chuyến `service="hourly"`**: giá theo gói chốt lúc đặt ở `hourly_tariff`, không tính km; giờ chạy theo máy chủ, dừng ở `payment-due`. Đang thuê thì không mời nối chuyến, không báo mất tín hiệu.
+App tài xế phải gửi `/matching/offers?hourly=true` mới được mời, được gán chuyến thuê giờ và sạc qua đêm (khoá Redis `hourly_ready`, 24 giờ; app hỏi mà không gửi là mất ngay). Phiếu theo dõi tiền trả trước mở với `follow_up=True`, không dùng `by_system` vì cờ đó nghĩa là ví đã trừ. Số tạm tính của gói giờ ở `packages/mobile/src/hire.ts`, `make hourly` chạy đúng hàm đó.
+
 **Sạc qua đêm là errand có `errand_overnight`**: tài xế xác nhận đã nhận tiền (`prepaid_at`) rồi mới bắt đầu được, trả xe phải có 2 ảnh, huỷ sau khi trả tiền thì tự mở ticket. `key_spot` chỉ tài xế của chuyến thấy, không đưa vào push. Đổi phần này thì chạy `make hourly`.
 
 **Nói để đặt** (`geo/say.py`, `apps/rider-app/src/Say.tsx`): luật viết tay, không gọi AI. Không chắc thì trả `unknown` hoặc `at_sure=false`, không đoán. Còn sót chữ chỉ giờ mà chưa hiểu thì `at_sure=false`; ngày âm lịch không bao giờ tự đổi. Quay về các thẻ là `newTrip()` xoá giờ hẹn và điểm đón đã nói. App chỉ điền sẵn, không bao giờ tự đặt; địa chỉ khách nói luôn qua `/search`. Câu khách nói không được vào log: đổi đường dẫn thì sửa `SKIP_PATHS`.
