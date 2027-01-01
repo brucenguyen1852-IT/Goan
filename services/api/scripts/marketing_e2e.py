@@ -1727,6 +1727,11 @@ async def banners(sales: httpx.Client, books: httpx.Client) -> None:
     check("Kế toán không thêm được", books.post("/marketing/banners", json=new).status_code == 403)
     strange = sales.post("/marketing/banners", json=new | {"screen": "https://a.vn"})
     check("Không mở link ngoài", strange.status_code == 422, strange.text)
+    for link in ("http://a.vn", "javascript:alert(1)", "https://", "https://u@a.vn", "goan://x"):
+        bad = sales.post("/marketing/banners", json=new | {"button": "Xem", "link": link})
+        check(f"Nút từ chối link {link}", bad.status_code == 422, bad.text)
+    mute = sales.post("/marketing/banners", json=new | {"link": "https://a.vn/x"})
+    check("Có link mà thiếu chữ trên nút thì từ chối", mute.status_code == 422, mute.text)
     lost = sales.post("/marketing/banners", json=new | {"photo": "0" * 32 + ".jpg"})
     check("Ảnh không có thì từ chối", 400 <= lost.status_code < 500, lost.text)
     made = sales.post("/marketing/banners", json=new)
@@ -1734,6 +1739,15 @@ async def banners(sales: httpx.Client, books: httpx.Client) -> None:
     path = f"/marketing/banners/{made.json()['id']}"
     check("Banner thứ sáu bị chặn", sales.post("/marketing/banners", json=new).status_code == 409)
     check("App thấy năm banner", len(me.get("/offers/banners").json()) == 5)
+    linked = new | {"button": "Xem bài viết", "link": "https://www.facebook.com/goan?a=1"}
+    sales.put(path, json=linked)
+    last = me.get("/offers/banners").json()[-1]
+    check(
+        "App nhận link và chữ của nút", all(last[k] == linked[k] for k in ("button", "link")), last
+    )
+    sales.put(path, json=linked | {"show_button": False})
+    last = me.get("/offers/banners").json()[-1]
+    check("Tắt nút thì app biết để không vẽ nút", last["show_button"] is False, last)
     sales.put(path, json=new | {"active": False})
     check("Ẩn thì app không thấy", len(me.get("/offers/banners").json()) == 4)
     check("Xoá banner", sales.delete(path).status_code == 204)

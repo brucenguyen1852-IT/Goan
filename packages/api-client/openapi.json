@@ -2053,6 +2053,19 @@
             "title": "Art",
             "type": "string"
           },
+          "button": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chữ trên nút, trống thì lấy tên màn",
+            "title": "Button"
+          },
           "line": {
             "anyOf": [
               {
@@ -2064,6 +2077,19 @@
               }
             ],
             "title": "Line"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Link https mở khi bấm nút",
+            "title": "Link"
           },
           "photo": {
             "anyOf": [
@@ -2086,7 +2112,8 @@
             "type": "integer"
           },
           "screen": {
-            "description": "Chạm vào banner thì mở màn nào",
+            "default": "search",
+            "description": "Nút mở màn nào khi không có link",
             "enum": [
               "search",
               "promotions",
@@ -2098,6 +2125,12 @@
             ],
             "title": "Screen",
             "type": "string"
+          },
+          "show_button": {
+            "default": true,
+            "description": "Tắt thì banner chỉ treo, không bấm được",
+            "title": "Show Button",
+            "type": "boolean"
           },
           "theme": {
             "default": "sea",
@@ -2118,8 +2151,7 @@
           }
         },
         "required": [
-          "title",
-          "screen"
+          "title"
         ],
         "title": "BannerIn",
         "type": "object"
@@ -2142,6 +2174,17 @@
             "title": "Art",
             "type": "string"
           },
+          "button": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Button"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -2157,6 +2200,17 @@
               }
             ],
             "title": "Line"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
           },
           "photo_url": {
             "anyOf": [
@@ -2182,6 +2236,10 @@
             "title": "Screen",
             "type": "string"
           },
+          "show_button": {
+            "title": "Show Button",
+            "type": "boolean"
+          },
           "theme": {
             "enum": [
               "sea",
@@ -2203,7 +2261,10 @@
           "line",
           "theme",
           "art",
-          "screen"
+          "show_button",
+          "button",
+          "screen",
+          "link"
         ],
         "title": "BannerOut",
         "type": "object"
@@ -12323,6 +12384,17 @@
             "title": "Art",
             "type": "string"
           },
+          "button": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Button"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -12338,6 +12410,17 @@
               }
             ],
             "title": "Line"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
           },
           "photo": {
             "anyOf": [
@@ -12378,6 +12461,10 @@
             "title": "Screen",
             "type": "string"
           },
+          "show_button": {
+            "title": "Show Button",
+            "type": "boolean"
+          },
           "theme": {
             "enum": [
               "sea",
@@ -12399,7 +12486,10 @@
           "line",
           "theme",
           "art",
+          "show_button",
+          "button",
           "screen",
+          "link",
           "photo",
           "active",
           "position"

@@ -63,7 +63,7 @@ export interface HotVenue { id: string; name: string; address: string; lat: numb
 export interface HomeBanner {
   id: string; title: string; line: string | null; theme: "sea" | "night" | "sunset" | "mint";
   art: "car" | "party" | "clock" | "calendar" | "home" | "gift" | "ticket" | "steering" | "charger" | "shield";
-  screen: InboxScreen; photo_url: string | null;
+  show_button: boolean; button: string | null; screen: InboxScreen; link: string | null; photo_url: string | null;
 }
 export interface VenuePhoto { url: string; credit: string }
 export interface DriversAround { radius_km: number; count: number; spots: { lat: number; lng: number }[] }

@@ -1,8 +1,9 @@
 import uuid
-from typing import Literal
+from typing import Literal, Self
+from urllib.parse import urlsplit
 
 from fastapi import Depends, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,9 +36,30 @@ class BannerIn(BaseModel):
         pattern=posts.PHOTO_NAME,
         description="Ảnh phủ kín banner; có ảnh thì app không vẽ chữ và hình",
     )
-    screen: Screen = Field(description="Chạm vào banner thì mở màn nào")
+    show_button: bool = Field(default=True, description="Tắt thì banner chỉ treo, không bấm được")
+    button: Optional = Field(
+        default=None, max_length=24, description="Chữ trên nút, trống thì lấy tên màn"
+    )
+    screen: Screen = Field(default="search", description="Nút mở màn nào khi không có link")
+    link: Optional = Field(default=None, max_length=500, description="Link https mở khi bấm nút")
     active: bool = True
     position: int = Field(default=1, ge=1, le=99)
+
+    @model_validator(mode="after")
+    def check_link(self) -> Self:
+        if not self.show_button or self.link is None:
+            return self
+        try:
+            parts = urlsplit(self.link)
+            good = parts.scheme == "https" and "." in (parts.hostname or "")
+            good = good and parts.username is None
+        except ValueError:
+            good = False
+        if not good or any(c.isspace() or c in "<>\"'\\" for c in self.link):
+            raise ValueError("Link của nút phải bắt đầu bằng https:// và là địa chỉ đầy đủ")
+        if not self.button:
+            raise ValueError("Nút mở link thì phải có chữ trên nút")
+        return self
 
 
 class BannerOut(BaseModel):
@@ -48,7 +70,10 @@ class BannerOut(BaseModel):
     line: str | None
     theme: Theme
     art: Art
+    show_button: bool
+    button: str | None
     screen: Screen
+    link: str | None
     photo_url: str | None = None
 
 

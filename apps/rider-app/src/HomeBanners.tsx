@@ -1,8 +1,8 @@
 import { useRouter, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, FlatList, Image, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, FlatList, Image, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { Icon, Pressy, color, font, tr, type HomeBanner } from "@goan/mobile";
+import { Icon, color, font, tap, tr, type HomeBanner } from "@goan/mobile";
 import { SCREENS } from "@/inbox";
 
 const GAP = 12;
@@ -17,10 +17,17 @@ const LOOK: Record<HomeBanner["theme"], { bg: string; road: string; lane: string
 function Banner({ b, width, height, onPress }: { b: HomeBanner; width: number; height: number; onPress: () => void }) {
   const [broken, setBroken] = useState(false);
   const look = LOOK[b.theme] ?? LOOK.sea;
-  const title = tr(b.title), line = b.line ? tr(b.line) : null, go = SCREENS[b.screen]?.label() ?? "";
+  const title = tr(b.title), line = b.line ? tr(b.line) : null, go = b.show_button === false ? null : b.button ? tr(b.button) : SCREENS[b.screen]?.label();
+  const photo = b.photo_url && !broken ? b.photo_url : null;
+  const button = go ? (
+    <Pressable accessibilityRole={b.link ? "link" : "button"} onPress={() => { tap(); onPress(); }} hitSlop={10}
+      style={({ pressed }) => [{ borderRadius: 999, backgroundColor: look.chip, paddingHorizontal: 14, paddingVertical: 7, opacity: pressed ? 0.75 : 1 }, photo ? { position: "absolute", left: 18, bottom: 15 } : null]}>
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ fontFamily: font.semibold, fontSize: 13, lineHeight: 18, color: look.chipInk }}>{go}</Text>
+    </Pressable>
+  ) : null;
   return (
-    <Pressy accessibilityLabel={[title, line, go].filter(Boolean).join(". ")} onPress={onPress} style={{ width, height, borderRadius: 20, overflow: "hidden", backgroundColor: look.bg }}>
-      {b.photo_url && !broken ? <Image source={{ uri: b.photo_url }} onError={() => setBroken(true)} resizeMode="cover" style={{ width, height }} /> : (
+    <View style={{ width, height, borderRadius: 20, overflow: "hidden", backgroundColor: look.bg }}>
+      {photo ? <><Image accessible accessibilityLabel={[title, line].filter(Boolean).join(". ")} source={{ uri: photo }} onError={() => setBroken(true)} resizeMode="cover" style={{ width, height }} />{button}</> : (
         <>
           <Svg width={width} height={height} viewBox="0 0 358 148" preserveAspectRatio="xMaxYMid slice" style={StyleSheet.absoluteFill}>
             <Path d="M196 176C214 128 268 132 290 96S330 22 392 8" stroke={look.road} strokeWidth={58} fill="none" />
@@ -32,13 +39,11 @@ function Banner({ b, width, height, onPress }: { b: HomeBanner; width: number; h
               <Text numberOfLines={2} maxFontSizeMultiplier={1.15} style={{ fontFamily: font.bold, fontSize: 20, lineHeight: 25, letterSpacing: -0.4, color: look.ink }}>{title}</Text>
               {line ? <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ fontFamily: font.medium, fontSize: 13, lineHeight: 18, color: look.ink }}>{line}</Text> : null}
             </View>
-            <View style={{ borderRadius: 999, backgroundColor: look.chip, paddingHorizontal: 13, paddingVertical: 6 }}>
-              <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ fontFamily: font.semibold, fontSize: 13, lineHeight: 18, color: look.chipInk }}>{go}</Text>
-            </View>
+            {button}
           </View>
         </>
       )}
-    </Pressy>
+    </View>
   );
 }
 
@@ -69,7 +74,7 @@ export function HomeBanners({ items, screenWidth }: { items: HomeBanner[]; scree
         style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: GAP }}
         getItemLayout={(_, i) => ({ length: step, offset: i * step, index: i })}
         onScrollBeginDrag={() => setStill(true)} onMomentumScrollEnd={(e) => setAt(Math.round(e.nativeEvent.contentOffset.x / step))}
-        renderItem={({ item }) => <Banner b={item} width={width} height={height} onPress={() => { const to = SCREENS[item.screen]?.to; if (to) router.push(to as Href); }} />} />
+        renderItem={({ item }) => <Banner b={item} width={width} height={height} onPress={() => { const to = SCREENS[item.screen]?.to; if (item.link) Linking.openURL(item.link).catch(() => undefined); else if (to) router.push(to as Href); }} />} />
       {items.length > 1 ? (
         <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ flexDirection: "row", justifyContent: "center", gap: 6 }}>
           {items.map((b, i) => <View key={b.id} style={{ width: i === shown ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === shown ? color.primary : color.border }} />)}

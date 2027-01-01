@@ -22,6 +22,7 @@ from sqlalchemy import (
     event,
     false,
     text,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -542,6 +543,9 @@ class MarketingBanner(Base, TimestampMixin):
     art: Mapped[str] = mapped_column(String(16), nullable=False)
     photo: Mapped[str | None] = mapped_column(String(40), nullable=True)
     screen: Mapped[str] = mapped_column(String(16), nullable=False)
+    show_button: Mapped[bool] = mapped_column(default=True, server_default=true(), nullable=False)
+    button: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    link: Mapped[str | None] = mapped_column(String(500), nullable=True)
     active: Mapped[bool] = mapped_column(default=True, nullable=False)
     position: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
 
