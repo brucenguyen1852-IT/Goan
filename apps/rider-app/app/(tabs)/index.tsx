@@ -2,9 +2,11 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, FlatList, Image, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { HELLO, mine, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Pressy, color, font, formatDate, formatTime, formatVnd, tap, type, type Promotion, type Trip, type User, type HotVenue, formatKm, type FareEstimate, haversineKm, tr, Icon, type IconName, parseTs, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, StopDot, TAB_SPACE, elevation, addressAt, API_BASE } from "@goan/mobile";
+import { HELLO, mine, isErrand, serviceName, tripPlace, WeatherCare, WeatherIcon, Appear, DEMO, DEMO_START, Pressy, color, font, formatDate, formatTime, formatVnd, tap, type, type Promotion, type Trip, type User, type HotVenue, formatKm, type FareEstimate, haversineKm, tr, Icon, type IconName, parseTs, preciseFix, RoadScene, useSky, useWeather, useWeatherAt, weatherLine, StopDot, TAB_SPACE, elevation, addressAt } from "@goan/mobile";
 import { api } from "@/api";
+import { Bell } from "@/Bell";
 import { AskCard } from "@/offers";
+import { SayButton } from "@/Say";
 import { useRider, type Place } from "@/store";
 import { useVenuePhoto } from "@/venues";
 
@@ -44,7 +46,7 @@ function Slim({ icon, title, sub, onPress }: { icon: IconName; title: string; su
 
 function Service({ icon, title, onPress }: { icon: IconName; title: string; onPress: () => void }) {
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ width: "33.33%", paddingHorizontal: 4 }}>
       <Pressy accessibilityLabel={title} onPress={onPress} style={{ alignItems: "center", gap: 8 }}>
         <View style={{ width: 60, height: 60, borderRadius: 20, backgroundColor: color.paper, alignItems: "center", justifyContent: "center", ...elevation() }}><Icon name={icon} size={42} /></View>
         <Text numberOfLines={2} style={{ fontFamily: font.semibold, fontSize: 13, lineHeight: 17, textAlign: "center", color: color.text }}>{title}</Text>
@@ -156,7 +158,6 @@ export default function Home() {
   const [tripsKnown, setTripsKnown] = useState(false);
   const [vouchers, setVouchers] = useState<Promotion[]>([]);
   const [venues, setVenues] = useState<HotVenue[]>([]);
-  const [notice, setNotice] = useState<{ title: string; body: string | null } | null>(null);
 
   useEffect(() => {
     syncPlaces().catch(() => undefined);
@@ -190,7 +191,6 @@ export default function Home() {
   useFocusEffect(useCallback(() => {
     api.get<Trip[]>("/trips").then((t) => { setTrips(t); setTripsKnown(true); }).catch(() => undefined);
     api.get<HotVenue[]>("/places/hot").then(setVenues).catch(() => undefined);
-    fetch(`${API_BASE}/api/v1/public/site/notice?place=app`).then((r) => (r.ok ? r.json() : null)).then(setNotice).catch(() => undefined);
     const list = (path: string) => api.get<Promotion[]>(path).catch(() => null);
     Promise.all([list("/promotions/today"), list("/promotions")]).then(([today, all]) => {
       if (today || all) setVouchers([...(today ?? []), ...(all ?? []).filter((x) => x.usable && !today?.some((t) => t.code === x.code) && (!today || !x.featured)).slice(0, 2)]);
@@ -238,12 +238,15 @@ export default function Home() {
             <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 25, lineHeight: 32, letterSpacing: -0.6, color: sky.ink }}>{greeting(sky.part === "night")}</Text>
             <WeatherCare sky={sky} />
           </View>
-          {weather?.temp_c != null ? (
-            <View accessible accessibilityLabel={weatherLine(weather, sky.part) ?? undefined} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingTop: 2 }}>
-              <WeatherIcon sky={sky} color={sky.ink} />
-              <Text style={{ fontFamily: font.bold, fontSize: 17, color: sky.ink }}>{Math.round(weather.temp_c)}°</Text>
-            </View>
-          ) : null}
+          <View style={{ alignItems: "flex-end", marginTop: -10 }}>
+            <View style={{ marginRight: -10 }}><Bell color={sky.ink} /></View>
+            {weather?.temp_c != null ? (
+              <View accessible accessibilityLabel={weatherLine(weather, sky.part) ?? undefined} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                <WeatherIcon sky={sky} size={20} color={sky.ink} />
+                <Text style={{ fontFamily: font.bold, fontSize: 15, color: sky.ink }}>{Math.round(weather.temp_c)}°</Text>
+              </View>
+            ) : null}
+          </View>
         </View>
         <RoadScene width={width} sky={sky} />
       </View>
@@ -261,6 +264,7 @@ export default function Home() {
             <Pressable accessibilityRole="search" onPress={() => { tap(); startSearch(); }} style={({ pressed }) => ({ flex: 1, minHeight: 50, justifyContent: "center", borderTopWidth: 1, borderTopColor: color.line, opacity: pressed ? 0.6 : 1 })}>
               <Text style={{ fontFamily: font.bold, fontSize: 20, lineHeight: 27, letterSpacing: -0.3, color: color.text }}>{tr("Bạn muốn về đâu?")}</Text>
             </Pressable>
+            <SayButton />
           </View>
           {lost ? (
             <Text style={[type.caption, { color: color.danger, paddingHorizontal: 8, paddingBottom: 4 }]}>
@@ -279,12 +283,13 @@ export default function Home() {
         {upcoming ? <Slim icon="calendar" title={tr("Đã hẹn {0}", `${formatTime(upcoming.scheduled_at)}, ${formatDate(upcoming.scheduled_at)}`)} sub={`${isErrand(upcoming) ? serviceName(upcoming) : short(upcoming.pickup_address)} → ${short(tripPlace(upcoming))}`} onPress={() => router.push("/(tabs)/trips")} /> : null}
         {unrated && !active ? <Slim icon="star-solid" title={tr("Đánh giá chuyến vừa rồi")} onPress={() => router.push(`/trip/${unrated.id}`)} /> : null}
         {inspectionDue && !active ? <InspectionCard due={inspectionDue} onBook={() => { setDraft({ errandType: "inspection" }); router.push("/errand"); }} onUpdate={() => router.push("/vehicle")} /> : null}
-        {notice ? <Slim icon="bell" title={notice.title} sub={notice.body} /> : null}
 
-        <View style={{ flexDirection: "row", gap: 8, paddingVertical: 8 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 16, paddingVertical: 8 }}>
           <Service icon="calendar" title={tr("Hẹn giờ")} onPress={() => startSearch({ later: true })} />
           <Service icon="pickup" title={tr("Đặt hộ")} onPress={() => startSearch({ forOther: true })} />
+          <Service icon="clock" title={tr("Thuê theo giờ")} onPress={() => router.push("/hourly")} />
           <Service icon="car" title={tr("Đưa xe đi việc")} onPress={() => router.push("/errand")} />
+          <Service icon="party" title={tr("Gói tiệc")} onPress={() => router.push("/party")} />
           <Service icon="steering" title={tr("Tài xế quanh đây")} onPress={() => router.push("/nearby")} />
         </View>
 
