@@ -31,8 +31,7 @@ from app.domains.pricing.models import PeakPeriod
 from app.domains.promotions import service as promotions
 from app.domains.promotions.models import Promotion
 from app.domains.support.models import SupportTicket, TicketEvent
-from app.domains.trips import hourly
-from app.domains.trips import live_card
+from app.domains.trips import hourly, live_card
 from app.domains.trips import service as trips_service
 from app.domains.trips.models import Trip, TripGpsLog
 from app.redis_client import TRIP_OFFER_KEY, get_redis
@@ -775,7 +774,9 @@ async def waiting_at_pickup() -> None:
         await put(trip_id, driver_arrived_at=since)
         told_on_card = (await card_of(trip_id))["text"]
         want = f"phí chờ {money(fee)}" if fee else "Miễn phí chờ 10 phút đầu"
-        check(f"Chờ {waited} phút: thẻ màn hình khoá nói đúng phí", want in told_on_card, told_on_card)
+        check(
+            f"Chờ {waited} phút: thẻ màn hình khoá nói đúng phí", want in told_on_card, told_on_card
+        )
         scan(driver, rider, trip_id).raise_for_status()
         seen = rider.get(f"/trips/{trip_id}").json()
         billed = min(max(waited - told["wait_free_minutes"], 0), told["wait_max_minutes"])
