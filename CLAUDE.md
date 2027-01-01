@@ -111,7 +111,7 @@ lưu ở `trips.driver_share_rate`; mọi chỗ tính lại cước phải truy�
 **Thuê theo giờ (`trips/hourly.py`) là chuyến `service="hourly"`**: giá theo gói chốt lúc đặt ở `hourly_tariff`, không tính km; giờ chạy theo máy chủ, dừng ở `payment-due`. Đang thuê thì không mời nối chuyến, không báo mất tín hiệu.
 **Sạc qua đêm là errand có `errand_overnight`**: tài xế xác nhận đã nhận tiền (`prepaid_at`) rồi mới bắt đầu được, trả xe phải có 2 ảnh, huỷ sau khi trả tiền thì tự mở ticket. `key_spot` chỉ tài xế của chuyến thấy, không đưa vào push. Đổi phần này thì chạy `make hourly`.
 
-**Nói để đặt** (`geo/say.py`, `apps/rider-app/src/Say.tsx`): luật viết tay, không gọi AI. Không chắc thì trả `unknown` hoặc `at_sure=false`, không đoán. App chỉ điền sẵn, không bao giờ tự đặt; địa chỉ khách nói luôn qua `/search`. Câu khách nói không được vào log: đổi đường dẫn thì sửa `SKIP_PATHS`.
+**Nói để đặt** (`geo/say.py`, `apps/rider-app/src/Say.tsx`): luật viết tay, không gọi AI. Không chắc thì trả `unknown` hoặc `at_sure=false`, không đoán. Còn sót chữ chỉ giờ mà chưa hiểu thì `at_sure=false`; ngày âm lịch không bao giờ tự đổi. Quay về các thẻ là `newTrip()` xoá giờ hẹn và điểm đón đã nói. App chỉ điền sẵn, không bao giờ tự đặt; địa chỉ khách nói luôn qua `/search`. Câu khách nói không được vào log: đổi đường dẫn thì sửa `SKIP_PATHS`.
 `HELD_BACK` trong `say_cases.py` là bộ đo, đừng sửa luật theo nó. Nhận giọng nói là thư viện native (`expo-speech-recognition`), APK cũ thì mở ô gõ chữ.
 
 **Thẻ quà và gói hội viên là voucher, không phải ví.** Đơn (`rider_orders`) trả bằng chuyển khoản nội dung `GOAN MH…`,
