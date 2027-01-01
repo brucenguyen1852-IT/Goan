@@ -76,6 +76,7 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "suggest_address": ("rider", "driver"),
     "place_spot": ("rider", "driver"),
     "route_line": ("rider", "driver"),
+    "understand_sentence": ("rider",),
     "start_call": ("rider", "driver"),
     "incoming_call": ("rider", "driver"),
     "get_call": ("rider", "driver"),

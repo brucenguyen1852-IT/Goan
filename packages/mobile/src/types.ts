@@ -197,3 +197,16 @@ export interface Offers {
 }
 export interface PromotionCheck { promotion: Promotion; discount: string; fare_after: string }
 export interface Referral { code: string; friend_discount: string; reward: string; reward_valid_days: number; friends_rewarded: number }
+
+export interface SaidPlace { kind: "home" | "work" | "other"; id: string; label: string; address: string; lat: number; lng: number; icon: string | null }
+export interface SaidEnd { kind: "here" | "home" | "work" | "saved" | "text"; text: string | null; place: SaidPlace | null }
+export interface Said {
+  intent: "home" | "work" | "saved" | "place" | "hourly" | "errand" | "unknown";
+  pickup: SaidEnd | null;
+  dropoff: SaidEnd | null;
+  at: string | null;
+  at_sure: boolean;
+  hours: number | null;
+  errand: ErrandType | null;
+  for_other: boolean;
+}

@@ -1,9 +1,20 @@
-from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, ConfigDict
+from datetime import datetime, timedelta
+from typing import Literal
+from zoneinfo import ZoneInfo
 
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import settings
 from app.core.exceptions import AppError
-from app.deps import get_current_user
+from app.database import get_db
+from app.deps import get_current_rider, get_current_user
+from app.domains.geo import say
 from app.domains.geo.index import Level, Spot, get_index
+from app.domains.places.models import SavedPlace
+from app.domains.places.router import PlaceOut
 from app.domains.users.models import User
 from app.integrations import google_maps
 from app.integrations.maps import RouteResult, get_drawing_provider
@@ -138,3 +149,65 @@ async def address_at(
         return PlaceFound.model_validate(hit)
     found = get_index().reverse(Spot(lat, lng))
     return PlaceFound.model_validate(found) if found else None
+
+
+class SayIn(BaseModel):
+    text: str = Field(min_length=1, max_length=200)
+    language: Literal["vi", "en"] = "vi"
+    timezone: str = Field(default="Asia/Ho_Chi_Minh", max_length=40)
+
+
+class SayEnd(BaseModel):
+    kind: say.EndKind
+    text: str | None = None
+    place: PlaceOut | None = Field(
+        default=None, description="Địa chỉ đã lưu. `home`, `work` mà trống là khách chưa lưu"
+    )
+
+
+class SayOut(BaseModel):
+    intent: say.Intent
+    pickup: SayEnd | None = Field(description="Trống là khách không nói chỗ đón")
+    dropoff: SayEnd | None = Field(description="Với `errand` là nơi làm việc")
+    at: datetime | None = Field(
+        description="Trống là đi ngay, hoặc chưa rõ giờ nếu `at_sure` là sai"
+    )
+    at_sure: bool
+    hours: int | None
+    errand: say.Errand | None
+    for_other: bool
+
+
+def _say_end(end: say.End | None) -> SayEnd | None:
+    if end is None:
+        return None
+    return SayEnd(
+        kind=end.kind,
+        text=end.text,
+        place=PlaceOut.model_validate(end.place) if end.place else None,
+    )
+
+
+@router.post("/say", response_model=SayOut)
+async def understand_sentence(
+    payload: SayIn, rider: User = Depends(get_current_rider), db: AsyncSession = Depends(get_db)
+) -> SayOut:
+    """Hiểu một câu khách nói để app điền sẵn màn đặt, không tạo chuyến. Không chắc thì trả `unknown`."""
+    try:
+        zone = ZoneInfo(payload.timezone)
+    except (ValueError, OSError, KeyError):
+        zone = ZoneInfo("Asia/Ho_Chi_Minh")
+    now = datetime.now(zone)
+    mine = (await db.scalars(select(SavedPlace).where(SavedPlace.user_id == rider.id))).all()
+    said = say.parse(payload.text, now, mine, payload.language == "en")
+    too_far = said.at is not None and said.at > now + timedelta(days=settings.SCHEDULE_MAX_DAYS)
+    return SayOut(
+        intent=said.intent,
+        pickup=_say_end(said.pickup),
+        dropoff=_say_end(said.dropoff),
+        at=None if too_far else said.at,
+        at_sure=said.at_sure and not too_far,
+        hours=said.hours,
+        errand=said.errand,
+        for_other=said.for_other,
+    )

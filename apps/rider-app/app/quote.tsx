@@ -2,11 +2,11 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BottomSheet, Button, DEMO, DEMO_START, FareBreakdownView, Field, H1, MapButton, RoutePreview, Note, P, TIME_BAND_LABEL, color, font, formatKm, formatTime, formatVnd, parsePolyline, tap, type, uuid, addressAt, type FareEstimate, type PromotionCheck, type TripCreateResponse, tr, Icon, type IconName, StopDot } from "@goan/mobile";
+import { BottomSheet, Button, DEMO, DEMO_START, FareBreakdownView, Field, H1, MapButton, RoutePreview, Note, P, TIME_BAND_LABEL, color, font, formatDate, formatKm, formatTime, formatVnd, parsePolyline, tap, type, uuid, addressAt, type FareEstimate, type PromotionCheck, type TripCreateResponse, tr, Icon, type IconName, StopDot } from "@goan/mobile";
 import { api } from "@/api";
 import { AgainLine } from "@/again";
 import { PayRow } from "@/pay";
-import { useRider } from "@/store";
+import { askedTime, dayOffset, useRider } from "@/store";
 
 function fullAddress(p: { name?: string; address?: string }): string {
   const name = (p.name ?? "").trim();
@@ -15,7 +15,7 @@ function fullAddress(p: { name?: string; address?: string }): string {
   return addr ? `${name}, ${addr}` : name;
 }
 
-function slotsFor(day: 0 | 1): Date[] {
+function slotsFor(day: number, asked?: Date | null): Date[] {
   const base = new Date();
   base.setDate(base.getDate() + day);
   const out: Date[] = [];
@@ -25,7 +25,8 @@ function slotsFor(day: 0 | 1): Date[] {
     d.setHours(Math.floor(m / 60), m % 60, 0, 0);
     if (d.getTime() >= earliest) out.push(d);
   }
-  return out;
+  if (asked && dayOffset(asked) === day && !out.some((d) => d.getTime() === asked.getTime())) out.push(asked);
+  return out.sort((a, b) => a.getTime() - b.getTime());
 }
 
 export default function Quote() {
@@ -46,10 +47,11 @@ export default function Quote() {
   const [draftName, setDraftName] = useState("");
   const [draftPhone, setDraftPhone] = useState("");
   const [later, setLater] = useState(!!scheduledAt);
-  const [timeOpen, setTimeOpen] = useState(!!scheduledAt);
-  const [day, setDay] = useState<0 | 1>(slotsFor(0).length ? 0 : 1);
-  const slots = useMemo(() => slotsFor(day), [day]);
-  const [slot, setSlot] = useState<Date | null>(null);
+  const [timeOpen, setTimeOpen] = useState(!!scheduledAt?.startsWith("pick"));
+  const [asked] = useState(() => askedTime(scheduledAt));
+  const [day, setDay] = useState(() => (asked ? dayOffset(asked) : slotsFor(0).length ? 0 : 1));
+  const slots = useMemo(() => slotsFor(day, asked), [day, asked]);
+  const [slot, setSlot] = useState(asked);
   const when = later ? slot ?? slots[0] ?? null : null;
 
   useEffect(() => {
@@ -116,7 +118,8 @@ export default function Quote() {
   const price = est ? formatVnd(promo ? promo.fare_after : est.breakdown.final_fare) : "";
   const arrive = est ? (when ? tr("Đón lúc {0}", formatTime(when.toISOString())) : tr("Về tới khoảng {0}", eta)) : tr("Đang tính giá…");
   const card = { backgroundColor: color.paper, borderRadius: 20, paddingHorizontal: 14 };
-  const pickDay = (d: 0 | 1) => { setLater(true); setDay(d); setSlot(null); };
+  const askedDay = asked ? dayOffset(asked) : 0;
+  const pickDay = (d: number) => { setLater(true); setDay(d); setSlot(null); };
 
   return (
     <View style={{ flex: 1, backgroundColor: color.canvas }}>
@@ -148,7 +151,7 @@ export default function Quote() {
             {open && est ? <View style={{ paddingBottom: 14, paddingTop: 6, borderTopWidth: 1, borderTopColor: color.line }}><FareBreakdownView fare={est.breakdown} footnote={tr("{0}. Tài xế đón xa hơn 5 km cộng 20.000đ. Chờ quá 10 phút: 2.000đ/phút.", TIME_BAND_LABEL[est.time_band])} /></View> : null}
           </View>
           <View style={card}>
-            <Choice icon="clock" title={tr("Giờ đón")} value={when ? `${day === 0 ? tr("Hôm nay") : tr("Ngày mai")}, ${formatTime(when.toISOString())}` : tr("Đi ngay")} onPress={() => setTimeOpen(true)} />
+            <Choice icon="clock" title={tr("Giờ đón")} value={when ? `${day === 0 ? tr("Hôm nay") : day === 1 ? tr("Ngày mai") : formatDate(when.toISOString())}, ${formatTime(when.toISOString())}` : tr("Đi ngay")} onPress={() => setTimeOpen(true)} />
             <PayRow />
             <Choice icon="user" title={tr("Người đi")} value={other ? other.name || other.phone : tr("Tôi")} onPress={() => { setDraftName(other?.name ?? ""); setDraftPhone(other?.phone ?? ""); setOtherOpen(true); }} />
             <Choice icon="ticket" title={promo && promoCode ? promoCode : tr("Ưu đãi")} value={promo ? `−${formatVnd(promo.discount)}` : promoError ? tr("Không dùng được") : tr("Thêm mã")} bad={!!promoError} onPress={() => router.push({ pathname: "/promotions", params: { pick: "1" } })} onClear={promoCode ? () => setDraft({ promoCode: null }) : undefined} last />
@@ -160,9 +163,9 @@ export default function Quote() {
         </View>
       </View>
       <BottomSheet open={timeOpen} onClose={() => setTimeOpen(false)} title={tr("Giờ đón")}>
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          {[{ on: !later, t: tr("Đi ngay"), run: () => setLater(false), show: true }, { on: later && day === 0, t: tr("Hôm nay"), run: () => pickDay(0), show: slotsFor(0).length > 0 }, { on: later && day === 1, t: tr("Ngày mai"), run: () => pickDay(1), show: true }].filter((o) => o.show).map((o) => (
-            <Pressable key={o.t} accessibilityRole="button" accessibilityState={{ selected: o.on }} onPress={() => { tap(); o.run(); }} style={{ flex: 1, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: o.on ? color.ink : color.field }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {[{ on: !later, t: tr("Đi ngay"), run: () => setLater(false), show: true }, { on: later && day === 0, t: tr("Hôm nay"), run: () => pickDay(0), show: slotsFor(0, asked).length > 0 }, { on: later && day === 1, t: tr("Ngày mai"), run: () => pickDay(1), show: true }, { on: later && day > 1, t: asked ? formatDate(asked.toISOString()) : "", run: () => pickDay(askedDay), show: askedDay > 1 }].filter((o) => o.show).map((o) => (
+            <Pressable key={o.t} accessibilityRole="button" accessibilityState={{ selected: o.on }} onPress={() => { tap(); o.run(); }} style={{ flex: 1, minWidth: 84, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: o.on ? color.ink : color.field }}>
               <Text style={{ fontFamily: font.semibold, fontSize: 15, color: o.on ? color.onInk : color.text }}>{o.t}</Text>
             </Pressable>
           ))}

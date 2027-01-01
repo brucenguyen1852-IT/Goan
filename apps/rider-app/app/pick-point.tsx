@@ -1,12 +1,12 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { CITY_CENTER, PointPicker, tr, type FoundPlace } from "@goan/mobile";
 import { api } from "@/api";
-import { useSavePlace } from "@/saving";
+import { onward, useSavePlace } from "@/saving";
 import { findPlace, useRider, type Place } from "@/store";
 
 export default function PickPoint() {
   const router = useRouter();
-  const { k = "dropoff", from, go, id, lat, lng, name, address, level, q } = useLocalSearchParams<{ k?: string; from?: string; go?: string; id?: string; lat?: string; lng?: string; name?: string; address?: string; level?: string; q?: string }>();
+  const { k = "dropoff", from, go, id, lat, lng, name, address, level, q, next } = useLocalSearchParams<{ k?: string; from?: string; go?: string; id?: string; lat?: string; lng?: string; name?: string; address?: string; level?: string; q?: string; next?: string }>();
   const { pickup, dropoff, errandStop, setDraft, rememberDropoff, ...saved } = useRider();
   const savePlace = useSavePlace();
   const saving = k === "home" || k === "work" || k === "other" ? k : null;
@@ -16,9 +16,11 @@ export default function PickPoint() {
   const start = found ?? current ?? pickup ?? CITY_CENTER;
 
   async function pick(p: Place) {
-    if (saving) return savePlace(saving, p, { id, go });
+    const then = onward(next);
+    if (saving) return savePlace(saving, p, { id, go, next });
     if (k === "pickup") {
       setDraft({ pickup: p, partnerToken: null });
+      if (then) return router.replace(then);
       if (go) {
         setDraft({ dropoff: null, scheduledAt: null, forOther: false, again: null });
         return router.replace("/search");
@@ -27,6 +29,7 @@ export default function PickPoint() {
     }
     if (k === "errand") {
       setDraft({ errandStop: p, garageToken: null });
+      if (then) return router.replace(then);
       return router.canGoBack() ? router.back() : router.replace("/errand");
     }
     setDraft({ dropoff: p });
@@ -39,6 +42,6 @@ export default function PickPoint() {
     <PointPicker api={api} known={known} start={{ lat: start.lat, lng: start.lng }} kind={k === "pickup" ? "pickup" : k === "errand" ? "work" : "dropoff"}
       title={k === "pickup" ? tr("Đón ở đâu?") : k === "home" ? tr("Địa chỉ nhà") : k === "work" ? tr("Địa chỉ công ty") : k === "other" ? (id ? tr("Đổi vị trí") : tr("Thêm địa chỉ quen")) : k === "errand" ? tr("Đưa xe tới đâu?") : tr("Về đâu?")}
       confirm={k === "pickup" ? tr("Đón tại đây") : saving ? tr("Lưu địa chỉ") : k === "errand" ? tr("Đưa xe tới đây") : tr("Về đây")}
-      onPick={pick} onBack={() => (q ? router.replace({ pathname: "/search", params: { ...(k === "dropoff" ? {} : { k }), ...(go ? { go } : {}), ...(id ? { id } : {}), q } }) : router.canGoBack() ? router.back() : router.replace("/(tabs)"))} />
+      onPick={pick} onBack={() => (q ? router.replace({ pathname: "/search", params: { ...(k === "dropoff" ? {} : { k }), ...(go ? { go } : {}), ...(id ? { id } : {}), ...(next ? { next } : {}), q } }) : router.canGoBack() ? router.back() : router.replace("/(tabs)"))} />
   );
 }
