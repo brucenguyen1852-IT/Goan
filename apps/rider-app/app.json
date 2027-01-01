@@ -78,7 +78,8 @@
           "color": "#1770B6",
           "defaultChannel": "trip"
         }
-      ]
+      ],
+      "./modules/trip-card/plugin"
     ],
     "experiments": {
       "typedRoutes": true

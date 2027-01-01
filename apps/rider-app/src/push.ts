@@ -5,10 +5,14 @@ import { useRouter, type Href } from "expo-router";
 import { useEffect } from "react";
 import { Alert, Linking, Platform } from "react-native";
 import { api } from "@/api";
+import { CARD_SUPPORT } from "@/tripCard";
 import { useRider } from "@/store";
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  handleNotification: async (n) => {
+    const loud = n.request.content.data?.type !== "trip_live";
+    return { shouldShowBanner: loud, shouldShowList: true, shouldPlaySound: loud, shouldSetBadge: false };
+  },
 });
 
 async function register(): Promise<void> {
@@ -21,6 +25,12 @@ async function register(): Promise<void> {
       vibrationPattern: [0, 300, 200, 300],
     });
     await Notifications.setNotificationChannelAsync("offers", { name: tr("Ưu đãi"), importance: Notifications.AndroidImportance.DEFAULT });
+    await Notifications.setNotificationChannelAsync("trip-live", {
+      name: tr("Theo dõi chuyến"),
+      importance: Notifications.AndroidImportance.LOW,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      showBadge: false,
+    });
   }
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== "granted") status = (await Notifications.requestPermissionsAsync()).status;
@@ -32,7 +42,7 @@ async function register(): Promise<void> {
     const projectId = (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId;
     token = (await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)).data;
   }
-  await api.post("/notifications/devices", { token, platform: Platform.OS });
+  await api.post("/notifications/devices", { token, platform: Platform.OS, card: CARD_SUPPORT });
 }
 
 export async function pushBlocked(): Promise<boolean> {

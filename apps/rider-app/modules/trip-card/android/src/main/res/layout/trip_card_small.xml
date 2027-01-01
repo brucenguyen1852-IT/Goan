@@ -1,0 +1,65 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="40dp"
+  android:orientation="vertical">
+
+  <TextView
+    android:id="@+id/trip_card_title"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:autoSizeMaxTextSize="15sp"
+    android:autoSizeMinTextSize="12sp"
+    android:autoSizeTextType="uniform"
+    android:gravity="center_vertical"
+    android:maxLines="1"
+    android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
+    android:textStyle="bold" />
+
+  <FrameLayout
+    android:layout_width="match_parent"
+    android:layout_height="19dp"
+    android:layoutDirection="ltr">
+
+    <ProgressBar
+      android:id="@+id/trip_card_bar"
+      style="?android:attr/progressBarStyleHorizontal"
+      android:layout_width="match_parent"
+      android:layout_height="6dp"
+      android:layout_gravity="bottom"
+      android:layout_marginHorizontal="18dp"
+      android:layout_marginBottom="2dp"
+      android:importantForAccessibility="no"
+      android:progressDrawable="@drawable/trip_card_track" />
+
+    <ImageView
+      android:layout_width="10dp"
+      android:layout_height="10dp"
+      android:layout_gravity="bottom|end"
+      android:layout_marginEnd="13dp"
+      android:importantForAccessibility="no"
+      android:src="@drawable/trip_card_goal" />
+
+    <LinearLayout
+      android:id="@+id/trip_card_road"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:baselineAligned="false"
+      android:orientation="horizontal"
+      android:paddingBottom="2dp"
+      android:weightSum="100">
+
+      <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1" />
+
+      <ImageView
+        android:layout_width="36dp"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitEnd"
+        android:src="@drawable/trip_card_car" />
+    </LinearLayout>
+  </FrameLayout>
+</LinearLayout>
