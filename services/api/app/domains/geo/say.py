@@ -102,7 +102,7 @@ LUNAR = (
     r"|(?<!chợ )(?<!hoa )\b(?:(?:dịp|hôm|ngày) )?tết\b(?: (?:này|tây|nguyên đán|dương lịch))?"
 )
 EVENT = (
-    r"\b(?:xong|khi|rảnh|(?:bữa|ngày|hôm|chừng|chiều|tối|sáng) nào|hết (?:trận|phim|tiệc|ca|giờ|việc|nhạc|show|độ|buổi|đám)|tàn (?:tiệc|cuộc)|nghỉ làm)\b"
+    r"\b(?:xong(?! rồi (?:chở|đưa|cho|cần|về)\b)|khi|rảnh|(?:bữa|ngày|hôm|chừng|chiều|tối|sáng) nào|hết (?:trận|phim|tiệc|ca|giờ|việc|nhạc|show|độ|buổi|đám)|tàn (?:tiệc|cuộc)|nghỉ làm)\b"
     r"|\btan (?:tiệc|làm|ca|học|sở|hội|trận|việc|trường|cưới|cuộc|tầm|đám|họp)\b"
     rf"|\b{AFTER} (?:tiệc|trận|bữa|buổi|đám|cuộc|ca|phim)\b|\blúc (?!\|)\S"
     rf"|(?<!\|) thì (?:{RIDE}|về|gọi|đặt|kêu)\b"
@@ -124,7 +124,8 @@ STREET_DATE = (
     r"|\bcách mạng tháng \S+"
 )
 LEFT_EN = (
-    r"\b(?:tomorrow|today|tonight|morning|afternoon|evening|midnight|noon|weekend|weeks?|months?|days?"
+    r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) (?:oh five|ten|fifteen|twenty|twenty five|thirty|thirty five|forty|forty five|fifty|fifty five)(?= ?(?:$|\|))"
+    r"|\b(?:tomorrow|today|tonight|morning|afternoon|evening|midnight|noon|weekend|weeks?|months?|days?"
     r"|hours?|minutes?|am|pm|past|hundred|quarter|half|once|finish\w*|ends?|soon|o'?clock|\d+ish|lunar|tet|new year|christmas|easter|holidays?|year|later|after|before|monday|tuesday|wednesday|thursday"
     r"|friday|saturday|sunday)\b|\bnight\b(?! market)|\bat (?:dawn|dusk|sunrise|sunset|breakfast|lunch|dinner)\b|\bhome (?:at )?\d"
 )
@@ -915,7 +916,7 @@ def _when_en(line: Line, now: datetime) -> When:
             when.period = "toi" if hit["word"] == "tonight" else when.period
         line.put(*hit.span(), "|")
     if hit := line.find(
-        rf"(?P<lead>^|\b(?:at|by|around|about) |\| )(?:a )?(?P<q>half|quarter|{EN_NUM})(?: minutes?)?"
+        rf"(?P<lead>^|\b(?:at|by|around|about) |\| |(?<= ))(?:a )?(?P<q>half|quarter|{EN_NUM})(?: minutes?)?"
         rf" (?P<s>past|after|to|til|till|before) (?P<h>{EN_NUM}|midnight|noon)"
         r"(?= ?(?:\||$|am\b|pm\b|a m\b|p m\b|o'?clock\b|(?:take|pick|drive|bring|get|and|from|to|please)\b))"
     ):
