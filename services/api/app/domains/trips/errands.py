@@ -286,13 +286,13 @@ async def open_prepay_ticket(db: AsyncSession, trip: Trip) -> None:
         subject = f"Chuyến đã trả trước {money} bị huỷ"
         body = (
             f"Chuyến sạc qua đêm bị huỷ sau khi tài xế xác nhận đã nhận {money}. "
-            "GoAn mở phiếu này để theo dõi việc trả lại tiền. Nhận lại đủ tiền rồi thì nhắn vào đây."
+            "GoAn mở phiếu này để theo dõi việc trả lại tiền. Nhận lại đủ tiền rồi thì nhắn vào đây"
         )
     else:
         subject = f"Chuyến huỷ lúc đang chờ trả {money}"
         body = (
             f"Chuyến sạc qua đêm bị huỷ khi app đang hiện số tiền {money}, tài xế chưa xác nhận đã "
-            "nhận. GoAn mở phiếu này để hỏi lại hai bên. Nếu đã trả tiền thì nhắn vào đây."
+            "nhận. GoAn mở phiếu này để hỏi lại hai bên. Nếu đã trả tiền thì nhắn vào đây"
         )
     await support_service.create_ticket(
         db,
