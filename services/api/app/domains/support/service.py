@@ -229,6 +229,7 @@ async def create_ticket(
     body: str | None = None,
     auto_assign: bool = True,
     by_system: bool = False,
+    follow_up: bool = False,
     payout: dict[str, Any] | None = None,
 ) -> SupportTicket:
     from app.core.constants import UserRole
@@ -280,6 +281,7 @@ async def create_ticket(
         category=category.value,
         priority=muc.value,
         by_system=by_system,
+        follow_up=follow_up,
         **(payout or {}),
     )
     agent = await pick_agent(db, team=doi, subject_id=user.id) if auto_assign else None
@@ -291,7 +293,13 @@ async def create_ticket(
 
     if body:
         await db.refresh(conversation)
-        await chat_service.send_message(db, conversation, body=body, sender_user=user)
+        await chat_service.send_message(
+            db,
+            conversation,
+            body=body,
+            sender_user=None if follow_up else user,
+            kind=MessageKind.SYSTEM if follow_up else MessageKind.TEXT,
+        )
 
     log_event(
         logger,

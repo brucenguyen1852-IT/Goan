@@ -57,7 +57,7 @@ async def get_handovers(
     db: AsyncSession = Depends(get_db),
 ) -> list[HandoverOut]:
     trip = await trips_service.get_trip_for_user(db, trip_id, user)
-    return await service.list_handovers(db, trip)
+    return await service.list_handovers(db, trip, user)
 
 
 @router.post("/{trip_id}/handover/{phase}/respond", response_model=HandoverOut)

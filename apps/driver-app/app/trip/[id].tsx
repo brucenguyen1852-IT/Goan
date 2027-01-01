@@ -293,6 +293,8 @@ function TripRun({ id }: { id: string }) {
   if (summary) {
     const f = summary.fare;
     const riderPays = paidAmount(summary.trip);
+    const overtime = Number(summary.trip.hire?.overtime_fee ?? 0);
+    const waited = Number(f.waiting_fee ?? 0) - overtime;
     return (
       <Screen footer={next ? <Button title={tr("Đón khách tiếp theo")} onPress={() => router.replace(`/trip/${next.id}`)} /> : <Button title={tr("Tiếp tục nhận chuyến")} onPress={() => router.replace("/(tabs)")} />}>
         <H1>{owed ? tr("Đã kết thúc chuyến") : pick(TRIP_DONE, summary.trip.id)}</H1>
@@ -302,7 +304,8 @@ function TripRun({ id }: { id: string }) {
         <SheetCard style={{ gap: 6 }}>
           <KV k={tr("Phần của bạn")} v={formatVnd(f.driver_payout)} />
           {Number(f.pickup_surcharge) > 0 ? <KV k={tr("Gồm phụ thu đón xa")} v={formatVnd(f.pickup_surcharge)} /> : null}
-          {Number(f.waiting_fee ?? 0) > 0 ? <KV k={summary.trip.hire ? tr("Gồm phí chờ và quá giờ") : tr("Gồm phí chờ")} v={formatVnd(f.waiting_fee ?? 0)} /> : null}
+          {waited > 0 ? <KV k={tr("Gồm phí chờ")} v={formatVnd(waited)} /> : null}
+          {overtime > 0 ? <KV k={tr("Gồm phí quá giờ")} v={formatVnd(overtime)} /> : null}
           <KV k={tr("Trích ký quỹ")} v={`−${formatVnd(summary.escrow_deducted)}`} />
           <KV k={tr("Thực nhận")} v={formatVnd(summary.driver_actual_payout)} total />
         </SheetCard>
@@ -378,7 +381,7 @@ function TripRun({ id }: { id: string }) {
             <Text style={[type.caption, { textAlign: "center" }]}>{tr("Khách quét xong mới lái. Chưa quét thì không tính cước.")}</Text>
           </SheetCard>
         ) : null}
-        {(riding || st === "completed" || st === "rated") && trip.hire ? <HireCard hire={trip.hire} /> : null}
+        {(riding || st === "completed" || st === "rated") && trip.hire ? <HireCard trip={trip} /> : null}
         {settling || (prepaying && pickupDone) ? <PayLine label={due <= 0 ? tr("Không thu tiền của khách") : paid ? tr("Đã thu của khách") : byTransfer && !noQr ? tr("Khách chuyển khoản cho bạn") : tr("Thu tiền mặt của khách")} amount={due} /> : null}
         {(settling || (prepaying && pickupDone)) && !paid && due > 0 && !byTransfer && !showQr ? <Button variant="secondary" title={tr("Khách muốn chuyển khoản")} onPress={() => setShowQr(true)} /> : null}
         {(settling || (prepaying && pickupDone)) && !paid && due > 0 && (byTransfer || showQr) ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="driver" onAddAccount={() => router.push("/bank")} onMissing={setNoQr} /> : null}

@@ -34,6 +34,7 @@ export * from "./MapKit";
 export * from "./TripKit";
 export * from "./CrashScreen";
 export * from "./errand";
+export * from "./hire";
 export * from "./HireCard";
 export * from "./RideBack";
 export * from "./Call";

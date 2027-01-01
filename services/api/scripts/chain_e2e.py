@@ -112,8 +112,9 @@ def book(rider: httpx.Client, start: float, end: float) -> str:
     return r.json()["trip"]["id"]
 
 
-def offers(driver: httpx.Client, chain: bool = True) -> dict[str, dict]:
-    r = driver.get("/matching/offers", params={"chain": "true"} if chain else {})
+def offers(driver: httpx.Client, chain: bool = True, hourly: bool = True) -> dict[str, dict]:
+    able = {"chain": chain, "hourly": hourly}
+    r = driver.get("/matching/offers", params={name: "true" for name, on in able.items() if on})
     return {o["trip_id"]: o for o in r.json()}
 
 

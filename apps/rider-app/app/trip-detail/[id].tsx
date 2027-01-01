@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { hoursName, isErrand, spanText, stopOf, tripPlace, tripTitle, paidAmount, RoundingLine, BottomSheet, Button, Card, Field, tap, H1, PersonCard, RouteLines, type TripContact, KV, RoutePreview, Note, P, Screen, TRIP_STATUS_LABEL, color, font, formatDate, formatKm, formatTime, formatVnd, parsePolyline, type, type Trip, type TripEvent, tr, lz } from "@goan/mobile";
+import { hireBill, hoursName, isErrand, spanText, stopOf, tripPlace, tripTitle, paidAmount, RoundingLine, BottomSheet, Button, Card, Field, tap, H1, PersonCard, RouteLines, type TripContact, KV, RoutePreview, Note, P, Screen, TRIP_STATUS_LABEL, color, font, formatDate, formatKm, formatTime, formatVnd, parsePolyline, type, type Trip, type TripEvent, tr, lz } from "@goan/mobile";
 import { api } from "@/api";
 import { bookAgain } from "@/again";
 
@@ -37,6 +37,7 @@ export default function TripDetail() {
   const dropoff = stopOf(trip);
   const timeline = events.filter((e) => EVENT_LABEL[e.event_type]).filter((e, i, events) => i === 0 || events[i - 1]!.event_type !== e.event_type);
   const paid = !!trip.final_fare;
+  const gross = trip.final_fare ?? (trip.hire ? String(hireBill(trip.hire, Math.ceil(trip.hire.elapsed_seconds / 60), Number(trip.waiting_fee ?? 0)).total) : trip.estimated_fare);
   const finished = trip.status === "completed" || trip.status === "rated";
 
   async function report() {
@@ -77,14 +78,14 @@ export default function TripDetail() {
         {trip.hire?.overtime_minutes ? <KV k={tr("Quá giờ {0}", spanText(trip.hire.overtime_minutes))} v={formatVnd(trip.hire.overtime_fee)} /> : null}
         {trip.hire?.elapsed_seconds ? <KV k={tr("Thời gian")} v={spanText(Math.ceil(trip.hire.elapsed_seconds / 60))} /> : null}
         {trip.hire && Number(trip.waiting_fee ?? 0) > 0 ? <KV k={tr("Phí chờ tại điểm đón")} v={formatVnd(trip.waiting_fee)} /> : null}
-        {trip.hire && trip.final_fare ? <RoundingLine amount={Number(trip.final_fare) - Number(trip.hire.price) - Number(trip.hire.overtime_fee) - Number(trip.waiting_fee ?? 0)} /> : null}
+        {trip.hire ? <RoundingLine amount={Number(gross) - Number(trip.hire.price) - Number(trip.hire.overtime_fee) - Number(trip.waiting_fee ?? 0)} /> : null}
         {trip.distance_km && !trip.hire ? <KV k={tr("Quãng đường")} v={formatKm(trip.distance_km)} /> : null}
         {trip.duration_minutes && !trip.hire ? <KV k={tr("Thời gian")} v={tr("{0} phút", trip.duration_minutes)} /> : null}
         {Number(trip.errand_wait_fee ?? 0) > 0 ? <KV k={tr("Chờ thêm {0} phút", trip.errand_wait_minutes ?? 0)} v={formatVnd(trip.errand_wait_fee ?? 0)} /> : null}
         {Number(trip.cancellation_fee) > 0 ? <KV k={tr("Phí huỷ")} v={formatVnd(trip.cancellation_fee)} /> : null}
         {Number(trip.discount_amount ?? 0) > 0 ? <KV k={tr("Cước chuyến")} v={formatVnd(trip.final_fare ?? trip.estimated_fare)} /> : null}
         {Number(trip.discount_amount ?? 0) > 0 ? <KV k={tr("Khuyến mãi {0}", trip.promo_code ?? "")} v={`−${formatVnd(trip.discount_amount)}`} /> : null}
-        <KV k={paid ? tr("Đã trả tài xế") : tr("Ước tính")} v={formatVnd(paidAmount(trip))} total />
+        <KV k={paid ? tr("Đã trả tài xế") : tr("Ước tính")} v={formatVnd(paidAmount({ ...trip, final_fare: gross }))} total />
         {paid ? <Text style={[type.caption, { marginTop: 6 }]}>{tr("Mã chuyến")} {trip.id.slice(0, 8).toUpperCase()}.</Text> : null}
       </Card>
       {trip.key_spot ? <Card><KV k={tr("Chỗ để chìa khoá")} v={trip.key_spot} /></Card> : null}

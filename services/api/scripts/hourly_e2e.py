@@ -1,26 +1,40 @@
 import asyncio
+import json
+import subprocess
 import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from pathlib import Path
 
 import httpx
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 
-from app.core.constants import OnlineStatus, TripStatus, UserRole
+from app.config import settings
+from app.core.constants import OnlineStatus, PartnerType, TripStatus, UserRole
+from app.core.exceptions import ConflictError
 from app.database import SessionFactory, engine
+from app.domains.chat.models import Message
 from app.domains.escrow.models import EscrowTransaction
+from app.domains.fraud import service as fraud_service
+from app.domains.fraud.models import DriverOnlineSession, FraudReviewQueue
+from app.domains.incentives import service as incentives
+from app.domains.loyalty import service as loyalty
+from app.domains.matching import service as matching
 from app.domains.notifications import service as notifications
 from app.domains.ops import fleet
+from app.domains.ops import router as ops_desk
+from app.domains.partners.models import Partner
 from app.domains.payments.models import WalletTransaction
 from app.domains.pricing.models import PeakPeriod
+from app.domains.promotions import service as promotions
 from app.domains.promotions.models import Promotion
-from app.domains.support.models import SupportTicket
-from app.domains.trips import hourly
+from app.domains.support.models import SupportTicket, TicketEvent
+from app.domains.trips import hourly, live_card
 from app.domains.trips import service as trips_service
 from app.domains.trips.models import Trip, TripGpsLog
-from app.redis_client import get_redis
+from app.redis_client import TRIP_OFFER_KEY, get_redis
 from scripts import _handover as handover
 from scripts.chain_e2e import (
     BASE,
@@ -28,6 +42,7 @@ from scripts.chain_e2e import (
     book,
     check,
     key,
+    offers,
     person,
     profile_of,
     results,
@@ -126,7 +141,28 @@ async def pair() -> tuple[uuid.UUID, httpx.Client, uuid.UUID, httpx.Client]:
     driver_id, driver = await person(UserRole.DRIVER, "Tài Xế Giờ")
     rider_id, rider = await person(UserRole.RIDER, "Khách Giờ")
     driver.post("/drivers/me/online", json=at(0)).raise_for_status()
+    offers(driver)
     return driver_id, driver, rider_id, rider
+
+
+HIRE_TS = Path(__file__).resolve().parents[3] / "packages/mobile/src/hire.ts"
+BILL = (
+    "const {hireBill} = await import(process.argv[1]); const t = JSON.parse(process.argv[2]);"
+    "console.log(JSON.stringify(hireBill(t.hire, Math.ceil(t.hire.elapsed_seconds / 60), "
+    "Number(t.waiting_fee))));"
+)
+
+
+def shown_total(trip: dict) -> int:
+    """Chạy đúng hàm mà hai app dùng để hiện số tạm tính."""
+    seen = json.dumps({"hire": trip["hire"], "waiting_fee": trip["waiting_fee"]})
+    out = subprocess.run(
+        ["node", "--input-type=module", "-e", BILL, HIRE_TS.as_uri(), seen],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return int(json.loads(out.stdout)["total"])
 
 
 async def accept(driver: httpx.Client, trip_id: str) -> dict:
@@ -239,12 +275,14 @@ async def one_hire(
     arrive(driver, trip_id)
     scan(driver, rider, trip_id).raise_for_status()
     await run_for(trip_id, 240 + extra)
-    live = rider.get(f"/trips/{trip_id}").json()["hire"]
+    page = rider.get(f"/trips/{trip_id}").json()
+    live = page["hire"]
     check(
         f"{name}: đồng hồ trên app đúng",
         live["running"] and live["overtime_minutes"] == min(extra, 240),
         live,
     )
+    check(f"{name}: số tạm tính trên app là {fare}đ", shown_total(page) == fare, shown_total(page))
     due = twice(lambda: driver.post(f"/trips/{trip_id}/payment-due", json=at(0)))
     amounts = {r.json().get("amount_due") for r in due}
     check(f"{name}: khách trả {fare - promo}đ", amounts == {str(fare - promo)}, amounts)
@@ -471,6 +509,8 @@ async def overnight() -> None:
     few = handover.submit(driver, trip_id, "dropoff", 1)
     refused("Một ảnh là chưa đủ", few, "2 ảnh")
     handover.submit(driver, trip_id, "dropoff", 2).raise_for_status()
+    mine = {h["phase"] for h in driver.get(f"/trips/{trip_id}/handover").json()}
+    check("Chưa xong chuyến thì tài xế còn xem lại được ảnh vừa chụp", "dropoff" in mine, mine)
     codes = [r.status_code for r in twice(end)]
     row, money = await trip_row(trip_id), await ledger(trip_id)
     check("Xong chuyến, không bước thu tiền", 200 in codes, codes)
@@ -483,6 +523,14 @@ async def overnight() -> None:
         "Ví giống chuyến thường cùng giá",
         money["cash_collected"] == 199000 and money["trip_payout"] + money["escrow"] == 159200,
         money,
+    )
+    photos = [
+        {h["phase"] for h in c.get(f"/trips/{trip_id}/handover").json()} for c in (driver, rider)
+    ]
+    check(
+        "Xong chuyến tài xế hết mở được ảnh chỗ để chìa, khách vẫn mở được",
+        photos == [{"pickup"}, {"pickup", "dropoff"}],
+        photos,
     )
     check("Tài xế hết thấy chỗ để chìa", driver.get(f"/trips/{trip_id}").json()["key_spot"] is None)
     check("Khách vẫn thấy", rider.get(f"/trips/{trip_id}").json()["key_spot"] is not None)
@@ -519,12 +567,324 @@ async def cancel_after_prepay() -> None:
             r.status_code == 200
             and r.json()["status"].startswith("cancelled")
             and len(tickets) == 1
-            and "199.000đ" in tickets[0].subject
+            and tickets[0].subject == "Chuyến đã trả trước 199.000đ bị huỷ"
             and tickets[0].priority.value == "high",
             (r.text[:200], [t.subject for t in tickets]),
         )
+        await by_goan(name, tickets[0])
         check(f"{name}: ví không đổi", set(await ledger(trip_id)) == {"escrow"})
         driver.post("/drivers/me/offline")
+
+
+async def by_goan(name: str, ticket: SupportTicket) -> None:
+    async with SessionFactory() as db:
+        said = list(
+            await db.scalars(
+                select(Message).where(Message.conversation_id == ticket.conversation_id)
+            )
+        )
+        made = await db.scalar(
+            select(TicketEvent.payload).where(
+                TicketEvent.ticket_id == ticket.id, TicketEvent.event_type == "created"
+            )
+        )
+    check(
+        f"{name}: phiếu do hệ thống viết, không đứng tên khách, không ghi là đã trừ ví",
+        len(said) == 1
+        and said[0].kind.value == "system"
+        and said[0].sender_user_id is None
+        and said[0].sender_staff_id is None
+        and (made["follow_up"], made["by_system"]) == (True, False),
+        (said, made),
+    )
+
+
+async def cancel_before_prepay() -> None:
+    for name, who, met in (
+        ("Khách huỷ lúc đang hiện số tiền", "rider", True),
+        ("Tài xế huỷ lúc đang hiện số tiền", "driver", True),
+        ("Khách huỷ khi tài xế chưa tới", "rider", False),
+    ):
+        _, driver, _, rider = await pair()
+        trip_id = charge(rider, on(1, 21)).json()["trip"]["id"]
+        await accept(driver, trip_id)
+        if met:
+            arrive(driver, trip_id)
+        client = rider if who == "rider" else driver
+        r = client.post(f"/trips/{trip_id}/cancel", json={"reason": "bận"}, headers=key())
+        async with SessionFactory() as db:
+            mine = SupportTicket.trip_id == uuid.UUID(trip_id)
+            tickets = list(await db.scalars(select(SupportTicket).where(mine)))
+        subjects = [t.subject for t in tickets]
+        check(f"{name}: thẻ màn hình khoá cất đi", await card_of(trip_id) == {})
+        want = ["Chuyến huỷ lúc đang chờ trả 199.000đ"] if met else []
+        check(
+            f"{name}: {'có một phiếu hỏi lại hai bên' if met else 'không mở phiếu'}",
+            r.status_code == 200 and subjects == want,
+            (r.text[:200], subjects),
+        )
+        if tickets:
+            await by_goan(name, tickets[0])
+        driver.post("/drivers/me/offline")
+
+
+async def invited(trip_id: str) -> set[str]:
+    return set(await get_redis().smembers(TRIP_OFFER_KEY.format(trip_id=trip_id)))
+
+
+async def old_apps() -> None:
+    redis = get_redis()
+    old_id, old = await person(UserRole.DRIVER, "App Cũ")
+    new_id, new = await person(UserRole.DRIVER, "App Mới")
+    _, rider = await person(UserRole.RIDER, "Khách Giờ")
+    for driver, north, hourly_app in ((old, 0, False), (new, 1, True)):
+        driver.post("/drivers/me/online", json=at(north)).raise_for_status()
+        offers(driver, hourly=hourly_app)
+    for name, made in (
+        ("Thuê giờ", hire(rider, on(1, 10))),
+        ("Sạc qua đêm", charge(rider, on(1, 21))),
+    ):
+        trip_id = made.json()["trip"]["id"]
+        await call(trip_id)
+        who = await invited(trip_id)
+        check(
+            f"{name}: mời ngay người có app mới dù đứng xa hơn, không mời app cũ",
+            who == {str(new_id)},
+            who,
+        )
+        await redis.sadd(TRIP_OFFER_KEY.format(trip_id=trip_id), str(old_id))
+        check(f"{name}: app cũ không thấy lời mời", trip_id not in offers(old, hourly=False))
+        check(f"{name}: app mới thấy", trip_id in offers(new))
+        r = old.post(f"/matching/trips/{trip_id}/accept")
+        refused(f"{name}: app cũ bấm nhận thì bị từ chối rõ lý do", r, "bản cũ")
+        async with SessionFactory() as db:
+            near = await ops_desk.trip_nearby_drivers(uuid.UUID(trip_id), db, redis, None)
+            marks = {d.driver_id: d.old_app for d in near}
+            check(
+                f"{name}: tổng đài thấy ai dùng app cũ",
+                marks.get(old_id) is True and marks.get(new_id) is False,
+                marks,
+            )
+            trip = await db.get_one(Trip, uuid.UUID(trip_id))
+            try:
+                await matching.assign_driver_manually(db, redis, trip, old_id, old_id, "thử gán")
+                said = "gán được"
+            except ConflictError as exc:
+                said = exc.message
+            await db.rollback()
+        check(f"{name}: gán tay cho app cũ bị từ chối rõ lý do", "bản cũ" in said, said)
+        offers(new, hourly=False)
+        r = new.post(f"/matching/trips/{trip_id}/accept")
+        refused(f"{name}: quay về app cũ là hết nhận được", r, "bản cũ")
+        offers(new)
+        r = new.post(f"/matching/trips/{trip_id}/accept")
+        check(f"{name}: app mới nhận được", r.status_code == 200, r.text[:200])
+        rider.post(f"/trips/{trip_id}/cancel", json={"reason": "thử"}, headers=key())
+
+    trip_id = hire(rider, on(1, 10)).json()["trip"]["id"]
+    pool, settings.MATCHING_CANDIDATE_POOL = settings.MATCHING_CANDIDATE_POOL, 1
+    async with SessionFactory() as db:
+        trip = await db.get_one(Trip, uuid.UUID(trip_id))
+        found = await matching.find_nearby_drivers(
+            db, redis, lat=trip.pickup_lat, lng=trip.pickup_lng, for_trip=trip
+        )
+    settings.MATCHING_CANDIDATE_POOL = pool
+    check(
+        "Nhiều app cũ đứng gần cũng không che mất app mới",
+        new_id in {d.driver_id for d in found},
+        found,
+    )
+    new.post("/drivers/me/offline")
+    await put(trip_id, scheduled_at=datetime.now(timezone.utc) + timedelta(minutes=10))
+    async with SessionFactory() as db:
+        await trips_service.dispatch_due_scheduled(db, redis)
+    early = (await trip_row(trip_id)).status
+    check("Chưa tới giờ hẹn mà chỉ có app cũ thì chờ", early is TripStatus.REQUESTED, early)
+    await call(trip_id)
+    check("Chỉ có app cũ thì không tính là đã mời ai", await invited(trip_id) == set())
+    new.post("/drivers/me/online", json=at(1)).raise_for_status()
+    got = wait_offer(new, trip_id, seconds=12)
+    check("App mới vào ca thì được mời ở đợt kế", bool(got))
+    rider.post(f"/trips/{trip_id}/cancel", json={"reason": "thử"}, headers=key())
+    new.post("/drivers/me/offline")
+
+    day = charge(rider, on(1, 10), overnight=False, key_spot=None).json()["trip"]["id"]
+    await call(day)
+    for name, trip_id in (("việc ban ngày", day), ("chuyến lái về", "")):
+        if not trip_id:
+            old.post("/drivers/me/online", json=at(0)).raise_for_status()
+            trip_id = book(rider, 0, 5)
+        seen = None
+        for _ in range(20):
+            seen = offers(old, hourly=False).get(trip_id)
+            if seen:
+                break
+            await asyncio.sleep(0.4)
+        r = old.post(f"/matching/trips/{trip_id}/accept")
+        check(f"App cũ vẫn nhận {name}", bool(seen) and r.status_code == 200, r.text[:200])
+        old.post(f"/trips/{trip_id}/cancel", json={"reason": "thử"}, headers=key())
+        rider.post(f"/trips/{trip_id}/cancel", json={"reason": "thử"}, headers=key())
+    old.post("/drivers/me/offline")
+
+    _, driver, _, first = await pair()
+    ride = book(first, 0, 5)
+    wait_offer(driver, ride)
+    driver.post(f"/matching/trips/{ride}/accept").raise_for_status()
+    arrive(driver, ride)
+    scan(driver, first, ride).raise_for_status()
+    await drive(driver, ride, 4.5)
+    trip_id = hire(rider, on(1, 10), pickup=at(5), dropoff=at(5)).json()["trip"]["id"]
+    await put(trip_id, status=TripStatus.MATCHING, requested_at=datetime.now(timezone.utc))
+    for hourly_app in (False, True):
+        offers(driver, hourly=hourly_app)
+        async with SessionFactory() as db:
+            trip = await db.get_one(Trip, uuid.UUID(trip_id))
+            found = await matching.find_chain_drivers(db, redis, trip)
+        check(
+            f"Nối thuê giờ sau chuyến đang chạy: app {'mới được' if hourly_app else 'cũ không'} mời",
+            bool(found) is hourly_app,
+            found,
+        )
+    rider.post(f"/trips/{trip_id}/cancel", json={"reason": "thử"}, headers=key())
+    await drive(driver, ride, 5)
+    driver.post(f"/trips/{ride}/payment-due", json=at(5))
+    driver.post(f"/trips/{ride}/complete", json=at(5), headers=key()).raise_for_status()
+    driver.post("/drivers/me/offline")
+
+
+def money(amount: int) -> str:
+    return f"{amount:,}đ".replace(",", ".")
+
+
+async def card_of(trip_id: str) -> dict:
+    async with SessionFactory() as db:
+        trip = await db.get_one(Trip, uuid.UUID(trip_id))
+        return await live_card._scene(db, trip, datetime.now(timezone.utc).timestamp()) or {}
+
+
+async def waiting_at_pickup() -> None:
+    public = httpx.Client(base_url=BASE + "/api/v1/rider")
+    told = public.get("/pricing/hourly").json()
+    for waited, fee, total in ((9, 0, 280000), (40, 60000, 340000), (90, 120000, 400000)):
+        _, driver, _, rider = await pair()
+        trip_id = hire(rider, on(1, 10), 120).json()["trip"]["id"]
+        await accept(driver, trip_id)
+        arrive(driver, trip_id)
+        since = datetime.now(timezone.utc) - timedelta(minutes=waited, seconds=5)
+        await put(trip_id, driver_arrived_at=since)
+        told_on_card = (await card_of(trip_id))["text"]
+        want = f"phí chờ {money(fee)}" if fee else "Miễn phí chờ 10 phút đầu"
+        check(
+            f"Chờ {waited} phút: thẻ màn hình khoá nói đúng phí", want in told_on_card, told_on_card
+        )
+        scan(driver, rider, trip_id).raise_for_status()
+        seen = rider.get(f"/trips/{trip_id}").json()
+        billed = min(max(waited - told["wait_free_minutes"], 0), told["wait_max_minutes"])
+        check(
+            f"Chờ {waited} phút: phí {fee}đ thành dòng riêng, đúng cách tính đã báo lúc đặt",
+            Decimal(seen["waiting_fee"]) == fee == billed * Decimal(told["wait_fee_per_minute"])
+            and int(seen["hire"]["price"]) == 280000
+            and shown_total(seen) == total,
+            (seen["waiting_fee"], told),
+        )
+        async with SessionFactory() as db:
+            row = await db.get_one(Trip, uuid.UUID(trip_id))
+            desk = (await ops_desk._trips_out(db, [row]))[0]
+        check(f"Chờ {waited} phút: Console cũng có dòng này", desk.waiting_fee == fee, desk)
+        due = driver.post(f"/trips/{trip_id}/payment-due", json=at(0)).json()["amount_due"]
+        check(f"Chờ {waited} phút, gói 2 giờ: khách trả {total}đ", due == str(total), due)
+        shown = (await card_of(trip_id))["text"]
+        check(f"Chờ {waited} phút: thẻ màn hình khoá đòi cùng số", money(total) in shown, shown)
+        driver.post(f"/trips/{trip_id}/complete", json=at(0), headers=key()).raise_for_status()
+        driver.post("/drivers/me/offline")
+
+
+async def hires_count() -> None:
+    owner_id, _ = await person(UserRole.DRIVER, "Người Đưa Mã")
+    driver_id, driver, rider_id, rider = await pair()
+    token = uuid.uuid4().hex[:12]
+    async with SessionFactory() as db:
+        db.add(
+            Partner(
+                type=PartnerType.RESTAURANT,
+                name="Quán thử",
+                qr_code_token=token,
+                created_by_driver_id=owner_id,
+            )
+        )
+        await db.commit()
+    made = hire(rider, on(1, 10), restaurant_partner_qr_token=token)
+    trip_id = made.json()["trip"]["id"]
+    await accept(driver, trip_id)
+    arrive(driver, trip_id)
+    scan(driver, rider, trip_id).raise_for_status()
+    driver.post(f"/trips/{trip_id}/payment-due", json=at(0)).raise_for_status()
+    driver.post(f"/trips/{trip_id}/complete", json=at(0), headers=key()).raise_for_status()
+    row = await trip_row(trip_id)
+    async with SessionFactory() as db:
+        bonus = await db.scalar(
+            select(func.sum(WalletTransaction.amount)).where(
+                WalletTransaction.trip_id == row.id, WalletTransaction.driver_id == owner_id
+            )
+        )
+        rank = await loyalty.rank_of(db, rider_id)
+        period = incentives.day_period(datetime.now(timezone.utc))
+        counted = await incentives.count_trips(db, driver_id, period)
+    check(f"Gói giờ chạy {row.distance_km} km: người đưa mã được 13.500đ", bonus == 13500, bonus)
+    check("Gói giờ tính một chuyến vào hạng khách", rank.trips == 1, rank)
+    check("Gói giờ tính một chuyến vào thưởng tài xế", counted == 1, counted)
+    real = promotions._is_real_trip(row, Decimal("0"), 1)
+    check("Gói giờ đã trả tiền luôn là chuyến thật với mã giới thiệu", real)
+    driver.post("/drivers/me/offline")
+
+
+async def online_hours() -> None:
+    start = datetime.now(timezone.utc) + timedelta(days=400)
+    rider_id, _ = await person(UserRole.RIDER, "Khách Giờ")
+    made: list = []
+    who: dict[str, uuid.UUID] = {}
+
+    async def shift(name: str, hours: float, hired: float = 0, running: bool = False) -> None:
+        who[name], _ = await person(UserRole.DRIVER, name)
+        end = start + timedelta(hours=hours)
+        made.append(DriverOnlineSession(driver_id=who[name], started_at=start, ended_at=end))
+        if name == "rảnh":
+            return
+        began = end - timedelta(hours=hired or 0.5)
+        trip = Trip(
+            rider_id=rider_id,
+            driver_id=who[name],
+            pickup_lat=16.0,
+            pickup_lng=108.0,
+            service="hourly" if hired else "ride",
+            status=TripStatus.IN_PROGRESS if running else TripStatus.COMPLETED,
+            started_at=began,
+            completed_at=None if running else end,
+        )
+        made.append(trip)
+
+    for n in range(6):
+        await shift(f"thường {n}", 1)
+    await shift("gói 10 giờ", 10.5, 10)
+    await shift("đang thuê", 9, 8.75, running=True)
+    await shift("rảnh", 12)
+    async with SessionFactory() as db:
+        db.add_all(made)
+        await db.commit()
+        try:
+            flagged = {
+                f.driver_id
+                for f in await fraud_service.scan_off_app_payment_signals(db, since=start)
+            }
+        finally:
+            for item in made:
+                await db.delete(item)
+            await db.execute(
+                delete(FraudReviewQueue).where(FraudReviewQueue.driver_id.in_(who.values()))
+            )
+            await db.commit()
+    names = {name for name, driver_id in who.items() if driver_id in flagged}
+    check("Giờ đang thuê không bị coi là online bất thường", names == {"rảnh"}, names)
 
 
 async def after_a_ride() -> None:
@@ -597,6 +957,11 @@ async def main() -> None:
         "tuchoi": overnight_refusals,
         "dem": overnight,
         "huy": cancel_after_prepay,
+        "chuatra": cancel_before_prepay,
+        "appcu": old_apps,
+        "cho": waiting_at_pickup,
+        "tinh": hires_count,
+        "online": online_hours,
         "noi": after_a_ride,
         "ngay": day_errand_same,
     }

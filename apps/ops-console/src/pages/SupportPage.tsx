@@ -43,6 +43,7 @@ interface Event { id: string; event_type: string; actor_name: string | null; not
 
 interface Detail extends Row {
   by_system: boolean | null;
+  follow_up?: boolean;
   trip: { id: string; status: string; pickup_address: string | null; dropoff_address: string | null; requested_at: string | null; fare: string | null; rider_name: string | null; driver_name: string | null; hire_minutes: number | null } | null;
   events: Event[];
   past: { id: string; code: string; subject: string; status: string; created_at: string }[];
@@ -322,9 +323,11 @@ export function SupportPage() {
                 <PhoneButton key={ticket.id} userId={ticket.subject_id} masked={ticket.person_phone_masked} reason={`Gọi lại cho người gửi phiếu ${ticket.code}`} />
               </section>
               {ticket.team === "finance" && !isClosed(ticket) ? (
-                <p className={ticket.by_system && !ticket.events.some((e) => e.event_type === "resolved") ? "hint" : "error"}>
+                <p className={(ticket.by_system || ticket.follow_up) && !ticket.events.some((e) => e.event_type === "resolved") ? "hint" : "error"}>
                   {ticket.events.some((e) => e.event_type === "resolved")
                     ? "Phiếu này từng được đóng. Xem lại đã chuyển tiền chưa trước khi chuyển."
+                    : ticket.follow_up
+                      ? "Hệ thống mở phiếu này, ví không bị trừ. Hỏi cả khách và tài xế xem tiền đã trả và đã trả lại chưa rồi mới đóng."
                     : ticket.by_system
                       ? "Hệ thống mở phiếu này và đã trừ tiền trên sổ. Làm theo đúng nội dung phiếu."
                       : ticket.by_system === false

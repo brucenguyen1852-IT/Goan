@@ -28,6 +28,7 @@ from app.domains.partners.models import Partner
 from app.domains.payments import service as payments_service
 from app.domains.payments.banks import qr_svg
 from app.domains.promotions import service as promotions_service
+from app.domains.trips.hourly import HOURLY
 from app.domains.trips.models import Trip
 from app.domains.users.models import DriverProfile, User
 
@@ -94,7 +95,9 @@ async def pay_owner_bonus(db: AsyncSession, trip: Trip, *, partner_commission: D
         return Decimal("0")
     point = await db.get(Partner, trip.restaurant_partner_id)
     owner_id = point.created_by_driver_id if point is not None else None
-    if owner_id is None or (trip.distance_km or 0) < settings.INCENTIVE_MIN_TRIP_KM:
+    if owner_id is None:
+        return Decimal("0")
+    if trip.service != HOURLY and (trip.distance_km or 0) < settings.INCENTIVE_MIN_TRIP_KM:
         return Decimal("0")
     owner = await db.get(User, owner_id)
     if owner is None or owner.status is not UserStatus.ACTIVE:

@@ -45,6 +45,7 @@ from app.domains.users.models import DriverProfile, User
 from app.redis_client import (
     DRIVER_CHAIN_READY_KEY,
     DRIVER_GEO_KEY,
+    DRIVER_HOURLY_READY_KEY,
     TRIP_DECLINED_KEY,
     TRIP_LOCK_KEY,
     TRIP_OFFER_KEY,
@@ -62,6 +63,25 @@ class NearbyDriver:
     after_current: bool = False
 
 
+def needs_new_app(trip: Trip) -> bool:
+    return trip.service == hourly.HOURLY or trip.errand_overnight
+
+
+async def declare_hourly(redis: Redis, driver_id: uuid.UUID, able: bool) -> None:
+    key = DRIVER_HOURLY_READY_KEY.format(driver_id=driver_id)
+    if able:
+        await redis.set(key, "1", ex=settings.HOURLY_READY_SECONDS)
+    else:
+        await redis.delete(key)
+
+
+async def able_to_run(redis: Redis, trip: Trip, driver_ids: Collection[str]) -> set[str]:
+    if not driver_ids or not needs_new_app(trip):
+        return set(driver_ids)
+    marks = await redis.mget([DRIVER_HOURLY_READY_KEY.format(driver_id=d) for d in driver_ids])
+    return {d for d, mark in zip(driver_ids, marks, strict=True) if mark}
+
+
 async def find_nearby_drivers(
     db: AsyncSession,
     redis: Redis,
@@ -73,7 +93,9 @@ async def find_nearby_drivers(
     dropoff_lng: float | None = None,
     exclude: Collection[str] = (),
     only: uuid.UUID | None = None,
+    for_trip: Trip | None = None,
 ) -> list[NearbyDriver]:
+    everyone = only is not None or (for_trip is not None and needs_new_app(for_trip))
     limit = limit or settings.MATCHING_OFFER_FANOUT
     for radius in settings.MATCHING_RADIUS_STEPS_KM:
         raw = await redis.geosearch(
@@ -83,7 +105,7 @@ async def find_nearby_drivers(
             radius=radius,
             unit="km",
             sort="ASC",
-            count=None if only else settings.MATCHING_CANDIDATE_POOL + len(exclude),
+            count=None if everyone else settings.MATCHING_CANDIDATE_POOL + len(exclude),
             withdist=True,
         )
         if not raw:
@@ -93,6 +115,9 @@ async def find_nearby_drivers(
             for item in raw
             if item[0] not in exclude and (only is None or item[0] == str(only))
         }
+        if for_trip is not None:
+            able = await able_to_run(redis, for_trip, [str(d) for d in candidates])
+            candidates = {d: km for d, km in candidates.items() if str(d) in able}
         profiles = await users_repo.get_driver_profiles_by_user_ids(db, list(candidates))
         eligible = [
             NearbyDriver(driver_id=p.user_id, distance_km=candidates[p.user_id])
@@ -255,6 +280,8 @@ async def find_chain_drivers(
         )
         if d is not None and str(d) not in exclude and (only is None or d == only)
     ]
+    able = await able_to_run(redis, trip, [str(d) for d in driver_ids])
+    driver_ids = [d for d in driver_ids if str(d) in able]
     found = []
     for profile in await users_repo.get_driver_profiles_by_user_ids(db, driver_ids):
         if not fits_home_mode(profile, trip.dropoff_lat, trip.dropoff_lng):
@@ -367,6 +394,7 @@ async def send_wave(db: AsyncSession, redis: Redis, trip: Trip) -> list[NearbyDr
             dropoff_lng=trip.dropoff_lng,
             exclude=already | declined | own,
             only=only,
+            for_trip=trip,
         )
         ending = await find_chain_drivers(
             db, redis, trip, exclude=already | declined | own, only=only
@@ -618,6 +646,10 @@ async def accept_offer(
         raise PermissionDeniedError("Tài xế không nằm trong danh sách được mời chuyến này")
     if str(driver_user_id) in await _own_driver_account(db, trip):
         raise PermissionDeniedError("Không nhận được chuyến do chính bạn đặt")
+    if not await able_to_run(redis, trip, [str(driver_user_id)]):
+        raise ConflictError(
+            "App của bạn là bản cũ, chưa chạy được chuyến này. Cập nhật app rồi nhận lại"
+        )
 
     lock_key = TRIP_LOCK_KEY.format(trip_id=trip.id)
     acquired = await redis.set(
@@ -893,6 +925,11 @@ async def assign_driver_manually(
     if not _is_eligible(profile):
         raise ConflictError(
             "Tài xế không đủ điều kiện nhận chuyến (đang bận, đã tắt ca, hoặc bị hạn chế)"
+        )
+    if not await able_to_run(redis, trip, [str(driver_user_id)]):
+        raise ConflictError(
+            "App của tài xế này là bản cũ, chưa chạy được chuyến thuê theo giờ và sạc qua đêm. "
+            "Nhờ tài xế cập nhật rồi mở lại app, hoặc chọn người khác"
         )
 
     if trip.status is TripStatus.NO_DRIVER_FOUND:

@@ -118,7 +118,7 @@ export default function TripScreen() {
   const goal = useMemo(() => (!trip ? null : toPickup ? { lat: trip.pickup_lat, lng: trip.pickup_lng } : onRoad && !atErrand(trip) && !isHourly(trip) ? headingTo(trip) : null), [trip?.id, toPickup, onRoad, trip?.errand_arrived_at, trip?.errand_left_at]);
   const live = useLiveRoute(goal ? driverAt : null, goal, onRoad && !isErrand(trip) ? planned : null);
 
-  const hired = useHire(trip?.hire);
+  const hired = useHire(trip?.hire, Number(trip?.waiting_fee ?? 0));
   useTripCard(id, tracking, ended, [st, trip?.queued, trip?.driver_id, trip?.driver_arrived_at, trip?.errand_arrived_at, trip?.errand_left_at, trip?.amount_due, trip?.prepaid_at, hired && (hired.over || Math.ceil(hired.left / 5)), serverMin].join());
 
   const hasPassenger = !!trip?.passenger_phone;
@@ -248,7 +248,7 @@ export default function TripScreen() {
         {riding && errand && !trip.errand_left_at ? <Note>{tr("Phí của gara hoặc trạm: bạn chuyển thẳng cho họ. Tài xế không ứng tiền thay bạn.")}</Note> : null}
         {st === "no_driver_found" && !errand && !hourly ? <RideBack title={tr("Đang vội?")} note={tr("Gọi taxi về trước, gửi xe lại quán. Đã uống thì đừng tự lái.")} /> : null}
 
-        {riding && trip.hire ? <HireCard hire={trip.hire} /> : null}
+        {riding && trip.hire ? <HireCard trip={trip} /> : null}
         {(settling || prepaying) && due > 0 ? <PayLine label={byTransfer && !noQr ? tr("Chuyển khoản cho tài xế") : tr("Trả tài xế tiền mặt")} amount={due} /> : null}
         {(settling || prepaying) && due > 0 && (byTransfer || showQr) ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="rider" onMissing={setNoQr} /> : null}
         {(settling || prepaying) && due > 0 && !byTransfer && !showQr ? <Button variant="secondary" title={tr("Muốn chuyển khoản? Xem mã QR")} onPress={() => setShowQr(true)} /> : null}
@@ -343,8 +343,8 @@ export default function TripScreen() {
         {!done ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /></SheetCard> : null}
         {!done && !settling && !prepaying && trip.estimated_fare ? (
           <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 4 }}>
-            <Text style={type.caption}>{trip.prepaid_at ? tr("Đã trả lúc giao xe") : overnight ? tr("Trả tài xế lúc giao xe") : errand ? tr("Trả tài xế khi nhận lại xe") : hourly ? (hired?.over ? tr("Tạm tính tới lúc này") : tr("Giá gói {0}, trả khi hết giờ", hoursName(trip.hire?.minutes ?? 0))) : paidAmount(trip) > 0 ? tr("Cước ước tính, trả khi tới nơi") : tr("Bạn không phải trả tiền chuyến này")}</Text>
-            <Text style={type.bodyStrong}>{formatVnd(paidAmount(trip) + (working ? wait.fee : Number(trip.errand_wait_fee ?? 0)) + (hired?.fee ?? 0))}</Text>
+            <Text style={type.caption}>{trip.prepaid_at ? tr("Đã trả lúc giao xe") : overnight ? tr("Trả tài xế lúc giao xe") : errand ? tr("Trả tài xế khi nhận lại xe") : hourly ? (hired?.over || Number(trip.waiting_fee ?? 0) > 0 ? tr("Tạm tính tới lúc này") : tr("Giá gói {0}, trả khi hết giờ", hoursName(trip.hire?.minutes ?? 0))) : paidAmount(trip) > 0 ? tr("Cước ước tính, trả khi tới nơi") : tr("Bạn không phải trả tiền chuyến này")}</Text>
+            <Text style={type.bodyStrong}>{formatVnd(hired ? Math.max(0, hired.total - Number(trip.discount_amount ?? 0)) : paidAmount(trip) + (working ? wait.fee : Number(trip.errand_wait_fee ?? 0)))}</Text>
           </View>
         ) : null}
         {st.startsWith("cancelled") && Number(trip.cancellation_fee) > 0 ? <P muted>{tr("Phí huỷ")} {formatVnd(trip.cancellation_fee)}</P> : null}
