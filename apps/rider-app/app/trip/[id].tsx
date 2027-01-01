@@ -12,6 +12,7 @@ import { bookAgain, chargeTonight } from "@/again";
 import { isNight } from "@/booking";
 import { ReviewCard } from "@/offers";
 import { useRider } from "@/store";
+import { useTripCard } from "@/tripCard";
 
 const CANCEL_REASONS = lz(() => ([tr("Tài xế đến quá lâu"), tr("Tài xế rủ đi riêng ngoài app"), tr("Tôi đổi kế hoạch"), tr("Đặt nhầm điểm đón"), tr("Lý do khác")]));
 const RATE_TAGS = lz(() => ([tr("Lái êm"), tr("Đúng giờ"), tr("Lịch sự"), tr("Thạo đường"), tr("Giữ xe cẩn thận")]));
@@ -25,7 +26,7 @@ export default function TripScreen() {
   const [trip, setTrip] = useState<Trip | null>(null);
   const [driver, setDriver] = useState<TripContact | null>(null);
   const [driverAt, setDriverAt] = useState<LL | null>(null);
-  const [queuedMin, setQueuedMin] = useState<number | null>(null);
+  const [serverMin, setServerMin] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [netError, setNetError] = useState<string | null>(null);
   const [released, setReleased] = useState(false);
@@ -80,12 +81,13 @@ export default function TripScreen() {
     return () => clearInterval(t);
   }, [load, searching, ended]);
 
+  useEffect(() => { setServerMin(null); }, [st, trip?.queued, trip?.driver_id, trip?.driver_arrived_at, trip?.errand_arrived_at, trip?.errand_left_at]);
   useEffect(() => {
     if (!tracking) return;
     const tick = () => {
       const began = Date.now();
       return api.get<{ lat: number | null; lng: number | null; eta_minutes?: number | null }>(`/trips/${id}/driver-location`)
-        .then((p) => { if (mounted.current) setQueuedMin(p.eta_minutes ?? null); if (began < spotAt.current) return; spotAt.current = began; if (mounted.current && p.lat != null && p.lng != null) setDriverAt({ lat: p.lat, lng: p.lng }); })
+        .then((p) => { if (began < spotAt.current) return; if (mounted.current) setServerMin(p.eta_minutes ?? null); spotAt.current = began; if (mounted.current && p.lat != null && p.lng != null) setDriverAt({ lat: p.lat, lng: p.lng }); })
         .catch(() => { spotAt.current = 0; });
     };
     tick();
@@ -117,6 +119,8 @@ export default function TripScreen() {
   const live = useLiveRoute(goal ? driverAt : null, goal, onRoad && !isErrand(trip) ? planned : null);
 
   const hired = useHire(trip?.hire, Number(trip?.waiting_fee ?? 0));
+  useTripCard(id, tracking, ended, [st, trip?.queued, trip?.driver_id, trip?.driver_arrived_at, trip?.errand_arrived_at, trip?.errand_left_at, trip?.amount_due, trip?.prepaid_at, hired && (hired.over || Math.ceil(hired.left / 5)), serverMin].join());
+
   const hasPassenger = !!trip?.passenger_phone;
   useEffect(() => {
     if (!hasPassenger) return;
@@ -127,6 +131,7 @@ export default function TripScreen() {
     if (m.trip_id !== id) return;
     if (m.type === "driver_location" && typeof m.lat === "number" && typeof m.lng === "number") {
       spotAt.current = Date.now();
+      setServerMin(typeof m.eta_minutes === "number" ? m.eta_minutes : null);
       return setDriverAt({ lat: m.lat, lng: m.lng });
     }
     if ((m as { driver_released?: boolean }).driver_released) setReleased(true);
@@ -182,7 +187,7 @@ export default function TripScreen() {
   const waitedMin = arrived && trip.driver_arrived_at ? Math.max(0, Math.floor((now - parseTs(trip.driver_arrived_at).getTime()) / 60000)) : 0;
   const searchedSec = trip.requested_at ? Math.max(0, Math.floor((now - parseTs(trip.requested_at).getTime()) / 1000)) : 0;
   const km = live?.km ?? null;
-  const etaMin = live?.min ?? null;
+  const etaMin = trip.queued ? null : serverMin ?? live?.min ?? null;
   const arriveAt = etaMin != null ? formatTime(new Date(now + etaMin * 60000).toISOString()) : "";
   const car = trip.vehicle_model ? { model: trip.vehicle_model, plate: trip.vehicle_plate } : vehicle ? { model: vehicle.model, plate: vehicle.plate } : null;
 
@@ -196,7 +201,7 @@ export default function TripScreen() {
   const title =
     searching ? tr("Đang tìm tài xế")
     : st === "no_driver_found" ? tr("Chưa tìm được tài xế")
-    : trip.queued ? (queuedMin != null ? tr("Tài xế tới sau khoảng {0} phút", queuedMin) : tr("Tài xế sắp tới đón bạn"))
+    : trip.queued ? (serverMin != null ? tr("Tài xế tới sau khoảng {0} phút", serverMin) : tr("Tài xế sắp tới đón bạn"))
     : coming ? (etaMin != null ? tr("Tài xế tới sau {0} phút", etaMin) : tr("Tài xế đang đến"))
     : prepaying ? tr("Trả tiền rồi giao xe")
     : arrived ? tr("Tài xế đã tới điểm đón")

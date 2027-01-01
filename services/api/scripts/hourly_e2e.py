@@ -32,6 +32,7 @@ from app.domains.promotions import service as promotions
 from app.domains.promotions.models import Promotion
 from app.domains.support.models import SupportTicket, TicketEvent
 from app.domains.trips import hourly
+from app.domains.trips import live_card
 from app.domains.trips import service as trips_service
 from app.domains.trips.models import Trip, TripGpsLog
 from app.redis_client import TRIP_OFFER_KEY, get_redis
@@ -616,6 +617,7 @@ async def cancel_before_prepay() -> None:
             mine = SupportTicket.trip_id == uuid.UUID(trip_id)
             tickets = list(await db.scalars(select(SupportTicket).where(mine)))
         subjects = [t.subject for t in tickets]
+        check(f"{name}: thẻ màn hình khoá cất đi", await card_of(trip_id) == {})
         want = ["Chuyến huỷ lúc đang chờ trả 199.000đ"] if met else []
         check(
             f"{name}: {'có một phiếu hỏi lại hai bên' if met else 'không mở phiếu'}",
@@ -751,6 +753,16 @@ async def old_apps() -> None:
     driver.post("/drivers/me/offline")
 
 
+def money(amount: int) -> str:
+    return f"{amount:,}đ".replace(",", ".")
+
+
+async def card_of(trip_id: str) -> dict:
+    async with SessionFactory() as db:
+        trip = await db.get_one(Trip, uuid.UUID(trip_id))
+        return await live_card._scene(db, trip, datetime.now(timezone.utc).timestamp()) or {}
+
+
 async def waiting_at_pickup() -> None:
     public = httpx.Client(base_url=BASE + "/api/v1/rider")
     told = public.get("/pricing/hourly").json()
@@ -761,6 +773,9 @@ async def waiting_at_pickup() -> None:
         arrive(driver, trip_id)
         since = datetime.now(timezone.utc) - timedelta(minutes=waited, seconds=5)
         await put(trip_id, driver_arrived_at=since)
+        told_on_card = (await card_of(trip_id))["text"]
+        want = f"phí chờ {money(fee)}" if fee else "Miễn phí chờ 10 phút đầu"
+        check(f"Chờ {waited} phút: thẻ màn hình khoá nói đúng phí", want in told_on_card, told_on_card)
         scan(driver, rider, trip_id).raise_for_status()
         seen = rider.get(f"/trips/{trip_id}").json()
         billed = min(max(waited - told["wait_free_minutes"], 0), told["wait_max_minutes"])
@@ -777,6 +792,8 @@ async def waiting_at_pickup() -> None:
         check(f"Chờ {waited} phút: Console cũng có dòng này", desk.waiting_fee == fee, desk)
         due = driver.post(f"/trips/{trip_id}/payment-due", json=at(0)).json()["amount_due"]
         check(f"Chờ {waited} phút, gói 2 giờ: khách trả {total}đ", due == str(total), due)
+        shown = (await card_of(trip_id))["text"]
+        check(f"Chờ {waited} phút: thẻ màn hình khoá đòi cùng số", money(total) in shown, shown)
         driver.post(f"/trips/{trip_id}/complete", json=at(0), headers=key()).raise_for_status()
         driver.post("/drivers/me/offline")
 

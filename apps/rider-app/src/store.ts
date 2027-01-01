@@ -19,13 +19,14 @@ export function askedTime(scheduledAt: string | null | undefined): Date | null {
   const at = new Date((scheduledAt ?? "").replace(/^pick ?/, ""));
   return at.getTime() > Date.now() + 30 * 60000 ? at : null;
 }
+export const aheadDays = (scheduledAt: string | null | undefined): number | null => Number(/^pick far(\d+)$/.exec(scheduledAt ?? "")?.[1]) || null;
 export const dayOffset = (d: Date): number => Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400_000);
 export interface Vehicle { model: string; plate: string; gearbox: "auto" | "manual" }
 export interface EmergencyContact { name: string; phone: string }
 
 interface LocalProfile { vehicle: Vehicle | null; emergency: EmergencyContact | null; inspectionDue: string | null; home: Place | null; work: Place | null; recent: Place[]; favorites: Place[]; payWith: PayWith; partyCode: string | null }
 
-interface Draft { pickup: Place | null; dropoff: Place | null; partnerToken: string | null; garageToken: string | null; promoCode: string | null; scheduledAt: string | null; forOther: boolean; errandStop: Place | null; errandType: ErrandType; errandOvernight: boolean; hireMinutes: number; hireEnd: Place | null; again: { tripId: string; name: string } | null }
+interface Draft { pickup: Place | null; dropoff: Place | null; partnerToken: string | null; garageToken: string | null; promoCode: string | null; scheduledAt: string | null; forOther: boolean; errandStop: Place | null; errandType: ErrandType; errandOvernight: boolean; hireMinutes: number; hireEnd: Place | null; again: { tripId: string; name: string } | null; before: Pick<Draft, "pickup" | "partnerToken"> | null }
 
 interface State extends LocalProfile, Draft {
   loaded: boolean;
@@ -38,6 +39,7 @@ interface State extends LocalProfile, Draft {
   saveVehicle: (v: Vehicle | null, e?: EmergencyContact | null, due?: string | null) => Promise<void>;
   savePlace: (kind: PlaceKind, p: Place, label?: string) => Promise<Place>;
   removePlace: (kind: PlaceKind, p: Place) => Promise<void>;
+  newTrip: () => void;
   resetDraft: () => void;
 }
 
@@ -67,6 +69,7 @@ export const useRider = create<State>((set, get) => ({
   hireMinutes: 240,
   hireEnd: null,
   again: null,
+  before: null,
   async load() {
     try {
       const raw = await AsyncStorage.getItem(KEY);
@@ -135,7 +138,11 @@ export const useRider = create<State>((set, get) => ({
     if (p.id) await api.del(`/places/${p.id}`);
     await get().save(kind === "home" ? { home: null } : kind === "work" ? { work: null } : { favorites: get().favorites.filter((f) => f !== p && f.id !== p.id) });
   },
+  newTrip() {
+    set({ scheduledAt: null, forOther: false, again: null, ...get().before, before: null });
+  },
   resetDraft() {
-    set({ dropoff: null, partnerToken: null, garageToken: null, promoCode: null, scheduledAt: null, forOther: false, errandStop: null, errandOvernight: false, hireEnd: null, again: null });
+    get().newTrip();
+    set({ dropoff: null, partnerToken: null, garageToken: null, promoCode: null, errandStop: null, errandOvernight: false, hireEnd: null });
   },
 }));

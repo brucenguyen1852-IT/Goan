@@ -1917,7 +1917,14 @@ def listing(accountant: httpx.Client, done: dict) -> None:
     today = ledger.today()
     here = ok(accountant.get(f"/invoices?period={today:%Y-%m}"))["total"]
     away = ok(accountant.get("/invoices?period=2025-03"))["total"]
-    check("Lọc theo tháng", (here, away) == (len(items), 0), (here, away))
+    local = timezone(timedelta(hours=7))
+    mine = [
+        x
+        for x in items
+        if f"{datetime.fromisoformat(x['issued_at'] or x['created_at']).astimezone(local):%Y-%m}"
+        == f"{today:%Y-%m}"
+    ]
+    check("Lọc theo tháng", (here, away) == (len(mine), 0), (here, away, len(mine), len(items)))
     draft(accountant, line(1350000), buyer_name="Đặng Thị Ước")
     draft(accountant, line(13500001), buyer_name="Nguye\u0302\u0303n Văn Ổn")
     asked = {

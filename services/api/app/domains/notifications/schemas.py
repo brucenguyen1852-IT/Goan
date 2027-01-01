@@ -1,11 +1,12 @@
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.domains.notifications.constants import DevicePlatform
+from app.domains.notifications.constants import CardSupport, DevicePlatform
 
 
 class RegisterPushTokenRequest(BaseModel):
     token: str = Field(min_length=8, max_length=255)
     platform: DevicePlatform
+    card: CardSupport | None = None
 
 
 class PushTokenOut(BaseModel):

@@ -7,7 +7,7 @@ from app.core import alerts
 from app.database import SessionFactory
 from app.domains.fraud import selfie
 from app.domains.matching import service as matching_service
-from app.domains.trips import hourly
+from app.domains.trips import hourly, live_card
 from app.domains.users import service as users_service
 from app.redis_client import get_redis
 
@@ -28,6 +28,7 @@ async def run_once() -> None:
         async with SessionFactory() as db:
             await matching_service.advance_searches(db, redis)
             await matching_service.sweep_queued(db, redis)
+            await live_card.tick()
             if await redis.set("drivers:idle_sweep", "1", nx=True, ex=IDLE_EVERY_SECONDS):
                 await users_service.offline_idle_drivers(db, redis)
                 await selfie.sweep(db, redis)

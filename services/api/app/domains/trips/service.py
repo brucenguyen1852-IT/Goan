@@ -48,7 +48,7 @@ from app.domains.partners.invoice import get_invoice_service
 from app.domains.payments import service as payments_service
 from app.domains.pricing import service as pricing_service
 from app.domains.pricing.schemas import FareBreakdown
-from app.domains.trips import errands, hourly
+from app.domains.trips import errands, hourly, live_card
 from app.domains.trips import events as trip_events
 from app.domains.trips import repository as trips_repo
 from app.domains.trips.models import Trip, TripRating
@@ -677,14 +677,23 @@ async def record_gps_ping(
             return
 
     await trips_repo.add_gps_log(db, trip.id, lat, lng, when)
-    if last is None or when >= ensure_utc(last.recorded_at):
+    newest = last is None or when >= ensure_utc(last.recorded_at)
+    if newest:
         profile = await _get_driver_profile(db, driver.id)
         profile.current_lat, profile.current_lng = lat, lng
     await db.commit()
     await live.push_fix(get_redis(), driver.id, lat, lng, when)
+    card = await live_card.peek(trip.id)
     await notifications.notify_user(
-        trip.rider_id, ServerEvent.DRIVER_LOCATION, trip_id=str(trip.id), lat=lat, lng=lng
+        trip.rider_id,
+        ServerEvent.DRIVER_LOCATION,
+        trip_id=str(trip.id),
+        lat=lat,
+        lng=lng,
+        **live_card.eta_of(card),
     )
+    if newest and card and card.get("goal"):
+        await live_card.moved_soon(trip.id, lat, lng)
 
 
 @dataclass

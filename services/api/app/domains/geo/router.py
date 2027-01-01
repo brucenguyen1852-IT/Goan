@@ -173,6 +173,9 @@ class SayOut(BaseModel):
         description="Trống là đi ngay, hoặc chưa rõ giờ nếu `at_sure` là sai"
     )
     at_sure: bool
+    book_ahead_days: int | None = Field(
+        description="Chỉ có khi ngày khách nói quá xa: đặt trước được tối đa bấy nhiêu ngày"
+    )
     hours: int | None
     errand: say.Errand | None
     for_other: bool
@@ -207,6 +210,7 @@ async def understand_sentence(
         dropoff=_say_end(said.dropoff),
         at=None if too_far else said.at,
         at_sure=said.at_sure and not too_far,
+        book_ahead_days=settings.SCHEDULE_MAX_DAYS if too_far else None,
         hours=said.hours,
         errand=said.errand,
         for_other=said.for_other,

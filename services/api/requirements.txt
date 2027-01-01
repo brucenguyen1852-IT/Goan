@@ -27,6 +27,7 @@ celery[redis]==5.4.0
 # GHIM CỨNG: kombu >= 5.6 đòi redis-py >= 6.1 (ta ghim 5.2.1) -> worker/beat chết ngay lúc khởi động.
 kombu==5.4.2
 httpx==0.28.1
+h2==4.3.0  # APNs chỉ nhận HTTP/2 (app/integrations/apns.py), chỉ dùng khi có APNS_KEY_B64
 python-dotenv==1.2.5
 aiosqlite==0.20.0
 openpyxl==3.1.5  # sổ kế toán xuất ra Excel, đọc sao kê ngân hàng

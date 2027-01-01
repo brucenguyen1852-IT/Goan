@@ -1,0 +1,24 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'vn.goan.tripcard'
+version = '1.0.0'
+
+android {
+  namespace "vn.goan.tripcard"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+def notificationsPackage = new File(["node", "--print", "require.resolve('expo-notifications/package.json')"].execute(null, rootDir).text.trim())
+def notificationsVersion = new groovy.json.JsonSlurper().parse(notificationsPackage).version
+
+dependencies {
+  implementation findProject(':expo-notifications') ?: "host.exp.exponent:expo.modules.notifications:$notificationsVersion"
+  implementation 'com.google.firebase:firebase-messaging:25.0.1'
+  implementation 'androidx.core:core:1.17.0'
+}

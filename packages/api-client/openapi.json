@@ -3568,6 +3568,14 @@
         "title": "CannedResponseRequest",
         "type": "object"
       },
+      "CardSupport": {
+        "enum": [
+          "live",
+          "replace"
+        ],
+        "title": "CardSupport",
+        "type": "string"
+      },
       "ChannelIn": {
         "properties": {
           "review_url": {
@@ -10655,6 +10663,24 @@
           "channel"
         ],
         "title": "LinkIn",
+        "type": "object"
+      },
+      "LiveActivityRequest": {
+        "properties": {
+          "token": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{32,400}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "title": "LiveActivityRequest",
         "type": "object"
       },
       "LocationUpdate": {
@@ -18309,6 +18335,16 @@
       },
       "RegisterPushTokenRequest": {
         "properties": {
+          "card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardSupport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "platform": {
             "$ref": "#/components/schemas/DevicePlatform"
           },
@@ -19243,6 +19279,18 @@
             "title": "At Sure",
             "type": "boolean"
           },
+          "book_ahead_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chỉ có khi ngày khách nói quá xa: đặt trước được tối đa bấy nhiêu ngày",
+            "title": "Book Ahead Days"
+          },
           "dropoff": {
             "anyOf": [
               {
@@ -19317,6 +19365,7 @@
           "dropoff",
           "at",
           "at_sure",
+          "book_ahead_days",
           "hours",
           "errand",
           "for_other"
@@ -50584,6 +50633,76 @@
         ]
       }
     },
+    "/api/v1/rider/trips/{trip_id}/live-activity": {
+      "post": {
+        "description": "Nội dung thẻ chuyến cho Live Activity trên iPhone; `token` để máy chủ tự cập nhật. `null` là chưa có gì để hiện.",
+        "operationId": "open_live_activity_api_v1_rider_trips__trip_id__live_activity_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveActivityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Open Live Activity Api V1 Rider Trips  Trip Id  Live Activity Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Open Live Activity",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
     "/api/v1/rider/trips/{trip_id}/passenger": {
       "get": {
         "description": "Người đặt hộ xem lại người đi và mã PIN (để đọc qua điện thoại nếu người đi không nhận SMS).",
@@ -52515,6 +52634,77 @@
         "summary": "Respond Handover",
         "tags": [
           "safety"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/live-activity": {
+      "post": {
+        "deprecated": true,
+        "description": "Nội dung thẻ chuyến cho Live Activity trên iPhone; `token` để máy chủ tự cập nhật. `null` là chưa có gì để hiện.",
+        "operationId": "open_live_activity_api_v1_trips__trip_id__live_activity_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveActivityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Open Live Activity Api V1 Trips  Trip Id  Live Activity Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Open Live Activity",
+        "tags": [
+          "trips"
         ]
       }
     },
