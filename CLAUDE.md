@@ -39,6 +39,7 @@ Backend chạy trong `services/api` với venv đã kích hoạt (`source .venv/
 | Chấm công, bảo hiểm, thuế, phiếu lương | `make -C services/api payroll` — cần Postgres, máy chủ riêng có đồng hồ chỉnh được |
 | Thuê theo giờ, sạc qua đêm | `make -C services/api hourly` — cần server đang chạy |
 | Gói tiệc: ngân sách, đặt cùng lúc, hoàn tiền | `make -C services/api party` — cần Postgres, tự dựng và tự dọn |
+| Thẻ chuyến trên màn hình khoá | `make -C services/api livecard` — tự mở hai tiến trình API, FCM và Expo giả |
 | Hộp thông báo của khách | `make -C services/api inbox` — cần Postgres |
 | Nói một câu để đặt | `make -C services/api say` — cần server đang chạy |
 | Hoá đơn điện tử với S-Invoice giả | `make -C services/api invoices` — cần Postgres, tự dựng và tự dọn |
@@ -120,6 +121,9 @@ mới chỉ **liên kết** ví (cần `ZALOPAY_*`), chưa thu cước chuyến 
 
 **Gói tiệc** (`domains/parties`) là voucher loại `party` có `budget`: giữ tiền lúc đặt, trừ số thật lúc chốt, trả lại khi huỷ hay không tìm thấy tài xế, luôn dưới khoá dòng `promotions`. Chưa nhận tiền thì không có mã. Tiền vào là `order_in`, hoàn là `order_refund`, chỉ kế toán ghi.
 Mã tiệc chỉ dùng cho chuyến lái xe về, không dùng cho thuê theo giờ hay đưa xe đi việc. Khách dự tiệc không bao giờ thấy ngân sách. Đổi phần này thì chạy `make party` và `make books`.
+
+**Thẻ chuyến trên màn hình khoá** (`trips/live_card.py`, `apps/rider-app/modules/trip-card`): số phút do máy chủ tính, app và thẻ dùng chung `eta_minutes`. Chuyến giữ chỗ chỉ có câu trung tính, không bao giờ có vị trí hay số phút. Thẻ không ghi tên, địa chỉ, biển số, số điện thoại.
+Loại chuyến mới phải thêm vào `_scene()`. Máy khai `card` lúc đăng ký thông báo: `live` tự vẽ thẻ, `replace` thay tin cũ, trống là app cũ. Live Activity trên iPhone tắt tới khi có `APNS_*`. Đổi phần này thì chạy `make livecard`.
 
 **Tài xế nhận chuyển khoản qua VietQR** (`payments/banks.py`, `driver_bank.py`): mã tự dựng, tiền đi thẳng từ khách tới tài xế, chỉ mở 12 giờ
 sau chuyến. Rút tiền ví mở ticket cho kế toán chuyển tay. Mã QR tài xế đưa quán, gara là `Partner` có `created_by_driver_id`
