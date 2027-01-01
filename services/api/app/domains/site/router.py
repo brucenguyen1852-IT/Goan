@@ -23,6 +23,7 @@ from app.domains.site.api import KINDS
 from app.domains.site.layout import base_url, contacts, home_url, page
 from app.domains.site.services import BY_SLUG, SERVICES, Service
 from app.domains.site.style import SITE_CSS
+from app.domains.trips import hourly
 
 page_router = APIRouter(tags=["public"])
 
@@ -178,13 +179,26 @@ async def home_page() -> HTMLResponse:
     )
 
 
+def _first_step(s: Service) -> str:
+    if s.kind == "party":
+        return '<div class="go"><a class="button warm" href="/doi-tac#dang-ky">Để lại số, GoAn gọi lại</a><a href="#tai-app">Đặt trong app</a></div>'
+    if s.kind != "hourly":
+        return parts.booker(s.kind, s.slug == "hen-gio")
+    rows = "".join(
+        f"<dt>{minutes // 60} giờ</dt><dd>{parts.dong(price)}</dd>"
+        for minutes, price in settings.HOURLY_PACKAGES.items()
+    )
+    return f"""<section class="book hire" id="xem-gia"><h2>Giá ban ngày</h2><dl>{rows}</dl>
+<p>Bắt đầu sau {NORMAL_BAND_END_HOUR} giờ hoặc ngày lễ thì cao hơn, xem <a href="/bang-gia#thue-theo-gio">bảng giá</a>.</p><a class="button warm" href="#tai-app">Tải app để đặt</a></section>"""
+
+
 @page_router.get("/dich-vu/{slug}", response_class=HTMLResponse, include_in_schema=False)
 async def service_page(slug: str) -> HTMLResponse:
     s = BY_SLUG.get(slug)
     if s is None:
         raise HTTPException(404)
     body = f"""
-{parts.hero(s.headline, s.lead, s.photo, s.photo_alt, parts.booker(s.kind, s.slug == "hen-gio"))}
+{parts.hero(s.headline, s.lead, s.photo, s.photo_alt, _first_step(s))}
 <div class="wrap"><section class="part"><h2 class="big">Diễn ra thế nào</h2>{
         parts.steps(s.how)
     }</section>
@@ -200,9 +214,9 @@ async def service_page(slug: str) -> HTMLResponse:
     return page(
         f"{s.title} | GoAn",
         body,
-        description=f"{s.lead} Xem giá trước ngay trên trang.",
+        description=s.lead if s.kind == "party" else f"{s.lead} Xem giá trước ngay trên trang.",
         css=SITE_CSS,
-        src="gia.js",
+        src="gia.js" if s.kind in ("ride", "errand") else "",
         wide=True,
         apps_here=True,
         here=f"/dich-vu/{s.slug}",
@@ -277,6 +291,10 @@ async def price_page(db: AsyncSession = Depends(get_db)) -> HTMLResponse:
         )
         for km in (3, 5, 8, 12, 20)
     ]
+    hires = [
+        (f"{m // 60} giờ", [parts.dong(hourly.tariff_for(m, band)["price"]) for band in bands])
+        for m in settings.HOURLY_PACKAGES
+    ]
     promo = (
         '<p class="note">Đang có giá ưu đãi. Bảng dưới là giá ưu đãi.</p>'
         if rules[0][1].table_kind == "promo"
@@ -300,6 +318,9 @@ async def price_page(db: AsyncSession = Depends(get_db)) -> HTMLResponse:
         _sheet("Quãng đường", head, samples)
     }
 <p class="quiet">Thời gian chạy ước tính theo tốc độ trong phố. Đã làm tròn tới nghìn đồng.</p></section>
+<section class="part" id="thue-theo-gio"><h2 class="big">Thuê theo giờ</h2><p>Trọn gói theo giờ, không tính km. Quá giờ thì {
+        parts.dong(settings.HOURLY_OVERTIME_PER_MINUTE)
+    } mỗi phút.</p>{_sheet("Gói", head, hires)}</section>
 <section class="part"><h2 class="big">Đưa xe đi việc</h2>{
         parts.facts(BY_SLUG["dua-xe-di-viec"].facts)
     }</section>

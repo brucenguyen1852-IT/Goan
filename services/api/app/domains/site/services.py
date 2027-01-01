@@ -26,6 +26,8 @@ class Service:
 
 
 HOURS = f"{settings.ERRAND_START_HOUR} giờ đến {settings.ERRAND_END_HOUR} giờ"
+_packs = [str(m // 60) for m in settings.HOURLY_PACKAGES]
+PACKS = f"{', '.join(_packs[:-1])} hoặc {_packs[-1]} giờ"
 
 SERVICES = (
     Service(
@@ -134,6 +136,52 @@ SERVICES = (
         ),
     ),
     Service(
+        slug="thue-theo-gio",
+        photo="song-han",
+        back="tay-lai",
+        photo_alt="Sông Hàn và Cầu Rồng buổi sáng",
+        kind="hourly",
+        name="Thuê theo giờ",
+        line="Cần tài xế cả buổi để đi Hội An, đi khám hay gặp khách.",
+        headline="Xe của bạn, tài xế đi theo cả buổi",
+        lead=f"Chọn gói {PACKS}. Tài xế lái xe của bạn, đi những đâu và dừng mấy chỗ là tuỳ bạn.",
+        image="app-gio.webp",
+        alt="Màn hình chọn gói giờ và giá từng gói",
+        title="Thuê tài xế lái xe theo giờ ở Đà Nẵng",
+        how=(
+            ("Chọn gói giờ", "Giá hiện trước khi đặt, không tính theo km."),
+            ("Tài xế tới chỗ bạn", "Quét mã, chụp xe rồi mới bắt đầu tính giờ."),
+            (
+                "Đi đâu tuỳ bạn",
+                f"App hiện giờ còn lại và báo trước {settings.HOURLY_NOTICE_MINUTES} phút khi sắp hết gói.",
+            ),
+            ("Về rồi trả tiền", "Tiền mặt hoặc chuyển khoản cho tài xế."),
+        ),
+        good="Nên biết trước",
+        facts=(
+            (
+                "Đi quá giờ",
+                f"{parts.dong(settings.HOURLY_OVERTIME_PER_MINUTE)} mỗi phút, tính nhiều nhất {settings.HOURLY_OVERTIME_MAX_MINUTES} phút.",
+            ),
+            ("Xăng, phí đường, gửi xe", "Bạn tự trả, không nằm trong giá gói."),
+            (
+                "Kết thúc ở đâu",
+                f"Chỗ đã đón, hoặc nơi khác trong vòng {parts.number(settings.HOURLY_END_RADIUS_KM)} km.",
+            ),
+            ("Ban đêm và ngày lễ", "Giá tính theo giờ bắt đầu. App hiện số cuối cùng trước khi đặt."),
+        ),
+        faq=(
+            (
+                "Đi Huế về trong ngày được không?",
+                "Được, miễn là kết thúc quanh điểm đón. Gói dài nhất hợp với chuyến đi về trong ngày.",
+            ),
+            (
+                "Hết gói mà chưa xong việc thì sao?",
+                "Cứ đi tiếp. Phần quá giờ tính theo phút, hai bên đều thấy trong app.",
+            ),
+        ),
+    ),
+    Service(
         slug="dua-xe-di-viec",
         photo="gara",
         back="tai-xe",
@@ -163,6 +211,10 @@ SERVICES = (
                 f"Lâu hơn thì {parts.dong(settings.ERRAND_WAIT_FEE_PER_MINUTE)} mỗi phút, tính nhiều nhất {settings.ERRAND_WAIT_MAX_BILLABLE_MINUTES} phút.",
             ),
             (f"Từ {HOURS}", "Theo giờ mở cửa của gara và trạm đăng kiểm."),
+            (
+                f"Sạc qua đêm {parts.dong(settings.OVERNIGHT_BASE_PRICE)}",
+                f"Nhận xe từ {settings.OVERNIGHT_START_HOUR} giờ tới {settings.OVERNIGHT_END_HOUR} giờ sáng, gồm {parts.number(settings.OVERNIGHT_INCLUDED_KM)} km và không tính tiền chờ. Trả tiền lúc giao chìa khoá.",
+            ),
             ("Phí của gara, trạm", "Bạn trả thẳng cho họ, GoAn không thu hộ."),
         ),
         faq=(
@@ -174,6 +226,49 @@ SERVICES = (
                 "Tài xế có đợi tới khi xong không?",
                 f"Có, trong {settings.ERRAND_FREE_WAIT_MINUTES} phút đầu không tính tiền.",
             ),
+        ),
+    ),
+    Service(
+        slug="goi-tiec",
+        photo="quan",
+        back="den-long",
+        photo_alt="Khách ăn tối ngoài trời bên sông",
+        kind="party",
+        name="Gói tiệc",
+        line="Bạn trả trước một khoản, khách dự tiệc có người lái về.",
+        headline="Tan tiệc, khách nào cũng có người lái về",
+        lead="Bạn đặt ngân sách và mức trả cho mỗi chuyến. Khách quét mã là gọi được tài xế, tiền trừ vào ngân sách của bạn.",
+        image="app-tiec.webp",
+        alt="Màn hình đặt ngân sách cho buổi tiệc",
+        title="Tài xế đưa khách dự tiệc về nhà ở Đà Nẵng",
+        how=(
+            (
+                "Đặt ngân sách",
+                f"Từ {parts.dong(settings.PARTY_BUDGET_MIN)}, kèm mức trả nhiều nhất cho mỗi chuyến.",
+            ),
+            ("Nhận mã của buổi tiệc", "Để ở bàn đón khách hoặc gửi vào nhóm chat."),
+            ("Khách quét mã", "Vượt mức bạn trả thì khách trả thêm phần đó cho tài xế."),
+            ("Xem đã dùng bao nhiêu", "App hiện số chuyến và số tiền còn lại."),
+        ),
+        good="Nên biết trước",
+        facts=(
+            ("Dùng bao nhiêu trừ bấy nhiêu", "Trừ theo chuyến chạy thật, không theo số khách mời."),
+            (
+                f"Dùng được {settings.PARTY_VALID_DAYS} ngày sau tiệc",
+                f"Mã mở trước giờ tiệc {settings.PARTY_OPEN_HOURS_BEFORE} tiếng.",
+            ),
+            (
+                f"Mỗi khách {settings.PARTY_TRIPS_PER_GUEST} chuyến",
+                "Để một người không dùng hết phần của người khác.",
+            ),
+            ("Khách không thấy ngân sách", "Họ chỉ thấy phần được trả cho chuyến của mình."),
+        ),
+        faq=(
+            (
+                "Công ty đặt thì làm thế nào?",
+                "Để lại số điện thoại, GoAn gọi lại hỏi ngày, số khách rồi gửi thông tin chuyển khoản.",
+            ),
+            ("Khách chưa có app thì sao?", "Mã QR mở một trang có nút tải app và sẵn mã của buổi tiệc."),
         ),
     ),
 )
