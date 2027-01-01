@@ -7,12 +7,15 @@ import { api } from "@/api";
 type Card = Record<string, string>;
 interface TripCardModule {
   end(tripId: string): Promise<void>;
+  allow(on: boolean): Promise<void>;
   show?(card: Card, withToken: boolean): Promise<void>;
   addListener?(event: "onToken", listener: (e: { tripId: string; token: string }) => void): { remove(): void };
 }
 
 const CARD = requireOptionalNativeModule<TripCardModule>("TripCard");
 export const CARD_SUPPORT = Platform.OS === "android" && CARD ? "live" : "replace";
+
+export const allowCards = (on: boolean): void => { CARD?.allow(on).catch(() => undefined); };
 
 const sync = (tripId: string, token?: string) => api.post<Card | null>(`/trips/${tripId}/live-activity`, token ? { token } : {});
 

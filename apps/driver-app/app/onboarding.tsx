@@ -2,7 +2,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, BackHandler, Image, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import { Button, Field, H1, Note, P, Screen, color, dayText, dayToIso, font, useIncomingCalls, useSession, tr, typeDay, lz, locale, Icon, parseTs, type IconName, type User } from "@goan/mobile";
+import { Button, Field, H1, Note, P, Screen, color, dayText, dayToIso, font, useIncomingCalls, logout, tr, typeDay, lz, locale, Icon, parseTs, type IconName, type User } from "@goan/mobile";
 import { api } from "@/api";
 import { CccdScan } from "@/CccdScan";
 import { DocCamera, type Shot } from "@/DocCamera";
@@ -65,7 +65,7 @@ export default function Onboarding() {
   }, [load]));
 
   if (!app && failed) return (
-    <Screen footer={<><Button title={tr("Thử lại")} onPress={() => { setFailed(false); load(); }} /><Button variant="secondary" title={tr("Đăng xuất")} onPress={() => useSession.getState().clear()} /></>}>
+    <Screen footer={<><Button title={tr("Thử lại")} onPress={() => { setFailed(false); load(); }} /><Button variant="secondary" title={tr("Đăng xuất")} onPress={logout} /></>}>
       <H1>{tr("Chưa tải được hồ sơ")}</H1>
       <P muted>{tr("Kiểm tra mạng rồi thử lại.")}</P>
     </Screen>
@@ -103,7 +103,7 @@ function TopRow() {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 32 }}>
       <Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.muted }}>{tr("Đăng ký tài xế")}</Text>
-      <Pressable accessibilityRole="button" hitSlop={10} onPress={() => useSession.getState().clear()}><Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.primaryDeep }}>{tr("Đăng xuất")}</Text></Pressable>
+      <Pressable accessibilityRole="button" hitSlop={10} onPress={logout}><Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.primaryDeep }}>{tr("Đăng xuất")}</Text></Pressable>
     </View>
   );
 }

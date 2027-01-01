@@ -1,4 +1,4 @@
-import { tr } from "@goan/mobile";
+import { retryLogouts, tr } from "@goan/mobile";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { useRouter, type Href } from "expo-router";
@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { Alert, Linking, Platform } from "react-native";
 import { api } from "@/api";
 import { askUnread } from "@/inbox";
-import { CARD_SUPPORT } from "@/tripCard";
+import { CARD_SUPPORT, allowCards } from "@/tripCard";
 import { useRider } from "@/store";
 
 Notifications.setNotificationHandler({
@@ -59,10 +59,16 @@ const OFFER_SCREENS = new Map<string | undefined, Href>([["promotions", "/promot
 
 const opened = new Set<string>();
 
-export function usePushRegistration(signedIn: boolean): void {
+export function usePushRegistration(ready: boolean, signedIn: boolean): void {
   const router = useRouter();
   useEffect(() => {
-    if (!signedIn) return;
+    if (!ready) return;
+    retryLogouts();
+    allowCards(signedIn);
+    if (!signedIn && Platform.OS !== "web") Notifications.dismissAllNotificationsAsync().catch(() => undefined);
+  }, [ready, signedIn]);
+  useEffect(() => {
+    if (!ready || !signedIn) return;
     register().catch(() => undefined);
     const open = (r: Notifications.NotificationResponse) => {
       if (opened.has(r.notification.request.identifier)) return;
@@ -103,5 +109,5 @@ export function usePushRegistration(signedIn: boolean): void {
       }).catch(() => undefined);
     }
     return () => { sub.remove(); came.remove(); };
-  }, [signedIn, router]);
+  }, [ready, signedIn, router]);
 }

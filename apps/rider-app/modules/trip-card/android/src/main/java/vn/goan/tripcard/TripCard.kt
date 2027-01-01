@@ -18,6 +18,7 @@ import org.json.JSONObject
 internal object TripCard {
   private const val TAG = "TripCard"
   private const val STORE = "goan_trip_card"
+  private const val GATE = "goan_trip_card_gate"
   private const val QUIET = "trip-live"
   private const val LOUD = "trip"
   private const val DAY_MS = 86_400_000L
@@ -26,10 +27,11 @@ internal object TripCard {
   fun receive(context: Context, data: Map<String, String>) {
     val tripId = data["trip_id"] ?: return
     val rev = data["rev"]?.toLongOrNull() ?: return
-    if (data["op"] == "end") return end(context, tripId, rev)
-
+    if (gate(context).getBoolean("off", false)) return
     val before = load(context, tripId)
     if (before != null && rev <= before.optLong("rev")) return
+    if (data["op"] == "end") return end(context, tripId, rev)
+
     val card = JSONObject(data)
     val hidden = before?.optString("hidden").orEmpty()
     if (hidden.isNotEmpty() && hidden == data["stage"] && data["alert"] != "1") {
@@ -40,7 +42,20 @@ internal object TripCard {
   }
 
   @Synchronized
-  fun end(context: Context, tripId: String, rev: Long) {
+  fun close(context: Context, tripId: String) {
+    end(context, tripId, maxOf(System.currentTimeMillis(), load(context, tripId)?.optLong("rev") ?: 0L))
+  }
+
+  @Synchronized
+  fun allow(context: Context, on: Boolean) {
+    gate(context).edit().putBoolean("off", !on).commit()
+    if (on) return
+    val store = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+    for (tripId in store.all.keys) NotificationManagerCompat.from(context).cancel("trip-$tripId", 0)
+    store.edit().clear().commit()
+  }
+
+  private fun end(context: Context, tripId: String, rev: Long) {
     NotificationManagerCompat.from(context).cancel("trip-$tripId", 0)
     save(context, tripId, JSONObject().put("rev", rev))
   }
@@ -144,6 +159,8 @@ internal object TripCard {
     val intent = Intent(context, TripCardReceiver::class.java).setData(Uri.fromParts("trip", tripId, null))
     return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   }
+
+  private fun gate(context: Context) = context.getSharedPreferences(GATE, Context.MODE_PRIVATE)
 
   private fun load(context: Context, tripId: String): JSONObject? =
     context.getSharedPreferences(STORE, Context.MODE_PRIVATE).getString(tripId, null)?.let { runCatching { JSONObject(it) }.getOrNull() }

@@ -1,7 +1,8 @@
+import asyncio
 import base64
 import logging
 import time
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 from jose import jwt
@@ -11,6 +12,7 @@ from app.config import settings
 logger = logging.getLogger("goan.apns")
 
 TOKEN_SECONDS = 3000
+Outcome = Literal["shown", "gone", "failed"]
 _signed: tuple[float, str] = (0.0, "")
 
 
@@ -42,21 +44,25 @@ def _body(rev: int, data: dict[str, str] | None) -> dict[str, Any]:
     }
 
 
-async def update(token: str, rev: int, data: dict[str, str] | None) -> bool:
-    headers = {
-        "authorization": f"bearer {_bearer()}",
-        "apns-topic": f"{settings.APNS_BUNDLE_ID}.push-type.liveactivity",
-        "apns-push-type": "liveactivity",
-        "apns-priority": "10",
-    }
+async def update(token: str, rev: int, data: dict[str, str] | None) -> Outcome:
     try:
-        async with httpx.AsyncClient(http2=True, timeout=8) as client:
+        headers = {
+            "authorization": f"bearer {_bearer()}",
+            "apns-topic": f"{settings.APNS_BUNDLE_ID}.push-type.liveactivity",
+            "apns-push-type": "liveactivity",
+            "apns-priority": "10",
+        }
+        async with (
+            asyncio.timeout(settings.LIVE_CARD_SEND_SECONDS),
+            httpx.AsyncClient(http2=True) as client,
+        ):
             r = await client.post(
                 f"{settings.APNS_HOST}/3/device/{token}", json=_body(rev, data), headers=headers
             )
-    except (httpx.HTTPError, ImportError) as exc:
+    except Exception as exc:
         logger.warning("apns_failed kind=%s", type(exc).__name__)
-        return True
-    if r.status_code != 200:
-        logger.warning("apns_refused status=%s body=%s", r.status_code, r.text[:200])
-    return r.status_code != 410
+        return "failed"
+    if r.status_code == 200:
+        return "shown"
+    logger.warning("apns_refused status=%s body=%s", r.status_code, r.text[:200])
+    return "gone" if r.status_code == 410 else "failed"

@@ -14,6 +14,7 @@ from app.deps import (
     get_current_driver,
     get_current_rider,
     get_current_user,
+    get_login,
     get_redis,
 )
 from app.domains.fraud import private_deals
@@ -173,11 +174,12 @@ async def open_live_activity(
     trip_id: uuid.UUID,
     payload: LiveActivityRequest,
     rider: User = Depends(get_current_rider),
+    login: str | None = Depends(get_login),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, str] | None:
     """Nội dung thẻ chuyến cho Live Activity trên iPhone; `token` để máy chủ tự cập nhật. `null` là chưa có gì để hiện."""
     trip = await trips_service.get_trip_for_user(db, trip_id, rider)
-    return await live_card.open_activity(db, trip, payload.token)
+    return await live_card.open_activity(db, trip, payload.token, login)
 
 
 @router.post("/{trip_id}/cancel", response_model=TripOut)

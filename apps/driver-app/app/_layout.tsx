@@ -74,7 +74,7 @@ export default function RootLayout() {
   const signedIn = useSession((s) => !!s.accessToken);
   const segments = useSegments();
   const router = useRouter();
-  usePushRegistration(signedIn && ready && fontsLoaded);
+  usePushRegistration(ready && fontsLoaded, signedIn);
   useEffect(() => {
     useSession.getState().hydrate();
   }, []);

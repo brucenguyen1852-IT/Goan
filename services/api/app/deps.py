@@ -46,6 +46,12 @@ async def get_current_user(
     return user
 
 
+async def get_login(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> str | None:
+    return decode_token(credentials.credentials).get("fam") if credentials else None
+
+
 async def get_current_rider(user: User = Depends(get_current_user)) -> User:
     if user.role is not UserRole.RIDER:
         raise PermissionDeniedError("Chỉ khách hàng mới được thao tác")

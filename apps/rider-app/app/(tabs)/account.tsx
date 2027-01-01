@@ -2,7 +2,7 @@ import Constants from "expo-constants";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { AccountHeader, Icon, MenuGroup, MenuRow, Pressy, RankCard, Screen, closeRealtime, color, font, langName, tap, themeName, tr, type, useDisplay, useSession, type Rank, type RiderStore, type Trip, type User } from "@goan/mobile";
+import { AccountHeader, Icon, MenuGroup, MenuRow, Pressy, RankCard, Screen, color, font, langName, logout, tap, themeName, tr, type, useDisplay, type Rank, type RiderStore, type Trip, type User } from "@goan/mobile";
 import { api } from "@/api";
 import { useRider } from "@/store";
 
@@ -27,11 +27,8 @@ export default function Account() {
     .filter((t) => (t.status === "completed" || t.status === "rated") && t.requested_at && Date.now() - Date.parse(t.requested_at) < YEAR)
     .reduce((a, t) => a + Number(t.distance_km ?? 0), 0));
 
-  async function logout() {
-    const { refreshToken, clear } = useSession.getState();
-    await api.post("/auth/logout", { refresh_token: refreshToken }).catch(() => undefined);
-    closeRealtime();
-    await clear();
+  async function leave() {
+    await logout();
     const { save, setDraft, resetDraft } = useRider.getState();
     resetDraft();
     setDraft({ pickup: null });
@@ -84,7 +81,7 @@ export default function Account() {
         </MenuGroup>
 
         <View style={{ alignItems: "center", gap: 6 }}>
-          <Pressable accessibilityRole="button" onPress={() => { tap(); void logout(); }} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 20 }, pressed && { opacity: 0.6 }]}>
+          <Pressable accessibilityRole="button" onPress={() => { tap(); void leave(); }} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 20 }, pressed && { opacity: 0.6 }]}>
             <Icon name="log-out" size={26} /><Text style={type.title}>{tr("Đăng xuất")}</Text>
           </Pressable>
           <Text style={[type.caption, { textAlign: "center" }]}>{tr("Phiên bản {0}", Constants.expoConfig?.version ?? "")}</Text>

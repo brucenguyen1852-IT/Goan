@@ -4,7 +4,7 @@ import { create } from "./store";
 
 const KEY = "goan.session.v1";
 
-const store = Platform.OS === "web"
+export const secureStore = Platform.OS === "web"
   ? {
       getItemAsync: async (k: string) => globalThis.localStorage?.getItem(k) ?? null,
       setItemAsync: async (k: string, v: string) => globalThis.localStorage?.setItem(k, v),
@@ -34,8 +34,8 @@ export function accountId(): string | null {
 const GMAIL_KEY = "goan.gmail.v1";
 
 export const lastGmail = {
-  get: () => store.getItemAsync(GMAIL_KEY).catch(() => null),
-  set: (email: string) => Promise.resolve(store.setItemAsync(GMAIL_KEY, email)).catch(() => undefined),
+  get: () => secureStore.getItemAsync(GMAIL_KEY).catch(() => null),
+  set: (email: string) => Promise.resolve(secureStore.setItemAsync(GMAIL_KEY, email)).catch(() => undefined),
 };
 
 export const useSession = create<SessionState>((set, get) => ({
@@ -45,7 +45,7 @@ export const useSession = create<SessionState>((set, get) => ({
   refreshToken: null,
   async hydrate() {
     try {
-      const raw = await store.getItemAsync(KEY);
+      const raw = await secureStore.getItemAsync(KEY);
       if (raw) {
         const s = JSON.parse(raw) as { phone: string; accessToken: string; refreshToken: string };
         set({ ...s, ready: true });
@@ -58,10 +58,10 @@ export const useSession = create<SessionState>((set, get) => ({
   async setTokens(accessToken, refreshToken, phone) {
     const next = { phone: phone ?? get().phone, accessToken, refreshToken };
     set(next);
-    await store.setItemAsync(KEY, JSON.stringify(next));
+    await secureStore.setItemAsync(KEY, JSON.stringify(next));
   },
   async clear() {
     set({ phone: null, accessToken: null, refreshToken: null });
-    await store.deleteItemAsync(KEY);
+    await secureStore.deleteItemAsync(KEY);
   },
 }));
