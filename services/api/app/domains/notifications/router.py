@@ -17,7 +17,9 @@ async def register_device(
     user: User = Depends(get_current_user),
 ) -> PushTokenOut:
     """Đăng ký token thiết bị. Gửi lại cùng token thì cập nhật, không tạo dòng thứ hai."""
-    row = await service.register_push_token(db, user, token=body.token, platform=body.platform)
+    row = await service.register_push_token(
+        db, user, token=body.token, platform=body.platform, card=body.card
+    )
     return PushTokenOut.model_validate(row)
 
 

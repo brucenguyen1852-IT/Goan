@@ -6,6 +6,7 @@ from app.database import engine
 from app.models_registry import Base
 
 NEW_COLUMNS = {
+    "push_tokens": {"card": "VARCHAR(10)"},
     "saved_places": {"icon": "VARCHAR(20)"},
     "driver_applications": {
         "office_portrait": "VARCHAR(255)",

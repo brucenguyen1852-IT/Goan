@@ -1,4 +1,4 @@
-.PHONY: install dev lint fmt type check migrate seed openapi smoke audit chain signup marketing fleet books payroll invoices \
+.PHONY: install dev lint fmt type check migrate seed openapi smoke audit chain signup marketing fleet livecard books payroll invoices \
 	secrets-init secrets-new secrets-edit secrets-decrypt secrets-add-key secrets-check
 
 install:
@@ -48,6 +48,9 @@ marketing:
 # Bản đồ trực tiếp, đổi tài xế, chuyển phòng Console. Cần server đang chạy với CONSOLE_HOSTS; tự mở tiến trình thứ hai.
 fleet:
 	python -m scripts.fleet_e2e
+
+livecard:  ## Thẻ chuyến trên màn hình khoá: tự mở hai tiến trình API, FCM và Expo giả
+	python -m scripts.live_card_e2e
 
 # Sổ sách: dựng bốn năm công ty qua API, so với số tính tay và SQL thô, khoá sổ, sao kê, đề xuất. Tự dựng cơ sở dữ liệu và máy chủ riêng rồi dọn.
 books:

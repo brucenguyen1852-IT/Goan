@@ -18,7 +18,7 @@ from app.deps import (
 )
 from app.domains.fraud import private_deals
 from app.domains.matching import service as matching_service
-from app.domains.trips import errands
+from app.domains.trips import errands, live_card
 from app.domains.trips import events as trip_events
 from app.domains.trips import repository as trips_repo
 from app.domains.trips import service as trips_service
@@ -31,6 +31,7 @@ from app.domains.trips.schemas import (
     CompleteTripResponse,
     GpsPing,
     GpsPointOut,
+    LiveActivityRequest,
     MeetCodeOut,
     PassengerOut,
     PaymentDueRequest,
@@ -159,7 +160,20 @@ async def trip_driver_location(
             else None
         )
         return {"lat": None, "lng": None, "eta_minutes": eta}
-    return {"lat": profile.current_lat, "lng": profile.current_lng}
+    card = await live_card.peek(trip.id) if user.id == trip.rider_id else None
+    return {"lat": profile.current_lat, "lng": profile.current_lng, **live_card.eta_of(card)}
+
+
+@router.post("/{trip_id}/live-activity", response_model=dict[str, str] | None)
+async def open_live_activity(
+    trip_id: uuid.UUID,
+    payload: LiveActivityRequest,
+    rider: User = Depends(get_current_rider),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str] | None:
+    """Nội dung thẻ chuyến cho Live Activity trên iPhone; `token` để máy chủ tự cập nhật. `null` là chưa có gì để hiện."""
+    trip = await trips_service.get_trip_for_user(db, trip_id, rider)
+    return await live_card.open_activity(db, trip, payload.token)
 
 
 @router.post("/{trip_id}/cancel", response_model=TripOut)

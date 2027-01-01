@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import uuid
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime, timezone
 from typing import Any, Literal
 
@@ -9,16 +9,21 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import log_event
-from app.domains.notifications.constants import DevicePlatform
+from app.domains.notifications.constants import CardSupport, DevicePlatform
 from app.domains.notifications.models import PushToken
 from app.domains.users.models import User
-from app.integrations.push import PushNotReady, get_push
+from app.integrations.push import PLAIN, PushNotReady, PushResult, PushStyle, get_push
 from app.websocket.connection_manager import manager
 from app.websocket.events import ServerEvent, server_message
 
 logger = logging.getLogger("goan.notifications")
 
 PushOutcome = Literal["sent", "gone", "down", "refused", "unsure"]
+CARD_EVENTS = {
+    ServerEvent.TRIP_MATCHED,
+    ServerEvent.TRIP_STATUS_CHANGED,
+    ServerEvent.TRIP_COMPLETED,
+}
 
 
 async def notify_user(user_id: uuid.UUID | str, event: ServerEvent, **payload: Any) -> None:
@@ -28,6 +33,10 @@ async def notify_user(user_id: uuid.UUID | str, event: ServerEvent, **payload: A
             log_event(logger, "notify", user_id=str(user_id), event=event.value)
     except Exception:
         logger.warning("notify failed user=%s event=%s", user_id, event.value, exc_info=True)
+    if event in CARD_EVENTS and payload.get("trip_id"):
+        from app.domains.trips import live_card
+
+        await live_card.changed_soon(payload["trip_id"])
 
 
 async def notify_users(
@@ -38,7 +47,12 @@ async def notify_users(
 
 
 async def register_push_token(
-    db: AsyncSession, user: User, *, token: str, platform: DevicePlatform
+    db: AsyncSession,
+    user: User,
+    *,
+    token: str,
+    platform: DevicePlatform,
+    card: CardSupport | None = None,
 ) -> PushToken:
     row = (await db.execute(select(PushToken).where(PushToken.token == token))).scalar_one_or_none()
     if row is None:
@@ -46,6 +60,7 @@ async def register_push_token(
         db.add(row)
     row.user_id = user.id
     row.platform = platform
+    row.card = card.value if card else None
     row.is_active = True
     row.last_used_at = datetime.now(timezone.utc)
     await db.commit()
@@ -84,6 +99,25 @@ def enable_background_push(on: bool) -> None:
     _background_push = on
 
 
+async def run_soon(work: Callable[[], Awaitable[Any]], what: str, delay: float = 0) -> None:
+    async def run() -> None:
+        try:
+            await work()
+        except Exception:
+            logger.warning("%s failed", what, exc_info=True)
+
+    async def later() -> None:
+        await asyncio.sleep(delay)
+        await run()
+
+    if not _background_push:
+        await run()
+        return
+    task = asyncio.create_task(later())
+    _push_tasks.add(task)
+    task.add_done_callback(_push_tasks.discard)
+
+
 async def push_soon(
     db: AsyncSession,
     user_id: uuid.UUID | str,
@@ -99,15 +133,10 @@ async def push_soon(
     async def run() -> None:
         from app.database import SessionFactory
 
-        try:
-            async with _push_slots, SessionFactory() as session:
-                await send_push(session, user_id, title=title, body=body, data=data)
-        except Exception:
-            logger.warning("background push failed user=%s", user_id, exc_info=True)
+        async with _push_slots, SessionFactory() as session:
+            await send_push(session, user_id, title=title, body=body, data=data)
 
-    task = asyncio.create_task(run())
-    _push_tasks.add(task)
-    task.add_done_callback(_push_tasks.discard)
+    await run_soon(run, f"background push user={user_id}")
 
 
 async def send_push(
@@ -133,25 +162,59 @@ async def push_outcome(
     if not rows:
         return "gone", 0
     await db.commit()
-    try:
-        ket_qua = await get_push().send([r.token for r in rows], title=title, body=body, data=data)
-    except Exception as exc:
-        logger.warning("push failed user=%s", user_id, exc_info=True)
-        return "down" if isinstance(exc, PushNotReady) else "unsure", 0
-    if ket_qua.invalid_tokens:
-        hong = set(ket_qua.invalid_tokens)
-        for row in rows:
-            if row.token in hong:
-                row.is_active = False
-        await db.commit()
-        log_event(logger, "push_tokens_revoked", count=len(hong), user_id=str(user_id))
-    for row in rows:
-        if row.token not in set(ket_qua.invalid_tokens):
-            row.last_used_at = datetime.now(timezone.utc)
-    await db.commit()
-    log_event(logger, "push_delivered", user_id=str(user_id), count=ket_qua.delivered)
-    if ket_qua.delivered:
-        return "sent", ket_qua.delivered
-    if ket_qua.unsure:
+    groups = [(rows, PLAIN)]
+    delivered, unsure = 0, False
+    trip_id = (data or {}).get("trip_id")
+    if trip_id and (data or {}).get("type") == "trip_status" and any(row.card for row in rows):
+        from app.domains.trips import live_card
+
+        delivered = await live_card.announce(db, trip_id, rows)
+        swap = [row for row in rows if row.card == CardSupport.REPLACE]
+        groups = [
+            ([row for row in rows if row not in swap], PLAIN),
+            (swap, PushStyle(tag=live_card.tag_of(trip_id))),
+        ]
+        if delivered:
+            groups = [([row for row in rows if not row.card], PLAIN)]
+    for group, style in groups:
+        if not group:
+            continue
+        try:
+            result = await send_to(db, group, title=title, body=body, data=data, style=style)
+        except Exception as exc:
+            logger.warning("push failed user=%s", user_id, exc_info=True)
+            if delivered:
+                break
+            return "down" if isinstance(exc, PushNotReady) else "unsure", 0
+        delivered += result.delivered
+        unsure = unsure or result.unsure
+    log_event(logger, "push_delivered", user_id=str(user_id), count=delivered)
+    if delivered:
+        return "sent", delivered
+    if unsure:
         return "unsure", 0
     return "refused" if any(row.is_active for row in rows) else "gone", 0
+
+
+async def send_to(
+    db: AsyncSession,
+    rows: list[PushToken],
+    *,
+    title: str,
+    body: str,
+    data: dict[str, str] | None = None,
+    style: PushStyle = PLAIN,
+) -> PushResult:
+    result = await get_push().send(
+        [row.token for row in rows], title=title, body=body, data=data, style=style
+    )
+    bad = set(result.invalid_tokens)
+    for row in rows:
+        if row.token in bad:
+            row.is_active = False
+        else:
+            row.last_used_at = datetime.now(timezone.utc)
+    await db.commit()
+    if bad:
+        log_event(logger, "push_tokens_revoked", count=len(bad), user_id=str(rows[0].user_id))
+    return result

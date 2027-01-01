@@ -34,14 +34,34 @@ class PushResult:
     unsure: bool = False
 
 
-def _channel(data: dict[str, str] | None) -> str:
+@dataclass(frozen=True)
+class PushStyle:
+    tag: str | None = None
+    silent: bool = False
+    card: bool = False
+    collapse: bool = False
+    ttl: int | None = None
+
+
+PLAIN = PushStyle()
+
+
+def _channel(data: dict[str, str] | None, style: PushStyle) -> str:
+    if style.silent:
+        return "trip-live"
     return "offers" if (data or {}).get("type") == "offer" else "trip"
 
 
 class PushProvider(ABC):
     @abstractmethod
     async def send(
-        self, tokens: list[str], *, title: str, body: str, data: dict[str, str] | None = None
+        self,
+        tokens: list[str],
+        *,
+        title: str,
+        body: str,
+        data: dict[str, str] | None = None,
+        style: PushStyle = PLAIN,
     ) -> PushResult: ...
 
 
@@ -50,11 +70,19 @@ class MockPushProvider(PushProvider):
         self.sent: list[dict] = []
 
     async def send(
-        self, tokens: list[str], *, title: str, body: str, data: dict[str, str] | None = None
+        self,
+        tokens: list[str],
+        *,
+        title: str,
+        body: str,
+        data: dict[str, str] | None = None,
+        style: PushStyle = PLAIN,
     ) -> PushResult:
         hong = [t for t in tokens if t.startswith("invalid-")]
         song = [t for t in tokens if t not in hong]
-        self.sent.append({"tokens": song, "title": title, "body": body, "data": data or {}})
+        self.sent.append(
+            {"tokens": song, "title": title, "body": body, "data": data or {}, "style": style}
+        )
         log_event(logger, "push_sent", count=len(song), title=title)
         return PushResult(delivered=len(song), invalid_tokens=hong)
 
@@ -63,7 +91,13 @@ class ExpoPushProvider(PushProvider):
     URL = "https://exp.host/--/api/v2/push/send"
 
     async def send(
-        self, tokens: list[str], *, title: str, body: str, data: dict[str, str] | None = None
+        self,
+        tokens: list[str],
+        *,
+        title: str,
+        body: str,
+        data: dict[str, str] | None = None,
+        style: PushStyle = PLAIN,
     ) -> PushResult:
         from app.config import settings
 
@@ -84,9 +118,11 @@ class ExpoPushProvider(PushProvider):
                 "title": title,
                 "body": body,
                 "data": data or {},
-                "sound": "default",
                 "priority": "high",
-                "channelId": _channel(data),
+                "channelId": _channel(data, style),
+                **({"interruptionLevel": "passive"} if style.silent else {"sound": "default"}),
+                **({"tag": style.tag, "collapseId": style.tag} if style.tag else {}),
+                **({"ttl": style.ttl} if style.ttl else {}),
             }
             for t in valid
         ]
@@ -106,6 +142,7 @@ class ExpoPushProvider(PushProvider):
 
 
 class FcmPushProvider(PushProvider):
+    HOST = "https://fcm.googleapis.com"
     SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
 
     def __init__(self, service_account: dict) -> None:
@@ -114,6 +151,29 @@ class FcmPushProvider(PushProvider):
         self._token: str | None = None
         self._token_exp = 0.0
         self._expo = ExpoPushProvider()
+
+    @staticmethod
+    def _message(
+        title: str, body: str, data: dict[str, str] | None, style: PushStyle
+    ) -> dict[str, Any]:
+        extra = {k: str(v) for k, v in (data or {}).items()}
+        android: dict[str, Any] = {"priority": "high"}
+        if style.ttl:
+            android["ttl"] = f"{style.ttl}s"
+        if style.card:
+            if style.collapse:
+                android["collapse_key"] = "trip_live"
+            return {"data": extra, "android": android}
+        shown: dict[str, Any] = {"channel_id": _channel(data, style)}
+        if not style.silent:
+            shown["sound"] = "default"
+        if style.tag:
+            shown["tag"] = extra["tag"] = style.tag
+        return {
+            "notification": {"title": title, "body": body},
+            "data": extra,
+            "android": {**android, "notification": shown},
+        }
 
     async def _access_token(self, client) -> str:
         import time
@@ -148,17 +208,23 @@ class FcmPushProvider(PushProvider):
         return self._token
 
     async def send(
-        self, tokens: list[str], *, title: str, body: str, data: dict[str, str] | None = None
+        self,
+        tokens: list[str],
+        *,
+        title: str,
+        body: str,
+        data: dict[str, str] | None = None,
+        style: PushStyle = PLAIN,
     ) -> PushResult:
         expo_tokens = [t for t in tokens if t.startswith(("ExponentPushToken[", "ExpoPushToken["))]
         fcm_tokens = [t for t in tokens if t not in expo_tokens]
         delivered, bad, unsure = 0, [], False
         if expo_tokens:
-            r = await self._expo.send(expo_tokens, title=title, body=body, data=data)
+            r = await self._expo.send(expo_tokens, title=title, body=body, data=data, style=style)
             delivered += r.delivered
             bad += r.invalid_tokens
         if fcm_tokens:
-            url = f"https://fcm.googleapis.com/v1/projects/{self.project}/messages:send"
+            url = f"{self.HOST}/v1/projects/{self.project}/messages:send"
             async with httpx.AsyncClient(timeout=8) as client:
                 try:
                     access = await self._access_token(client)
@@ -167,20 +233,7 @@ class FcmPushProvider(PushProvider):
                         raise
                     raise PushNotReady("Chưa lấy được khoá gửi thông báo") from exc
                 for i, t in enumerate(fcm_tokens):
-                    msg = {
-                        "message": {
-                            "token": t,
-                            "notification": {"title": title, "body": body},
-                            "data": {k: str(v) for k, v in (data or {}).items()},
-                            "android": {
-                                "priority": "high",
-                                "notification": {
-                                    "channel_id": _channel(data),
-                                    "sound": "default",
-                                },
-                            },
-                        }
-                    }
+                    msg = {"message": {"token": t, **self._message(title, body, data, style)}}
                     resp = await _post(
                         client,
                         url,

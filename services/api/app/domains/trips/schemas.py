@@ -259,3 +259,7 @@ class AssignDriverRequest(BaseModel):
     reason: str = Field(
         min_length=3, max_length=255, examples=["Khách gọi tổng đài, khu vực thưa tài xế"]
     )
+
+
+class LiveActivityRequest(BaseModel):
+    token: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{32,400}$")
