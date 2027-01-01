@@ -1,4 +1,4 @@
-.PHONY: install dev lint fmt type check migrate seed openapi smoke audit chain signup marketing fleet books payroll invoices \
+.PHONY: install dev lint fmt type check migrate seed openapi smoke audit chain signup marketing inbox fleet books payroll invoices \
 	secrets-init secrets-new secrets-edit secrets-decrypt secrets-add-key secrets-check
 
 install:
@@ -44,6 +44,10 @@ signup:
 # Marketing: đo theo kênh, đăng Facebook (máy chủ giả), xin đồng ý, gửi khách. Cần server đang chạy.
 marketing:
 	python -m scripts.marketing_e2e
+
+# Hộp thông báo của app khách: ai nhận, ai không, gỡ tin, hết hạn, số liệu, 1.000 khách. Cần server đang chạy với Postgres.
+inbox:
+	python -m scripts.inbox_e2e
 
 # Bản đồ trực tiếp, đổi tài xế, chuyển phòng Console. Cần server đang chạy với CONSOLE_HOSTS; tự mở tiến trình thứ hai.
 fleet:

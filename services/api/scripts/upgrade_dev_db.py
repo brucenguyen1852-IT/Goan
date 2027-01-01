@@ -6,6 +6,15 @@ from app.database import engine
 from app.models_registry import Base
 
 NEW_COLUMNS = {
+    "marketing_campaigns": {
+        "photo": "VARCHAR(40)",
+        "screen": "VARCHAR(16)",
+        "inbox_only": "BOOLEAN NOT NULL DEFAULT 0",
+        "inbox_at": "DATETIME",
+        "inbox_past": "INTEGER NOT NULL DEFAULT 0",
+        "opened_past": "INTEGER NOT NULL DEFAULT 0",
+        "riders_past": "INTEGER NOT NULL DEFAULT 0",
+    },
     "saved_places": {"icon": "VARCHAR(20)"},
     "driver_applications": {
         "office_portrait": "VARCHAR(255)",

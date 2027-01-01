@@ -30,7 +30,12 @@ from app.domains.company.marketing.base import (
     public_voucher,
     router,
 )
-from app.domains.company.models import MarketingHit, MarketingLink, MarketingPost
+from app.domains.company.models import (
+    MarketingCampaign,
+    MarketingHit,
+    MarketingLink,
+    MarketingPost,
+)
 from app.domains.company.schemas import Line, Optional, Text
 from app.domains.iam.models import StaffUser
 from app.integrations import facebook
@@ -175,8 +180,7 @@ async def _checked(db: AsyncSession, body: PostIn) -> str | None:
     templates.assert_slots(body.body, code)
     if body.channel == "google" and len(body.body) > GOOGLE_MAX:
         raise AppError(f"Bài trên Google dài tối đa {GOOGLE_MAX} chữ")
-    if body.photo and not (PHOTOS / body.photo).is_file():
-        raise AppError("Ảnh của bài không còn trên máy chủ, chọn lại ảnh")
+    assert_photo(body.photo)
     if body.scheduled:
         if body.publish_at is None:
             raise AppError("Chọn ngày giờ đăng")
@@ -185,9 +189,16 @@ async def _checked(db: AsyncSession, body: PostIn) -> str | None:
     return code
 
 
-async def _drop(db: AsyncSession, name: str | None) -> None:
-    if name and not await db.scalar(select(MarketingPost.id).where(MarketingPost.photo == name)):
-        (PHOTOS / name).unlink(missing_ok=True)
+def assert_photo(name: str | None) -> None:
+    if name and not (PHOTOS / name).is_file():
+        raise AppError("Ảnh không còn trên máy chủ, chọn lại ảnh")
+
+
+async def drop_photo(db: AsyncSession, name: str | None) -> None:
+    for model in (MarketingPost, MarketingCampaign):
+        if not name or await db.scalar(select(model.id).where(model.photo == name).limit(1)):
+            return
+    (PHOTOS / str(name)).unlink(missing_ok=True)
 
 
 def _store(name: str, data: bytes) -> None:
@@ -337,7 +348,7 @@ async def upload_post_photo(
         raise AppError("Ảnh quá 4 MB, chọn ảnh nhỏ hơn")
     ext = sniff(data)
     if ext not in PHOTO_TYPES:
-        raise AppError("Facebook chỉ nhận ảnh JPG hoặc PNG")
+        raise AppError("Chỉ nhận ảnh JPG hoặc PNG")
     name = f"{uuid.uuid4().hex}.{ext}"
     await asyncio.to_thread(_store, name, data)
     return PhotoOut(photo=name, url=f"/api/v1/public/site/marketing-photo/{name}")
@@ -380,7 +391,7 @@ async def edit_post(
     )
     await db.commit()
     if old != row.photo:
-        await _drop(db, old)
+        await drop_photo(db, old)
     return await _one(db, row)
 
 
@@ -417,7 +428,7 @@ async def delete_post(
         else:
             await db.delete(link)
     await db.commit()
-    await _drop(db, photo)
+    await drop_photo(db, photo)
 
 
 async def _close(db: AsyncSession, row: MarketingPost) -> None:

@@ -237,6 +237,7 @@ class Settings(BaseSettings):
     MARKETING_START_HOUR: int = 8
     MARKETING_END_HOUR: int = 21
     MARKETING_CAMPAIGN_DAYS: int = 3
+    INBOX_DAYS: int = 90
     FACEBOOK_GRAPH_URL: str = "https://graph.facebook.com/v27.0"
     EMAIL_MAX_PER_IP_HOUR: int = 20
 

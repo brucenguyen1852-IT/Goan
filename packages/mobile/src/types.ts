@@ -197,3 +197,9 @@ export interface Offers {
 }
 export interface PromotionCheck { promotion: Promotion; discount: string; fare_after: string }
 export interface Referral { code: string; friend_discount: string; reward: string; reward_valid_days: number; friends_rewarded: number }
+export type InboxScreen = "search" | "promotions" | "errand" | "referral" | "membership" | "hourly" | "party";
+export interface InboxItem {
+  id: string; kind: "offer" | "notice"; title: string; body: string | null; photo_url: string | null;
+  promo_code: string | null; code_over: boolean; screen: InboxScreen | null; at: string; unread: boolean;
+}
+export interface InboxPage { items: InboxItem[]; before: string | null }

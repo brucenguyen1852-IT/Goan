@@ -28,7 +28,7 @@ function Notices() {
     <>
       <Card title="Tin trên website và app" action={<Button onClick={() => setAdding(true)}><Icon name="plus" />Đăng tin</Button>}>
         <ErrorText>{error || failed}</ErrorText>
-        {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.length ? <Empty>Chưa có tin nào. Tin hiện thành một dòng ở đầu website và trang chủ app khách, tới hết ngày bạn chọn.</Empty> : (
+        {!data ? (error ? null : <Empty>Đang tải…</Empty>) : !data.length ? <Empty>Chưa có tin nào. Tin hiện thành một dòng ở đầu website và nằm đầu hộp thông báo của app khách, tới hết ngày bạn chọn.</Empty> : (
           <div className="table-wrap stack"><table>
             <thead><tr><th>Tin</th><th>Hiện ở</th><th>Từ ngày</th><th>Tới ngày</th><th>Trạng thái</th><th /></tr></thead>
             <tbody>
@@ -48,7 +48,7 @@ function Notices() {
             </tbody>
           </table></div>
         )}
-        {data && data.length > 1 ? <p className="foot">Mỗi nơi chỉ hiện một tin: tin đăng sau cùng còn hạn.</p> : null}
+        {data && data.length > 1 ? <p className="foot">Website chỉ hiện tin đăng sau cùng còn hạn. Hộp thông báo của app hiện mọi tin còn hạn.</p> : null}
       </Card>
       {adding ? <NoticeForm onClose={() => setAdding(false)} onDone={() => { setAdding(false); void reload(); }} /> : null}
     </>
@@ -69,7 +69,7 @@ function NoticeForm({ onClose, onDone }: { onClose: () => void; onDone: () => vo
           <label>Tới hết ngày<input type="date" required min={f.starts_on > today() ? f.starts_on : today()} value={f.ends_on} onChange={(e) => setF({ ...f, ends_on: e.target.value })} /></label>
         </div>
         <label className="inline"><input type="checkbox" checked={f.on_web} onChange={(e) => setF({ ...f, on_web: e.target.checked })} />Hiện trên website</label>
-        <label className="inline"><input type="checkbox" checked={f.on_app} onChange={(e) => setF({ ...f, on_app: e.target.checked })} />Hiện trong app khách</label>
+        <label className="inline"><input type="checkbox" checked={f.on_app} onChange={(e) => setF({ ...f, on_app: e.target.checked })} />Hiện trong hộp thông báo của app khách</label>
         <p className="hint">Từ ngày bắt đầu, mọi khách mở app hay website đều thấy. Tin nói giảm giá thì tạo voucher trước.</p>
         <FormEnd busy={busy || !(f.on_web || f.on_app)} error={error} onClose={onClose} save="Đăng tin" />
       </form>

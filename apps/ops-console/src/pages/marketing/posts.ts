@@ -1,6 +1,7 @@
 import { today } from "../company";
 import { utc } from "@/lib";
-import { CHANNEL } from "./shared";
+import { api } from "@/api/client";
+import { BASE, CHANNEL } from "./shared";
 
 export type Profile = "facebook" | "tiktok" | "google";
 export type State = "draft" | "scheduled" | "publishing" | "posted" | "failed" | "unsure";
@@ -60,4 +61,10 @@ export function reason(p: Post, channels: ChannelInfo[]): string | null {
   if (p.channel !== "facebook") return `Đã tới giờ đăng. GoAn không tự đăng lên ${PROFILES[p.channel]}, bạn đăng tay rồi dán link bài vào đây.`;
   if (!selfPosting("facebook", channels)) return "Đã tới giờ đăng nhưng Facebook chưa nối, nên GoAn không đăng được. Đăng tay rồi dán link bài vào đây.";
   return late > 600_000 ? "Quá giờ hẹn mà GoAn chưa đăng xong. Đợi thêm vài phút; quá 2 tiếng bài sẽ chuyển sang Lỗi để bạn hẹn lại." : null;
+}
+
+export async function sendPhoto(file: Blob) {
+  const form = new FormData();
+  form.append("file", file, "anh.jpg");
+  return (await api.upload<{ photo: string }>(`${BASE}/posts/photo`, form)).photo;
 }

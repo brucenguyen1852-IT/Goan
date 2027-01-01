@@ -6,16 +6,10 @@ import { Modal, useAsk } from "@/components/Ask";
 import { orNull, Pick, useData, useOnceKey, useSend } from "../company";
 import { lighter } from "./draw";
 import { ImageMaker } from "./ImageMaker";
-import { photoUrl, PROFILES, selfPosting, wall, type ChannelInfo, type Post, type Profile, type TemplateList } from "./posts";
+import { photoUrl, PROFILES, selfPosting, sendPhoto, wall, type ChannelInfo, type Post, type Profile, type TemplateList } from "./posts";
 import { BASE, PAGES } from "./shared";
 
 const SLOT = /\{[^{}\s]{1,30}\}/g;
-
-async function sendPhoto(file: Blob) {
-  const form = new FormData();
-  form.append("file", file, "anh.jpg");
-  return (await api.upload<{ photo: string }>(`${BASE}/posts/photo`, form)).photo;
-}
 
 function draftOf(post: Post | null) {
   const at = post?.publish_at ? wall(post.publish_at) : "";
