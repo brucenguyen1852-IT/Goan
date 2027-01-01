@@ -269,9 +269,9 @@ def begin(
     step(driver, trip_id, "gps-ping", spot)
     step(driver, trip_id, "arrived", spot)
     waiting()
-    handover.submit(driver, trip_id, "pickup").raise_for_status()
     code = driver.get(f"/trips/{trip_id}/meet-code").json()["qr_token"]
     rider.post(f"/trips/{trip_id}/verify-qr", json={"qr_token": code}).raise_for_status()
+    handover.submit(driver, trip_id, "pickup").raise_for_status()
 
 
 async def jump(driver_id: uuid.UUID, driver: httpx.Client, spot: dict) -> None:

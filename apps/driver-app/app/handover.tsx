@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, Text, View, useWindowDimensions } from "react-native";
-import { Button, FUEL_LABEL, Field, Note, P, Screen, color, font, type, tr, lz, Icon, type IconName } from "@goan/mobile";
+import { Button, FUEL_LABEL, Field, Note, P, Screen, color, font, type, tr, lz, Icon, type IconName, type Trip } from "@goan/mobile";
 import { api } from "@/api";
 import { uploadHandoverPhoto } from "@/upload";
 
@@ -16,7 +16,7 @@ const GAP = 12;
 type Shot = { uri: string; key: string | null; error?: string };
 
 export default function HandoverScreen() {
-  const { trip, phase = "pickup" } = useLocalSearchParams<{ trip: string; phase?: string }>();
+  const { trip, phase = "pickup", go } = useLocalSearchParams<{ trip: string; phase?: string; go?: string }>();
   const back = phase === "dropoff";
   const labels = back ? RETURN_SHOTS : SHOTS;
   const need = back ? 2 : 4;
@@ -75,6 +75,8 @@ export default function HandoverScreen() {
       await AsyncStorage.removeItem(draft).catch(() => undefined);
       router.canGoBack() ? router.back() : router.replace(`/trip/${trip}`);
     } catch (e) {
+      const now = back ? null : await api.get<Trip>(`/trips/${trip}`).catch(() => null);
+      if (now?.status === "in_progress") return router.canGoBack() ? router.back() : router.replace(`/trip/${trip}`);
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -82,7 +84,7 @@ export default function HandoverScreen() {
   }
 
   return (
-    <Screen back title={back ? tr("Ảnh trả xe") : tr("Biên bản nhận xe")} footer={<Button title={back ? tr("Gửi ảnh cho khách") : tr("Lưu biên bản nhận xe")} disabled={!coreDone || uploading} loading={busy} onPress={submit} />}>
+    <Screen back title={back ? tr("Ảnh trả xe") : tr("Biên bản nhận xe")} footer={<Button title={back ? tr("Gửi ảnh cho khách") : go ? tr("Lưu ảnh và bắt đầu chuyến") : tr("Lưu biên bản nhận xe")} disabled={!coreDone || uploading} loading={busy} onPress={submit} />}>
       <P muted>
         {back ? tr("Chụp xe ở chỗ đỗ và chỗ bạn để chìa khoá.") : tr("Chụp xe của khách trước khi lái: bốn góc, đồng hồ km và mức xăng. Có vết trầy sẵn thì chụp cận và ghi chú. Đây là bằng chứng bảo vệ bạn nếu khách khiếu nại.")}
       </P>

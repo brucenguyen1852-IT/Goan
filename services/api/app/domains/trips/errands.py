@@ -243,6 +243,8 @@ async def mark_done(
 
 
 async def mark_prepaid(db: AsyncSession, trip: Trip, driver: User) -> Trip:
+    from app.domains.trips import service as trips_service
+
     await trips_repo.lock_trip(db, trip)
     if trip.driver_id != driver.id:
         raise PermissionDeniedError("Chuyến không thuộc về tài xế này")
@@ -251,7 +253,7 @@ async def mark_prepaid(db: AsyncSession, trip: Trip, driver: User) -> Trip:
     if not trip.errand_overnight:
         raise ConflictError("Chuyến này trả tiền khi tới nơi, không thu trước")
     if trip.amount_due is None:
-        raise ConflictError("Tới chỗ nhận xe rồi mới thu tiền của khách")
+        raise ConflictError("Gặp khách và xác nhận đúng mã rồi mới thu tiền")
     amount = trip.amount_due
     trip.prepaid_at = datetime.now(timezone.utc)
     await trip_events.record(
@@ -264,6 +266,10 @@ async def mark_prepaid(db: AsyncSession, trip: Trip, driver: User) -> Trip:
         actor_id=driver.id,
         amount=str(amount),
     )
+    if await trips_service.start_when_ready(
+        db, trip, TripActorType.DRIVER, driver.id, TripEventType.PREPAID
+    ):
+        return trip
     await db.commit()
     await notifications.notify_users(
         [trip.rider_id, driver.id],

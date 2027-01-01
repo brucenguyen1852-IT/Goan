@@ -58,7 +58,7 @@ export default function Scan() {
       }
     } catch (e) {
       const now = partner ? null : await api.get<Trip>(`/trips/${id}`).catch(() => null);
-      if (now?.status === "in_progress") return router.canGoBack() ? router.back() : router.replace(`/trip/${id}`);
+      if (now?.qr_verified_at) return router.canGoBack() ? router.back() : router.replace(`/trip/${id}`);
       setError((e as Error).message);
       setTimeout(() => (handling.current = false), 1500);
     }
@@ -88,7 +88,7 @@ export default function Scan() {
       </Pressable>
       {!partner ? (
         <View style={{ backgroundColor: color.paper, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 16, paddingBottom: typing ? 12 : Math.max(insets.bottom, 16), gap: 10 }}>
-          <Field label={tr("Hoặc nhập mã in dưới QR (phân biệt chữ hoa, chữ thường)")} value={manual} onChangeText={setManual} autoCapitalize="none" autoCorrect={false} spellCheck={false} returnKeyType="done" onSubmitEditing={submit} placeholder={tr("Mã trên màn hình tài xế")} />
+          <Field label={tr("Hoặc nhập mã in dưới QR (phân biệt chữ hoa, chữ thường)")} value={manual} onChangeText={setManual} keyboardType={Platform.OS === "android" ? "visible-password" : "ascii-capable"} autoCapitalize="none" autoCorrect={false} spellCheck={false} returnKeyType="done" onSubmitEditing={submit} placeholder={tr("Mã trên màn hình tài xế")} />
           <Button title={tr("Xác nhận mã")} disabled={manual.trim().length < 6} onPress={submit} />
         </View>
       ) : null}

@@ -203,6 +203,13 @@ async def _scene(db: AsyncSession, trip: Trip, now: float) -> dict[str, Any] | N
                 "text": "Mở app để bắt đầu chuyến",
                 "progress": 100,
             }
+        if trip.errand_overnight and trip.qr_verified_at is None:
+            return {
+                "stage": "arrived",
+                "title": title,
+                "text": "Xác nhận đúng mã rồi mới giao xe",
+                "progress": 100,
+            }
         if trip.errand_overnight:
             return {
                 "stage": "arrived",
@@ -210,6 +217,13 @@ async def _scene(db: AsyncSession, trip: Trip, now: float) -> dict[str, Any] | N
                 "text": f"Trả tài xế {_money(trip.amount_due)} rồi giao xe"
                 if trip.amount_due
                 else "Giao xe và chìa khoá là xong phần bạn",
+                "progress": 100,
+            }
+        if trip.qr_verified_at is not None:
+            return {
+                "stage": "arrived",
+                "title": "Đã xác nhận đúng tài xế",
+                "text": "Tài xế chụp ảnh xe rồi đi ngay",
                 "progress": 100,
             }
         return _wait_scene(

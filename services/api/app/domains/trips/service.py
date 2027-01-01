@@ -481,22 +481,9 @@ async def _begin_ride(
     actor_id: uuid.UUID,
     event: TripEventType,
 ) -> None:
-    if settings.HANDOVER_REQUIRED:
-        from app.domains.safety import repository as safety_repo
-
-        if await safety_repo.get_handover(db, trip.id, "pickup") is None:
-            raise ConflictError(
-                "Tài xế chưa lập biên bản nhận xe. Nhờ tài xế chụp ảnh xe trước khi bắt đầu"
-            )
-    if trip.must_prepay:
-        raise ConflictError("Khách trả tiền xong, tài xế xác nhận rồi mới nhận xe được")
-    now = datetime.now(timezone.utc)
-    trip.waiting_minutes = 0 if trip.errand_overnight else waiting_minutes_for(trip, now)
-    trip.waiting_fee = vnd(settings.WAIT_FEE_PER_MINUTE * trip.waiting_minutes)
     await _set_status(
         db, trip, TripStatus.QR_VERIFIED, event=event, actor_type=actor_type, actor_id=actor_id
     )
-    trip.qr_verified_at = now
     await _set_status(
         db,
         trip,
@@ -510,6 +497,70 @@ async def _begin_ride(
     profile.online_status = OnlineStatus.ON_TRIP
     await db.commit()
     await _notify_status(trip)
+
+
+def assert_met(trip: Trip) -> None:
+    if trip.qr_verified_at is None:
+        raise ConflictError(
+            "Nhập đúng mã 4 số của người đi trước, rồi mới làm bước này"
+            if trip.passenger_phone
+            else "Khách quét đúng mã trước, rồi mới làm bước này"
+        )
+
+
+async def start_when_ready(
+    db: AsyncSession,
+    trip: Trip,
+    actor_type: TripActorType,
+    actor_id: uuid.UUID,
+    event: TripEventType,
+) -> bool:
+    if (
+        trip.status is not TripStatus.DRIVER_ARRIVING
+        or trip.qr_verified_at is None
+        or trip.driver_id is None
+        or trip.must_prepay
+    ):
+        return False
+    if settings.HANDOVER_REQUIRED:
+        from app.domains.safety import repository as safety_repo
+
+        if await safety_repo.get_handover(db, trip.id, "pickup") is None:
+            return False
+    profile = await _get_driver_profile(db, trip.driver_id)
+    await _begin_ride(db, trip, profile, actor_type, actor_id, event)
+    return True
+
+
+async def _mark_met(
+    db: AsyncSession,
+    trip: Trip,
+    actor_type: TripActorType,
+    actor_id: uuid.UUID,
+    event: TripEventType,
+) -> None:
+    now = datetime.now(timezone.utc)
+    trip.qr_verified_at = now
+    trip.waiting_minutes = 0 if trip.errand_overnight else waiting_minutes_for(trip, now)
+    trip.waiting_fee = vnd(settings.WAIT_FEE_PER_MINUTE * trip.waiting_minutes)
+    if await start_when_ready(db, trip, actor_type, actor_id, event):
+        return
+    await trip_events.record(
+        db,
+        trip.id,
+        event,
+        from_status=trip.status,
+        to_status=trip.status,
+        actor_type=actor_type,
+        actor_id=actor_id,
+    )
+    await db.commit()
+    await notifications.notify_users(
+        [uid for uid in (trip.rider_id, trip.driver_id) if uid],
+        ServerEvent.TRIP_STATUS_CHANGED,
+        trip_id=str(trip.id),
+        status=trip.status.value,
+    )
 
 
 async def verify_passenger_pin(
@@ -529,6 +580,10 @@ async def verify_passenger_pin(
     if trip.status is not TripStatus.DRIVER_ARRIVING:
         raise ConflictError("Chuyến không ở bước chờ đón khách")
     assert_not_queued(trip)
+    if trip.driver_arrived_at is None:
+        raise ConflictError('Bấm "Đã đến điểm đón" trước, rồi mới nhập mã')
+    if trip.qr_verified_at is not None:
+        return trip
     if trip.passenger_pin_attempts >= settings.PASSENGER_PIN_MAX_ATTEMPTS:
         raise ConflictError("Nhập sai mã quá nhiều lần. Gọi tổng đài để được hỗ trợ")
 
@@ -551,9 +606,7 @@ async def verify_passenger_pin(
         raise ConflictError(f"Mã không đúng. Còn {max(left, 0)} lần thử")
 
     await _assert_driver_at_pickup(db, trip, profile)
-    await _begin_ride(
-        db, trip, profile, TripActorType.DRIVER, driver.id, TripEventType.PASSENGER_PIN_VERIFIED
-    )
+    await _mark_met(db, trip, TripActorType.DRIVER, driver.id, TripEventType.PASSENGER_PIN_VERIFIED)
     log_event(logger, "trip_pin_verified", trip_id=str(trip.id), driver_id=str(driver.id))
     return trip
 
@@ -576,9 +629,13 @@ async def verify_qr(
         raise ConflictError("Chuyến không ở bước chờ quét mã")
 
     assert_not_queued(trip)
+    if trip.qr_verified_at is not None:
+        return trip
     profile = await _get_driver_profile(db, trip.driver_id)
     await fraud_service.check_qr_verified(db, trip, profile, qr_token)
 
+    if trip.driver_arrived_at is None:
+        raise ConflictError('Tài xế chưa báo tới điểm đón. Nhờ tài xế bấm "Đã đến điểm đón"')
     pos = await _assert_driver_at_pickup(db, trip, profile)
     if pos is not None and rider_lat is not None and rider_lng is not None:
         apart = haversine_m(pos[0], pos[1], rider_lat, rider_lng)
@@ -596,7 +653,7 @@ async def verify_qr(
             raise ConflictError("Bạn và tài xế đang ở xa nhau. Chỉ quét mã khi đã gặp tài xế")
 
     profile.active_qr_token = None
-    await _begin_ride(db, trip, profile, TripActorType.RIDER, rider.id, TripEventType.QR_VERIFIED)
+    await _mark_met(db, trip, TripActorType.RIDER, rider.id, TripEventType.QR_VERIFIED)
     log_event(logger, "trip_qr_verified", trip_id=str(trip.id), driver_id=str(trip.driver_id))
     return trip
 
@@ -607,6 +664,8 @@ async def meet_code(db: AsyncSession, trip: Trip, driver: User) -> str:
     if trip.status is not TripStatus.DRIVER_ARRIVING:
         raise ConflictError("Chuyến không ở bước chờ quét mã")
     assert_not_queued(trip)
+    if trip.qr_verified_at is not None:
+        raise ConflictError("Khách đã quét đúng mã rồi")
     profile = await _get_driver_profile(db, driver.id)
     if not profile.active_qr_token:
         profile.active_qr_token = generate_qr_token()
@@ -709,7 +768,7 @@ async def _ride_so_far(db: AsyncSession, trip: Trip) -> RideSoFar:
     if trip.service == errands.ERRAND and trip.errand_left_at is None:
         raise ConflictError("Cần báo đã tới nơi làm việc và đã xong việc trước khi trả xe")
     all_points = _since(await trips_repo.list_gps_logs(db, trip.id), trip.matched_at)
-    ride_points = _since(all_points, trip.qr_verified_at)
+    ride_points = _since(all_points, trip.qr_verified_at or trip.started_at)
 
     legs = (
         errands.split_points(trip, ride_points)
@@ -724,7 +783,7 @@ async def _ride_so_far(db: AsyncSession, trip: Trip) -> RideSoFar:
     started_at = ensure_utc(trip.started_at) or now
     pickup_km = trip.driver_to_pickup_distance_km
     if pickup_km and pickup_km > 0 and (trip.pickup_surcharge or 0) > 0:
-        approach = _before(all_points, trip.qr_verified_at)
+        approach = _before(all_points, trip.started_at)
         evidence_km = (
             haversine_km(approach[0].lat, approach[0].lng, trip.pickup_lat, trip.pickup_lng)
             if approach
@@ -1338,9 +1397,9 @@ async def mark_driver_arrived(
         db,
         trip.rider_id,
         title="Tài xế đã tới điểm đón",
-        body="Mở app để trả tiền và giao xe."
+        body="Mở app để quét mã của tài xế, rồi trả tiền và giao xe."
         if trip.must_prepay
-        else f"Miễn phí chờ {settings.WAIT_FREE_MINUTES} phút đầu. Mở app để quét mã bắt đầu chuyến.",
+        else f"Miễn phí chờ {settings.WAIT_FREE_MINUTES} phút đầu. Mở app để quét mã của tài xế.",
         data={"type": "trip_status", "trip_id": str(trip.id)},
     )
     log_event(

@@ -172,14 +172,24 @@ print("\n7. QUÉT QR (chống đơn ma)")
 r = rider.post(f"/trips/{trip['id']}/verify-qr", json={"qr_token": "qr-gia-mao"})
 show("Quét QR SAI bị từ chối", r.status_code >= 400, f"HTTP {r.status_code}")
 r = driver.post(f"/trips/{trip['id']}/arrived", json={"lat": 10.7769, "lng": 106.7009})
+r = rider.post(f"/trips/{trip['id']}/verify-qr", json={"qr_token": "qr-gia-mao"})
+show("Tới nơi rồi, quét QR SAI vẫn bị từ chối", r.status_code == 403, f"HTTP {r.status_code}")
 r = handover.submit(driver, trip["id"], "pickup")
-show("Tài xế chụp ảnh, lập biên bản nhận xe", r.status_code == 200, r.text[:120])
+show("Chưa quét đúng thì chưa chụp ảnh xe được", r.status_code == 409, r.text[:150])
 r = rider.post(f"/trips/{trip['id']}/verify-qr", json={"qr_token": qr_token})
 show(
-    "Quét QR đúng → chuyến vào in_progress",
-    r.status_code == 200,
-    f"trạng thái → {r.json().get('status')}" if r.status_code == 200 else r.text[:150],
+    "Quét QR đúng, còn chờ ảnh xe",
+    r.status_code == 200
+    and r.json()["status"] == "driver_arriving"
+    and r.json()["qr_verified_at"] is not None,
+    r.text[:150],
 )
+r = driver.get(f"/trips/{trip['id']}/meet-code")
+show("Quét đúng rồi thì mã hết dùng", r.status_code == 409, f"HTTP {r.status_code}")
+r = handover.submit(driver, trip["id"], "pickup")
+show("Tài xế chụp ảnh, lập biên bản nhận xe", r.status_code == 200, r.text[:120])
+r = driver.get(f"/trips/{trip['id']}")
+show("Đủ ảnh là chuyến tự chạy", r.json().get("status") == "in_progress", r.text[:150])
 
 print("\n8. GHI GPS DỌC ĐƯỜNG")
 pts = [(10.7769 + i * 0.002, 106.7009) for i in range(5)]

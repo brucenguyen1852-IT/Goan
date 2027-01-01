@@ -138,7 +138,7 @@ function TripRun({ id }: { id: string }) {
     return () => sub.remove();
   }, [trip?.status, trip?.id, trip?.queued]);
 
-  const needCode = trip?.status === "driver_arriving" && !!trip.driver_arrived_at && !trip.passenger_phone;
+  const needCode = trip?.status === "driver_arriving" && !!trip.driver_arrived_at && !trip.qr_verified_at && !trip.passenger_phone;
   useEffect(() => {
     if (!needCode) return;
     let alive = true;
@@ -177,7 +177,8 @@ function TripRun({ id }: { id: string }) {
   const distM = here && target ? haversineKm(here, target) * 1000 : null;
   const pickupDone = handovers.some((h) => h.phase === "pickup");
   const returnDone = handovers.some((h) => h.phase === "dropoff");
-  const prepaying = waiting && trip.amount_due != null;
+  const met = waiting && !!trip.qr_verified_at;
+  const prepaying = met && pickupDone && trip.amount_due != null;
   const forOther = !!trip.passenger_phone;
   const waitedMin = waiting && trip.driver_arrived_at ? Math.max(0, Math.floor((now - parseTs(trip.driver_arrived_at).getTime()) / 60000)) : 0;
   const billableMin = billableWait(waitedMin);
@@ -320,7 +321,7 @@ function TripRun({ id }: { id: string }) {
   const near = distM != null && distM <= 300;
   const title = trip.queued ? tr("Chuyến tiếp theo của bạn")
     : going ? tr("Tới đón khách")
-    : waiting ? (!pickupDone ? tr("Chụp ảnh xe trước khi lái") : prepaying ? tr("Thu tiền trước khi nhận xe") : forOther ? tr("Nhập mã của người đi") : tr("Đưa mã cho khách quét"))
+    : waiting ? (met ? (prepaying ? tr("Thu tiền trước khi nhận xe") : tr("Chụp ảnh xe trước khi lái")) : forOther ? tr("Nhập mã của người đi") : tr("Đưa mã cho khách quét"))
     : settling ? (paid || due <= 0 ? tr("Vuốt để hoàn thành chuyến") : tr("Thu tiền của khách"))
     : riding && errand ? (outbound ? tr("Đưa xe đi {0}", work) : working ? tr("Chờ {0} xong", work) : tr("Đưa xe về trả khách"))
     : riding && hourly ? serviceName(trip)
@@ -328,6 +329,7 @@ function TripRun({ id }: { id: string }) {
     : st === "cancelled_by_rider" ? tr("Khách đã huỷ chuyến") : st === "cancelled_by_driver" ? tr("Bạn đã huỷ chuyến") : tr("Chuyến đã kết thúc");
   const sub = trip.queued ? tr("Trả khách đang đi xong, chuyến này tự bắt đầu.")
     : waiting && overnight ? null
+    : met ? (Number(trip.waiting_fee ?? 0) > 0 ? tr("Phí chờ {0}", formatVnd(trip.waiting_fee)) : null)
     : waiting
     ? (billableMin > 0 ? tr("Đã chờ {0} phút, phí chờ {1}", waitedMin, formatVnd(billableMin * WAIT_FEE_PER_MINUTE)) : tr("Đã chờ {0} phút. Miễn phí {1} phút đầu.", waitedMin, WAIT_FREE_MINUTES))
     : settling ? null
@@ -339,9 +341,9 @@ function TripRun({ id }: { id: string }) {
 
   const footer = trip.queued ? <Button title={tr("Về chuyến đang chạy")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))} />
     : going ? <Button title={tr("Đã đến điểm đón")} loading={busy} onPress={() => post("arrived")} />
-    : waiting && !pickupDone ? <Button title={tr("Chụp ảnh nhận xe")} onPress={() => router.push({ pathname: "/handover", params: { trip: trip.id } })} />
+    : met && !pickupDone ? <Button title={tr("Chụp ảnh nhận xe")} onPress={() => router.push({ pathname: "/handover", params: { trip: trip.id, ...(overnight ? {} : { go: "1" }) } })} />
     : prepaying ? <SwipeBar title={tr("Vuốt khi đã nhận {0}", formatVnd(due))} loading={busy} onDone={() => run(() => api.post(`/trips/${trip.id}/prepaid`))} />
-    : waiting && forOther ? <Button title={tr("Nhập mã 4 số")} onPress={() => { setPin(""); setPinOpen(true); }} />
+    : waiting && !met && forOther ? <Button title={tr("Nhập mã 4 số")} onPress={() => { setPin(""); setPinOpen(true); }} />
     : riding && outbound ? <Button title={tr("Đã tới nơi làm việc")} loading={busy} onPress={() => post("errand/arrived")} />
     : riding && working ? <Button title={tr("Xong việc, đưa xe về")} loading={busy} onPress={() => post("errand/done")} />
     : settling && (paid || due <= 0) ? <SwipeBar title={tr("Vuốt để hoàn thành")} loading={busy} onDone={() => settle(null)} />
@@ -373,23 +375,23 @@ function TripRun({ id }: { id: string }) {
           </>
         ) : null}
 
-        {waiting && pickupDone && !prepaying && !forOther && !qrToken ? <Note>{tr("Đang lấy mã cho khách quét…")}</Note> : null}
-        {waiting && pickupDone && !prepaying && !forOther && qrToken ? (
+        {waiting && !met && !forOther && !qrToken ? <Note>{tr("Đang lấy mã cho khách quét…")}</Note> : null}
+        {waiting && !met && !forOther && qrToken ? (
           <SheetCard style={{ alignItems: "center", gap: 10, paddingVertical: 18 }}>
             <View style={{ padding: 10, borderRadius: 14, backgroundColor: "#FFFFFF" }}><QRCode value={qrToken} size={184} /></View>
             <Text selectable style={{ fontFamily: font.semibold, fontSize: 14, letterSpacing: 0.6, textAlign: "center", color: color.muted }}>{qrToken.slice(0, 16)}{"\n"}{qrToken.slice(16)}</Text>
-            <Text style={[type.caption, { textAlign: "center" }]}>{tr("Khách quét xong mới lái. Chưa quét thì không tính cước.")}</Text>
+            <Text style={[type.caption, { textAlign: "center" }]}>{tr("Khách quét đúng mới tới bước chụp ảnh xe.")}</Text>
           </SheetCard>
         ) : null}
         {(riding || st === "completed" || st === "rated") && trip.hire ? <HireCard trip={trip} /> : null}
-        {settling || (prepaying && pickupDone) ? <PayLine label={due <= 0 ? tr("Không thu tiền của khách") : paid ? tr("Đã thu của khách") : byTransfer && !noQr ? tr("Khách chuyển khoản cho bạn") : tr("Thu tiền mặt của khách")} amount={due} discount={trip.due_discount} /> : null}
-        {(settling || (prepaying && pickupDone)) && !paid && due > 0 && !byTransfer && !showQr ? <Button variant="secondary" title={tr("Khách muốn chuyển khoản")} onPress={() => setShowQr(true)} /> : null}
-        {(settling || (prepaying && pickupDone)) && !paid && due > 0 && (byTransfer || showQr) ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="driver" onAddAccount={() => router.push("/bank")} onMissing={setNoQr} /> : null}
+        {settling || prepaying ? <PayLine label={due <= 0 ? tr("Không thu tiền của khách") : paid ? tr("Đã thu của khách") : byTransfer && !noQr ? tr("Khách chuyển khoản cho bạn") : tr("Thu tiền mặt của khách")} amount={due} discount={trip.due_discount} /> : null}
+        {(settling || prepaying) && !paid && due > 0 && !byTransfer && !showQr ? <Button variant="secondary" title={tr("Khách muốn chuyển khoản")} onPress={() => setShowQr(true)} /> : null}
+        {(settling || prepaying) && !paid && due > 0 && (byTransfer || showQr) ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="driver" onAddAccount={() => router.push("/bank")} onMissing={setNoQr} /> : null}
         {settling && due <= 0 ? <P muted>{tr("Ưu đãi đã trả hết chuyến này, bạn không cần thu tiền.")}</P> : null}
         {!over && trip.errand_note ? <Note>{tr("Khách dặn: {0}", trip.errand_note)}</Note> : null}
         {!over && trip.key_spot ? <Note>{tr("Để chìa khoá: {0}", trip.key_spot)}</Note> : null}
         {riding && (outbound || working) ? <P muted>{tr("Khách tự trả phí cho nơi làm, bạn không ứng tiền. Chỉ dùng xe cho đúng việc này.")}</P> : null}
-        {waiting && !pickupDone ? <P muted>{tr("Bốn góc xe, đồng hồ km và mức xăng. Ảnh bảo vệ bạn nếu có tranh chấp về vết xước.")}</P> : null}
+        {met && !pickupDone ? <P muted>{tr("Bốn góc xe, đồng hồ km và mức xăng. Ảnh bảo vệ bạn nếu có tranh chấp về vết xước.")}</P> : null}
 
         {rider && !over ? (
           <PersonCard who={rider} role="rider" tripId={trip.id} onChat={openChat}>
@@ -410,7 +412,7 @@ function TripRun({ id }: { id: string }) {
           <QuickActions items={[
             ...(settling ? [{ icon: "rotate-ccw" as const, label: tr("Chưa tới, chạy tiếp"), onPress: () => run(() => api.del(`/trips/${trip.id}/payment-due`)) }] : []),
             ...((going && !trip.queued) || (riding && !working && !settling) ? [{ icon: "navigation" as const, label: hourly && riding ? tr("Chỉ đường về") : tr("Chỉ đường"), onPress: navigate }] : []),
-            ...(waiting && pickupDone ? [{ icon: "camera" as const, label: tr("Chụp lại ảnh"), onPress: () => router.push({ pathname: "/handover", params: { trip: trip.id } }) }] : []),
+            ...(prepaying ? [{ icon: "camera" as const, label: tr("Chụp lại ảnh"), onPress: () => router.push({ pathname: "/handover", params: { trip: trip.id } }) }] : []),
             { icon: "sos" as const, label: "SOS", danger: true, onPress: () => router.push({ pathname: "/sos", params: { trip: trip.id } }) },
           ]} />
         ) : null}
@@ -452,7 +454,7 @@ function TripRun({ id }: { id: string }) {
         <TextInput value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" autoFocus maxLength={4} accessibilityLabel={tr("Mã 4 số")}
           style={{ fontFamily: font.bold, fontSize: 40, letterSpacing: 18, textAlign: "center", paddingVertical: 12, borderRadius: 16, backgroundColor: color.field, color: color.text }} />
         {error ? <Note tone="danger">{error}</Note> : null}
-        <Button title={tr("Bắt đầu chuyến")} disabled={pin.length !== 4} loading={busy} onPress={() => run(async () => {
+        <Button title={tr("Xác nhận mã")} disabled={pin.length !== 4} loading={busy} onPress={() => run(async () => {
           await api.post(`/trips/${trip.id}/verify-pin`, { pin, ...((await reportSpot(trip.id, here, simming.current)) ?? {}) });
           setPinOpen(false);
         })} />

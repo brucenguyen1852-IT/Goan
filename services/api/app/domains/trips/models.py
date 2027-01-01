@@ -170,7 +170,7 @@ class Trip(Base, TimestampMixin):
     @property
     def amount_due(self) -> Decimal | None:
         if self.status is TripStatus.DRIVER_ARRIVING:
-            met = self.driver_arrived_at is not None and not self.queued
+            met = self.qr_verified_at is not None and not self.queued
             return vnd(self.estimated_fare or 0) if met and self.must_prepay else None
         if self.settlement is None or self.status is not TripStatus.IN_PROGRESS:
             return None

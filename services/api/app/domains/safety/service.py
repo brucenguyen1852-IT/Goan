@@ -26,6 +26,7 @@ from app.domains.safety.models import SafetyAlert, TripHandover
 from app.domains.safety.schemas import HandoverOut, HandoverSubmit
 from app.domains.trips import events as trip_events
 from app.domains.trips import repository as trips_repo
+from app.domains.trips import service as trips_service
 from app.domains.trips.models import Trip
 from app.domains.users.models import User
 from app.integrations import sms
@@ -93,6 +94,7 @@ async def save_photo(trip: Trip, driver: User, content_type: str, data: bytes) -
     _assert_driver(trip, driver)
     if trip.status not in (TripStatus.DRIVER_ARRIVING, TripStatus.IN_PROGRESS):
         raise ConflictError("Chỉ chụp ảnh biên bản lúc nhận xe hoặc trả xe")
+    trips_service.assert_met(trip)
     ext = PHOTO_TYPES.get((content_type or "").lower())
     if ext is None:
         raise AppError("Chỉ nhận ảnh JPG, PNG, WEBP hoặc HEIC")
@@ -168,10 +170,12 @@ async def _tell_handover(trip: Trip, user_id: uuid.UUID | None) -> None:
 async def submit_handover(
     db: AsyncSession, trip: Trip, driver: User, payload: HandoverSubmit
 ) -> HandoverOut:
+    await trips_repo.lock_trip(db, trip)
     _assert_driver(trip, driver)
     if payload.phase == "pickup":
         if trip.status is not TripStatus.DRIVER_ARRIVING or trip.driver_arrived_at is None:
             raise ConflictError('Bấm "Đã tới điểm đón" trước, rồi mới lập biên bản nhận xe')
+        trips_service.assert_met(trip)
     elif trip.status is not TripStatus.IN_PROGRESS:
         raise ConflictError("Chỉ lập biên bản trả xe khi chuyến đang chạy")
     elif trip.service == "errand" and trip.errand_left_at is None:
@@ -218,7 +222,11 @@ async def submit_handover(
         odometer_km=payload.odometer_km,
         fuel_level=payload.fuel_level,
     )
-    await db.commit()
+    await db.flush()
+    if payload.phase != "pickup" or not await trips_service.start_when_ready(
+        db, trip, TripActorType.DRIVER, driver.id, TripEventType.HANDOVER_SUBMITTED
+    ):
+        await db.commit()
     await db.refresh(h)
     await _tell_handover(trip, trip.rider_id)
     enqueue("app.workers.tasks.shrink_handover_photos", str(trip.id), countdown=60)
@@ -229,7 +237,7 @@ async def submit_handover(
             db,
             trip.rider_id,
             title="Biên bản nhận xe",
-            body="Tài xế đã chụp ảnh xe lúc nhận. Kiểm tra trước khi bắt đầu chuyến.",
+            body="Tài xế đã chụp ảnh xe lúc nhận. Mở app để xem, có gì chưa đúng thì báo ngay.",
             data={"type": "handover", "trip_id": str(trip.id)},
         )
     except Exception:

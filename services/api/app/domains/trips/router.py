@@ -220,7 +220,7 @@ async def verify_qr(
     rider: User = Depends(get_current_rider),
     db: AsyncSession = Depends(get_db),
 ) -> TripOut:
-    """Rider quét QR tài xế -> qr_verified -> in_progress (SPEC 7.1)."""
+    """Khách quét mã của tài xế ngay khi gặp. Đúng mã thì tài xế mới chụp ảnh xe và chạy được."""
     trip = await trips_service.get_trip_for_user(db, trip_id, rider)
     trip = await trips_service.verify_qr(
         db, trip, rider, payload.qr_token, rider_lat=payload.lat, rider_lng=payload.lng
@@ -235,7 +235,7 @@ async def verify_passenger_pin(
     driver: User = Depends(get_current_driver),
     db: AsyncSession = Depends(get_db),
 ) -> TripOut:
-    """Chuyến đặt hộ: tài xế nhập mã PIN người đi đọc cho để bắt đầu chuyến."""
+    """Chuyến đặt hộ: tài xế nhập mã PIN người đi đọc cho, xong mới chụp ảnh xe và chạy được."""
     trip = await trips_service.get_trip_for_user(db, trip_id, driver)
     trip = await trips_service.verify_passenger_pin(
         db, trip, driver, payload.pin, lat=payload.lat, lng=payload.lng

@@ -125,7 +125,8 @@ async def drive(driver: httpx.Client, trip_id: str, north: float) -> None:
     async with SessionFactory() as db:
         trip = await db.get_one(Trip, uuid.UUID(trip_id))
         for name in ("matched_at", "qr_verified_at", "started_at"):
-            setattr(trip, name, getattr(trip, name) - ago)
+            if getattr(trip, name):
+                setattr(trip, name, getattr(trip, name) - ago)
         logs = await db.scalars(select(TripGpsLog).where(TripGpsLog.trip_id == trip.id))
         for point in logs:
             point.recorded_at -= ago
@@ -178,12 +179,16 @@ async def accept(driver: httpx.Client, trip_id: str) -> dict:
 def arrive(driver: httpx.Client, trip_id: str) -> None:
     driver.post(f"/trips/{trip_id}/gps-ping", json=at(0)).raise_for_status()
     driver.post(f"/trips/{trip_id}/arrived", json=at(0)).raise_for_status()
-    handover.submit(driver, trip_id, "pickup").raise_for_status()
+
+
+def meet(driver: httpx.Client, rider: httpx.Client, trip_id: str) -> None:
+    code = driver.get(f"/trips/{trip_id}/meet-code").json()["qr_token"]
+    rider.post(f"/trips/{trip_id}/verify-qr", json={"qr_token": code}).raise_for_status()
 
 
 def scan(driver: httpx.Client, rider: httpx.Client, trip_id: str) -> httpx.Response:
-    code = driver.get(f"/trips/{trip_id}/meet-code").json()["qr_token"]
-    return rider.post(f"/trips/{trip_id}/verify-qr", json={"qr_token": code})
+    meet(driver, rider, trip_id)
+    return handover.submit(driver, trip_id, "pickup")
 
 
 async def ledger(trip_id: str) -> dict[str, int]:
@@ -486,11 +491,22 @@ async def overnight() -> None:
         "Chưa tới nơi thì chưa thu trước", driver.post(f"/trips/{trip_id}/prepaid", headers=key())
     )
     arrive(driver, trip_id)
+    early = [c.get(f"/trips/{trip_id}").json()["amount_due"] for c in (rider, driver)]
+    check("Chưa quét mã thì chưa hiện số tiền", early == [None, None], early)
+    refused(
+        "Chưa quét mã thì chưa thu được tiền",
+        driver.post(f"/trips/{trip_id}/prepaid", headers=key()),
+        "đúng mã",
+    )
+    await put(trip_id, driver_arrived_at=datetime.now(timezone.utc) - timedelta(minutes=50))
+    meet(driver, rider, trip_id)
     due = [c.get(f"/trips/{trip_id}").json()["amount_due"] for c in (rider, driver)]
     check("Lúc giao xe hai bên cùng thấy 199000đ", due == ["199000", "199000"], due)
     pay = rider.get(f"/trips/{trip_id}/transfer").json()
     check("Có mã chuyển khoản đúng số tiền", pay["available"] and pay["amount"] == "199000", pay)
-    refused("Chưa trả tiền thì chưa đi", scan(driver, rider, trip_id), "trả tiền")
+    handover.submit(driver, trip_id, "pickup").raise_for_status()
+    held = driver.get(f"/trips/{trip_id}").json()["status"]
+    check("Đủ ảnh mà chưa trả tiền thì chưa đi", held == "driver_arriving", held)
     check("Khách không tự bấm đã trả", rider.post(f"/trips/{trip_id}/prepaid").status_code == 403)
     paid = twice(lambda: driver.post(f"/trips/{trip_id}/prepaid", headers=key()))
     check(
@@ -499,8 +515,8 @@ async def overnight() -> None:
         and len({r.json()["prepaid_at"][:26] for r in paid}) == 1,
         [r.text[:150] for r in paid],
     )
-    await put(trip_id, driver_arrived_at=datetime.now(timezone.utc) - timedelta(minutes=50))
-    scan(driver, rider, trip_id).raise_for_status()
+    went = driver.get(f"/trips/{trip_id}").json()["status"]
+    check("Nhận tiền xong là chuyến tự chạy", went == "in_progress", went)
     await drive(driver, trip_id, 3)
     driver.post(f"/trips/{trip_id}/errand/arrived", json=at(3)).raise_for_status()
     await put(trip_id, errand_arrived_at=datetime.now(timezone.utc) - timedelta(minutes=300))
@@ -558,9 +574,8 @@ async def cancel_after_prepay() -> None:
         trip_id = charge(rider, on(1, 21)).json()["trip"]["id"]
         await accept(driver, trip_id)
         arrive(driver, trip_id)
+        (scan if running else meet)(driver, rider, trip_id)
         driver.post(f"/trips/{trip_id}/prepaid", headers=key()).raise_for_status()
-        if running:
-            scan(driver, rider, trip_id).raise_for_status()
         client = rider if who == "rider" else driver
         r = client.post(f"/trips/{trip_id}/cancel", json={"reason": "bận"}, headers=key())
         async with SessionFactory() as db:
@@ -617,6 +632,7 @@ async def cancel_before_prepay() -> None:
         await accept(driver, trip_id)
         if met:
             arrive(driver, trip_id)
+            meet(driver, rider, trip_id)
         client = rider if who == "rider" else driver
         r = client.post(f"/trips/{trip_id}/cancel", json={"reason": "bận"}, headers=key())
         async with SessionFactory() as db:
@@ -975,6 +991,67 @@ async def day_errand_same() -> None:
     driver.post("/drivers/me/offline")
 
 
+async def booked_for_other() -> None:
+    _, driver, _, rider = await pair()
+    guest = f"09{uuid.uuid4().int % 10**8:08d}"
+    made = hire(rider, on(1, 10), 120, passenger_phone=guest, passenger_name="Ba")
+    trip_id = made.json()["trip"]["id"]
+    await accept(driver, trip_id)
+    pin = (await trip_row(trip_id)).passenger_pin or ""
+    enter = lambda code: driver.post(f"/trips/{trip_id}/verify-pin", json={"pin": code})  # noqa: E731
+    refused("Đặt hộ: chưa tới nơi thì chưa nhập mã", enter(pin), "điểm đón")
+    arrive(driver, trip_id)
+    shot = handover.submit(driver, trip_id, "pickup")
+    refused("Đặt hộ: chưa nhập mã thì chưa chụp ảnh xe", shot, "4 số")
+    refused("Đặt hộ: mã sai", enter("0000" if pin != "0000" else "1111"), "không đúng")
+    refused(
+        "Đặt hộ: mã sai rồi thì vẫn chưa chụp được",
+        handover.submit(driver, trip_id, "pickup"),
+        "4 số",
+    )
+    since = datetime.now(timezone.utc) - timedelta(minutes=40, seconds=5)
+    await put(trip_id, driver_arrived_at=since)
+    seen = [r.json() for r in twice(lambda: enter(pin))]
+    check(
+        "Đặt hộ: nhập đúng mã, bấm hai lần vẫn một kết quả, chuyến chưa chạy",
+        all(s["status"] == "driver_arriving" and s["qr_verified_at"] for s in seen)
+        and len({s["qr_verified_at"][:26] for s in seen}) == 1,
+        seen,
+    )
+    handover.submit(driver, trip_id, "pickup").raise_for_status()
+    row = await trip_row(trip_id)
+    check(
+        "Đặt hộ: đủ ảnh là chạy, phí chờ dừng lúc nhập mã, giờ thuê tính từ lúc chạy",
+        row.status is TripStatus.IN_PROGRESS
+        and int(row.waiting_fee) == 60000
+        and row.started_at is not None
+        and row.qr_verified_at is not None
+        and row.started_at > row.qr_verified_at,
+        (row.status, row.waiting_fee, row.started_at, row.qr_verified_at),
+    )
+    driver.post(f"/trips/{trip_id}/payment-due", json=at(0)).raise_for_status()
+    driver.post(f"/trips/{trip_id}/complete", json=at(0), headers=key()).raise_for_status()
+    driver.post("/drivers/me/offline")
+
+
+async def moved_before_photos() -> None:
+    _, driver, _, rider = await pair()
+    ride = book(rider, 0, 8)
+    wait_offer(driver, ride)
+    driver.post(f"/matching/trips/{ride}/accept").raise_for_status()
+    arrive(driver, ride)
+    meet(driver, rider, ride)
+    driver.post(f"/trips/{ride}/gps-ping", json=at(0)).raise_for_status()
+    await drive(driver, ride, 6)
+    handover.submit(driver, ride, "pickup").raise_for_status()
+    await drive(driver, ride, 8)
+    driver.post(f"/trips/{ride}/payment-due", json=at(8)).raise_for_status()
+    driver.post(f"/trips/{ride}/complete", json=at(8), headers=key()).raise_for_status()
+    km = (await trip_row(ride)).distance_km
+    check("Lái đi trước khi gửi ảnh: cước vẫn tính đủ 8 km", km and 7.8 < km < 8.3, km)
+    driver.post("/drivers/me/offline")
+
+
 async def main() -> None:
     parts = {
         "gia": prices_and_refusals,
@@ -990,6 +1067,8 @@ async def main() -> None:
         "online": online_hours,
         "noi": after_a_ride,
         "ngay": day_errand_same,
+        "datho": booked_for_other,
+        "laitruoc": moved_before_photos,
     }
     await prepare()
     for name in sys.argv[1:] or parts:

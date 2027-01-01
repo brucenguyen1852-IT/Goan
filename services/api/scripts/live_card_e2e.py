@@ -811,14 +811,21 @@ async def run(bases: list[str], phones: str) -> bool:
     ping(second, errand, 7)
     second.post(f"/trips/{errand}/arrived", json=at(7)).raise_for_status()
     settle()
+    check(
+        "Tới nhận xe: nhắc xác nhận mã trước khi giao xe",
+        cards(night)[-1]["text"] == "Xác nhận đúng mã rồi mới giao xe",
+        cards(night)[-1],
+    )
+    code = second.get(f"/trips/{errand}/meet-code").json()["qr_token"]
+    sleeper.post(f"/trips/{errand}/verify-qr", json={"qr_token": code}).raise_for_status()
+    settle()
     due = f"{int(float(sleeper.get(f'/trips/{errand}').json()['amount_due'])):,}đ".replace(",", ".")
     check(
-        "Tới nhận xe: nhắc trả tiền trước, có tiếng, không nói phí chờ",
+        "Quét đúng mã: nhắc trả tiền trước, có tiếng, không nói phí chờ",
         cards(night)[-1]["text"] == f"Trả tài xế {due} rồi giao xe"
         and any(c["alert"] == "1" and c["title"] == "Tài xế đã tới điểm đón" for c in cards(night)),
         cards(night),
     )
-    kit.handover.submit(second, errand, "pickup").raise_for_status()
     second.post(f"/trips/{errand}/prepaid", headers=kit.key()).raise_for_status()
     settle()
     check(
@@ -827,8 +834,7 @@ async def run(bases: list[str], phones: str) -> bool:
         cards(night)[-1],
     )
     base = len(got)
-    code = second.get(f"/trips/{errand}/meet-code").json()["qr_token"]
-    sleeper.post(f"/trips/{errand}/verify-qr", json={"qr_token": code}).raise_for_status()
+    kit.handover.submit(second, errand, "pickup").raise_for_status()
     settle()
     drive(second, errand, 7, 9)
     second.post(f"/trips/{errand}/errand/arrived", json=at(9)).raise_for_status()

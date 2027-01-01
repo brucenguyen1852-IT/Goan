@@ -199,6 +199,7 @@ hiện ở cả hai app và `complete` tính đúng số đó. Tài xế xác nh
 
 **Chuyến không được kẹt giữa đường.** Kết thúc cách điểm đến quá `TRIP_COMPLETE_RADIUS_M` trả lỗi `far_from_dropoff`; app hỏi lý do rồi
 gửi lại kèm `far_reason`, chuyến vào hàng chờ xem lại. Mã QR lúc đón lấy từ `GET /driver/trips/{id}/meet-code`, không tin mã nhớ trên máy. Mỗi mã chỉ dùng cho một chuyến, quét đúng là bỏ.
+Thứ tự lúc đón: tới nơi, xác nhận mã (khách quét, hoặc tài xế nhập mã 4 số của chuyến đặt hộ), chụp ảnh xe, thu tiền nếu là sạc qua đêm. Giờ xác nhận nằm ở `trips.qr_verified_at` trong lúc chuyến vẫn là `driver_arriving`, phí chờ dừng ở đó; bước sau phải gọi `assert_met()`. Đủ mọi bước thì `start_when_ready()` tự cho chuyến chạy, giờ thuê tính từ `started_at`, còn quãng đường đếm từ `qr_verified_at` để lái đi trước khi gửi ảnh vẫn tính đủ cước.
 Nút theo bước ở app tài xế phải gửi vị trí mới bằng `reportSpot()` trước, vì điểm GPS cuối trên máy chủ có thể đã cũ.
 
 **Thêm ORM model thì phải import vào `app/models_registry.py`.** Alembic autogenerate và

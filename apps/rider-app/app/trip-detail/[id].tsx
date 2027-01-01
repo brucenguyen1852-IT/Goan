@@ -8,8 +8,8 @@ import { bookAgain } from "@/again";
 const EVENT_LABEL: Record<string, string> = lz(() => ({
   created: tr("Tạo chuyến"), matching_started: tr("Bắt đầu tìm tài xế"), offer_sent: tr("Gửi lời mời cho tài xế"),
   driver_accepted: tr("Tài xế nhận chuyến"), driver_assigned_manually: tr("CSKH gán tài xế"), driver_arrived: tr("Tài xế đến điểm đón"),
-  qr_verified: tr("Quét QR, bắt đầu chuyến"), completed: tr("Kết thúc, chốt cước"), rated: tr("Bạn đã đánh giá"),
-  handover_submitted: tr("Tài xế gửi ảnh xe"), handover_confirmed: tr("Bạn xác nhận đã nhận xe"), handover_disputed: tr("Bạn khiếu nại tình trạng xe"), passenger_pin_verified: tr("Nhập đúng mã, bắt đầu chuyến"), sos_raised: tr("Đã gọi SOS"),
+  qr_verified: tr("Quét đúng mã của tài xế"), completed: tr("Kết thúc, chốt cước"), rated: tr("Bạn đã đánh giá"),
+  handover_submitted: tr("Tài xế gửi ảnh xe"), handover_confirmed: tr("Bạn xác nhận đã nhận xe"), handover_disputed: tr("Bạn khiếu nại tình trạng xe"), passenger_pin_verified: tr("Nhập đúng mã của người đi"), sos_raised: tr("Đã gọi SOS"),
   errand_arrived: tr("Xe tới nơi làm việc"), errand_done: tr("Xong việc, xe quay về"), prepaid: tr("Đã trả tiền cho tài xế"),
   cancelled: tr("Huỷ chuyến"), no_driver_found: tr("Không tìm được tài xế"), matching_retried: tr("Tìm lại tài xế"),
 }));

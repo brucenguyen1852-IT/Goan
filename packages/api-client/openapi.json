@@ -30174,7 +30174,7 @@
     },
     "/api/v1/driver/trips/{trip_id}/verify-pin": {
       "post": {
-        "description": "Chuyến đặt hộ: tài xế nhập mã PIN người đi đọc cho để bắt đầu chuyến.",
+        "description": "Chuyến đặt hộ: tài xế nhập mã PIN người đi đọc cho, xong mới chụp ảnh xe và chạy được.",
         "operationId": "verify_passenger_pin_api_v1_driver_trips__trip_id__verify_pin_post",
         "parameters": [
           {
@@ -52151,7 +52151,7 @@
     },
     "/api/v1/rider/trips/{trip_id}/verify-qr": {
       "post": {
-        "description": "Rider quét QR tài xế -> qr_verified -> in_progress (SPEC 7.1).",
+        "description": "Khách quét mã của tài xế ngay khi gặp. Đúng mã thì tài xế mới chụp ảnh xe và chạy được.",
         "operationId": "verify_qr_api_v1_rider_trips__trip_id__verify_qr_post",
         "parameters": [
           {
@@ -54372,7 +54372,7 @@
     "/api/v1/trips/{trip_id}/verify-pin": {
       "post": {
         "deprecated": true,
-        "description": "Chuyến đặt hộ: tài xế nhập mã PIN người đi đọc cho để bắt đầu chuyến.",
+        "description": "Chuyến đặt hộ: tài xế nhập mã PIN người đi đọc cho, xong mới chụp ảnh xe và chạy được.",
         "operationId": "verify_passenger_pin_api_v1_trips__trip_id__verify_pin_post",
         "parameters": [
           {
@@ -54432,7 +54432,7 @@
     "/api/v1/trips/{trip_id}/verify-qr": {
       "post": {
         "deprecated": true,
-        "description": "Rider quét QR tài xế -> qr_verified -> in_progress (SPEC 7.1).",
+        "description": "Khách quét mã của tài xế ngay khi gặp. Đúng mã thì tài xế mới chụp ảnh xe và chạy được.",
         "operationId": "verify_qr_api_v1_trips__trip_id__verify_qr_post",
         "parameters": [
           {

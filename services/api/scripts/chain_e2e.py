@@ -140,9 +140,9 @@ def wait_until(probe, seconds: float = 9) -> bool:
 def begin(driver: httpx.Client, rider: httpx.Client, trip_id: str, north: float) -> None:
     driver.post(f"/trips/{trip_id}/gps-ping", json=at(north)).raise_for_status()
     driver.post(f"/trips/{trip_id}/arrived", json=at(north)).raise_for_status()
-    handover.submit(driver, trip_id, "pickup").raise_for_status()
     code = driver.get(f"/trips/{trip_id}/meet-code").json()["qr_token"]
     rider.post(f"/trips/{trip_id}/verify-qr", json={"qr_token": code}).raise_for_status()
+    handover.submit(driver, trip_id, "pickup").raise_for_status()
 
 
 def finish(driver: httpx.Client, trip_id: str, north: float) -> httpx.Response:

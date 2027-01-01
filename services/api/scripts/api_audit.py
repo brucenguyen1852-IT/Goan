@@ -337,10 +337,9 @@ def main():
     check(
         "safety",
         "POST",
-        "/trips/{id}/handover (nhận xe)",
-        200,
+        "/trips/{id}/handover (chưa quét mã)",
+        409,
         handover.submit(driver, trip_id, "pickup").status_code,
-        "4 ảnh + số km + mức xăng",
     )
     check(
         "trips",
@@ -348,6 +347,14 @@ def main():
         "/trips/{id}/verify-qr",
         200,
         rider.post(f"/trips/{trip_id}/verify-qr", json={"qr_token": qr_token}).status_code,
+    )
+    check(
+        "safety",
+        "POST",
+        "/trips/{id}/handover (nhận xe)",
+        200,
+        handover.submit(driver, trip_id, "pickup").status_code,
+        "4 ảnh + số km + mức xăng",
     )
     check(
         "trips",
