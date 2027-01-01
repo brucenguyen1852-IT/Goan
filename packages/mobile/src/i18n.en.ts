@@ -1628,4 +1628,10 @@ export const EN: Record<string, string> = {
   "Đã kết thúc": "Ended",
   "Đã nhận yêu cầu. GoAn sẽ gọi cho bạn để chốt gói.": "Request received. GoAn will call you to arrange it.",
   "Ưu đãi trả hết chuyến này, bạn không cần thu tiền": "A voucher covers this trip, nothing to collect",
+  "Hết hạn, chưa trả tiền": "Expired, never paid",
+  "Gói này hết hạn mà chưa trả tiền.": "This pack expired before it was paid.",
+  "Mỗi khách {0} chuyến. Mã dùng từ trước tiệc {1} giờ tới {2} ngày sau tiệc.": "{0} trips per guest. The code works from {1} hours before the party until {2} days after.",
+  "Bỏ gói này?": "Drop this pack?",
+  "Bỏ gói": "Drop pack",
+  "Nếu bạn đã chuyển khoản thì đừng bỏ, tiền sẽ tự khớp sau ít phút.": "If you already sent the transfer, keep it. We match payments within minutes.",
 };

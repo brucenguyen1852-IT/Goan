@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import os
 import sys
 import uuid
@@ -11,9 +12,15 @@ from tempfile import gettempdir
 import httpx
 
 from app.core.constants import UserRole
+from app.core.exceptions import ConflictError
 from app.core.money import vnd
 from app.database import SessionFactory
 from app.domains.company import ledger
+from app.domains.loyalty import service as loyalty
+from app.domains.loyalty.models import RiderOrder
+from app.domains.parties import service as parties
+from app.domains.parties.models import Party
+from app.domains.parties.schemas import PartyIn
 from app.domains.partners.models import Partner
 from app.domains.trips.models import TripGpsLog
 from app.domains.users import erasure
@@ -86,7 +93,16 @@ class Books:
         return str(run(sql(f"{found} WHERE p.id = :p", p=uuid.UUID(party_id)))[0][0])
 
     def see(self, party_id: str) -> dict:
-        return next(p for p in ok(self.sales.get("/parties")) if p["id"] == party_id)
+        return ok(self.sales.get(f"/parties/{party_id}"))
+
+    def save(self, party_id: str, body: dict) -> httpx.Response:
+        return self.sales.put(f"/parties/{party_id}", json=body | {"seen": self.version(party_id)})
+
+    def version(self, party_id: str) -> str:
+        return self.see(party_id)["version"]
+
+    def tonight(self) -> dict:
+        return ok(self.boss.get("/company/nights?days=2"))[-1]
 
     def money(self, party_id: str) -> tuple[int, int, int]:
         p = self.see(party_id)
@@ -120,6 +136,119 @@ def entries(source: str) -> list[tuple[str, int]]:
         )
     )
     return [(c, int(a)) for c, a in rows]
+
+
+def account(client: httpx.Client) -> uuid.UUID:
+    return uuid.UUID(ok(client.get("/users/me"))["id"])
+
+
+async def flood(n: int, user_id: uuid.UUID | None, **more) -> None:
+    async with SessionFactory() as db:
+        for _ in range(n):
+            order = RiderOrder(
+                id=uuid.uuid4(),
+                user_id=user_id,
+                kind="party",
+                amount=Decimal(1_000_000),
+                code="MH" + loyalty.random_code(6),
+            )
+            db.add(order)
+            await db.flush()
+            fields = draft() | {"event_at": datetime.now(UTC)} | more
+            fields.pop("budget")
+            db.add(Party(order_id=order.id, token=uuid.uuid4().hex[:22], **fields))
+        await db.commit()
+
+
+async def crowd(user_id: uuid.UUID, n: int) -> None:
+    gate = asyncio.Barrier(n)
+
+    async def one() -> None:
+        async with SessionFactory() as db:
+            user = await db.get_one(User, user_id)
+            await gate.wait()
+            with contextlib.suppress(ConflictError):
+                await parties.create(db, PartyIn.model_validate(body), user=user)
+
+    body = {k: v for k, v in draft().items() if k != "contact"}
+    await asyncio.gather(*(one() for _ in range(n)))
+
+
+def finding(b: Books) -> None:
+    host = rider("Nguyễn Đặng Tìm")
+    me = account(host)
+    body = {k: v for k, v in draft().items() if k != "contact"}
+    run(crowd(me, 8))
+    made = ok(host.get("/parties"))
+    check("Tám lần tạo gói cùng lúc: chỉ ba gói chưa trả", len(made) == 3, len(made))
+    full = host.post("/parties", json=body, headers=key())
+    refused("  gói thứ tư bị chặn, lời rõ", full)
+    check("  lời nhắn nói số gói", "3 gói chưa trả tiền" in full.text, full.text)
+    refused("Người khác không bỏ được gói", rider().post(f"/parties/{made[0]['id']}/drop"), 404)
+    ok(host.post(f"/parties/{made[0]['id']}/drop"), 204)
+    paid = ok(host.post("/parties", json=body, headers=key()))
+    check("Bỏ một gói thì tạo được gói khác", paid["state"] == "waiting")
+    money_in(f"TIM{uuid.uuid4().hex[:8]}", 1_000_000, b.note(paid["id"]))
+    refused("Đã trả tiền thì không bỏ được", host.post(f"/parties/{paid['id']}/drop"))
+    ended = made[1]["id"]
+    check("Chưa trả tiền thì còn lại là 0đ", made[1]["left"] == "0", made[1]["left"])
+    move = "UPDATE parties SET event_at = now() - interval '40 days' WHERE id = :p"
+    run(sql(move, p=uuid.UUID(ended)))
+    old = ok(host.get(f"/parties/{ended}"))
+    check(
+        "Quá hạn chưa trả: ghi rõ, không có số dư", (old["state"], old["left"]) == ("expired", "0")
+    )
+    more = [host.post("/parties", json=body, headers=key()).is_success for _ in range(3)]
+    check("  gói quá hạn không tính vào mức ba gói", more == [True, True, False], more)
+
+    past = datetime.now(UTC) - timedelta(days=50)
+    run(flood(30, me, event_at=past))
+    run(flood(205, None))
+    mine = ok(host.get("/parties"))
+    check("App: gói đã trả không bị gói chưa trả đẩy mất", paid["id"] in {p["id"] for p in mine})
+
+    def every(**params) -> tuple[list[str], dict]:
+        ids: list[str] = []
+        while True:
+            page = ok(b.sales.get("/parties", params={"limit": 100, "offset": len(ids), **params}))
+            if not page["items"]:
+                return ids, page
+            ids += [p["id"] for p in page["items"]]
+
+    ids, last = every()
+    total = run(sql("SELECT count(*) FROM parties"))[0][0]
+    check(
+        "Console: lật trang thấy đủ mọi gói", len(set(ids)) == len(ids) == total, (len(ids), total)
+    )
+    check(
+        "  tổng và số theo trạng thái khớp", last["total"] == sum(last["counts"].values()) == total
+    )
+    live, page = every(group="live")
+    check("  mục Đang chạy có gói đã trả", paid["id"] in live and len(live) == page["total"])
+    code, phone = b.see(paid["id"])["code"], run(sql("SELECT phone FROM users WHERE id = :u", u=me))
+    for what, q in (
+        ("mã tiệc", code.lower()),
+        ("mã chuyển khoản", b.note(paid["id"])),
+        ("tên không dấu", "nguyen dang tim"),
+        ("số điện thoại", phone[0][0]),
+    ):
+        hits, page = every(q=q)
+        check(
+            f"  tìm theo {what}",
+            paid["id"] in hits and page["total"] == len(hits) < 40,
+            (q, len(hits), page["total"]),
+        )
+    check("  gõ nửa số điện thoại không dò ra khách", not every(q=phone[0][0][:7])[0])
+    refused("  ô tìm có ký tự rỗng", b.sales.get("/parties", params={"q": "a\x00"}), 422)
+    for path in ("/t/b/%00", "/t/b/%00/in", "/t/q/%00", "/t/q/%00/in", "/t/%00", "/t/l/%00"):
+        check(f"  {path} là 404", httpx.get(f"{BASE}{path}").status_code == 404)
+
+    soon = b.party(event_at=(datetime.now(UTC) + timedelta(days=9)).isoformat())
+    opens = datetime.fromisoformat(soon["starts_at"]).astimezone(
+        ledger.ZoneInfo("Asia/Ho_Chi_Minh")
+    )
+    text = httpx.get(soon["link"].replace(soon["link"].split("/t/")[0], BASE)).text
+    check("Trang tiệc sắp tới ghi giờ mã mở", f"{opens:%H:%M} ngày {opens:%d/%m/%Y}" in text)
 
 
 def rush(b: Books) -> None:
@@ -176,10 +305,26 @@ def ride(b: Books) -> None:
 
     party = b.party(1_000_000, 200_000)
     guest = rider("Khách Một")
+    before, seen = b.tonight(), ok(b.boss.get("/overview"))
     due, done, trip_id = go(guest, 5, 5, party["code"])
     fare = vnd(done["fare"]["final_fare"])
     check("Cước dưới mức: tiệc trả hết, khách trả 0đ", due["amount_due"] == "0", due["amount_due"])
     check("  ngân sách trừ đúng cước", b.money(party["id"]) == (fare, 0, 1_000_000 - fare))
+    after, now = b.tonight(), ok(b.boss.get("/overview"))
+    commission = vnd(done["fare"]["platform_commission"])
+    check(
+        "  trang của Boss: GoAn giữ thêm đúng hoa hồng, không lỗ giả",
+        vnd(after["kept"]) - vnd(before["kept"]) == commission > 0,
+        (before, after, commission),
+    )
+    check(
+        "  tiền tiệc không tính là GoAn giảm giá", now["discount_today"] == seen["discount_today"]
+    )
+    month = f"{ledger.today():%Y-%m}"
+    sold = ok(b.boss.get(f"/company/marketing/report?period={month}"))
+    check(
+        "  báo cáo marketing không tính mã tiệc", not sold["vouchers"] and sold["discount"] == "0"
+    )
     wallet = run(
         sql(
             "SELECT type::text, sum(amount) FROM wallet_transactions WHERE trip_id = :t GROUP BY 1",
@@ -270,7 +415,63 @@ def ride(b: Books) -> None:
     back = ok(last.post(f"/trips/{trip_id}/retry-matching"))
     check("Tìm lại: giữ lại đúng số cũ", b.money(small["id"]) == before, b.money(small["id"]))
     check("  khách vẫn thấy số tiệc trả", vnd(back["discount_amount"]) == before[1], back)
+
+    def lost() -> None:
+        run(
+            sql(
+                "UPDATE trips SET requested_at = requested_at - interval '2 days' WHERE id = :t",
+                t=uuid.UUID(trip_id),
+            )
+        )
+        for _ in range(40):
+            if ok(last.get(f"/trips/{trip_id}"))["status"] == "no_driver_found":
+                return
+            asyncio.run(asyncio.sleep(0.5))
+        raise RuntimeError("Chuyến không hết giờ tìm")
+
+    lost()
+    lower = draft(1_000_000, 100_000)
+    ok(b.save(small["id"], lower))
+    ok(last.post(f"/trips/{trip_id}/retry-matching"))
+    check("Hạ mức lúc chưa có tài xế: tìm lại theo mức mới", b.money(small["id"])[1] == 100_000)
+    lost()
+    ok(b.save(small["id"], draft(1_000_000, 300_000)))
+
+    fill = [ok(book(g, 60, small["code"]))["trip"]["id"] for g in takers]
+    check("  ngân sách đang giữ hết cho bốn khách", b.money(small["id"]) == (0, 1_000_000, 0))
+    ok(driver.post("/drivers/me/online", json=at(0)))
+    pick = {"driver_id": str(driver_id), "reason": "Khách gọi tổng đài"}
+    told = b.calls.post(f"/trips/{trip_id}/desk-assign", json=pick)
+    refused("Gán tay khi tiệc hết tiền bị chặn", told)
+    said = told.json()["error"]["message"]
+    check("  lời viết cho nhân viên", "Gọi khách" in said and "Bạn" not in said, said)
+    for g, t in zip(takers, fill, strict=True):
+        cancel(g, t)
+    ok(b.calls.post(f"/trips/{trip_id}/desk-assign", json=pick))
+    fare = vnd(ok(last.get(f"/trips/{trip_id}"))["discount_amount"])
+    check(
+        "Gán tay chuyến không có tài xế: giữ lại ngân sách",
+        b.money(small["id"]) == (0, before[1], 1_000_000 - before[1]) and fare == before[1],
+        (before, b.money(small["id"]), fare),
+    )
     cancel(last, trip_id)
+
+    near = ok(book(last, 5, small["code"]))["trip"]
+    fill = [ok(book(g, 60, small["code"]))["trip"]["id"] for g in takers[:3]]
+    check("Ngân sách giữ hết trước khi tài xế ở xa nhận", b.money(small["id"])[2] == 0)
+    ok(driver.post("/drivers/me/online", json=at(-7)))
+    wait_offer(driver, near["id"], seconds=20)
+    ok(driver.post(f"/matching/trips/{near['id']}/accept"))
+    far = ok(last.get(f"/trips/{near['id']}"))
+    check(
+        "Tài xế ở xa nhận, cước tăng: phần giữ không vượt ngân sách",
+        vnd(far["estimated_fare"]) > vnd(near["estimated_fare"])
+        and sums(small["code"]) == (1_000_000, 1_000_000),
+        (near["estimated_fare"], far["estimated_fare"], sums(small["code"])),
+    )
+    for g, t in zip(takers, fill, strict=False):
+        cancel(g, t)
+    cancel(last, near["id"])
 
     ok(driver.post("/drivers/me/online", json=at(0)))
     trip_id = ok(book(takers[0], 5, small["code"]))["trip"]["id"]
@@ -442,16 +643,31 @@ def buying(b: Books) -> None:
         sql("SELECT user_id FROM rider_orders WHERE code = :c", c=note.removeprefix("GOAN "))
     )[0][0]
 
-    async def erase() -> None:
-        async with SessionFactory() as db:
-            await erasure.erase(db, await db.get_one(User, user))
-
-    run(erase())
+    firm = {"company_name": "Công ty Riêng", "tax_code": "0100000009", "address": "9 Đường Riêng"}
+    mine = draft(3_000_000, **firm) | {"email": "rieng@example.com", "phone": "0900000456"}
+    ok(b.save(made["id"], mine))
+    phone = run(sql("SELECT phone FROM users WHERE id = :u", u=user))[0][0]
+    spaced = f"+84 {phone[1:4]} {phone[4:7]} {phone[7:]}"
+    other = {"company_name": "Công ty Giữ Lại", "phone": spaced, "email": "ho@example.com"}
+    beside = ok(b.sales.post("/parties", json=draft(**other), headers=key()))
+    run(erase(user))
     left = b.see(made["id"])
+    gone = {k: left[k] for k in ("company_name", "tax_code", "address", "contact", "email")}
+    check("Xoá tài khoản thì gỡ tên tiệc", left["event_name"] == "Tiệc", left["event_name"])
+    check("  gỡ hết người mua, công ty, địa chỉ", not any(gone.values()), gone)
+    check("  không còn số điện thoại", not left["phone"] or "xoa" in left["phone"], left["phone"])
+    desk_made = b.see(beside["id"])
     check(
-        "Xoá tài khoản thì gỡ tên tiệc",
-        left["event_name"] == "Tiệc" and left["phone"] is None or "*" in (left["phone"] or ""),
+        "  gói do nhân viên tạo cho số này cũng gỡ người liên hệ",
+        not (desk_made["contact"] or desk_made["phone"] or desk_made["email"])
+        and desk_made["company_name"] == "Công ty Giữ Lại",
+        desk_made,
     )
+
+
+async def erase(user: uuid.UUID) -> None:
+    async with SessionFactory() as db:
+        await erasure.erase(db, await db.get_one(User, user))
 
 
 def desk(b: Books) -> None:
@@ -475,7 +691,10 @@ def desk(b: Books) -> None:
     refused("Gõ thừa cũng không nhận", cashier.post(f"{url}/paid", json={"amount": 2_000_001}))
     check("  vẫn chưa có mã", b.see(made["id"])["code"] is None)
     edited = draft(2_500_000, 150_000, **company)
-    check("Chưa trả tiền thì sửa được", ok(sales.put(url, json=edited))["budget"] == "2500000")
+    check("Chưa trả tiền thì sửa được", ok(b.save(made["id"], edited))["budget"] == "2500000")
+    stale = sales.put(url, json=edited | {"seen": made["version"]})
+    refused("Hai người cùng sửa: bản cũ bị chặn", stale)
+    check("  lời báo có người vừa sửa", "vừa sửa" in stale.text, stale.text)
     funds = {f["kind"]: f["id"] for f in ok(cashier.get("/company/funds"))}
     body = {"amount": 2_500_000, "fund_id": funds["bank"]}
     refused("Thu tay vào tài khoản có webhook bị chặn", cashier.post(f"{url}/paid", json=body))
@@ -495,8 +714,8 @@ def desk(b: Books) -> None:
     trip = ok(book(guest, 45, code))["trip"]
     refused("Đã có khách thì không huỷ", sales.post(f"{url}/void"))
     low = draft(1_000_000, 150_000, **company)
-    refused("Hạ ngân sách khi đã nhận tiền", sales.put(url, json=low))
-    refused("Đổi mức khi đã có khách", sales.put(url, json=edited | {"cap": 200_000}))
+    refused("Hạ ngân sách khi đã nhận tiền", b.save(made["id"], low))
+    refused("Đổi mức khi đã có khách", b.save(made["id"], edited | {"cap": 200_000}))
     refused("Hoàn quá phần còn lại", cashier.post(f"{url}/refund", json={"amount": 2_350_001}))
     refused("Kinh doanh không hoàn tiền được", sales.post(f"{url}/refund", json={"amount": 1}), 403)
     again = key()
@@ -511,7 +730,7 @@ def desk(b: Books) -> None:
     renamed = draft(750_000, 150_000, **company) | {"event_name": "Tất niên đổi tên"}
     check(
         "Hoàn bớt rồi vẫn đổi tên tiệc được",
-        ok(sales.put(url, json=renamed))["event_name"] == "Tất niên đổi tên",
+        ok(b.save(made["id"], renamed))["event_name"] == "Tất niên đổi tên",
     )
     run(sql("UPDATE promotions SET ends_at = now() - interval '1 day' WHERE code = :c", c=code))
     left = vnd(b.see(made["id"])["left"])
@@ -574,7 +793,20 @@ def closed(b: Books) -> None:
         check(
             "  yêu cầu vào Đang chào mời", len(leads) == 1 and leads[0]["kind"] == "company", leads
         )
-        for _ in range(4):
+        lead = {"id": uuid.UUID(leads[0]["id"])}
+        run(erase(account(guest)))
+        kept = run(
+            sql(
+                "SELECT name, contact, phone, address, note, user_id FROM company_leads "
+                "WHERE id = :id",
+                **lead,
+            )
+        )[0]
+        check("Xoá tài khoản gỡ luôn yêu cầu đã gửi", kept[0] == erasure.ERASED_NAME, kept)
+        check("  kể cả khi để lại số khác", not any(kept[1:]), kept)
+        guest = rider("Người Hỏi Nhiều")
+        guest.base_url = f"http://127.0.0.1:{port}/api/v1"
+        for _ in range(5):
             guest.post("/parties/request", json=wish, headers=key())
         refused(
             "  gửi dồn dập bị chặn", guest.post("/parties/request", json=wish, headers=key()), 429
@@ -589,12 +821,26 @@ def main() -> int:
     who, _ = run(setup())
     b = Books(who)
     buying(b)
+    finding(b)
     rush(b)
     ride(b)
     finish_together(b)
     owner_bonus(b)
     desk(b)
     closed(b)
+    written = str(run(sql("SELECT payload FROM audit_logs WHERE path LIKE '%parties%'")))
+    private = (
+        "0100000009",
+        "9 Đường Riêng",
+        "rieng@example.com",
+        "0900000456",
+        "0900000123",
+        "Người Hỏi",
+        "Công ty Riêng",
+        "ho@example.com",
+    )
+    leaked = [x for x in private if x in written]
+    check("Nhật ký không giữ thông tin người mua", "budget" in written and not leaked, leaked)
     over = run(
         sql(
             "SELECT count(*) FROM promotions p WHERE p.budget IS NOT NULL AND p.budget < "

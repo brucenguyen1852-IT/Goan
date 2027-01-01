@@ -25,6 +25,7 @@ from app.domains.fraud import private_deals, selfie
 from app.domains.fraud.driver_router import TYPE_LABEL
 from app.domains.fraud.models import FraudReviewQueue
 from app.domains.iam.models import StaffUser
+from app.domains.loyalty import service as loyalty
 from app.domains.onboarding.models import DriverApplication
 from app.domains.onboarding.service import doc_url
 from app.domains.trips.models import Trip
@@ -102,7 +103,7 @@ async def overview(
         await db.execute(
             select(
                 func.coalesce(func.sum(Trip.final_fare), 0),
-                func.coalesce(func.sum(Trip.discount_amount), 0),
+                func.coalesce(func.sum(loyalty.given_away()), 0),
             ).where(Trip.status.in_(SETTLED_TRIP_STATUSES), Trip.completed_at >= start)
         )
     ).one()

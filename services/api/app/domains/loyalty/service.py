@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, Select, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import MemberTier, settings
@@ -33,6 +33,20 @@ def random_code(n: int) -> str:
 
 def dong(amount: Decimal) -> str:
     return f"{int(amount):,}đ".replace(",", ".")
+
+
+def prepaid_codes() -> Select[tuple[str]]:
+    return (
+        select(Promotion.code)
+        .join(RiderOrder, RiderOrder.promotion_id == Promotion.id)
+        .where(RiderOrder.kind.in_((GIFT, PARTY)))
+    )
+
+
+def given_away() -> ColumnElement[Decimal]:
+    return case(
+        (Trip.promo_code.in_(prepaid_codes()), 0), else_=func.coalesce(Trip.discount_amount, 0)
+    )
 
 
 @dataclass
@@ -129,6 +143,13 @@ PAID_TEXTS = {
     PARTY: ("Gói tiệc đã sẵn sàng", "Mở app để lấy mã QR gửi khách."),
 }
 MEMBER_TEXT = ("Bạn đã là hội viên GoAn", "Ưu đãi áp dụng từ chuyến tới.")
+
+
+async def paid_data(db: AsyncSession, order: RiderOrder) -> dict[str, str]:
+    from app.domains.parties.models import Party
+
+    party_id = await db.scalar(select(Party.id).where(Party.order_id == order.id))
+    return {"type": "order_paid"} | ({"party_id": str(party_id)} if party_id else {})
 
 
 async def pay_order(db: AsyncSession, code: str, amount: Decimal) -> RiderOrder | None:

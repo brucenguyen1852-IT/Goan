@@ -2,8 +2,9 @@ import asyncio
 import uuid
 from html import escape
 from urllib.parse import quote
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, Path, status
+from fastapi import APIRouter, Depends, Path, Query, status
 from fastapi.responses import HTMLResponse
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +17,7 @@ from app.database import get_db
 from app.deps import get_current_rider, require_permission
 from app.domains.company.ledger import dong, local_date, today
 from app.domains.company.models import CompanyLead
+from app.domains.company.schemas import NO_NUL
 from app.domains.iam.models import StaffUser
 from app.domains.loyalty import service as loyalty
 from app.domains.loyalty.models import RiderOrder
@@ -23,7 +25,9 @@ from app.domains.notifications import service as notifications
 from app.domains.parties import page, service
 from app.domains.parties.models import Party
 from app.domains.parties.schemas import (
+    OpsPartyEdit,
     OpsPartyIn,
+    OpsPartyList,
     OpsPartyOut,
     PartyDetail,
     PartyIn,
@@ -71,7 +75,7 @@ def _fields(v: View) -> dict:
         "budget": v.budget,
         "used": v.used,
         "held": v.held,
-        "left": v.budget - v.used - v.held,
+        "left": v.budget - v.used - v.held if v.paid else service.ZERO,
         "trips": v.trips,
         "starts_at": starts,
         "ends_at": ends,
@@ -150,6 +154,7 @@ async def request_party(
             phone=payload.phone,
             note=". ".join(wish),
             source="app",
+            user_id=rider.id,
             stage="new",
             next_on=today(),
         )
@@ -174,10 +179,11 @@ async def request_party(
 async def my_parties(
     rider: User = Depends(get_current_rider), db: AsyncSession = Depends(get_db)
 ) -> list[PartyOut]:
-    mine = await service.views(
-        db, RiderOrder.user_id == rider.id, Party.voided_at.is_(None), limit=20
-    )
-    return [PartyOut(**_fields(v)) for v in mine]
+    mine = (RiderOrder.user_id == rider.id, Party.voided_at.is_(None))
+    paid = await service.views(db, *mine, RiderOrder.promotion_id.is_not(None))
+    unpaid = await service.views(db, *mine, RiderOrder.promotion_id.is_(None), limit=20)
+    shown = sorted([*paid, *unpaid], key=lambda v: v.party.created_at, reverse=True)
+    return [PartyOut(**_fields(v)) for v in shown]
 
 
 @router.get("/invite/{token}", response_model=PartyInvite)
@@ -202,6 +208,16 @@ async def my_party(
     return await _detail(db, v)
 
 
+@router.post("/{party_id}/drop", status_code=204, response_model=None)
+async def drop_party(
+    party_id: uuid.UUID,
+    rider: User = Depends(get_current_rider),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """Chủ tiệc bỏ gói chưa trả tiền. Đã trả thì báo 409."""
+    await service.void(db, party_id, RiderOrder.user_id == rider.id)
+
+
 def _ops_out(v: View) -> OpsPartyOut:
     p = v.party
     return OpsPartyOut(
@@ -215,6 +231,7 @@ def _ops_out(v: View) -> OpsPartyOut:
         phone=p.phone or mask_phone(v.user.phone if v.user else None),
         email=p.email,
         paid_at=v.order.paid_at,
+        version=v.version,
     )
 
 
@@ -222,16 +239,37 @@ async def _shown(db: AsyncSession, party_id: uuid.UUID) -> OpsPartyOut:
     return _ops_out(await service.view(db, Party.id == party_id))
 
 
-@ops_router.get("", response_model=list[OpsPartyOut])
+@ops_router.get("", response_model=OpsPartyList)
 async def list_parties(
-    _: StaffUser = Depends(require_permission(READ)), db: AsyncSession = Depends(get_db)
-) -> list[OpsPartyOut]:
-    return [_ops_out(v) for v in await service.views(db)]
+    group: service.Group | None = None,
+    q: str = Query(
+        default="",
+        max_length=100,
+        pattern=NO_NUL,
+        description="Tên tiệc, người mua, mã số thuế, mã tiệc, mã chuyển khoản; hoặc đủ số điện thoại",
+    ),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    _: StaffUser = Depends(require_permission(READ)),
+    db: AsyncSession = Depends(get_db),
+) -> OpsPartyList:
+    """Mới nhất trước. `live` là gói đã nhận tiền và còn hạn, `over` là hết hạn hoặc đã huỷ."""
+    found, total, counts = await service.find(db, group, q, limit, offset)
+    return OpsPartyList(items=[_ops_out(v) for v in found], total=total, counts=counts)
 
 
 @ops_router.get("/offer", response_model=PartyOffer)
 async def ops_party_offer(_: StaffUser = Depends(require_permission(READ))) -> PartyOffer:
     return await party_offer()
+
+
+@ops_router.get("/{party_id}", response_model=OpsPartyOut)
+async def ops_see_party(
+    party_id: uuid.UUID,
+    _: StaffUser = Depends(require_permission(READ)),
+    db: AsyncSession = Depends(get_db),
+) -> OpsPartyOut:
+    return await _shown(db, party_id)
 
 
 @ops_router.post("", response_model=OpsPartyOut, status_code=status.HTTP_201_CREATED)
@@ -247,10 +285,11 @@ async def ops_create_party(
 @ops_router.put("/{party_id}", response_model=OpsPartyOut)
 async def ops_edit_party(
     party_id: uuid.UUID,
-    payload: OpsPartyIn,
+    payload: OpsPartyEdit,
     _: StaffUser = Depends(require_permission(WRITE)),
     db: AsyncSession = Depends(get_db),
 ) -> OpsPartyOut:
+    """`seen` khác `version` đang lưu thì báo 409."""
     await service.edit(db, party_id, payload)
     return await _shown(db, party_id)
 
@@ -262,7 +301,7 @@ async def ops_void_party(
     db: AsyncSession = Depends(get_db),
 ) -> OpsPartyOut:
     """Chỉ huỷ được gói chưa nhận tiền. Đã nhận thì kế toán hoàn phần chưa dùng."""
-    await service.void(db, staff, party_id)
+    await service.void(db, party_id, staff=staff)
     return await _shown(db, party_id)
 
 
@@ -279,9 +318,8 @@ async def ops_party_paid(
     )
     if order.user_id is not None:
         title, body = loyalty.PAID_TEXTS[loyalty.PARTY]
-        await notifications.send_push(
-            db, order.user_id, title=title, body=body, data={"type": "order_paid"}
-        )
+        data = await loyalty.paid_data(db, order)
+        await notifications.send_push(db, order.user_id, title=title, body=body, data=data)
     return await _shown(db, party_id)
 
 
@@ -305,6 +343,9 @@ async def party_page(token: str = Token, db: AsyncSession = Depends(get_db)) -> 
         link = "goan://"
     else:
         text = page.SPENT if v.state == "spent" else page.INVITE.format(cap=dong(v.party.cap))
+        if v.state == "upcoming":
+            opens = service.window(v.party.event_at)[0].astimezone(ZoneInfo(settings.LOCAL_TZ))
+            text += f" Mã bắt đầu dùng được từ {opens:%H:%M} ngày {opens:%d/%m/%Y}."
         html = (
             page.PAGE.replace("__BODY__", text)
             .replace("__CODE__", escape(v.promo.code))

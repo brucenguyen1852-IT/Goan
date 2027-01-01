@@ -231,7 +231,7 @@ export interface PartyOffer {
   trips_per_guest: number; valid_days: number; hours_before: number;
 }
 export interface Party {
-  id: string; state: "waiting" | "upcoming" | "active" | "spent" | "ended" | "void"; event_name: string; event_at: string;
+  id: string; state: "waiting" | "upcoming" | "active" | "spent" | "ended" | "expired" | "void"; event_name: string; event_at: string;
   guests: number | null; cap: string; budget: string; used: string; held: string; left: string; trips: number;
   starts_at: string; ends_at: string; code: string | null; link: string | null; poster: string | null;
   transfer: Pick<RiderOrder, "transfer_note" | "bank_bin" | "account_no" | "account_name" | "qr_image_url"> | null; created_at: string;

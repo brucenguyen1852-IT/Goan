@@ -67,7 +67,7 @@ export function usePushRegistration(signedIn: boolean): void {
     const open = (r: Notifications.NotificationResponse) => {
       if (opened.has(r.notification.request.identifier)) return;
       opened.add(r.notification.request.identifier);
-      const data = r.notification.request.content.data as { type?: string; trip_id?: string; conversation_id?: string; url?: string; send?: string; screen?: string; code?: string; item?: string };
+      const data = r.notification.request.content.data as { type?: string; trip_id?: string; conversation_id?: string; url?: string; send?: string; screen?: string; code?: string; item?: string; party_id?: string };
       if (data?.type === "trip_offer") router.navigate("/(tabs)");
       else if (data?.type === "offer") {
         if (data.send) api.post(`/offers/${encodeURIComponent(data.send)}/opened`).catch(() => undefined);
@@ -87,7 +87,8 @@ export function usePushRegistration(signedIn: boolean): void {
           ...(url?.startsWith("https://") ? [{ text: tr("Theo dõi chuyến"), onPress: () => { Linking.openURL(url).catch(() => undefined); } }] : []),
           { text: tr("Đóng"), style: "cancel" as const },
         ]);
-      } else if (data?.conversation_id) router.push(`/chat/${data.conversation_id}`);
+      } else if (data?.party_id) router.push({ pathname: "/party", params: { id: data.party_id } });
+      else if (data?.conversation_id) router.push(`/chat/${data.conversation_id}`);
       else if (data?.trip_id) router.navigate(`/trip/${data.trip_id}`);
     };
     const sub = Notifications.addNotificationResponseReceivedListener(open);

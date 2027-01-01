@@ -20,7 +20,7 @@ from app.domains.loyalty.service import PARTY
 from app.domains.notifications.models import PushToken
 from app.domains.onboarding.models import DriverActivationCode, DriverApplication
 from app.domains.ops import live
-from app.domains.parties.models import Party
+from app.domains.parties.models import Party, digits_of
 from app.domains.partners.models import Partner
 from app.domains.places.models import SavedPlace
 from app.domains.promotions.models import Promotion
@@ -181,17 +181,39 @@ async def erase(db: AsyncSession, user: User) -> None:
     await db.execute(
         update(Party)
         .where(Party.id.in_(parties))
-        .values(event_name=ERASED_PARTY, contact=None, phone=None, email=None)
+        .values(
+            event_name=ERASED_PARTY,
+            company_name=None,
+            tax_code=None,
+            address=None,
+            contact=None,
+            phone=None,
+            email=None,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    await db.execute(
+        update(Party)
+        .where(digits_of(Party.phone).in_((old_phone, f"84{old_phone[1:]}")))
+        .values(contact=None, phone=None, email=None)
         .execution_options(synchronize_session=False)
     )
     from app.domains.company import files as company_files
     from app.domains.company.models import CompanyInvoice, CompanyLead
 
-    await db.execute(
-        update(CompanyLead)
-        .where(CompanyLead.source == "app", CompanyLead.phone == old_phone)
-        .values(name=ERASED_NAME, contact=None, phone=None, note=None)
+    leads = list(
+        await db.scalars(
+            select(CompanyLead).where(
+                CompanyLead.source == "app",
+                (CompanyLead.user_id == user.id) | (CompanyLead.phone == old_phone),
+            )
+        )
     )
+    left_files = await company_files.drop_all(db, "driver", user.id)
+    for lead in leads:
+        lead.name = ERASED_NAME
+        lead.contact = lead.phone = lead.address = lead.note = lead.user_id = None
+        left_files += await company_files.drop_all(db, "lead", lead.id)
 
     mine = CompanyInvoice.buyer_user_id == user.id
     await db.execute(
@@ -202,7 +224,6 @@ async def erase(db: AsyncSession, user: User) -> None:
         )
     )
     await db.execute(update(CompanyInvoice).where(mine).values(buyer_email=None, buyer_phone=None))
-    left_files = await company_files.drop_all(db, "driver", user.id)
     await db.commit()
     for path in left_files:
         path.unlink(missing_ok=True)

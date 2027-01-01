@@ -2,6 +2,7 @@ import hashlib
 import logging
 import re
 import uuid
+from collections.abc import Iterable
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Annotated, Any, Literal, get_args
@@ -413,22 +414,25 @@ async def of_bills(db: AsyncSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, Bi
     }
 
 
-def _matches(q: str, *, sqlite: bool) -> ColumnElement[bool]:
+def contains_text(q: str, columns: Iterable[Any], *, sqlite: bool) -> list[ColumnElement[bool]]:
     def plain(column: Any) -> ColumnElement[Any]:
         if sqlite:
             return func.lower(column)
         swapped = "".join(ACCENTED), "".join(ACCENTED.values())
         return func.lower(func.translate(column, swapped[0] + MARKS, swapped[1]))
 
-    tests = [
-        plain(column).contains(q.strip().lower() if sqlite else fold_name(q), autoescape=True)
-        for column in (
-            CompanyInvoice.buyer_name,
-            CompanyInvoice.buyer_company,
-            CompanyInvoice.buyer_tax_code,
-            CompanyInvoice.invoice_no,
-        )
-    ]
+    wanted = q.strip().lower() if sqlite else fold_name(q)
+    return [plain(column).contains(wanted, autoescape=True) for column in columns]
+
+
+def _matches(q: str, *, sqlite: bool) -> ColumnElement[bool]:
+    columns = (
+        CompanyInvoice.buyer_name,
+        CompanyInvoice.buyer_company,
+        CompanyInvoice.buyer_tax_code,
+        CompanyInvoice.invoice_no,
+    )
+    tests = contains_text(q, columns, sqlite=sqlite)
     if AMOUNT.fullmatch(q.strip().lower()):
         tests.append(CompanyInvoice.total == Decimal(_digits(q)))
     return or_(*tests)

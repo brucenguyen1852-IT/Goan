@@ -28,6 +28,7 @@ from app.domains.company.models import (
 from app.domains.company.schemas import InboxItem, NightTotal, TodayItem
 from app.domains.iam import service as iam_service
 from app.domains.iam.models import StaffUser
+from app.domains.loyalty import service as loyalty
 from app.domains.partners.models import PartnerCommission
 from app.domains.payments.models import BankTransfer
 from app.domains.pricing.tables import is_editor
@@ -251,7 +252,7 @@ async def nights(db: AsyncSession, days: int) -> list[NightTotal]:
     }
     since = datetime.combine(min(totals), time.min, tzinfo=tz) + NIGHT_STARTS
     rows = await db.execute(
-        select(Trip.completed_at, Trip.platform_commission, Trip.discount_amount).where(
+        select(Trip.completed_at, Trip.platform_commission, loyalty.given_away()).where(
             Trip.status.in_(SETTLED_TRIP_STATUSES),
             Trip.completed_at >= since.astimezone(timezone.utc),
         )

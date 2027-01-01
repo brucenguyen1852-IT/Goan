@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Image, Linking, Pressable, Share, Text, View } from "react-native";
+import { Alert, Image, Linking, Pressable, Share, Text, View } from "react-native";
 import {
   Button, Card, Empty, Field, KV, MenuRow, Note, Screen, Section, color, dayToIso, font, formatDate, formatTime, formatVnd, lz, normalizePhone,
   tap, tr, type, typeDay, type Party, type PartyDetail, type PartyOffer, type User,
@@ -9,7 +9,7 @@ import { api } from "@/api";
 import { BankTransfer } from "@/transfer";
 
 const STATE: Record<Party["state"], string> = lz(() => ({
-  waiting: tr("Chờ chuyển khoản"), upcoming: tr("Chưa tới giờ"), active: tr("Đang chạy"), spent: tr("Đã dùng hết"), ended: tr("Đã kết thúc"), void: tr("Đã huỷ"),
+  waiting: tr("Chờ chuyển khoản"), upcoming: tr("Chưa tới giờ"), active: tr("Đang chạy"), spent: tr("Đã dùng hết"), ended: tr("Đã kết thúc"), expired: tr("Hết hạn, chưa trả tiền"), void: tr("Đã huỷ"),
 }));
 const STEP = 100_000;
 const typeTime = (v: string) => { const d = v.replace(/\D/g, "").slice(0, 4); return d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d; };
@@ -78,7 +78,7 @@ function Start() {
     <Screen back title={tr("Gói tiệc")} footer={<>{error ? <Note tone="danger">{error}</Note> : null}<Button title={offer.open ? tr("Mua gói {0}", formatVnd(budget || 0)) : tr("Gửi yêu cầu")} loading={busy} onPress={submit} /></>}>
       {mine.length ? (
         <Section title={tr("Tiệc của bạn")}>
-          {mine.map((p, i) => <MenuRow key={p.id} icon="party" title={p.event_name} subtitle={p.state === "waiting" ? STATE.waiting : tr("{0}, còn {1}", STATE[p.state], formatVnd(p.left))} onPress={() => router.push({ pathname: "/party", params: { id: p.id } })} last={i === mine.length - 1} />)}
+          {mine.map((p, i) => <MenuRow key={p.id} icon="party" title={p.event_name} subtitle={p.state === "waiting" || p.state === "expired" ? STATE[p.state] : tr("{0}, còn {1}", STATE[p.state], formatVnd(p.left))} onPress={() => router.push({ pathname: "/party", params: { id: p.id } })} last={i === mine.length - 1} />)}
         </Section>
       ) : null}
       <Text style={type.body}>{tr("Trả trước một lần để khách của bạn về nhà an toàn.")}</Text>
@@ -102,6 +102,7 @@ function Start() {
           })}
         </View>
       </View>
+      <Text style={type.caption}>{tr("Mỗi khách {0} chuyến. Mã dùng từ trước tiệc {1} giờ tới {2} ngày sau tiệc.", offer.trips_per_guest, offer.hours_before, offer.valid_days)}</Text>
       <Field label={tr("Ngân sách cả tiệc (đồng)")} value={budget.replace(/\B(?=(\d{3})+$)/g, ".")} onChangeText={(v) => setTyped(digits(v))} keyboardType="number-pad" />
       {offer.open ? null : (
         <>
@@ -118,7 +119,7 @@ function Detail({ id }: { id: string }) {
   const router = useRouter();
   const [p, setP] = useState<PartyDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const over = p?.state === "ended" || p?.state === "void";
+  const over = p?.state === "ended" || p?.state === "expired" || p?.state === "void";
   const waiting = p?.state === "waiting";
   useFocusEffect(useCallback(() => {
     if (over) return;
@@ -131,9 +132,20 @@ function Detail({ id }: { id: string }) {
   const back = () => (router.canGoBack() ? router.back() : router.replace("/party"));
   const share = () => Share.share({ message: tr("Mời bạn về nhà cùng GoAn sau {0}. Mã: {1}. {2}", p!.event_name, p!.code ?? "", p!.link ?? "") }).catch(() => undefined);
   if (!p) return <Screen back onBack={back} title={tr("Gói tiệc")}>{error ? <Note tone="danger">{error}</Note> : null}</Screen>;
+  if (p.state === "expired") {
+    return (
+      <Screen back onBack={back} title={p.event_name}>
+        <Empty illo="calendar" title={tr("Gói này hết hạn mà chưa trả tiền.")} />
+      </Screen>
+    );
+  }
+  const drop = () => Alert.alert(tr("Bỏ gói này?"), tr("Nếu bạn đã chuyển khoản thì đừng bỏ, tiền sẽ tự khớp sau ít phút."), [
+    { text: tr("Đóng"), style: "cancel" },
+    { text: tr("Bỏ gói"), style: "destructive", onPress: () => { api.post(`/parties/${id}/drop`).then(back).catch((e: Error) => setError(e.message)); } },
+  ]);
   if (waiting) {
     return (
-      <Screen back onBack={back} title={tr("Chuyển khoản để hoàn tất")}>
+      <Screen back onBack={back} title={tr("Chuyển khoản để hoàn tất")} footer={<Button variant="secondary" title={tr("Bỏ gói")} onPress={drop} />}>
         {error ? <Note tone="danger">{error}</Note> : null}
         {p.transfer ? <BankTransfer o={{ ...p.transfer, amount: p.budget }} /> : <Note>{tr("Gói đang chờ GoAn xác nhận tiền.")}</Note>}
       </Screen>

@@ -3,7 +3,7 @@ import contextlib
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, FastAPI, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from fastapi.routing import APIRoute
 from sqlalchemy import text
 from starlette.exceptions import HTTPException
@@ -19,6 +19,7 @@ from app.core.metrics import render as render_metrics
 from app.core.middleware import RateLimitMiddleware
 from app.core.observability import RequestIdMiddleware, setup_sentry, setup_tracing
 from app.database import engine
+from app.deps import reject_nul_path
 from app.domains.approvals.router import router as approvals_router
 from app.domains.auth.router import router as auth_router
 from app.domains.calls.router import ops_router as ops_calls_router
@@ -136,7 +137,12 @@ async def lifespan(app_: FastAPI):
     await engine.dispose()
 
 
-app = FastAPI(title=settings.APP_NAME, version="1.0.0", lifespan=lifespan)
+app = FastAPI(
+    title=settings.APP_NAME,
+    version="1.0.0",
+    lifespan=lifespan,
+    dependencies=[Depends(reject_nul_path)],
+)
 
 app.add_middleware(AuditMiddleware)
 app.add_middleware(IdempotencyMiddleware)

@@ -65,6 +65,7 @@ AUDIENCES: dict[str, tuple[str, ...]] = {
     "my_parties": ("rider",),
     "party_invite": ("rider",),
     "my_party": ("rider",),
+    "drop_party": ("rider",),
     "my_payment_methods": ("rider",),
     "link_zalopay": ("rider",),
     "unlink_zalopay": ("rider",),

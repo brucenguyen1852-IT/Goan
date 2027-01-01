@@ -1,12 +1,19 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Uuid
+from sqlalchemy import ColumnElement, DateTime, ForeignKey, Integer, String, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.model_base import Money, TimestampMixin, uuid_pk
 from app.database import Base
+
+
+def digits_of(column: Any) -> ColumnElement[str]:
+    for mark in " .-+":
+        column = func.replace(column, mark, "")
+    return column
 
 
 class Party(Base, TimestampMixin):

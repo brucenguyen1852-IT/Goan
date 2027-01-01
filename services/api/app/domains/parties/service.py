@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import secrets
 import uuid
@@ -5,20 +6,23 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+from typing import Any, Literal
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, Select, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.exceptions import AppError, ConflictError, NotFoundError
 from app.core.logging import log_event
+from app.core.phone import InvalidPhoneError, normalize_phone
 from app.core.timeutil import ensure_utc
 from app.domains.company import ledger
+from app.domains.company.invoices import contains_text
 from app.domains.iam.models import StaffUser
 from app.domains.loyalty import service as loyalty
 from app.domains.loyalty.models import RiderOrder
-from app.domains.parties.models import Party
-from app.domains.parties.schemas import OpsPartyIn, PartyIn
+from app.domains.parties.models import Party, digits_of
+from app.domains.parties.schemas import OpsPartyEdit, OpsPartyIn, PartyIn
 from app.domains.promotions import service as promotions
 from app.domains.promotions.models import Promotion, PromotionRedemption
 from app.domains.trips.models import Trip
@@ -27,6 +31,12 @@ from app.domains.users.models import User
 logger = logging.getLogger("goan.parties")
 
 ZERO = Decimal("0")
+Group = Literal["waiting", "live", "over"]
+GROUPS: dict[str, tuple[str, ...]] = {
+    "waiting": ("waiting",),
+    "live": ("active", "upcoming", "spent"),
+    "over": ("ended", "expired", "void"),
+}
 
 
 @dataclass
@@ -35,9 +45,20 @@ class View:
     order: RiderOrder
     promo: Promotion | None
     user: User | None = None
+    state: str = ""
     used: Decimal = ZERO
     held: Decimal = ZERO
     trips: int = 0
+
+    @property
+    def paid(self) -> bool:
+        return self.promo is not None
+
+    @property
+    def version(self) -> str:
+        kept = [getattr(self.party, k) for k in OpsPartyIn.model_fields if k != "budget"]
+        kept = [ensure_utc(x) if isinstance(x, datetime) else x for x in (*kept, self.budget)]
+        return hashlib.sha256(repr([str(x) for x in kept]).encode()).hexdigest()
 
     @property
     def budget(self) -> Decimal:
@@ -50,20 +71,38 @@ class View:
         p = self.party
         return p.company_name or p.contact or (self.user.full_name if self.user else "") or ""
 
-    @property
-    def state(self) -> str:
-        now = datetime.now(timezone.utc)
-        if self.party.voided_at is not None:
-            return "void"
-        if self.promo is None:
-            return "waiting" if window(self.party.event_at)[1] > now else "ended"
-        if self.promo.ends_at and ensure_utc(self.promo.ends_at) < now:
-            return "ended"
-        if self.used + self.held >= self.budget:
-            return "spent"
-        if self.promo.starts_at and ensure_utc(self.promo.starts_at) > now:
-            return "upcoming"
-        return "active"
+
+def _state() -> ColumnElement[str]:
+    now = datetime.now(timezone.utc)
+    last_day = ledger.day_start(ledger.today() - timedelta(days=settings.PARTY_VALID_DAYS))
+    taken = (
+        select(func.coalesce(func.sum(PromotionRedemption.discount_amount), 0))
+        .where(
+            PromotionRedemption.promotion_id == Promotion.id,
+            PromotionRedemption.status.in_(promotions.ACTIVE_REDEMPTION),
+        )
+        .correlate(Promotion)
+        .scalar_subquery()
+    )
+    return case(
+        (Party.voided_at.is_not(None), "void"),
+        (RiderOrder.promotion_id.is_(None) & (Party.event_at >= last_day), "waiting"),
+        (RiderOrder.promotion_id.is_(None), "expired"),
+        (Promotion.ends_at < now, "ended"),
+        (taken >= Promotion.budget, "spent"),
+        (Promotion.starts_at > now, "upcoming"),
+        else_="active",
+    ).label("state")
+
+
+def _joined(*columns: Any) -> Select[Any]:
+    return (
+        select(*columns)
+        .select_from(Party)
+        .join(RiderOrder, RiderOrder.id == Party.order_id)
+        .outerjoin(Promotion, Promotion.id == RiderOrder.promotion_id)
+        .outerjoin(User, User.id == RiderOrder.user_id)
+    )
 
 
 def window(event_at: datetime) -> tuple[datetime, datetime]:
@@ -109,6 +148,20 @@ async def create(
     if user is not None and not loyalty.store_open():
         raise ConflictError("GoAn chưa mở bán gói tiệc trên app")
     check(body)
+    if user is not None:
+        await db.execute(select(User.id).where(User.id == user.id).with_for_update())
+        unpaid = await db.scalar(
+            _joined(func.count()).where(
+                RiderOrder.user_id == user.id,
+                RiderOrder.promotion_id.is_(None),
+                Party.voided_at.is_(None),
+                Party.event_at >= ledger.day_start(ledger.today()),
+            )
+        )
+        if (unpaid or 0) >= settings.PARTY_UNPAID_MAX:
+            raise ConflictError(
+                f"Bạn đang có {unpaid} gói chưa trả tiền. Trả hoặc bỏ bớt rồi tạo gói mới nhé"
+            )
     order = RiderOrder(
         id=uuid.uuid4(),
         user_id=user.id if user else None,
@@ -151,16 +204,16 @@ async def voucher_for(db: AsyncSession, order: RiderOrder, now: datetime) -> Pro
     )
 
 
-async def views(db: AsyncSession, *where: object, limit: int = 200) -> list[View]:
+async def views(
+    db: AsyncSession, *where: object, limit: int | None = None, offset: int = 0
+) -> list[View]:
     rows = (
         await db.execute(
-            select(Party, RiderOrder, Promotion, User)
-            .join(RiderOrder, RiderOrder.id == Party.order_id)
-            .outerjoin(Promotion, Promotion.id == RiderOrder.promotion_id)
-            .outerjoin(User, User.id == RiderOrder.user_id)
+            _joined(Party, RiderOrder, Promotion, User, _state())
             .where(*where)  # type: ignore[arg-type]
-            .order_by(Party.created_at.desc())
+            .order_by(Party.created_at.desc(), Party.id)
             .limit(limit)
+            .offset(offset)
         )
     ).tuples()
     out = [View(*row) for row in rows]
@@ -189,6 +242,39 @@ async def views(db: AsyncSession, *where: object, limit: int = 200) -> list[View
     return out
 
 
+def _matches(q: str, *, sqlite: bool) -> ColumnElement[bool]:
+    code = "".join(q.split()).upper().removeprefix("GOAN")
+    names = (Party.event_name, Party.company_name, Party.contact, User.full_name)
+    tests = contains_text(q, (*names, Party.tax_code), sqlite=sqlite)
+    if code:
+        tests += [
+            RiderOrder.code.startswith(code, autoescape=True),
+            Promotion.code.startswith(code, autoescape=True),
+        ]
+    try:
+        phone = normalize_phone(q)
+        tests += [
+            User.phone == phone,
+            digits_of(Party.phone).in_((phone, f"84{phone[1:]}")),
+        ]
+    except InvalidPhoneError:
+        pass
+    return or_(*tests)
+
+
+async def find(
+    db: AsyncSession, group: Group | None, q: str, limit: int, offset: int
+) -> tuple[list[View], int, dict[str, int]]:
+    where = [_matches(q, sqlite=db.get_bind().dialect.name == "sqlite")] if q.strip() else []
+    seen = _joined(_state()).where(*where).subquery()
+    counted = await db.execute(select(seen.c.state, func.count()).group_by(seen.c.state))
+    counts = dict.fromkeys((s for states in GROUPS.values() for s in states), 0)
+    counts |= dict(counted.tuples().all())
+    wanted = GROUPS[group] if group else tuple(counts)
+    rows = await views(db, *where, _state().in_(wanted), limit=limit, offset=offset)
+    return rows, sum(counts[s] for s in wanted), counts
+
+
 async def view(db: AsyncSession, *where: object) -> View:
     found = await views(db, *where, limit=1)
     if not found:
@@ -213,18 +299,20 @@ async def rides(db: AsyncSession, promo: Promotion | None) -> list[tuple[datetim
 
 async def by_token(db: AsyncSession, token: str) -> View | None:
     found = await views(db, Party.token == token, limit=1)
-    return found[0] if found and found[0].state not in ("void", "waiting", "ended") else None
+    return found[0] if found and found[0].state in GROUPS["live"] else None
 
 
-async def edit(db: AsyncSession, party_id: uuid.UUID, body: OpsPartyIn) -> None:
+async def edit(db: AsyncSession, party_id: uuid.UUID, body: OpsPartyEdit) -> None:
     party, order = await _one(db, Party.id == party_id, lock=True)
     if party.voided_at is not None:
         raise ConflictError("Gói tiệc này đã huỷ")
-    if order.promotion_id is None:
+    promo = await promotions.lock_promotion(db, order.promotion_id) if order.promotion_id else None
+    if body.seen != View(party, order, promo).version:
+        raise ConflictError("Người khác vừa sửa gói này. Xem lại bản mới rồi làm tiếp")
+    if promo is None:
         check(body, kept_date=party.event_at)
         order.amount = body.budget
     else:
-        promo = await promotions.lock_promotion(db, order.promotion_id)
         check(body, kept_date=party.event_at, kept_budget=promo.budget)
         taken = await promotions.budget_used(db, promo.id)
         if body.budget < taken:
@@ -240,13 +328,15 @@ async def edit(db: AsyncSession, party_id: uuid.UUID, body: OpsPartyIn) -> None:
             raise ConflictError("Đã có khách đi, không đổi mức trả cho mỗi chuyến được nữa")
         promo.title, promo.amount_off = body.event_name, body.cap
         promo.starts_at, promo.ends_at = window(body.event_at)
-    for key, value in body.model_dump(exclude={"budget"}).items():
+    for key, value in body.model_dump(exclude={"budget", "seen"}).items():
         setattr(party, key, value)
     await db.commit()
 
 
-async def void(db: AsyncSession, staff: StaffUser, party_id: uuid.UUID) -> None:
-    party, order = await _one(db, Party.id == party_id, lock=True)
+async def void(
+    db: AsyncSession, party_id: uuid.UUID, *where: object, staff: StaffUser | None = None
+) -> None:
+    party, order = await _one(db, Party.id == party_id, *where, lock=True)
     if party.voided_at is not None:
         return
     if order.promotion_id is not None:
@@ -254,9 +344,10 @@ async def void(db: AsyncSession, staff: StaffUser, party_id: uuid.UUID) -> None:
             raise ConflictError("Đã có khách đi bằng gói này, không huỷ được")
         raise ConflictError("Tiền đã nhận. Kế toán hoàn hết tiền thì gói tự huỷ")
     order.status = "cancelled"
-    party.voided_at, party.voided_by = datetime.now(timezone.utc), staff.id
+    party.voided_at = datetime.now(timezone.utc)
+    party.voided_by = staff.id if staff else None
     await db.commit()
-    log_event(logger, "party_voided", party_id=str(party.id), by=str(staff.id))
+    log_event(logger, "party_voided", party_id=str(party.id), by_staff=staff is not None)
 
 
 def _moment(day: date) -> datetime:
