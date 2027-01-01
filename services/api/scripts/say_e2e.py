@@ -10,6 +10,7 @@ import httpx
 from sqlalchemy import String, cast, func, select
 
 from app import models_registry  # noqa: F401
+from app.config import settings
 from app.core.constants import UserRole
 from app.core.middleware import _resolve_rule
 from app.core.security import create_access_token
@@ -19,7 +20,7 @@ from app.domains.geo.index import fold
 from app.domains.geo.say import End, Said, parse
 from app.domains.trips.models import Trip
 from app.domains.users.models import User
-from scripts.say_cases import DATES, FRI_2230, HARD, HELD_BACK, MAIN, SAVED, VN, Case
+from scripts.say_cases import DATES, FRI_2230, HARD, HELD_BACK, MAIN, SAVED, TIMES, VN, Case
 
 BASE = os.environ.get("GOAN_BASE_URL", f"http://127.0.0.1:{os.environ.get('PORT', '8000')}")
 HELD_BACK_RIGHT, HELD_BACK_WRONG = 32, 5
@@ -119,21 +120,24 @@ async def count(model: type, *where: object) -> int:
 
 
 def sentences() -> None:
-    for name, cases in (("Bộ câu chính", MAIN), ("Bộ câu khó", HARD), ("Ngày hẹn xa", DATES)):
+    tuned = (MAIN, HARD, DATES, TIMES)
+    for name, cases in zip(("chính", "khó", "ngày hẹn xa", "giờ giấc"), tuned, strict=True):
         right, wrong, careful = grade(cases)
-        check(f"{name}: đúng {right}/{len(cases)}", right == len(cases), [*wrong, *careful])
+        check(f"Bộ câu {name}: đúng {right}/{len(cases)}", right == len(cases), [*wrong, *careful])
+        check(f"Bộ câu {name}: không câu nào sai mà tưởng đúng", not wrong, wrong)
     right, wrong, careful = grade(HELD_BACK)
     check(
         f"Bộ câu để dành, không sửa theo: đúng {right}/{len(HELD_BACK)}, sai mà tưởng đúng {len(wrong)},"
         f" chịu không hiểu hoặc hỏi lại {len(careful)}",
         right >= HELD_BACK_RIGHT and len(wrong) <= HELD_BACK_WRONG,
-        [*wrong, *careful],
     )
     places = [SimpleNamespace(kind=k, label=label) for k, label, _ in SAVED]
     lost = [t for t, en in EXAMPLES if parse(t, FRI_2230, places, en).intent == "unknown"]
     check("Câu ví dụ trong app đều hiểu được", not lost, lost)
     for text in wrong:
         print(f"         sai mà tưởng đúng: {text}")
+    for text in careful:
+        print(f"         không hiểu hoặc hỏi lại: {text}")
 
 
 def over_http(one: httpx.Client, other: httpx.Client) -> None:
@@ -177,12 +181,15 @@ def over_http(one: httpx.Client, other: httpx.Client) -> None:
         for z in ("../etc/passwd", "Asia", "", "\x00", "Hoả Tinh")
     ]
     check("Múi giờ lạ không làm sập", set(odd) == {200}, odd)
-    far = say("Đưa tôi ra sân bay tám giờ sáng chủ nhật tuần sau")
-    limit = (6 - now.weekday()) + 7 > 7
+    far = say("Mười ngày nữa tám giờ sáng đưa tôi ra sân bay")
+    near = say("Ba ngày nữa tám giờ sáng đưa tôi ra sân bay")
     check(
-        "Ngày quá hạn hẹn trước thì hỏi lại giờ",
-        not limit or (far["at"] is None and not far["at_sure"]),
-        far,
+        "Ngày quá xa thì hỏi lại giờ và nói đặt trước được mấy ngày",
+        (far["at"], far["at_sure"], far["book_ahead_days"])
+        == (None, False, settings.SCHEDULE_MAX_DAYS)
+        and near["at_sure"]
+        and near["book_ahead_days"] is None,
+        (far, near),
     )
 
     home = say("đưa tôi về nhà")["dropoff"]

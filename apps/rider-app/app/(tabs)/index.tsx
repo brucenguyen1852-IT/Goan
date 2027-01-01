@@ -169,7 +169,7 @@ export default function Home() {
   const locatedAt = useRef(0);
   const locate = useCallback(async () => {
     const auto = () => { const p = useRider.getState().pickup; return !p || p.name === tr("Vị trí hiện tại") || p.address === tr("Vị trí của bạn"); };
-    if (!auto() || Date.now() - locatedAt.current < 60_000) return;
+    if (!auto() || (useRider.getState().pickup && Date.now() - locatedAt.current < 60_000)) return;
     locatedAt.current = Date.now();
     if (DEMO) return setDraft({ pickup: useRider.getState().pickup ?? DEMO_START });
     const put = (f: { lat: number; lng: number }, address?: string) => {

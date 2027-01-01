@@ -221,6 +221,7 @@ export interface Said {
   dropoff: SaidEnd | null;
   at: string | null;
   at_sure: boolean;
+  book_ahead_days: number | null;
   hours: number | null;
   errand: ErrandType | null;
   for_other: boolean;

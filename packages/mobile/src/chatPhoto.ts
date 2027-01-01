@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 import { API_BASE, type Api } from "./api";
 import { tr } from "./i18n";
@@ -6,12 +7,8 @@ import type { AttachmentInfo } from "./types";
 export interface Photo { uri: string; type: string; size: number; width: number; height: number }
 
 export async function pickPhoto(): Promise<Photo | null> {
-  let picker: typeof import("expo-image-picker");
-  try {
-    picker = require("expo-image-picker") as typeof import("expo-image-picker");
-  } catch {
-    throw new Error(tr("Bản app này chưa gửi được ảnh. Cập nhật app để dùng."));
-  }
+  if (Platform.OS !== "web" && !requireOptionalNativeModule("ExponentImagePicker")) throw new Error(tr("Bản app này chưa gửi được ảnh. Cập nhật app để dùng."));
+  const picker = require("expo-image-picker") as typeof import("expo-image-picker");
   const r = await picker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.6 });
   const a = r.canceled ? null : r.assets[0];
   if (!a) return null;

@@ -6,7 +6,7 @@ import { api } from "@/api";
 import { PayRow } from "@/pay";
 import { AgainLine } from "@/again";
 import { OVERNIGHT, PlaceLine, isNight } from "@/booking";
-import { askedTime, dayOffset, useRider, type Place } from "@/store";
+import { aheadDays, askedTime, dayOffset, useRider, type Place } from "@/store";
 
 const TYPES: ErrandType[] = ["inspection", "maintenance", "wash", "charging"];
 const DAYTIME = { open: 7, close: 17 };
@@ -35,6 +35,7 @@ export default function Errand() {
   const router = useRouter();
   const { at } = useLocalSearchParams<{ at?: string }>();
   const [asked] = useState(() => askedTime(at));
+  const ahead = aheadDays(at);
   const { pickup: draft, errandStop, errandType, errandOvernight, garageToken, vehicle, again, setDraft, payWith, resetDraft } = useRider();
   const pickup = draft ?? (DEMO ? DEMO_START : null);
   const [note, setNote] = useState("");
@@ -157,6 +158,7 @@ export default function Errand() {
           </ScrollView>
         </Appear>
       ) : null}
+      {ahead ? <P muted>{tr("Chỉ hẹn trước được {0} ngày.", ahead)}</P> : null}
       {!canNow || shut ? <P muted>{tr("Nhận việc từ {0} giờ đến {1} giờ.", open, close)}</P> : null}
 
       {night ? <Field label={tr("Chỗ để chìa khoá khi trả xe")} value={keySpot} onChangeText={setKeySpot} maxLength={200} placeholder={tr("Hộp thư cạnh cổng")} /> : null}
