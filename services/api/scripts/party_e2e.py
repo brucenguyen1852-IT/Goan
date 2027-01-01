@@ -513,8 +513,11 @@ def desk(b: Books) -> None:
         "Hoàn bớt rồi vẫn đổi tên tiệc được",
         ok(sales.put(url, json=renamed))["event_name"] == "Tất niên đổi tên",
     )
+    run(sql("UPDATE promotions SET ends_at = now() - interval '1 day' WHERE code = :c", c=code))
+    left = vnd(b.see(made["id"])["left"])
+    check("Mã hết hạn: phần chưa dùng vẫn còn nguyên", left == 750_000, left)
     ok(cashier.post(f"{url}/refund", json={"amount": 750_000}, headers=key()))
-    check("Hoàn hết thì gói tự huỷ", b.see(made["id"])["state"] == "void")
+    check("  kế toán vẫn hoàn được, hoàn hết thì gói tự huỷ", b.see(made["id"])["state"] == "void")
     refused("  mã không dùng được nữa", book(guest, 5, code), 400)
     check("  sổ không lệch", b.gap() == "0", b.gap())
 

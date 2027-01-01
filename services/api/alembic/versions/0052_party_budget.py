@@ -1,7 +1,7 @@
 """Gói tiệc: voucher có ngân sách, đơn do nhân viên tạo không gắn tài khoản khách
 
 Revision ID: 0052
-Revises: 0050
+Revises: 0051
 """
 
 import sqlalchemy as sa
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0052"
-down_revision = "0050"
+down_revision = "0051"
 branch_labels = None
 depends_on = None
 
