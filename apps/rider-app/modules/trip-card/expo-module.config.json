@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["TripCardModule"] },
+  "android": { "modules": ["vn.goan.tripcard.TripCardModule"] }
+}

@@ -6,10 +6,15 @@ import { useEffect } from "react";
 import { Alert, Linking, Platform } from "react-native";
 import { api } from "@/api";
 import { askUnread } from "@/inbox";
+import { CARD_SUPPORT } from "@/tripCard";
 import { useRider } from "@/store";
 
 Notifications.setNotificationHandler({
-  handleNotification: async (n) => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: n.request.content.data?.quiet !== "1", shouldSetBadge: false }),
+  handleNotification: async (n) => {
+    const data = n.request.content.data;
+    const live = data?.type === "trip_live";
+    return { shouldShowBanner: !live, shouldShowList: true, shouldPlaySound: !live && data?.quiet !== "1", shouldSetBadge: false };
+  },
 });
 
 async function register(): Promise<void> {
@@ -22,6 +27,12 @@ async function register(): Promise<void> {
       vibrationPattern: [0, 300, 200, 300],
     });
     await Notifications.setNotificationChannelAsync("offers", { name: tr("Ưu đãi"), importance: Notifications.AndroidImportance.DEFAULT });
+    await Notifications.setNotificationChannelAsync("trip-live", {
+      name: tr("Theo dõi chuyến"),
+      importance: Notifications.AndroidImportance.LOW,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      showBadge: false,
+    });
     await Notifications.setNotificationChannelAsync("quiet", { name: tr("Báo nhẹ ban đêm"), importance: Notifications.AndroidImportance.LOW });
   }
   let { status } = await Notifications.getPermissionsAsync();
@@ -34,7 +45,7 @@ async function register(): Promise<void> {
     const projectId = (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId;
     token = (await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)).data;
   }
-  await api.post("/notifications/devices", { token, platform: Platform.OS });
+  await api.post("/notifications/devices", { token, platform: Platform.OS, card: CARD_SUPPORT });
 }
 
 export async function pushBlocked(): Promise<boolean> {

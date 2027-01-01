@@ -243,6 +243,19 @@ class Settings(BaseSettings):
     PUSH_PROVIDER: str = "mock"
     EXPO_PUSH_ACCESS_TOKEN: str = ""
     FCM_SERVICE_ACCOUNT_B64: str = ""
+    APNS_HOST: str = "https://api.push.apple.com"
+    APNS_TEAM_ID: str = ""
+    APNS_KEY_ID: str = ""
+    APNS_KEY_B64: str = ""
+    APNS_BUNDLE_ID: str = "vn.goan.rider"
+
+    LIVE_CARD_GAP_SECONDS: int = 45
+    LIVE_CARD_REFRESH_SECONDS: int = 120
+    LIVE_CARD_STALE_SECONDS: int = 300
+    LIVE_CARD_KEEP_SECONDS: int = 2700
+    LIVE_CARD_REROUTE_SECONDS: int = 60
+    LIVE_CARD_MARKS: list[int] = [10, 5, 2]
+    LIVE_CARD_HOME_RADIUS_M: int = 150
 
     SMS_PROVIDER: str = "log"
     SMS_API_KEY: str = ""
