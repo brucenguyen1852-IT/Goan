@@ -32,6 +32,7 @@ from app.domains.chat import service as chat_service
 from app.domains.notifications import service as notifications
 from app.domains.partners import service as partners_service
 from app.domains.pricing import service as pricing_service
+from app.domains.promotions import service as promotions_service
 from app.domains.safety.models import SafetyAlert
 from app.domains.trips import events as trip_events
 from app.domains.trips import repository as trips_repo
@@ -561,6 +562,7 @@ async def _release(
         rule=rule,
         driver_share_rate=trip.driver_share_rate,
     ).final_fare
+    await promotions_service.resize(db, trip)
     await chat_service.leave_trip_conversation(db, trip_id=trip.id, user_id=driver_user_id)
     await _hold_for_wave(redis, trip)
     await db.commit()
@@ -652,6 +654,7 @@ async def accept_offer(
             driver_share_rate=trip.driver_share_rate,
         )
         trip.estimated_fare = estimate.final_fare
+        await promotions_service.resize(db, trip)
 
     zone = await partners_service.find_new_zone_for_pickup(db, trip.pickup_lat, trip.pickup_lng)
     if zone is not None:
@@ -815,6 +818,7 @@ async def mark_no_driver_found(db: AsyncSession, trip: Trip) -> Trip:
             radius_steps_km=settings.MATCHING_RADIUS_STEPS_KM,
         )
         trip.status = TripStatus.NO_DRIVER_FOUND
+        await promotions_service.let_go(db, trip)
         await db.commit()
         await notifications.notify_user(
             trip.rider_id,
@@ -841,6 +845,7 @@ async def retry_matching(db: AsyncSession, redis: Redis, trip: Trip, rider_id: u
     await trips_repo.lock_trip(db, trip)
     if trip.status is not TripStatus.NO_DRIVER_FOUND:
         raise ConflictError("Chỉ tìm lại được khi chuyến đang ở trạng thái không tìm thấy tài xế")
+    await promotions_service.hold_again(db, trip)
 
     await redis.delete(TRIP_DECLINED_KEY.format(trip_id=trip.id))
     await trip_events.record(
@@ -883,6 +888,7 @@ async def assign_driver_manually(
         )
 
     if trip.status is TripStatus.NO_DRIVER_FOUND:
+        await promotions_service.hold_again(db, trip)
         assert_transition(trip.status, TripStatus.MATCHING)
         trip.status = TripStatus.MATCHING
 

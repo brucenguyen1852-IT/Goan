@@ -36,6 +36,7 @@ PAY = "company:payroll:pay"
 CLOSING = "transfer_closed"
 TRANSFER = "bank_transfer"
 WALLET = "wallet_transaction"
+ORDER = "rider_order"
 PAYOUT = "payout_ticket"
 SPLIT = "du-%-%"
 HARD_KINDS = ("cash", "advance")
@@ -471,7 +472,7 @@ async def sync_entries(db: AsyncSession) -> int:
         owner = (
             "Tài xế nộp công nợ"
             if r.driver_id
-            else "Khách mua thẻ quà, hội viên"
+            else "Khách mua thẻ quà, hội viên, gói tiệc"
             if r.order_id
             else "Tiền về chưa rõ của ai"
         )

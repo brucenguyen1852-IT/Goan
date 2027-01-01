@@ -22,6 +22,7 @@ interface AuditRow {
 }
 
 const WHAT: [RegExp, string][] = [
+  [/parties\/[^/]+\/paid/, "Nhận tiền gói tiệc"], [/parties\/[^/]+\/refund/, "Hoàn tiền gói tiệc"], [/parties\/[^/]+\/void/, "Huỷ gói tiệc"], [/PUT.*ops\/parties/, "Sửa gói tiệc"], [/ops\/parties/, "Tạo gói tiệc"],
   [/auth\/login/, "Đăng nhập"], [/auth\/logout/, "Đăng xuất"], [/auth\/password/, "Đổi mật khẩu"], [/auth\/devices/, "Quên các máy đã nhớ"], [/auth\/(handoff|redeem)/, "Sang phòng khác"], [/auth\/refresh/, "Gia hạn phiên"],
   [/approvals\/[^/]+\/approve/, "Duyệt yêu cầu"], [/approvals\/[^/]+\/reject/, "Không duyệt yêu cầu"], [/approvals\/[^/]+\/cancel/, "Rút yêu cầu"], [/ops\/approvals/, "Gửi yêu cầu duyệt"],
   [/ops\/calls/, "Cuộc gọi với tài xế"],

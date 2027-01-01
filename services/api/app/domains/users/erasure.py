@@ -15,9 +15,12 @@ from app.core.constants import (
 from app.core.exceptions import ConflictError
 from app.core.logging import log_event
 from app.domains.fraud.models import FraudReviewQueue
+from app.domains.loyalty.models import RiderOrder
+from app.domains.loyalty.service import PARTY
 from app.domains.notifications.models import PushToken
 from app.domains.onboarding.models import DriverActivationCode, DriverApplication
 from app.domains.ops import live
+from app.domains.parties.models import Party
 from app.domains.partners.models import Partner
 from app.domains.places.models import SavedPlace
 from app.domains.promotions.models import Promotion
@@ -31,6 +34,7 @@ logger = logging.getLogger("goan.users.erasure")
 
 ERASED_NAME = "Tài khoản đã xoá"
 ERASED_PHONE = "xoa-"
+ERASED_PARTY = "Tiệc"
 
 
 def is_erased(user: User) -> bool:
@@ -84,6 +88,7 @@ async def erase(db: AsyncSession, user: User) -> None:
     if left:
         raise ConflictError("Chưa xoá được: " + "; ".join(left))
 
+    old_phone = user.phone
     user.phone = f"{ERASED_PHONE}{user.id.hex[:16]}"
     user.full_name = ERASED_NAME
     user.status = UserStatus.BANNED
@@ -148,8 +153,37 @@ async def erase(db: AsyncSession, user: User) -> None:
         .where(Trip.rider_id == user.id)
         .values(passenger_name=None, passenger_phone=None, passenger_pin=None)
     )
+    parties = (
+        select(Party.id)
+        .join(RiderOrder, RiderOrder.id == Party.order_id)
+        .where(RiderOrder.user_id == user.id)
+    )
+    await db.execute(
+        update(Promotion)
+        .where(
+            Promotion.id.in_(
+                select(RiderOrder.promotion_id).where(
+                    RiderOrder.user_id == user.id, RiderOrder.kind == PARTY
+                )
+            )
+        )
+        .values(title=ERASED_PARTY)
+        .execution_options(synchronize_session=False)
+    )
+    await db.execute(
+        update(Party)
+        .where(Party.id.in_(parties))
+        .values(event_name=ERASED_PARTY, contact=None, phone=None, email=None)
+        .execution_options(synchronize_session=False)
+    )
     from app.domains.company import files as company_files
-    from app.domains.company.models import CompanyInvoice
+    from app.domains.company.models import CompanyInvoice, CompanyLead
+
+    await db.execute(
+        update(CompanyLead)
+        .where(CompanyLead.source == "app", CompanyLead.phone == old_phone)
+        .values(name=ERASED_NAME, contact=None, phone=None, note=None)
+    )
 
     mine = CompanyInvoice.buyer_user_id == user.id
     await db.execute(

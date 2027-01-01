@@ -292,7 +292,7 @@ function TripRun({ id }: { id: string }) {
     return (
       <Screen footer={next ? <Button title={tr("Đón khách tiếp theo")} onPress={() => router.replace(`/trip/${next.id}`)} /> : <Button title={tr("Tiếp tục nhận chuyến")} onPress={() => router.replace("/(tabs)")} />}>
         <H1>{owed ? tr("Đã kết thúc chuyến") : pick(TRIP_DONE, summary.trip.id)}</H1>
-        <PayLine label={owed ? tr("Khách còn nợ") : tr("Đã thu của khách")} amount={riderPays} />
+        <PayLine label={owed ? tr("Khách còn nợ") : riderPays > 0 ? tr("Đã thu của khách") : tr("Không thu tiền của khách")} amount={riderPays} />
         {owed ? <Note>{tr("GoAn đã nhận báo cáo và sẽ liên hệ khách. Bạn theo dõi trong mục Hỗ trợ.")}</Note> : null}
         {owed ? <TransferCard api={api} tripId={summary.trip.id} role="driver" onAddAccount={() => router.push("/bank")} /> : null}
         <SheetCard style={{ gap: 6 }}>
@@ -302,7 +302,7 @@ function TripRun({ id }: { id: string }) {
           <KV k={tr("Trích ký quỹ")} v={`−${formatVnd(summary.escrow_deducted)}`} />
           <KV k={tr("Thực nhận")} v={formatVnd(summary.driver_actual_payout)} total />
         </SheetCard>
-        <P muted>{tr(owed ? "Phần nộp lại GoAn {0} vẫn ghi vào ví. GoAn xem lại khi xử lý báo cáo này." : "Bạn giữ toàn bộ tiền khách trả. Phần nộp lại GoAn {0} đã ghi vào ví.", formatVnd(Math.max(0, riderPays - Number(summary.driver_actual_payout))))}</P>
+        <P muted>{Number(summary.driver_actual_payout) > riderPays ? tr("GoAn trả bạn {0}, đã ghi vào ví.", formatVnd(Number(summary.driver_actual_payout) - riderPays)) : tr(owed ? "Phần nộp lại GoAn {0} vẫn ghi vào ví. GoAn xem lại khi xử lý báo cáo này." : "Bạn giữ toàn bộ tiền khách trả. Phần nộp lại GoAn {0} đã ghi vào ví.", formatVnd(Math.max(0, riderPays - Number(summary.driver_actual_payout))))}</P>
         {next ? <SheetCard><Text style={type.title}>{tr("Khách tiếp theo đang chờ bạn")}</Text><Text style={type.caption}>{next.pickup_address ?? tr("Điểm đón")}</Text></SheetCard> : <RideBack title={tr("Cần xe về?")} note={tr("Gọi xe ôm hoặc taxi về, hoặc bật nhận chuyến tiếp ngay tại đây.")} />}
         {summary.route_deviation_detected ? <Note tone="warning">{tr("Quãng đường dài hơn nhiều so với lộ trình gợi ý nên chuyến được chuyển kiểm tra. Bạn có thể giải trình trong mục Hỗ trợ.")}</Note> : null}
       </Screen>
@@ -367,7 +367,7 @@ function TripRun({ id }: { id: string }) {
             <Text style={[type.caption, { textAlign: "center" }]}>{tr("Khách quét xong mới lái. Chưa quét thì không tính cước.")}</Text>
           </SheetCard>
         ) : null}
-        {settling ? <PayLine label={paid ? tr("Đã thu của khách") : byTransfer && !noQr ? tr("Khách chuyển khoản cho bạn") : tr("Thu tiền mặt của khách")} amount={due} /> : null}
+        {settling ? <PayLine label={due <= 0 ? tr("Không thu tiền của khách") : paid ? tr("Đã thu của khách") : byTransfer && !noQr ? tr("Khách chuyển khoản cho bạn") : tr("Thu tiền mặt của khách")} amount={due} /> : null}
         {settling && !paid && due > 0 && !byTransfer && !showQr ? <Button variant="secondary" title={tr("Khách muốn chuyển khoản")} onPress={() => setShowQr(true)} /> : null}
         {settling && !paid && due > 0 && (byTransfer || showQr) ? <TransferCard key={trip.amount_due} api={api} tripId={trip.id} role="driver" onAddAccount={() => router.push("/bank")} onMissing={setNoQr} /> : null}
         {settling && due <= 0 ? <P muted>{tr("Ưu đãi đã trả hết chuyến này, bạn không cần thu tiền.")}</P> : null}
@@ -411,13 +411,13 @@ function TripRun({ id }: { id: string }) {
             </View>
           </SheetCard>
         ) : null}
-        {!over ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /><Text style={type.caption}>{byTransfer && !noQr ? tr("Khách chuyển khoản khi tới nơi") : tr("Khách trả tiền mặt khi tới nơi")}</Text></SheetCard> : null}
+        {!over ? <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /><Text style={type.caption}>{(settling ? due : paidAmount(trip)) <= 0 ? tr("Ưu đãi trả hết chuyến này, bạn không cần thu tiền") : byTransfer && !noQr ? tr("Khách chuyển khoản khi tới nơi") : tr("Khách trả tiền mặt khi tới nơi")}</Text></SheetCard> : null}
         {riding && !settling && !near && (!errand || !!trip.errand_left_at) ? <P muted>{tr("Kết thúc khi còn cách điểm đến dưới 300 m. Khách xuống chỗ khác thì vẫn bấm Đã tới nơi rồi chọn lý do.")}</P> : null}
         {st === "completed" || st === "rated" ? (
           <>
             <SheetCard><RouteLines from={trip.pickup_address ?? tr("Điểm đón")} to={tripPlace(trip) ?? tr("Điểm đến")} back={errand} /></SheetCard>
-            <PayLine label={tr("Thu của khách")} amount={paidAmount(trip)} />
-            <TransferCard api={api} tripId={trip.id} role="driver" onAddAccount={() => router.push("/bank")} />
+            <PayLine label={paidAmount(trip) > 0 ? tr("Thu của khách") : tr("Không thu tiền của khách")} amount={paidAmount(trip)} />
+            {paidAmount(trip) > 0 ? <TransferCard api={api} tripId={trip.id} role="driver" onAddAccount={() => router.push("/bank")} /> : null}
           </>
         ) : null}
         {st === "cancelled_by_rider" && Number(trip.cancellation_fee) > 0 ? <P muted>{tr("Khách chịu phí huỷ")} {formatVnd(trip.cancellation_fee)}</P> : null}

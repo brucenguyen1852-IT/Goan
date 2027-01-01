@@ -26,6 +26,8 @@ CATEGORIES: dict[str, tuple[str, str]] = {
     "bank_in": (INCOME, "Tiền về tài khoản"),
     "bank_refund": (EXPENSE, "Trả lại tiền chuyển nhầm"),
     "debt_cash_in": (INCOME, "Tài xế nộp công nợ"),
+    "order_in": (INCOME, "Khách trả tiền gói tiệc"),
+    "order_refund": (EXPENSE, "Hoàn tiền gói tiệc"),
     "driver_payout": (EXPENSE, "Trả tiền ví cho tài xế"),
     "escrow_refund": (EXPENSE, "Hoàn ký quỹ cho tài xế"),
     "partner_paid": (EXPENSE, "Trả hoa hồng cho quán"),
@@ -37,6 +39,8 @@ SYSTEM_ONLY = frozenset(
         "bank_in",
         "bank_refund",
         "debt_cash_in",
+        "order_in",
+        "order_refund",
         "driver_payout",
         "escrow_refund",
         "partner_paid",
@@ -47,9 +51,9 @@ BILLABLE = frozenset(CATEGORIES) - NOT_PROFIT - {SALARY}
 
 FLOW_LABELS: dict[str, tuple[str, str]] = {
     "commission": (INCOME, "Hoa hồng từ chuyến"),
-    "orders": (INCOME, "Bán thẻ quà, hội viên"),
+    "orders": (INCOME, "Bán thẻ quà, hội viên, gói tiệc"),
     "penalties": (INCOME, "Phạt trừ vào ký quỹ tài xế"),
-    "discounts": (EXPENSE, "Voucher GoAn bù"),
+    "discounts": (EXPENSE, "Voucher, gói tiệc trả thay khách"),
     "partner_commission": (EXPENSE, "Hoa hồng cho quán"),
     "driver_bonus": (EXPENSE, "Thưởng tài xế"),
 }

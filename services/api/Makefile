@@ -1,4 +1,4 @@
-.PHONY: install dev lint fmt type check migrate seed openapi smoke audit chain signup marketing fleet books payroll invoices \
+.PHONY: install dev lint fmt type check migrate seed openapi smoke audit chain signup marketing fleet books payroll invoices party \
 	secrets-init secrets-new secrets-edit secrets-decrypt secrets-add-key secrets-check
 
 install:
@@ -59,6 +59,10 @@ payroll:
 
 invoices:
 	python -m scripts.invoice_e2e
+
+# Gói tiệc: 30 khách đặt cùng lúc, chốt cước cao thấp, huỷ, tìm lại, hoàn tiền, sổ quỹ. Cần Postgres, tự dựng cơ sở dữ liệu và máy chủ riêng rồi dọn.
+party:
+	python -m scripts.party_e2e
 
 # Quét ngang toàn bộ bề mặt API: mọi endpoint, mọi vai trò, cả trường hợp phải bị từ chối.
 audit:

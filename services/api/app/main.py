@@ -55,6 +55,9 @@ from app.domains.ops.finance_router import router as ops_finance_router
 from app.domains.ops.risk_router import router as ops_risk_router
 from app.domains.ops.router import router as ops_router
 from app.domains.ops.system_router import router as ops_system_router
+from app.domains.parties.router import ops_router as ops_parties_router
+from app.domains.parties.router import page_router as party_page_router
+from app.domains.parties.router import router as parties_router
 from app.domains.partners.driver_points import page_router as qr_point_page_router
 from app.domains.partners.driver_points import router as qr_points_router
 from app.domains.partners.ops_router import router as ops_partners_router
@@ -200,6 +203,8 @@ for r in (
     weather_router,
     geo_router,
     membership_router,
+    parties_router,
+    ops_parties_router,
     payment_methods_router,
     zalopay_public_router,
     info_router,
@@ -249,6 +254,7 @@ for audience_router in build_audience_routers(
         weather_router,
         geo_router,
         membership_router,
+        parties_router,
         payment_methods_router,
         info_router,
         bank_router,
@@ -263,6 +269,7 @@ app.include_router(api_v2)
 app.include_router(ws_router)
 app.include_router(track_page_router)
 app.include_router(qr_point_page_router)
+app.include_router(party_page_router)
 app.include_router(marketing_page_router)
 app.include_router(partner_portal_router)
 app.include_router(site_router)

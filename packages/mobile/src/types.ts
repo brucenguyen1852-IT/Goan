@@ -164,7 +164,7 @@ export interface Violation {
 export interface Violations { strikes: number; lock_threshold: number; items: Violation[] }
 
 export interface Promotion {
-  code: string; kind: "public" | "referral" | "reward" | "member"; title: string; description: string | null;
+  code: string; kind: "public" | "referral" | "reward" | "member" | "party"; title: string; description: string | null;
   percent_off: number | null; amount_off: string | null; max_discount: string | null; min_fare: string;
   ends_at: string | null; first_trip_only: boolean; usable: boolean; reason: string | null;
   starts_at?: string | null; featured?: boolean; remaining?: number | null;
@@ -197,3 +197,14 @@ export interface Offers {
 }
 export interface PromotionCheck { promotion: Promotion; discount: string; fare_after: string }
 export interface Referral { code: string; friend_discount: string; reward: string; reward_valid_days: number; friends_rewarded: number }
+export interface PartyOffer {
+  open: boolean; caps: string[]; budget_min: string; budget_max: string; guests_max: number;
+  trips_per_guest: number; valid_days: number; hours_before: number;
+}
+export interface Party {
+  id: string; state: "waiting" | "upcoming" | "active" | "spent" | "ended" | "void"; event_name: string; event_at: string;
+  guests: number | null; cap: string; budget: string; used: string; held: string; left: string; trips: number;
+  starts_at: string; ends_at: string; code: string | null; link: string | null; poster: string | null;
+  transfer: Pick<RiderOrder, "transfer_note" | "bank_bin" | "account_no" | "account_name" | "qr_image_url"> | null; created_at: string;
+}
+export interface PartyDetail extends Party { qr: string | null; rides: { at: string | null; amount: string }[] }

@@ -40,6 +40,7 @@ NEW_COLUMNS = {
         "scan_count": "INTEGER NOT NULL DEFAULT 0",
         "portal_key_hash": "VARCHAR(64)",
     },
+    "promotions": {"budget": "NUMERIC(12, 0)"},
     "bank_transfers": {
         "order_id": "CHAR(32)",
         "handled_at": "DATETIME",

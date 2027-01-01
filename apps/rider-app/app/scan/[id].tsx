@@ -47,6 +47,10 @@ export default function Scan() {
       const code = raw.trim();
       if (partner) {
         const token = code.split("/").pop() ?? code;
+        if (code.includes("/t/b/")) {
+          const party = await api.get<{ code: string }>(`/parties/invite/${encodeURIComponent(token)}`);
+          return router.replace({ pathname: "/party-code", params: { code: party.code } });
+        }
         router.replace(await openPartner(token, true));
       } else {
         await api.post(`/trips/${id}/verify-qr`, { qr_token: code, ...(await riderPosition()) });
@@ -68,7 +72,7 @@ export default function Scan() {
       </Pressable>
       <Pressable accessible={false} onPress={Keyboard.dismiss} style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 18, padding: 20 }}>
         <Text style={{ color: color.onColor, fontFamily: font.semibold, fontSize: 20, textAlign: "center" }}>
-          {partner ? tr("Quét mã QR của quán hoặc gara") : typing ? tr("Nhập mã in dưới QR của tài xế") : tr("Quét mã QR trên điện thoại tài xế")}
+          {partner ? tr("Quét mã QR của quán, gara hoặc tiệc") : typing ? tr("Nhập mã in dưới QR của tài xế") : tr("Quét mã QR trên điện thoại tài xế")}
         </Text>
         {typing ? null : <View style={{ width: 260, height: 260, borderRadius: 18, overflow: "hidden", borderWidth: 3, borderColor: color.paper }}>
           {perm?.granted ? (

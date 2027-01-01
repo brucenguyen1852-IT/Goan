@@ -196,6 +196,21 @@ class Settings(BaseSettings):
     MEMBERSHIP_MAX_DISCOUNT: Decimal = Decimal("30000")
     MEMBERSHIP_TRIPS: int = 8
 
+    PARTY_BUDGET_MIN: Decimal = Decimal("1000000")
+    PARTY_BUDGET_MAX: Decimal = Decimal("50000000")
+    PARTY_CAPS: tuple[Decimal, ...] = (
+        Decimal("100000"),
+        Decimal("150000"),
+        Decimal("200000"),
+        Decimal("300000"),
+    )
+    PARTY_GUESTS_MAX: int = 2000
+    PARTY_TRIPS_PER_GUEST: int = 2
+    PARTY_OPEN_HOURS_BEFORE: int = 2
+    PARTY_VALID_DAYS: int = 30
+    PARTY_BOOK_AHEAD_DAYS: int = 365
+    PARTY_REQUESTS_PER_HOUR: int = 5
+
     FARE_NIGHT_FACTOR: Decimal = Decimal("1.2")
     FARE_PEAK_FACTOR: Decimal = Decimal("1.35")
     FARE_ROUND_TO: Decimal = Decimal("1000")

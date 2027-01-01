@@ -31,6 +31,7 @@ class Promotion(Base):
     percent_off: Mapped[int | None] = mapped_column(Integer, nullable=True)
     amount_off: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     max_discount: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    budget: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     min_fare: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"), nullable=False)
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

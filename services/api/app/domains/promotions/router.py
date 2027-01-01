@@ -388,7 +388,7 @@ async def ops_deactivate_promotion(
     db: AsyncSession = Depends(get_db),
 ) -> OpsPromotionOut:
     p = await service.find(db, code)
-    if p is None:
+    if p is None or p.kind == service.PARTY:
         raise NotFoundError("Không tìm thấy mã")
     p.is_active = False
     await db.commit()
