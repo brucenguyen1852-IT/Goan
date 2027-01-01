@@ -5,7 +5,8 @@ import { Button, FUEL_LABEL, Field, KV, Note, P, Screen, color, type, type Hando
 import { api } from "@/api";
 
 export default function HandoverReview() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, phase = "pickup" } = useLocalSearchParams<{ id: string; phase?: string }>();
+  const back = phase === "dropoff";
   const [h, setH] = useState<Handover | null>(null);
   const [zoom, setZoom] = useState<string | null>(null);
   const [disputing, setDisputing] = useState(false);
@@ -16,18 +17,18 @@ export default function HandoverReview() {
   const load = useCallback(async () => {
     try {
       const all = await api.get<Handover[]>(`/trips/${id}/handover`);
-      setH(all.find((x) => x.phase === "pickup") ?? null);
+      setH(all.find((x) => x.phase === phase) ?? null);
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [id]);
+  }, [id, phase]);
   useEffect(() => { load(); }, [load]);
 
   async function respond(agree: boolean) {
     setBusy(true);
     setError(null);
     try {
-      setH(await api.post<Handover>(`/trips/${id}/handover/pickup/respond`, { agree, note: agree ? null : note }));
+      setH(await api.post<Handover>(`/trips/${id}/handover/${phase}/respond`, { agree, note: agree ? null : note }));
       setDisputing(false);
     } catch (e) {
       setError((e as Error).message);
@@ -44,10 +45,10 @@ export default function HandoverReview() {
   ) : undefined;
 
   return (
-    <Screen back title={tr("Biên bản nhận xe")} footer={footer}>
+    <Screen back title={back ? tr("Ảnh xe lúc trả") : tr("Biên bản nhận xe")} footer={footer}>
       {!h ? <P muted>{error ?? tr("Đang tải…")}</P> : (
         <>
-          <P muted>{tr("Ảnh tài xế chụp lúc nhận xe của bạn. Nếu có vết trầy cũ chưa được ghi, báo ngay trước khi đi.")}</P>
+          {back ? null : <P muted>{tr("Ảnh tài xế chụp lúc nhận xe của bạn. Nếu có vết trầy cũ chưa được ghi, báo ngay trước khi đi.")}</P>}
           <ScrollView horizontal contentContainerStyle={{ gap: 8 }} showsHorizontalScrollIndicator={false}>
             {h.photo_urls.map((u) => (
               <Pressable key={u} accessibilityRole="imagebutton" accessibilityLabel={tr("Phóng to ảnh")} onPress={() => setZoom(u)}>
@@ -57,9 +58,9 @@ export default function HandoverReview() {
           </ScrollView>
           {zoom ? <Pressable onPress={() => setZoom(null)} accessibilityLabel={tr("Thu nhỏ ảnh")}><Image source={{ uri: zoom }} style={{ width: "100%", aspectRatio: 3 / 4, borderRadius: 10 }} resizeMode="contain" /></Pressable> : null}
           <View>
-            <KV k={tr("Số km")} v={h.odometer_km != null ? h.odometer_km.toLocaleString(locale()) : "—"} />
+            {back ? null : <><KV k={tr("Số km")} v={h.odometer_km != null ? h.odometer_km.toLocaleString(locale()) : "—"} />
             <KV k={tr("Mức xăng")} v={h.fuel_level ? FUEL_LABEL[h.fuel_level] ?? h.fuel_level : "—"} />
-            <KV k={tr("Đồ trong xe")} v={h.belongings ?? "—"} />
+            <KV k={tr("Đồ trong xe")} v={h.belongings ?? "—"} /></>}
             <KV k={tr("Ghi chú của tài xế")} v={h.note ?? "—"} />
             <KV k={tr("Lập lúc")} v={parseTs(h.submitted_at).toLocaleString(locale())} />
           </View>

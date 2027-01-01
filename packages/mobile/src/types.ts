@@ -34,11 +34,12 @@ export interface Trip {
   passenger_name?: string | null; passenger_phone?: string | null;
   vehicle_model?: string | null; vehicle_plate?: string | null; vehicle_gearbox?: string | null;
   waiting_minutes?: number; waiting_fee?: string; scheduled_at?: string | null;
-  service?: "ride" | "errand"; errand_type?: ErrandType | null; errand_note?: string | null;
+  service?: "ride" | "errand" | "hourly"; errand_type?: ErrandType | null; errand_note?: string | null;
   stop_lat?: number | null; stop_lng?: number | null; stop_address?: string | null;
   errand_arrived_at?: string | null; errand_left_at?: string | null; errand_wait_minutes?: number; errand_wait_fee?: string;
   errand_tariff?: { free_minutes: number; fee_per_minute: string; max_minutes: number } | null;
   amount_due?: string | null; pay_with?: PayWith; queued?: boolean;
+  hire?: Hire | null; errand_overnight?: boolean; key_spot?: string | null; prepaid_at?: string | null;
 }
 export type PayWith = "cash" | "transfer";
 export const PAY_LABEL: Record<PayWith, string> = lz(() => ({ cash: tr("Tiền mặt"), transfer: tr("Chuyển khoản") }));
@@ -203,3 +204,11 @@ export interface InboxItem {
   promo_code: string | null; code_over: boolean; screen: InboxScreen | null; at: string; unread: boolean;
 }
 export interface InboxPage { items: InboxItem[]; before: string | null }
+export interface Hire {
+  minutes: number; price: string; overtime_per_minute: string; overtime_max_minutes: number;
+  running: boolean; elapsed_seconds: number; overtime_minutes: number; overtime_fee: string;
+}
+export interface HourlyPackages {
+  time_band: string; packages: { minutes: number; price: string }[];
+  overtime_per_minute: string; overtime_max_minutes: number; end_radius_km: string;
+}

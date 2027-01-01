@@ -158,6 +158,8 @@ async def withdraw_to_bank(db: AsyncSession, user: User, amount: Decimal) -> Non
 def _still_paying(trip: Trip) -> bool:
     if trip.status not in SETTLED_TRIP_STATUSES or trip.completed_at is None:
         return False
+    if trip.prepaid_at is not None:
+        return False
     return datetime.now(timezone.utc) - ensure_utc(trip.completed_at) <= TRANSFER_VISIBLE
 
 

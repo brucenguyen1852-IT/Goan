@@ -4,7 +4,9 @@ import { api } from "@/api/client";
 import { getSession } from "@/auth/session";
 import { message } from "@/lib";
 
+export interface Hire { minutes: number; overtime_minutes: number; overtime_fee: string; elapsed_seconds: number; running: boolean }
 export interface FleetTrip {
+  hire: Hire | null; errand_overnight: boolean;
   id: string; status: string; service: string; rider_name_masked: string | null;
   pickup_address: string | null; pickup_lat: number; pickup_lng: number;
   stop_address: string | null; stop_lat: number | null; stop_lng: number | null;
@@ -15,7 +17,7 @@ export interface FleetDriver {
   driver_id: string; full_name_masked: string | null; online_status: string; lat: number | null; lng: number | null;
   rating_avg: string; total_trips: number; signal_at: string | null; position_at: string | null; trip: FleetTrip | null;
 }
-export interface Waiting { id: string; rider_name_masked: string | null; pickup_address: string | null; pickup_lat: number; pickup_lng: number; requested_at: string | null }
+export interface Waiting { id: string; rider_name_masked: string | null; pickup_address: string | null; pickup_lat: number; pickup_lng: number; requested_at: string | null; hire_minutes: number | null }
 export interface Snapshot { taken_at: string; drivers: FleetDriver[]; waiting: Waiting[]; signal_lost_after: number }
 export interface Move { driver_id: string; lat: number; lng: number; at: string }
 

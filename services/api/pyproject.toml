@@ -29,6 +29,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "scripts/marketing_e2e.py" = ["ASYNC210", "ASYNC212"]  # kịch bản chạy tuần tự, không phục vụ ai cùng lúc
+"scripts/hourly_e2e.py" = ["ASYNC210", "ASYNC212"]
 "scripts/invoice_e2e.py" = ["ASYNC210", "ASYNC212", "ASYNC220", "ASYNC251"]
 "scripts/fleet_e2e.py" = ["ASYNC210", "ASYNC212", "ASYNC220", "ASYNC251"]
 

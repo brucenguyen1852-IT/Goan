@@ -18,6 +18,7 @@ SENSITIVE_KEYS = {
     "access_token",
     "refresh_token",
     "handoff_code",
+    "key_spot",
 }
 
 

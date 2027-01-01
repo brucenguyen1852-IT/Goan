@@ -206,8 +206,8 @@ export function useLiveRoute(from: LL | null, to: LL | null, initial?: RouteInfo
   }, [base, cut]);
 }
 
-export function RoutePreview({ pickup, dropoff, points, car, badge, style, still, pad, work, children }: { work?: boolean; pickup: LL; dropoff: LL | null; points?: LL[] | null; car?: LL | null; badge?: string | null; style?: StyleProp<ViewStyle>; still?: boolean; pad?: Pad; children?: ReactNode }) {
-  const line = points && points.length > 1 ? toCoords(points) : dropoff ? [pt(pickup), pt(dropoff)] : [];
+export function RoutePreview({ pickup, dropoff, points, car, badge, style, still, pad, work, plain, children }: { work?: boolean; plain?: boolean; pickup: LL; dropoff: LL | null; points?: LL[] | null; car?: LL | null; badge?: string | null; style?: StyleProp<ViewStyle>; still?: boolean; pad?: Pad; children?: ReactNode }) {
+  const line = points && points.length > 1 ? toCoords(points) : dropoff && !plain ? [pt(pickup), pt(dropoff)] : [];
   const mid = line.length > 2 ? line[Math.floor(line.length / 2)]! : null;
   const all = [pt(pickup), ...(dropoff ? [pt(dropoff)] : []), ...line, ...(car ? [pt(car)] : [])];
   return (

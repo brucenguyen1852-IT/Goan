@@ -37,7 +37,17 @@ class ErrandRoute:
     polyline: str | None
 
 
-def current_tariff() -> dict:
+def current_tariff(overnight: bool = False) -> dict:
+    if overnight:
+        return {
+            "a_km": str(settings.OVERNIGHT_INCLUDED_KM),
+            "a_price": str(settings.OVERNIGHT_BASE_PRICE),
+            "b_price_per_km": str(settings.OVERNIGHT_PRICE_PER_KM),
+            "free_minutes": settings.OVERNIGHT_WAIT_MINUTES,
+            "fee_per_minute": "0",
+            "max_minutes": 0,
+            "flat": True,
+        }
     return {
         "a_km": str(settings.ERRAND_INCLUDED_KM),
         "a_price": str(settings.ERRAND_BASE_PRICE),
@@ -48,13 +58,25 @@ def current_tariff() -> dict:
     }
 
 
-def current_rule() -> FareRule:
-    return pricing_service.errand_rule(current_tariff())
+def current_rule(overnight: bool = False) -> FareRule:
+    return pricing_service.errand_rule(current_tariff(overnight))
 
 
-def assert_open_at(at: datetime) -> None:
-    hour = pricing_service.local_hour(at)
-    if not settings.ERRAND_START_HOUR <= hour < settings.ERRAND_END_HOUR:
+def is_open(hour: int, overnight: bool) -> bool:
+    if overnight:
+        return hour >= settings.OVERNIGHT_START_HOUR or hour < settings.OVERNIGHT_END_HOUR
+    return settings.ERRAND_START_HOUR <= hour < settings.ERRAND_END_HOUR
+
+
+def assert_open_at(at: datetime, overnight: bool = False) -> None:
+    if is_open(pricing_service.local_hour(at), overnight):
+        return
+    if overnight:
+        raise AppError(
+            f"Sạc qua đêm nhận xe từ {settings.OVERNIGHT_START_HOUR} giờ tối đến "
+            f"{settings.OVERNIGHT_END_HOUR} giờ sáng. Chọn Hẹn giờ để đặt trước"
+        )
+    else:
         raise AppError(
             f"Dịch vụ đưa xe đi việc nhận từ {settings.ERRAND_START_HOUR} giờ đến "
             f"{settings.ERRAND_END_HOUR} giờ. Chọn Hẹn giờ để đặt trước"
@@ -137,6 +159,8 @@ async def _announce(
         trip_id=str(trip.id),
         status=trip.status.value,
     )
+    if trip.errand_overnight:
+        return
     await notifications.push_soon(
         db,
         trip.rider_id,
@@ -216,3 +240,55 @@ async def mark_done(
         "Tài xế đang đưa xe về chỗ bạn. Mở app để theo dõi.",
     )
     return trip
+
+
+async def mark_prepaid(db: AsyncSession, trip: Trip, driver: User) -> Trip:
+    await trips_repo.lock_trip(db, trip)
+    if trip.driver_id != driver.id:
+        raise PermissionDeniedError("Chuyến không thuộc về tài xế này")
+    if trip.prepaid_at is not None:
+        return trip
+    if not trip.errand_overnight:
+        raise ConflictError("Chuyến này trả tiền khi tới nơi, không thu trước")
+    if trip.amount_due is None:
+        raise ConflictError("Tới chỗ nhận xe rồi mới thu tiền của khách")
+    amount = trip.amount_due
+    trip.prepaid_at = datetime.now(timezone.utc)
+    await trip_events.record(
+        db,
+        trip.id,
+        TripEventType.PREPAID,
+        from_status=trip.status,
+        to_status=trip.status,
+        actor_type=TripActorType.DRIVER,
+        actor_id=driver.id,
+        amount=str(amount),
+    )
+    await db.commit()
+    await notifications.notify_users(
+        [trip.rider_id, driver.id],
+        ServerEvent.TRIP_STATUS_CHANGED,
+        trip_id=str(trip.id),
+        status=trip.status.value,
+    )
+    return trip
+
+
+async def open_refund_ticket(db: AsyncSession, trip: Trip) -> None:
+    from app.domains.support import service as support_service
+    from app.domains.support.constants import TicketCategory, TicketPriority
+
+    rider = await db.get(User, trip.rider_id)
+    if rider is None:
+        raise ConflictError("Không tìm thấy khách của chuyến")
+    money = f"{int(trip.estimated_fare or 0):,}".replace(",", ".")
+    await support_service.create_ticket(
+        db,
+        user=rider,
+        subject=f"Khách đã trả trước {money}đ, chuyến bị huỷ",
+        category=TicketCategory.PAYMENT,
+        priority=TicketPriority.HIGH,
+        trip_id=trip.id,
+        body=f"Đã trả trước {money}đ cho tài xế, chuyến sạc qua đêm bị huỷ. "
+        "Nhờ GoAn xem tài xế đã trả lại tiền chưa.",
+    )

@@ -60,7 +60,7 @@ h1{font-size:20px;margin:10px 0 2px}
   <h1 id="status">Đang tải…</h1>
   <p class="sub" id="driver"></p>
   <div class="row"><div><b>Điểm đón</b><span id="pickup"></span></div></div>
-  <div class="row"><div><b>Điểm đến</b><span id="dropoff"></span></div></div>
+  <div class="row"><div><b id="to">Điểm đến</b><span id="dropoff"></span></div></div>
   <div class="row"><div><b>Cập nhật</b><span id="updated">—</span></div></div>
   <a class="call" href="tel:113">Khẩn cấp: gọi 113</a>
 </div>
@@ -83,6 +83,7 @@ async function tick(){
     $("status").textContent = t.status_label;
     $("driver").textContent = t.driver ? (t.driver.name + (t.driver.rating ? " · " + Number(t.driver.rating).toFixed(1) + "★" : "")) : "Chưa có tài xế";
     $("pickup").textContent = t.pickup.address || "—";
+    $("to").textContent = t.dropoff_label;
     $("dropoff").textContent = t.dropoff.address || "—";
     $("live").className = "dot" + (t.live ? "" : " off");
     const pts = [];

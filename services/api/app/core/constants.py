@@ -95,6 +95,7 @@ class TripEventType(str, Enum):
     SOS_RAISED = "sos_raised"
     ERRAND_ARRIVED = "errand_arrived"
     ERRAND_DONE = "errand_done"
+    PREPAID = "prepaid"
 
 
 class TripActorType(str, Enum):

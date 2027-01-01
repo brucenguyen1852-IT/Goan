@@ -22,7 +22,7 @@ interface Detail extends Customer {
   vehicle: string | null;
   cancelled: number;
   invited: number;
-  recent_trips: { id: string; status: string; requested_at: string | null; pickup_address: string | null; dropoff_address: string | null; fare: string | null; promo_code: string | null }[];
+  recent_trips: { id: string; status: string; requested_at: string | null; pickup_address: string | null; dropoff_address: string | null; fare: string | null; promo_code: string | null; hire_minutes: number | null }[];
   tickets: { id: string; code: string; subject: string; status: string; created_at: string }[];
 }
 
@@ -122,7 +122,7 @@ function CustomerBox({ id, onClose, onChange }: { id: string; onClose: () => voi
               <tbody>{c.recent_trips.map((t) => (
                 <tr key={t.id}>
                   <td className="nowrap">{when(t.requested_at)}</td>
-                  <td className="route-cell"><span>{t.pickup_address}</span><span>{t.dropoff_address}</span></td>
+                  <td className="route-cell"><span>{t.pickup_address}</span><span>{t.hire_minutes ? `Thuê ${t.hire_minutes / 60} giờ` : t.dropoff_address}</span></td>
                   <td>{TRIP_STATUS[t.status] ?? t.status}</td>
                   <td className="num nowrap">{vnd(t.fare)}{t.promo_code ? <div className="small muted">Mã {t.promo_code}</div> : null}</td>
                 </tr>

@@ -16,6 +16,7 @@ export interface SafetyAlert {
   trip_status: string | null;
   pickup_address: string | null;
   dropoff_address: string | null;
+  hire_minutes: number | null;
   raised_by_role: "rider" | "driver";
   raised_by_name: string | null;
   raised_by_phone: string | null;
@@ -128,7 +129,7 @@ export function SafetyPage() {
                 <dt>Theo dõi trực tiếp</dt>
                 <dd>{item.share_url ? <a href={item.share_url} target="_blank" rel="noreferrer">Mở bản đồ chuyến</a> : "—"}</dd>
                 <dt>Chuyến</dt>
-                <dd>{item.trip_id ? <Link to={`/trips?q=${item.trip_id}`}>Mở chuyến</Link> : "—"} {item.pickup_address ?? ""}{item.dropoff_address ? ` đến ${item.dropoff_address}` : ""}</dd>
+                <dd>{item.trip_id ? <Link to={`/trips?q=${item.trip_id}`}>Mở chuyến</Link> : "—"} {item.pickup_address ?? ""}{item.hire_minutes ? `, thuê ${item.hire_minutes / 60} giờ` : item.dropoff_address ? ` đến ${item.dropoff_address}` : ""}</dd>
                 {item.handled_note ? (<><dt>Ghi chú xử lý</dt><dd>{item.handled_note}</dd></>) : null}
               </dl>
               {item.raised_by_phone?.includes("*") ? <p className="hint">Số điện thoại bị che vì tài khoản của bạn không có quyền xem số điện thoại. Nhờ Boss gọi lại.</p> : null}

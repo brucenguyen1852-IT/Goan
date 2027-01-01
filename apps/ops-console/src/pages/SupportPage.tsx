@@ -43,7 +43,7 @@ interface Event { id: string; event_type: string; actor_name: string | null; not
 
 interface Detail extends Row {
   by_system: boolean | null;
-  trip: { id: string; status: string; pickup_address: string | null; dropoff_address: string | null; requested_at: string | null; fare: string | null; rider_name: string | null; driver_name: string | null } | null;
+  trip: { id: string; status: string; pickup_address: string | null; dropoff_address: string | null; requested_at: string | null; fare: string | null; rider_name: string | null; driver_name: string | null; hire_minutes: number | null } | null;
   events: Event[];
   past: { id: string; code: string; subject: string; status: string; created_at: string }[];
   suggested_reply: string | null;
@@ -338,7 +338,7 @@ export function SupportPage() {
                 <section>
                   <h3>Chuyến liên quan</h3>
                   <p>{TRIP_STATUS[ticket.trip.status] ?? ticket.trip.status}, {when(ticket.trip.requested_at)}</p>
-                  <p className="small">{ticket.trip.pickup_address ?? "—"}<br />đến {ticket.trip.dropoff_address ?? "—"}</p>
+                  <p className="small">{ticket.trip.pickup_address ?? "—"}<br />{ticket.trip.hire_minutes ? `thuê ${ticket.trip.hire_minutes / 60} giờ, kết thúc ở` : "đến"} {ticket.trip.dropoff_address ?? "—"}</p>
                   <p className="small muted">Khách {ticket.trip.rider_name ?? "—"}, tài xế {ticket.trip.driver_name ?? "chưa có"}, cước {vnd(ticket.trip.fare)}</p>
                   {can("trip:trip:read_all") ? <Link to={`/trips?q=${ticket.trip.id}`}>Mở chuyến</Link> : null}
                 </section>

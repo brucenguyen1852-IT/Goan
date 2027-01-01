@@ -1,7 +1,7 @@
 """Hộp thông báo trong app khách, do Marketing gửi
 
 Revision ID: 0053
-Revises: 0050
+Revises: 0051
 """
 
 import sqlalchemy as sa
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0053"
-down_revision = "0050"
+down_revision = "0051"
 branch_labels = None
 depends_on = None
 

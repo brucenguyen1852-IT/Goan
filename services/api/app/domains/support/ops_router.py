@@ -101,6 +101,7 @@ async def _trip_of(db: AsyncSession, trip_id: uuid.UUID | None) -> TicketTripOut
         status=trip.status.value,
         pickup_address=trip.pickup_address,
         dropoff_address=trip.stop_address or trip.dropoff_address,
+        hire_minutes=trip.hire_minutes,
         requested_at=trip.requested_at,
         fare=trip.final_fare or trip.estimated_fare,
         rider_name=rider.full_name if rider else None,

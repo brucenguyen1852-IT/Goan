@@ -6,7 +6,7 @@ import { callSupported, startCall, useIncomingCalls } from "./Call";
 import { unreadOfTrip, useChats } from "./chats";
 import { Icon, type IconName } from "./Icon";
 import { Badge } from "./TabBar";
-import { isErrand, stopOf } from "./errand";
+import { isErrand, isHourly, stopOf } from "./errand";
 import { formatVnd } from "./format";
 import { tr } from "./i18n";
 import { MAP_PROVIDER, MAP_STYLE } from "./mapStyle";
@@ -24,10 +24,10 @@ export function TripMap({ trip, car, carTitle, focus, live, onBack }: { trip: Tr
   const pickup = { latitude: trip.pickup_lat, longitude: trip.pickup_lng };
   const stop = stopOf(trip);
   const dropoff = stop ? pt(stop) : null;
-  const route = useMemo(() => (trip.route_polyline ? toCoords(parsePolyline(trip.route_polyline)) : dropoff ? [pickup, dropoff] : []), [trip.route_polyline, trip.dropoff_lat]);
+  const route = useMemo(() => (trip.route_polyline ? toCoords(parsePolyline(trip.route_polyline)) : dropoff && !isHourly(trip) ? [pickup, dropoff] : []), [trip.route_polyline, trip.dropoff_lat]);
   const toPickup = focus === "pickup" && !!car;
   const riding = focus === "route" && !!car && !!live;
-  const points = car && live ? [pt(car), ...live.left] : toPickup ? [pt(car), pickup] : [pickup, ...(dropoff ? [dropoff] : []), ...route];
+  const points = car && live ? [pt(car), ...live.left] : toPickup ? [pt(car), pickup] : [pickup, ...(car && isHourly(trip) ? [pt(car)] : []), ...(dropoff ? [dropoff] : []), ...route];
   const step = follow && car ? `${Math.round(car.lat / 0.0006)},${Math.round(car.lng / 0.0006)}` : "";
   const held = useRef("");
   if (follow || !held.current) held.current = `${focus}-${!!car}-${!!live}-${again}-${step}`;
@@ -38,7 +38,7 @@ export function TripMap({ trip, car, carTitle, focus, live, onBack }: { trip: Tr
         {riding ? <RouteLine points={live.done} tone="done" /> : <RouteLine points={route} tone={toPickup ? "next" : "main"} />}
         {live ? <RouteLine points={live.left} tone={toPickup ? "approach" : "main"} /> : null}
         <PinMarker at={pickup} kind="pickup" title={tr("Điểm đón")} />
-        {dropoff ? <PinMarker at={dropoff} kind={isErrand(trip) ? "work" : "dropoff"} title={isErrand(trip) ? tr("Nơi làm việc") : tr("Điểm đến")} /> : null}
+        {dropoff ? <PinMarker at={dropoff} kind={isErrand(trip) ? "work" : "dropoff"} title={isErrand(trip) ? tr("Nơi làm việc") : isHourly(trip) ? tr("Nơi kết thúc") : tr("Điểm đến")} /> : null}
         {car ? <CarMarker at={car} title={carTitle} /> : null}
       </GoMap>
       <MapButton icon="home" label={tr("Về trang chủ")} onPress={onBack} style={{ top: insets.top + 10, left: 16 }} />
@@ -61,8 +61,8 @@ export function SheetCard({ children, style }: { children: ReactNode; style?: ob
   return <View style={[{ backgroundColor: color.paper, borderRadius: 20, padding: 14, gap: 12 }, style]}>{children}</View>;
 }
 
-export function TripSteps({ step, errand }: { step: 0 | 1 | 2 | 3; errand?: boolean }) {
-  const names = errand ? [tr("Tài xế tới"), tr("Nhận xe"), tr("Làm việc"), tr("Trả xe")] : [tr("Tài xế tới"), tr("Nhận xe"), tr("Trên đường"), tr("Tới nơi")];
+export function TripSteps({ step, errand, hourly }: { step: 0 | 1 | 2 | 3; errand?: boolean; hourly?: boolean }) {
+  const names = errand ? [tr("Tài xế tới"), tr("Nhận xe"), tr("Làm việc"), tr("Trả xe")] : hourly ? [tr("Tài xế tới"), tr("Nhận xe"), tr("Đang chạy"), tr("Hết giờ")] : [tr("Tài xế tới"), tr("Nhận xe"), tr("Trên đường"), tr("Tới nơi")];
   return (
     <View accessibilityLabel={tr("Bước {0} trên 4: {1}", step + 1, names[step])} style={{ flexDirection: "row", gap: 6 }}>
       {names.map((n, i) => (

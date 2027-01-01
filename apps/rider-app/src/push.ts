@@ -9,7 +9,7 @@ import { askUnread } from "@/inbox";
 import { useRider } from "@/store";
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  handleNotification: async (n) => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: n.request.content.data?.quiet !== "1", shouldSetBadge: false }),
 });
 
 async function register(): Promise<void> {
@@ -22,6 +22,7 @@ async function register(): Promise<void> {
       vibrationPattern: [0, 300, 200, 300],
     });
     await Notifications.setNotificationChannelAsync("offers", { name: tr("Ưu đãi"), importance: Notifications.AndroidImportance.DEFAULT });
+    await Notifications.setNotificationChannelAsync("quiet", { name: tr("Báo nhẹ ban đêm"), importance: Notifications.AndroidImportance.LOW });
   }
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== "granted") status = (await Notifications.requestPermissionsAsync()).status;

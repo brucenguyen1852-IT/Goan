@@ -43,6 +43,7 @@ class ErrandEstimateRequest(BaseModel):
     pickup: Coordinate
     stop: Coordinate
     requested_at: datetime | None = None
+    overnight: bool = False
 
 
 class ErrandEstimateResponse(BaseModel):
@@ -58,6 +59,19 @@ class ErrandEstimateResponse(BaseModel):
     open_hour: int
     close_hour: int
     available: bool
+
+
+class HourlyPackageOut(BaseModel):
+    minutes: int
+    price: Decimal
+
+
+class HourlyPackagesResponse(BaseModel):
+    time_band: TimeBand
+    packages: list[HourlyPackageOut]
+    overtime_per_minute: Decimal
+    overtime_max_minutes: int
+    end_radius_km: Decimal
 
 
 class FareEstimateResponse(BaseModel):

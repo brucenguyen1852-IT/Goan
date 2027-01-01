@@ -1,32 +1,13 @@
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { useEffect, useState } from "react";
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BottomSheet, Button, DEMO, DEMO_START, FareBreakdownView, Field, H1, MapButton, RoutePreview, Note, P, TIME_BAND_LABEL, color, font, formatKm, formatTime, formatVnd, parsePolyline, tap, type, uuid, addressAt, type FareEstimate, type PromotionCheck, type TripCreateResponse, tr, Icon, type IconName, StopDot } from "@goan/mobile";
+import { Button, DEMO, DEMO_START, FareBreakdownView, MapButton, RoutePreview, Note, P, TIME_BAND_LABEL, color, formatKm, formatTime, formatVnd, parsePolyline, tap, type, uuid, addressAt, type FareEstimate, type PromotionCheck, type TripCreateResponse, tr, Icon, StopDot } from "@goan/mobile";
 import { api } from "@/api";
 import { AgainLine } from "@/again";
+import { Choice, OtherSheet, TimeSheet, fullAddress, usePickTime, type Other } from "@/booking";
 import { PayRow } from "@/pay";
 import { useRider } from "@/store";
-
-function fullAddress(p: { name?: string; address?: string }): string {
-  const name = (p.name ?? "").trim();
-  const addr = (p.address ?? "").trim();
-  if (!name || name === tr("Vị trí hiện tại") || addr.startsWith(name)) return addr || name;
-  return addr ? `${name}, ${addr}` : name;
-}
-
-function slotsFor(day: 0 | 1): Date[] {
-  const base = new Date();
-  base.setDate(base.getDate() + day);
-  const out: Date[] = [];
-  const earliest = Date.now() + 40 * 60000;
-  for (let m = 6 * 60; m <= 23 * 60 + 30; m += 30) {
-    const d = new Date(base);
-    d.setHours(Math.floor(m / 60), m % 60, 0, 0);
-    if (d.getTime() >= earliest) out.push(d);
-  }
-  return out;
-}
 
 export default function Quote() {
   const router = useRouter();
@@ -41,16 +22,11 @@ export default function Quote() {
   const [idem] = useState(uuid);
   const [promo, setPromo] = useState<PromotionCheck | null>(null);
   const [promoError, setPromoError] = useState<string | null>(null);
-  const [other, setOther] = useState<{ name: string; phone: string } | null>(null);
+  const [other, setOther] = useState<Other | null>(null);
   const [otherOpen, setOtherOpen] = useState(forOther);
-  const [draftName, setDraftName] = useState("");
-  const [draftPhone, setDraftPhone] = useState("");
-  const [later, setLater] = useState(!!scheduledAt);
   const [timeOpen, setTimeOpen] = useState(!!scheduledAt);
-  const [day, setDay] = useState<0 | 1>(slotsFor(0).length ? 0 : 1);
-  const slots = useMemo(() => slotsFor(day), [day]);
-  const [slot, setSlot] = useState<Date | null>(null);
-  const when = later ? slot ?? slots[0] ?? null : null;
+  const time = usePickTime(!!scheduledAt);
+  const { when, later } = time;
 
   useEffect(() => {
     setPromo(null);
@@ -116,7 +92,6 @@ export default function Quote() {
   const price = est ? formatVnd(promo ? promo.fare_after : est.breakdown.final_fare) : "";
   const arrive = est ? (when ? tr("Đón lúc {0}", formatTime(when.toISOString())) : tr("Về tới khoảng {0}", eta)) : tr("Đang tính giá…");
   const card = { backgroundColor: color.paper, borderRadius: 20, paddingHorizontal: 14 };
-  const pickDay = (d: 0 | 1) => { setLater(true); setDay(d); setSlot(null); };
 
   return (
     <View style={{ flex: 1, backgroundColor: color.canvas }}>
@@ -148,9 +123,9 @@ export default function Quote() {
             {open && est ? <View style={{ paddingBottom: 14, paddingTop: 6, borderTopWidth: 1, borderTopColor: color.line }}><FareBreakdownView fare={est.breakdown} footnote={tr("{0}. Tài xế đón xa hơn 5 km cộng 20.000đ. Chờ quá 10 phút: 2.000đ/phút.", TIME_BAND_LABEL[est.time_band])} /></View> : null}
           </View>
           <View style={card}>
-            <Choice icon="clock" title={tr("Giờ đón")} value={when ? `${day === 0 ? tr("Hôm nay") : tr("Ngày mai")}, ${formatTime(when.toISOString())}` : tr("Đi ngay")} onPress={() => setTimeOpen(true)} />
+            <Choice icon="clock" title={tr("Giờ đón")} value={time.label} onPress={() => setTimeOpen(true)} />
             <PayRow />
-            <Choice icon="user" title={tr("Người đi")} value={other ? other.name || other.phone : tr("Tôi")} onPress={() => { setDraftName(other?.name ?? ""); setDraftPhone(other?.phone ?? ""); setOtherOpen(true); }} />
+            <Choice icon="user" title={tr("Người đi")} value={other ? other.name || other.phone : tr("Tôi")} onPress={() => setOtherOpen(true)} />
             <Choice icon="ticket" title={promo && promoCode ? promoCode : tr("Ưu đãi")} value={promo ? `−${formatVnd(promo.discount)}` : promoError ? tr("Không dùng được") : tr("Thêm mã")} bad={!!promoError} onPress={() => router.push({ pathname: "/promotions", params: { pick: "1" } })} onClear={promoCode ? () => setDraft({ promoCode: null }) : undefined} last />
           </View>
         </ScrollView>
@@ -159,43 +134,8 @@ export default function Quote() {
           <Button title={!vehicle ? tr("Thêm xe để đặt") : when ? tr("Hẹn đón lúc {0}", formatTime(when.toISOString())) : tr("Đặt tài xế")} onPress={book} loading={booking} disabled={!est || (later && !when)} />
         </View>
       </View>
-      <BottomSheet open={timeOpen} onClose={() => setTimeOpen(false)} title={tr("Giờ đón")}>
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          {[{ on: !later, t: tr("Đi ngay"), run: () => setLater(false), show: true }, { on: later && day === 0, t: tr("Hôm nay"), run: () => pickDay(0), show: slotsFor(0).length > 0 }, { on: later && day === 1, t: tr("Ngày mai"), run: () => pickDay(1), show: true }].filter((o) => o.show).map((o) => (
-            <Pressable key={o.t} accessibilityRole="button" accessibilityState={{ selected: o.on }} onPress={() => { tap(); o.run(); }} style={{ flex: 1, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: o.on ? color.ink : color.field }}>
-              <Text style={{ fontFamily: font.semibold, fontSize: 15, color: o.on ? color.onInk : color.text }}>{o.t}</Text>
-            </Pressable>
-          ))}
-        </View>
-        {later ? (
-          <ScrollView style={{ maxHeight: 216 }}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", marginHorizontal: -4 }}>
-              {slots.map((d) => {
-                const on = when?.getTime() === d.getTime();
-                return (
-                  <View key={d.getTime()} style={{ width: "25%", padding: 4 }}>
-                    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { tap(); setSlot(d); }} style={{ height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: on ? 2 : 1, borderColor: on ? color.primary : color.border, backgroundColor: on ? color.primarySoft : color.paper }}>
-                      <Text style={{ fontFamily: font.semibold, fontSize: 15, color: on ? color.primaryDeep : color.text }}>{formatTime(d.toISOString())}</Text>
-                    </Pressable>
-                  </View>
-                );
-              })}
-            </View>
-          </ScrollView>
-        ) : null}
-        <Button title={tr("Xong")} onPress={() => setTimeOpen(false)} />
-      </BottomSheet>
-      <Modal visible={otherOpen} transparent animationType="slide" onRequestClose={() => setOtherOpen(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: color.scrim }} onPress={() => setOtherOpen(false)} accessibilityLabel={tr("Đóng")} />
-        <View style={{ backgroundColor: color.paper, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, paddingBottom: 32, gap: 12 }}>
-          <H1>{tr("Đặt cho người khác")}</H1>
-          <P muted>{tr("Người đi nhận tin nhắn có mã 4 số để đọc cho tài xế.")}</P>
-          <Field label={tr("Tên người đi")} value={draftName} onChangeText={setDraftName} placeholder={tr("Ví dụ: anh Minh")} />
-          <Field label={tr("Số điện thoại người đi")} value={draftPhone} onChangeText={setDraftPhone} keyboardType="phone-pad" placeholder="09xx xxx xxx" />
-          <Button title={tr("Lưu")} disabled={draftPhone.replace(/\D/g, "").length < 10} onPress={() => { setOther({ name: draftName.trim(), phone: draftPhone.trim() }); setOtherOpen(false); }} />
-          {other ? <Button variant="secondary" title={tr("Tôi là người đi")} onPress={() => { setOther(null); setOtherOpen(false); }} /> : null}
-        </View>
-      </Modal>
+      <TimeSheet {...time} open={timeOpen} onClose={() => setTimeOpen(false)} title={tr("Giờ đón")} />
+      <OtherSheet open={otherOpen} onClose={() => setOtherOpen(false)} value={other} onChange={setOther} />
     </View>
   );
 }
@@ -206,19 +146,5 @@ function Stop({ kind, text, label, onPress, last }: { kind: "pickup" | "dropoff"
       <StopDot kind={kind} />
       <View style={{ flex: 1, minHeight: 50, justifyContent: "center", borderBottomWidth: last ? 0 : 1, borderBottomColor: color.line }}><Text numberOfLines={1} style={last ? type.bodyStrong : type.body}>{text}</Text></View>
     </Pressable>
-  );
-}
-
-function Choice({ icon, title, value, bad, onPress, onClear, last }: { icon: IconName; title: string; value: string; bad?: boolean; onPress: () => void; onClear?: () => void; last?: boolean }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", borderBottomWidth: last ? 0 : 1, borderBottomColor: color.line }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${title}: ${value}`} onPress={() => { tap(); onPress(); }} style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 54, opacity: pressed ? 0.6 : 1 })}>
-        <Icon name={icon} size={22} />
-        <Text numberOfLines={1} style={[type.body, { flex: 1, minWidth: 0 }]}>{title}</Text>
-        <Text numberOfLines={1} style={[type.bodyStrong, { flexShrink: 0, maxWidth: "56%" }, bad && { color: color.danger }]}>{value}</Text>
-        {onClear ? null : <Icon name="chevron-right" size={18} color={color.muted} />}
-      </Pressable>
-      {onClear ? <Pressable accessibilityRole="button" accessibilityLabel={tr("Bỏ mã")} onPress={onClear} style={{ width: 44, height: 54, alignItems: "flex-end", justifyContent: "center" }}><Icon name="x" size={18} color={color.muted} /></Pressable> : null}
-    </View>
   );
 }

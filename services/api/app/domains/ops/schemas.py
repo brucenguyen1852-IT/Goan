@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.constants import DriverApprovalStatus, OnlineStatus, TripStatus, UserStatus
+from app.domains.trips.schemas import HireOut
 
 
 class FleetTripOut(BaseModel):
@@ -28,6 +29,8 @@ class FleetTripOut(BaseModel):
     matched_at: datetime | None
     driver_arrived_at: datetime | None
     started_at: datetime | None
+    errand_overnight: bool = False
+    hire: HireOut | None = None
     parked: bool = Field(
         default=False,
         description="Xe đang đỗ chờ khách hoặc chờ xong việc, app ít gửi vị trí nên đừng báo mất tín hiệu",
@@ -43,6 +46,7 @@ class FleetWaitingOut(BaseModel):
     pickup_lat: float
     pickup_lng: float
     requested_at: datetime | None
+    hire_minutes: int | None = None
 
 
 class FleetDriverOut(BaseModel):
@@ -140,6 +144,9 @@ class OpsTripOut(BaseModel):
     service: str = "ride"
     errand_type: str | None = None
     errand_note: str | None = None
+    errand_overnight: bool = False
+    prepaid_at: datetime | None = None
+    hire: HireOut | None = None
     stop_address: str | None = None
     rider_name: str | None = None
     rider_phone_masked: str | None = None

@@ -81,6 +81,7 @@ class CheckRequest(BaseModel):
     fare: Decimal = Field(ge=0)
     distance_km: Decimal | None = Field(default=None, ge=0, le=1000)
     time_band: TimeBand | None = None
+    hourly: bool = Field(default=False, description="Thử mã cho chuyến thuê theo giờ")
 
 
 class CheckOut(BaseModel):
@@ -129,6 +130,7 @@ async def check_promotion(
         payload.fare,
         distance_km=payload.distance_km,
         time_band=payload.time_band,
+        hourly=payload.hourly,
     )
     return CheckOut(
         promotion=_out(q.promotion), discount=q.discount, fare_after=payload.fare - q.discount

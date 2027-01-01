@@ -48,7 +48,7 @@ from app.domains.partners.invoice import get_invoice_service
 from app.domains.payments import service as payments_service
 from app.domains.pricing import service as pricing_service
 from app.domains.pricing.schemas import FareBreakdown
-from app.domains.trips import errands
+from app.domains.trips import errands, hourly
 from app.domains.trips import events as trip_events
 from app.domains.trips import repository as trips_repo
 from app.domains.trips.models import Trip, TripRating
@@ -235,13 +235,23 @@ async def create_trip(
         active = await trips_repo.count_active_trips_for_rider(
             db, rider.id, ACTIVE_TRIP_STATUSES, scheduled_after=now + lead
         )
+        if active and await _ending_ride(db, rider, payload) is not None:
+            active -= 1
         if active >= settings.RIDER_MAX_ACTIVE_TRIPS:
             raise ConflictError(
                 "Bạn đang có một chuyến chưa xong. Hoàn tất hoặc huỷ chuyến đó trước"
             )
 
+    if payload.errand is not None and payload.hourly is not None:
+        raise AppError("Mỗi lần đặt chỉ chọn một dịch vụ")
+    overnight = payload.errand is not None and payload.errand.overnight
+    key_spot = ((payload.errand.key_spot if payload.errand else None) or "").strip()
     if payload.errand is not None:
-        errands.assert_open_at(scheduled_at or now)
+        if overnight and payload.errand.type != "charging":
+            raise AppError("Chỉ sạc điện mới đặt qua đêm được")
+        if overnight and len(key_spot) < 3:
+            raise AppError("Ghi chỗ tài xế để chìa khoá khi trả xe")
+        errands.assert_open_at(scheduled_at or now, overnight)
         if payload.promo_code:
             raise AppError("Mã ưu đãi chưa áp dụng cho dịch vụ đưa xe đi việc")
 
@@ -266,7 +276,14 @@ async def create_trip(
     preferred_driver_id: uuid.UUID | None = None
     if payload.rebook_trip_id is not None:
         old = await trips_repo.get_trip(db, payload.rebook_trip_id)
-        if old is None or old.rider_id != rider.id or old.status not in SETTLED_TRIP_STATUSES:
+        if (
+            old is None
+            or old.rider_id != rider.id
+            or (
+                old.status not in SETTLED_TRIP_STATUSES
+                and await _ending_ride(db, rider, payload) is None
+            )
+        ):
             raise NotFoundError("Không tìm thấy chuyến cũ để gọi lại tài xế")
         preferred_driver_id = old.driver_id
 
@@ -277,13 +294,21 @@ async def create_trip(
     dropoff_lat, dropoff_lng = payload.dropoff.lat, payload.dropoff.lng
     dropoff_address = payload.dropoff_address
     route: RouteResult | errands.ErrandRoute
+    hourly_tariff: dict | None = None
     if payload.errand is not None:
         dropoff_lat, dropoff_lng, dropoff_address = pickup_lat, pickup_lng, pickup_address
         time_band = TimeBand.NORMAL
-        rule = errands.current_rule()
+        rule = errands.current_rule(overnight)
         route = await errands.plan_route(
             pickup_lat, pickup_lng, payload.errand.stop.lat, payload.errand.stop.lng
         )
+    elif payload.hourly is not None:
+        if payload.dropoff == payload.pickup:
+            dropoff_lat, dropoff_lng, dropoff_address = pickup_lat, pickup_lng, pickup_address
+        hourly.assert_end_near(pickup_lat, pickup_lng, dropoff_lat, dropoff_lng)
+        hourly_tariff = hourly.tariff_for(payload.hourly.minutes, time_band)
+        rule = pricing_service.hourly_rule(hourly_tariff)
+        route = RouteResult(Decimal("0"), payload.hourly.minutes, "")
     else:
         route = await get_maps_provider().get_route(
             pickup_lat, pickup_lng, dropoff_lat, dropoff_lng
@@ -308,10 +333,10 @@ async def create_trip(
         time_band=time_band,
         fare_table_id=rule.table_id,
         estimated_fare=breakdown.final_fare,
-        distance_km=route.distance_km,
+        distance_km=route.distance_km if hourly_tariff is None else None,
         duration_minutes=route.duration_minutes,
-        optimal_distance_km=route.distance_km,
-        route_polyline=route.polyline,
+        optimal_distance_km=route.distance_km if hourly_tariff is None else None,
+        route_polyline=route.polyline or None,
         requested_at=requested_at,
         restaurant_partner_id=restaurant_partner_id,
         preferred_driver_id=preferred_driver_id,
@@ -323,9 +348,15 @@ async def create_trip(
         trip.service = errands.ERRAND
         trip.errand_type = payload.errand.type
         trip.errand_note = (payload.errand.note or "").strip() or None
-        trip.errand_tariff = errands.current_tariff()
+        trip.errand_tariff = errands.current_tariff(overnight)
+        trip.errand_overnight = overnight
+        trip.key_spot = key_spot if overnight else None
         trip.stop_lat, trip.stop_lng = payload.errand.stop.lat, payload.errand.stop.lng
         trip.stop_address = payload.errand.stop_address
+    if payload.hourly is not None:
+        trip.service = hourly.HOURLY
+        trip.hourly_tariff = hourly_tariff
+        trip.errand_note = (payload.hourly.note or "").strip() or None
     v = payload.vehicle
     if v is not None:
         trip.vehicle_model, trip.vehicle_plate, trip.vehicle_gearbox = (
@@ -380,6 +411,15 @@ async def create_trip(
     return trip, breakdown
 
 
+async def _ending_ride(db: AsyncSession, rider: User, payload: TripCreate) -> Trip | None:
+    if payload.errand is None or not payload.errand.overnight or payload.rebook_trip_id is None:
+        return None
+    old = await trips_repo.get_trip(db, payload.rebook_trip_id)
+    if old is None or old.rider_id != rider.id or old.amount_due is None:
+        return None
+    return old if old.status is TripStatus.IN_PROGRESS else None
+
+
 async def _rebuild_estimate(db: AsyncSession, trip: Trip) -> FareBreakdown:
     rule = await pricing_service.rule_for_trip(db, trip)
     return pricing_service.calculate_fare(
@@ -390,6 +430,10 @@ async def _rebuild_estimate(db: AsyncSession, trip: Trip) -> FareBreakdown:
         rule=rule,
         driver_share_rate=trip.driver_share_rate,
     )
+
+
+def _extra_fee(trip: Trip, used_minutes: int) -> Decimal:
+    return trip.waiting_fee + trip.errand_wait_fee + hourly.overtime_fee(trip, used_minutes)
 
 
 def _billed_km(trip: Trip) -> Decimal:
@@ -444,8 +488,10 @@ async def _begin_ride(
             raise ConflictError(
                 "Tài xế chưa lập biên bản nhận xe. Nhờ tài xế chụp ảnh xe trước khi bắt đầu"
             )
+    if trip.must_prepay:
+        raise ConflictError("Khách trả tiền xong, tài xế xác nhận rồi mới nhận xe được")
     now = datetime.now(timezone.utc)
-    trip.waiting_minutes = waiting_minutes_for(trip, now)
+    trip.waiting_minutes = 0 if trip.errand_overnight else waiting_minutes_for(trip, now)
     trip.waiting_fee = vnd(settings.WAIT_FEE_PER_MINUTE * trip.waiting_minutes)
     await _set_status(
         db, trip, TripStatus.QR_VERIFIED, event=event, actor_type=actor_type, actor_id=actor_id
@@ -679,7 +725,9 @@ async def _ride_so_far(db: AsyncSession, trip: Trip) -> RideSoFar:
     return RideSoFar(
         points=ride_points,
         distance_km=distance_km,
-        duration_minutes=max(int((now - started_at).total_seconds() // 60), 1),
+        duration_minutes=hourly.started_minutes(started_at, now)
+        if trip.service == hourly.HOURLY
+        else max(int((now - started_at).total_seconds() // 60), 1),
         pickup_km=pickup_km,
     )
 
@@ -730,6 +778,8 @@ async def payment_due(
     await _lock_running_trip(db, trip, driver)
     if trip.settlement is not None:
         return trip
+    if trip.prepaid_at is not None:
+        raise ConflictError("Khách đã trả trước. Chụp ảnh trả xe rồi kết thúc chuyến")
     ride = await _ride_so_far(db, trip)
     far_reason = (far_reason or "").strip() or None
     _far_from_dropoff(trip, ride.points, lat, lng, far_reason)
@@ -750,7 +800,7 @@ async def payment_due(
         time_band=trip.time_band,
         driver_to_pickup_distance_km=ride.pickup_km,
         rule=rule,
-        waiting_fee=trip.waiting_fee + trip.errand_wait_fee,
+        waiting_fee=_extra_fee(trip, ride.duration_minutes),
         driver_share_rate=trip.driver_share_rate,
     )
     from app.domains.promotions import service as promotions_service
@@ -773,7 +823,7 @@ async def payment_due(
         await notifications.push_soon(
             db,
             trip.rider_id,
-            title="Đã về tới nơi",
+            title="Hết giờ thuê" if trip.hourly_tariff else "Đã về tới nơi",
             body=f"Bạn trả tài xế {money}đ, tiền mặt hoặc chuyển khoản đều được.",
             data={"type": "trip_status", "trip_id": str(trip.id)},
         )
@@ -826,6 +876,11 @@ async def complete_trip(
             await db.commit()
         raise ConflictError("Chuyến chưa ở trạng thái đang chạy")
 
+    if trip.errand_overnight:
+        from app.domains.safety import repository as safety_repo
+
+        if await safety_repo.get_handover(db, trip.id, "dropoff") is None:
+            raise ConflictError("Chụp ảnh xe ở chỗ đỗ và chỗ để chìa khoá trước khi kết thúc")
     ride = await _ride_so_far(db, trip)
     locked = trip.settlement or {}
     far_reason = (far_reason or "").strip() or locked.get("far_reason")
@@ -877,7 +932,7 @@ async def complete_trip(
         time_band=trip.time_band,
         driver_to_pickup_distance_km=pickup_km,
         rule=rule,
-        waiting_fee=trip.waiting_fee + trip.errand_wait_fee,
+        waiting_fee=_extra_fee(trip, duration_minutes),
         driver_share_rate=trip.driver_share_rate,
     )
 
@@ -988,13 +1043,22 @@ async def complete_trip(
         driver_payout=str(actual_payout),
     )
     amount = f"{int(rider_pays):,}".replace(",", ".")
-    await notifications.push_soon(
-        db,
-        trip.rider_id,
-        title="Cảm ơn bạn đã đi cùng GoAn",
-        body=f"Tổng tiền {amount}đ. Đánh giá tài xế giúp GoAn nha.",
-        data={"type": "trip_status", "trip_id": str(trip.id)},
-    )
+    if trip.errand_overnight:
+        await notifications.push_soon(
+            db,
+            trip.rider_id,
+            title="Xe đã về chỗ đỗ",
+            body="Mở app để xem ảnh xe và chỗ để chìa khoá.",
+            data={"type": "trip_status", "trip_id": str(trip.id), "quiet": "1"},
+        )
+    else:
+        await notifications.push_soon(
+            db,
+            trip.rider_id,
+            title="Cảm ơn bạn đã đi cùng GoAn",
+            body=f"Tổng tiền {amount}đ. Đánh giá tài xế giúp GoAn nha.",
+            data={"type": "trip_status", "trip_id": str(trip.id)},
+        )
     log_event(
         logger,
         "trip_completed",
@@ -1021,7 +1085,7 @@ async def _rebuild_final_fare(db: AsyncSession, trip: Trip) -> FareBreakdown:
         time_band=trip.time_band,
         driver_to_pickup_distance_km=trip.driver_to_pickup_distance_km,
         rule=rule,
-        waiting_fee=trip.waiting_fee + trip.errand_wait_fee,
+        waiting_fee=_extra_fee(trip, trip.duration_minutes or 0),
         driver_share_rate=trip.driver_share_rate,
     )
 
@@ -1149,11 +1213,21 @@ async def cancel_trip(
                 db, trip.driver_id, trip.cancellation_fee, trip_id=trip.id
             )
 
+    if trip.prepaid_at is not None:
+        await errands.open_refund_ticket(db, trip)
     await db.commit()
     if met and redis is not None and trip.driver_id is not None:
         with contextlib.suppress(Exception):
             await private_deals.watch_called_off(redis, trip, trip.driver_id)
     await _notify_status(trip, db)
+    if trip.prepaid_at is not None and trip.driver_id is not None:
+        await notifications.push_soon(
+            db,
+            trip.driver_id,
+            title="Trả lại tiền cho khách",
+            body="Khách đã trả trước cho chuyến vừa huỷ. GoAn đã mở phiếu để theo dõi khoản này.",
+            data={"type": "trip_status", "trip_id": str(trip.id)},
+        )
     log_event(
         logger,
         "trip_cancelled",
@@ -1251,7 +1325,9 @@ async def mark_driver_arrived(
         db,
         trip.rider_id,
         title="Tài xế đã tới điểm đón",
-        body=f"Miễn phí chờ {settings.WAIT_FREE_MINUTES} phút đầu. Mở app để quét mã bắt đầu chuyến.",
+        body="Mở app để trả tiền và giao xe."
+        if trip.must_prepay
+        else f"Miễn phí chờ {settings.WAIT_FREE_MINUTES} phút đầu. Mở app để quét mã bắt đầu chuyến.",
         data={"type": "trip_status", "trip_id": str(trip.id)},
     )
     log_event(

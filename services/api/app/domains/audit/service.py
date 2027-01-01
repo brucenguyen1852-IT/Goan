@@ -43,6 +43,7 @@ SENSITIVE_FIELDS = frozenset(
         "cvv",
         "pin",
         "idempotency_key",
+        "key_spot",
         "account_no",
         "buyer_tax_code",
         "buyer_address",

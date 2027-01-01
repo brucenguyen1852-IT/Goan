@@ -167,12 +167,22 @@ def errand_rule(tariff: dict) -> FareRule:
         per_minute=Decimal("0"),
         min_fare=t.a_price,
         tariff=t,
+        flat=bool(tariff.get("flat")),
+    )
+
+
+def hourly_rule(tariff: dict) -> FareRule:
+    price = Decimal(tariff["price"])
+    return FareRule(
+        base_fee=price, per_km=Decimal("0"), per_minute=Decimal("0"), min_fare=price, flat=True
     )
 
 
 async def rule_for_trip(db: AsyncSession, trip: "Trip") -> FareRule:
     if trip.errand_tariff:
         return errand_rule(trip.errand_tariff)
+    if trip.hourly_tariff:
+        return hourly_rule(trip.hourly_tariff)
     return await get_fare_rule(db, trip.time_band, table_id=trip.fare_table_id)
 
 
@@ -210,7 +220,9 @@ def calculate_fare(
         base_fee = vnd(rule.base_fee)
         distance_fee = vnd(rule.per_km * distance_km)
         time_fee = vnd(rule.per_minute * Decimal(duration_minutes))
-    pickup_surcharge = calculate_pickup_surcharge(driver_to_pickup_distance_km)
+    pickup_surcharge = (
+        Decimal("0") if rule.flat else calculate_pickup_surcharge(driver_to_pickup_distance_km)
+    )
 
     waiting_fee = vnd(waiting_fee or Decimal("0"))
 

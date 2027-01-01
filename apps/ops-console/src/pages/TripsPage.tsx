@@ -31,6 +31,9 @@ interface OpsTrip {
   service?: string;
   errand_type?: string | null;
   errand_note?: string | null;
+  errand_overnight?: boolean;
+  prepaid_at?: string | null;
+  hire?: { minutes: number; price: string; overtime_minutes: number; overtime_fee: string } | null;
   stop_address?: string | null;
   pickup_lat?: number | null;
   pickup_lng?: number | null;
@@ -59,9 +62,10 @@ interface GpsPoint {
 
 const VIEC: Record<string, string> = { inspection: "Đăng kiểm", maintenance: "Bảo dưỡng", wash: "Rửa xe", charging: "Sạc điện" };
 
-function errandLabel(t: { service?: string; errand_type?: string | null; stop_address?: string | null }): string | null {
+function errandLabel(t: OpsTrip): string | null {
+  if (t.hire) return `Thuê ${t.hire.minutes / 60} giờ, kết thúc ở ${t.dropoff_lat === t.pickup_lat && t.dropoff_lng === t.pickup_lng ? "chỗ đón" : t.dropoff_address ?? "—"}`;
   if (t.service !== "errand") return null;
-  return `${VIEC[t.errand_type ?? ""] ?? "Đưa xe đi việc"}: ${t.stop_address ?? "—"} (trả xe về chỗ đón)`;
+  return `${t.errand_overnight ? "Sạc qua đêm" : VIEC[t.errand_type ?? ""] ?? "Đưa xe đi việc"}: ${t.stop_address ?? "—"} (trả xe về chỗ đón)`;
 }
 
 const TRANG_THAI_XAU = ["cancelled_by_rider", "cancelled_by_driver", "no_driver_found"];
@@ -265,6 +269,8 @@ function TripPanel({ trip, canAssign, canCancel, onClose, onChanged }: { trip: O
             <dt>Tài xế</dt><dd>{trip.driver_name ?? "—"} <span className="muted">{trip.driver_phone_masked}</span></dd>
             <dt>Xe</dt><dd>{trip.vehicle_model ? `${trip.vehicle_model}, ${trip.vehicle_plate ?? "chưa có biển số"}` : "—"}</dd>
             <dt>Cước</dt><dd>{vnd(trip.final_fare ?? trip.estimated_fare)}{trip.final_fare ? "" : " (ước tính)"}{trip.driver_payout ? `, tài xế nhận ${vnd(trip.driver_payout)}` : ""}</dd>
+            {trip.hire ? <><dt>Gói</dt><dd>{vnd(trip.hire.price)}{trip.hire.overtime_minutes ? `, quá ${trip.hire.overtime_minutes} phút thêm ${vnd(trip.hire.overtime_fee)}` : ""}</dd></> : null}
+            {trip.errand_overnight ? <><dt>Trả trước</dt><dd>{trip.prepaid_at ? when(trip.prepaid_at) : "Chưa"}</dd></> : null}
             <dt>Quãng đường</dt><dd>{trip.distance_km ? `${Number(trip.distance_km).toLocaleString("vi-VN")} km` : "—"}</dd>
             <dt>Lúc đặt</dt><dd>{when(trip.requested_at)}</dd>
             {trip.completed_at ? <><dt>Lúc xong</dt><dd>{when(trip.completed_at)}</dd></> : null}
