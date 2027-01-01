@@ -50,7 +50,7 @@ def _quiet(data: dict[str, str] | None) -> bool:
     return (data or {}).get("quiet") == "1"
 
 
-def _channel(data: dict[str, str] | None, style: PushStyle) -> str:
+def _channel(data: dict[str, str] | None, style: PushStyle = PLAIN) -> str:
     if style.silent:
         return "trip-live"
     if _quiet(data):
