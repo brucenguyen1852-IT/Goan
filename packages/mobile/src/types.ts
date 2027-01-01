@@ -206,11 +206,12 @@ export interface InboxItem {
 export interface InboxPage { items: InboxItem[]; before: string | null }
 export interface Hire {
   minutes: number; price: string; overtime_per_minute: string; overtime_max_minutes: number;
-  running: boolean; elapsed_seconds: number; overtime_minutes: number; overtime_fee: string;
+  running: boolean; elapsed_seconds: number; overtime_minutes: number; overtime_fee: string; round_to: string;
 }
 export interface HourlyPackages {
   time_band: string; packages: { minutes: number; price: string }[];
   overtime_per_minute: string; overtime_max_minutes: number; end_radius_km: string;
+  wait_free_minutes: number; wait_fee_per_minute: string; wait_max_minutes: number;
 }
 
 export interface SaidPlace { kind: "home" | "work" | "other"; id: string; label: string; address: string; lat: number; lng: number; icon: string | null }

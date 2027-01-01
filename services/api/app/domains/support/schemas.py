@@ -108,6 +108,9 @@ class TicketDetailOut(TicketRowOut):
         default=None,
         description="Phiếu do hệ thống mở hay người gửi tự viết; null là phiếu cũ, chưa ghi",
     )
+    follow_up: bool = Field(
+        default=False, description="Hệ thống mở phiếu để người xem lại, ví không bị trừ đồng nào"
+    )
     trip: TicketTripOut | None = None
     events: list[TicketEventOut] = []
     past: list[PastTicketOut] = []

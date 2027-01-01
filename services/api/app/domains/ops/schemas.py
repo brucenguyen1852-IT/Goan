@@ -147,6 +147,7 @@ class OpsTripOut(BaseModel):
     errand_overnight: bool = False
     prepaid_at: datetime | None = None
     hire: HireOut | None = None
+    waiting_fee: Decimal = Decimal("0")
     stop_address: str | None = None
     rider_name: str | None = None
     rider_phone_masked: str | None = None
@@ -159,6 +160,9 @@ class OpsNearbyDriver(BaseModel):
     name: str | None
     phone_masked: str | None
     distance_km: Decimal
+    old_app: bool = Field(
+        default=False, description="App bản cũ, không chạy được chuyến này nên không gán được"
+    )
 
 
 class OpsTripReason(BaseModel):

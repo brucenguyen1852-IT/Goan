@@ -111,7 +111,7 @@ export default function Hourly() {
           );
         })}
       </View>
-      {offer ? <P muted>{tr("Quá giờ tính {0} mỗi phút, tối đa {1}.", formatVnd(offer.overtime_per_minute), hoursName(offer.overtime_max_minutes))}</P> : null}
+      {offer ? <P muted>{tr("Quá giờ tính {0} mỗi phút, tối đa {1}.", formatVnd(offer.overtime_per_minute), hoursName(offer.overtime_max_minutes))} {tr("Để tài xế chờ quá {0} phút thì thêm {1} mỗi phút.", offer.wait_free_minutes, formatVnd(offer.wait_fee_per_minute))}</P> : null}
 
       <Section>
         <PlaceLine kind="pickup" label={tr("Đón tại")} value={pickup ? fullAddress(pickup) : null} empty={tr("Chọn điểm đón")} onPress={() => router.push({ pathname: "/search", params: { k: "pickup" } })} />

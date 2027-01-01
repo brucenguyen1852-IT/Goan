@@ -9,7 +9,7 @@ export default function Promotions() {
   const router = useRouter();
   const { pick } = useLocalSearchParams<{ pick?: string }>();
   const picking = pick === "1";
-  const { promoCode, setDraft } = useRider();
+  const { promoCode, newTrip, setDraft } = useRider();
   const [items, setItems] = useState<Promotion[] | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +30,7 @@ export default function Promotions() {
           <View style={{ flex: 1 }}><Field label={tr("Nhập mã")} value={code} onChangeText={(t) => setCode(t.toUpperCase())} autoCapitalize="characters" placeholder={tr("Ví dụ: GOAN50")} /></View>
           <View style={{ width: 110 }}><Button title={tr("Áp dụng")} disabled={code.trim().length < 3} onPress={() => choose(code)} /></View>
         </View>
-      ) : <VoucherCenter api={api} onUse={(c) => { choose(c); router.push("/search"); }} />}
+      ) : <VoucherCenter api={api} onUse={(c) => { newTrip(); choose(c); router.push("/search"); }} />}
       {!picking && promoCode ? <Note>{tr("Chuyến tới sẽ dùng mã {0}.", promoCode)}</Note> : null}
       {error ? <Note tone="danger">{error}</Note> : null}
       {items?.length ? <Text accessibilityRole="header" style={type.title}>{tr("Mã đang chạy")}</Text> : null}

@@ -122,6 +122,7 @@ async def _detail(db: AsyncSession, ticket: SupportTicket, staff: StaffUser) -> 
             .order_by(TicketEvent.created_at.asc(), TicketEvent.id.asc())
         )
     )
+    opened = next((e.payload or {} for e in events if e.event_type is TicketEventType.CREATED), {})
     given = {
         e.id: _uuid(p.get("to_agent_id") or p.get("agent_id")) for e in events if (p := e.payload)
     }
@@ -137,7 +138,8 @@ async def _detail(db: AsyncSession, ticket: SupportTicket, staff: StaffUser) -> 
         .limit(5)
     )
     suggested = None
-    if ticket.status in NEEDS_REPLY and not row.last_from_staff:
+    wrote = row.last_message is not None or not opened.get("follow_up")
+    if ticket.status in NEEDS_REPLY and not row.last_from_staff and wrote:
         suggested = triage(
             TriageInput(
                 ref=ticket.code,
@@ -151,14 +153,8 @@ async def _detail(db: AsyncSession, ticket: SupportTicket, staff: StaffUser) -> 
         ).draft_reply
     return TicketDetailOut(
         **row.model_dump(),
-        by_system=next(
-            (
-                (e.payload or {}).get("by_system")
-                for e in events
-                if e.event_type is TicketEventType.CREATED
-            ),
-            None,
-        ),
+        by_system=opened.get("by_system"),
+        follow_up=bool(opened.get("follow_up")),
         trip=await _trip_of(db, ticket.trip_id),
         events=[
             TicketEventOut(

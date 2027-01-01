@@ -39,6 +39,7 @@ Backend chạy trong `services/api` với venv đã kích hoạt (`source .venv/
 | Chấm công, bảo hiểm, thuế, phiếu lương | `make -C services/api payroll` — cần Postgres, máy chủ riêng có đồng hồ chỉnh được |
 | Thuê theo giờ, sạc qua đêm | `make -C services/api hourly` — cần server đang chạy |
 | Gói tiệc: ngân sách, đặt cùng lúc, hoàn tiền | `make -C services/api party` — cần Postgres, tự dựng và tự dọn |
+| Thẻ chuyến trên màn hình khoá | `make -C services/api livecard` — tự mở hai tiến trình API, FCM và Expo giả |
 | Hộp thông báo của khách | `make -C services/api inbox` — cần Postgres |
 | Nói một câu để đặt | `make -C services/api say` — cần server đang chạy |
 | Hoá đơn điện tử với S-Invoice giả | `make -C services/api invoices` — cần Postgres, tự dựng và tự dọn |
@@ -109,9 +110,11 @@ lưu ở `trips.driver_share_rate`; mọi chỗ tính lại cước phải truy�
 đường đã báo chứ không theo GPS. Chỗ nào hiện "điểm đến" phải xét trường hợp này; hai app dùng `packages/mobile/src/errand.ts`.
 
 **Thuê theo giờ (`trips/hourly.py`) là chuyến `service="hourly"`**: giá theo gói chốt lúc đặt ở `hourly_tariff`, không tính km; giờ chạy theo máy chủ, dừng ở `payment-due`. Đang thuê thì không mời nối chuyến, không báo mất tín hiệu.
+App tài xế phải gửi `/matching/offers?hourly=true` mới được mời, được gán chuyến thuê giờ và sạc qua đêm (khoá Redis `hourly_ready`, 24 giờ; app hỏi mà không gửi là mất ngay). Phiếu theo dõi tiền trả trước mở với `follow_up=True`, không dùng `by_system` vì cờ đó nghĩa là ví đã trừ. Số tạm tính của gói giờ ở `packages/mobile/src/hire.ts`, `make hourly` chạy đúng hàm đó.
+
 **Sạc qua đêm là errand có `errand_overnight`**: tài xế xác nhận đã nhận tiền (`prepaid_at`) rồi mới bắt đầu được, trả xe phải có 2 ảnh, huỷ sau khi trả tiền thì tự mở ticket. `key_spot` chỉ tài xế của chuyến thấy, không đưa vào push. Đổi phần này thì chạy `make hourly`.
 
-**Nói để đặt** (`geo/say.py`, `apps/rider-app/src/Say.tsx`): luật viết tay, không gọi AI. Không chắc thì trả `unknown` hoặc `at_sure=false`, không đoán. App chỉ điền sẵn, không bao giờ tự đặt; địa chỉ khách nói luôn qua `/search`. Câu khách nói không được vào log: đổi đường dẫn thì sửa `SKIP_PATHS`.
+**Nói để đặt** (`geo/say.py`, `apps/rider-app/src/Say.tsx`): luật viết tay, không gọi AI. Không chắc thì trả `unknown` hoặc `at_sure=false`, không đoán. Còn sót chữ chỉ giờ mà chưa hiểu thì `at_sure=false`; ngày âm lịch không bao giờ tự đổi. Quay về các thẻ là `newTrip()` xoá giờ hẹn và điểm đón đã nói. App chỉ điền sẵn, không bao giờ tự đặt; địa chỉ khách nói luôn qua `/search`. Câu khách nói không được vào log: đổi đường dẫn thì sửa `SKIP_PATHS`.
 `HELD_BACK` trong `say_cases.py` là bộ đo, đừng sửa luật theo nó. Nhận giọng nói là thư viện native (`expo-speech-recognition`), APK cũ thì mở ô gõ chữ.
 
 **Thẻ quà và gói hội viên là voucher, không phải ví.** Đơn (`rider_orders`) trả bằng chuyển khoản nội dung `GOAN MH…`,
@@ -120,6 +123,9 @@ mới chỉ **liên kết** ví (cần `ZALOPAY_*`), chưa thu cước chuyến 
 
 **Gói tiệc** (`domains/parties`) là voucher loại `party` có `budget`: giữ tiền lúc đặt, trừ số thật lúc chốt, trả lại khi huỷ hay không tìm thấy tài xế, luôn dưới khoá dòng `promotions`. Chưa nhận tiền thì không có mã. Tiền vào là `order_in`, hoàn là `order_refund`, chỉ kế toán ghi.
 Mã tiệc chỉ dùng cho chuyến lái xe về, không dùng cho thuê theo giờ hay đưa xe đi việc. Khách dự tiệc không bao giờ thấy ngân sách. Đổi phần này thì chạy `make party` và `make books`.
+
+**Thẻ chuyến trên màn hình khoá** (`trips/live_card.py`, `apps/rider-app/modules/trip-card`): số phút do máy chủ tính, app và thẻ dùng chung `eta_minutes`. Chuyến giữ chỗ chỉ có câu trung tính, không bao giờ có vị trí hay số phút. Thẻ không ghi tên, địa chỉ, biển số, số điện thoại.
+Loại chuyến mới phải thêm vào `_scene()`. Máy khai `card` lúc đăng ký thông báo: `live` tự vẽ thẻ, `replace` thay tin cũ, trống là app cũ. Live Activity trên iPhone tắt tới khi có `APNS_*`. Đổi phần này thì chạy `make livecard`.
 
 **Tài xế nhận chuyển khoản qua VietQR** (`payments/banks.py`, `driver_bank.py`): mã tự dựng, tiền đi thẳng từ khách tới tài xế, chỉ mở 12 giờ
 sau chuyến. Rút tiền ví mở ticket cho kế toán chuyển tay. Mã QR tài xế đưa quán, gara là `Partner` có `created_by_driver_id`

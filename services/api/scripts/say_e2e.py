@@ -20,7 +20,7 @@ from app.domains.geo.index import fold
 from app.domains.geo.say import End, Said, parse
 from app.domains.trips.models import Trip
 from app.domains.users.models import User
-from scripts.say_cases import DATES, FRI_2230, HARD, HELD_BACK, MAIN, SAVED, TIMES, VN, Case
+from scripts.say_cases import DATES, FRI_2230, HARD, HELD_BACK, MAIN, MIDWAY, SAVED, TIMES, VN, Case
 
 BASE = os.environ.get("GOAN_BASE_URL", f"http://127.0.0.1:{os.environ.get('PORT', '8000')}")
 HELD_BACK_RIGHT, HELD_BACK_WRONG = 32, 5
@@ -120,8 +120,10 @@ async def count(model: type, *where: object) -> int:
 
 
 def sentences() -> None:
-    tuned = (MAIN, HARD, DATES, TIMES)
-    for name, cases in zip(("chính", "khó", "ngày hẹn xa", "giờ giấc"), tuned, strict=True):
+    tuned = (MAIN, HARD, DATES, TIMES, MIDWAY)
+    for name, cases in zip(
+        ("chính", "khó", "ngày hẹn xa", "giờ giấc", "ngày và việc giữa câu"), tuned, strict=True
+    ):
         right, wrong, careful = grade(cases)
         check(f"Bộ câu {name}: đúng {right}/{len(cases)}", right == len(cases), [*wrong, *careful])
         check(f"Bộ câu {name}: không câu nào sai mà tưởng đúng", not wrong, wrong)

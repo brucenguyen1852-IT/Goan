@@ -47,6 +47,7 @@ class PendingOffer(BaseModel):
 @router.get("/offers", response_model=list[PendingOffer])
 async def pending_offers(
     chain: bool = Query(False, description="App nhận được chuyến nối tiếp khi đang chạy chuyến"),
+    hourly: bool = Query(False, description="App chạy được chuyến thuê theo giờ và sạc qua đêm"),
     driver: User = Depends(get_current_driver),
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
@@ -54,7 +55,8 @@ async def pending_offers(
     """Lời mời đang chờ tài xế này (fallback HTTP khi WebSocket không tới được).
 
     `chain=true` báo máy chủ rằng app này biết hiện chuyến nối tiếp, nên tài xế sắp trả khách mới
-    được mời. App cũ không gửi thì không bao giờ bị mời giữa chuyến."""
+    được mời. App cũ không gửi thì không bao giờ bị mời giữa chuyến. `hourly=true` cũng vậy với
+    chuyến thuê theo giờ và sạc qua đêm: app không gửi thì không được mời, không được gán."""
     from sqlalchemy import select
 
     from app.core.constants import OnlineStatus, TripStatus
@@ -62,6 +64,7 @@ async def pending_offers(
     from app.domains.users import repository as users_repo
     from app.redis_client import DRIVER_CHAIN_READY_KEY, TRIP_DECLINED_KEY, TRIP_OFFER_KEY
 
+    await matching_service.declare_hourly(redis, driver.id, hourly)
     profile = await users_repo.get_driver_profile_by_user(db, driver.id)
     if profile is None or profile.online_status is OnlineStatus.OFFLINE:
         return []
@@ -90,6 +93,8 @@ async def pending_offers(
     for t in await db.scalars(
         select(Trip).where(Trip.id.in_(mine), Trip.status == TripStatus.MATCHING)
     ):
+        if matching_service.needs_new_app(t) and not hourly:
+            continue
         if on_trip and not await matching_service.chain_base(db, redis, profile, t):
             continue
         out.append(

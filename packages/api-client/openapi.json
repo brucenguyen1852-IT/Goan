@@ -3568,6 +3568,14 @@
         "title": "CannedResponseRequest",
         "type": "object"
       },
+      "CardSupport": {
+        "enum": [
+          "live",
+          "replace"
+        ],
+        "title": "CardSupport",
+        "type": "string"
+      },
       "ChannelIn": {
         "properties": {
           "review_url": {
@@ -8834,6 +8842,10 @@
             "title": "Price",
             "type": "string"
           },
+          "round_to": {
+            "title": "Round To",
+            "type": "string"
+          },
           "running": {
             "title": "Running",
             "type": "boolean"
@@ -8847,7 +8859,8 @@
           "running",
           "elapsed_seconds",
           "overtime_minutes",
-          "overtime_fee"
+          "overtime_fee",
+          "round_to"
         ],
         "title": "HireOut",
         "type": "object"
@@ -9044,6 +9057,18 @@
           },
           "time_band": {
             "$ref": "#/components/schemas/TimeBand"
+          },
+          "wait_fee_per_minute": {
+            "title": "Wait Fee Per Minute",
+            "type": "string"
+          },
+          "wait_free_minutes": {
+            "title": "Wait Free Minutes",
+            "type": "integer"
+          },
+          "wait_max_minutes": {
+            "title": "Wait Max Minutes",
+            "type": "integer"
           }
         },
         "required": [
@@ -9051,7 +9076,10 @@
           "packages",
           "overtime_per_minute",
           "overtime_max_minutes",
-          "end_radius_km"
+          "end_radius_km",
+          "wait_free_minutes",
+          "wait_fee_per_minute",
+          "wait_max_minutes"
         ],
         "title": "HourlyPackagesResponse",
         "type": "object"
@@ -10655,6 +10683,24 @@
           "channel"
         ],
         "title": "LinkIn",
+        "type": "object"
+      },
+      "LiveActivityRequest": {
+        "properties": {
+          "token": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{32,400}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "title": "LiveActivityRequest",
         "type": "object"
       },
       "LocationUpdate": {
@@ -12334,6 +12380,12 @@
             ],
             "title": "Name"
           },
+          "old_app": {
+            "default": false,
+            "description": "App bản cũ, không chạy được chuyến này nên không gán được",
+            "title": "Old App",
+            "type": "boolean"
+          },
           "phone_masked": {
             "anyOf": [
               {
@@ -13494,6 +13546,11 @@
               }
             ],
             "title": "Vehicle Plate"
+          },
+          "waiting_fee": {
+            "default": "0",
+            "title": "Waiting Fee",
+            "type": "string"
           }
         },
         "required": [
@@ -18309,6 +18366,16 @@
       },
       "RegisterPushTokenRequest": {
         "properties": {
+          "card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardSupport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "platform": {
             "$ref": "#/components/schemas/DevicePlatform"
           },
@@ -20831,6 +20898,12 @@
               }
             ],
             "title": "First Response At"
+          },
+          "follow_up": {
+            "default": false,
+            "description": "Hệ thống mở phiếu để người xem lại, ví không bị trừ đồng nào",
+            "title": "Follow Up",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -28029,7 +28102,7 @@
     },
     "/api/v1/driver/matching/offers": {
       "get": {
-        "description": "Lời mời đang chờ tài xế này (fallback HTTP khi WebSocket không tới được).\n\n`chain=true` báo máy chủ rằng app này biết hiện chuyến nối tiếp, nên tài xế sắp trả khách mới\nđược mời. App cũ không gửi thì không bao giờ bị mời giữa chuyến.",
+        "description": "Lời mời đang chờ tài xế này (fallback HTTP khi WebSocket không tới được).\n\n`chain=true` báo máy chủ rằng app này biết hiện chuyến nối tiếp, nên tài xế sắp trả khách mới\nđược mời. App cũ không gửi thì không bao giờ bị mời giữa chuyến. `hourly=true` cũng vậy với\nchuyến thuê theo giờ và sạc qua đêm: app không gửi thì không được mời, không được gán.",
         "operationId": "pending_offers_api_v1_driver_matching_offers_get",
         "parameters": [
           {
@@ -28041,6 +28114,18 @@
               "default": false,
               "description": "App nhận được chuyến nối tiếp khi đang chạy chuyến",
               "title": "Chain",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "App chạy được chuyến thuê theo giờ và sạc qua đêm",
+            "in": "query",
+            "name": "hourly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "App chạy được chuyến thuê theo giờ và sạc qua đêm",
+              "title": "Hourly",
               "type": "boolean"
             }
           }
@@ -32003,7 +32088,7 @@
     "/api/v1/matching/offers": {
       "get": {
         "deprecated": true,
-        "description": "Lời mời đang chờ tài xế này (fallback HTTP khi WebSocket không tới được).\n\n`chain=true` báo máy chủ rằng app này biết hiện chuyến nối tiếp, nên tài xế sắp trả khách mới\nđược mời. App cũ không gửi thì không bao giờ bị mời giữa chuyến.",
+        "description": "Lời mời đang chờ tài xế này (fallback HTTP khi WebSocket không tới được).\n\n`chain=true` báo máy chủ rằng app này biết hiện chuyến nối tiếp, nên tài xế sắp trả khách mới\nđược mời. App cũ không gửi thì không bao giờ bị mời giữa chuyến. `hourly=true` cũng vậy với\nchuyến thuê theo giờ và sạc qua đêm: app không gửi thì không được mời, không được gán.",
         "operationId": "pending_offers_api_v1_matching_offers_get",
         "parameters": [
           {
@@ -32015,6 +32100,18 @@
               "default": false,
               "description": "App nhận được chuyến nối tiếp khi đang chạy chuyến",
               "title": "Chain",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "App chạy được chuyến thuê theo giờ và sạc qua đêm",
+            "in": "query",
+            "name": "hourly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "App chạy được chuyến thuê theo giờ và sạc qua đêm",
+              "title": "Hourly",
               "type": "boolean"
             }
           }
@@ -45138,7 +45235,7 @@
     },
     "/api/v1/ops/trips/{trip_id}/nearby-drivers": {
       "get": {
-        "description": "Tài xế rảnh gần điểm đón nhất, để điều phối viên gọi hỏi rồi gán.",
+        "description": "Tài xế rảnh gần điểm đón nhất, để điều phối viên gọi hỏi rồi gán.\n\n`old_app` là người ở gần nhưng app bản cũ không chạy được loại chuyến này, gán sẽ bị từ chối.",
         "operationId": "trip_nearby_drivers_api_v1_ops_trips__trip_id__nearby_drivers_get",
         "parameters": [
           {
@@ -50597,6 +50694,76 @@
         ]
       }
     },
+    "/api/v1/rider/trips/{trip_id}/live-activity": {
+      "post": {
+        "description": "Nội dung thẻ chuyến cho Live Activity trên iPhone; `token` để máy chủ tự cập nhật. `null` là chưa có gì để hiện.",
+        "operationId": "open_live_activity_api_v1_rider_trips__trip_id__live_activity_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveActivityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Open Live Activity Api V1 Rider Trips  Trip Id  Live Activity Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Open Live Activity",
+        "tags": [
+          "rider"
+        ]
+      }
+    },
     "/api/v1/rider/trips/{trip_id}/passenger": {
       "get": {
         "description": "Người đặt hộ xem lại người đi và mã PIN (để đọc qua điện thoại nếu người đi không nhận SMS).",
@@ -52528,6 +52695,77 @@
         "summary": "Respond Handover",
         "tags": [
           "safety"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/live-activity": {
+      "post": {
+        "deprecated": true,
+        "description": "Nội dung thẻ chuyến cho Live Activity trên iPhone; `token` để máy chủ tự cập nhật. `null` là chưa có gì để hiện.",
+        "operationId": "open_live_activity_api_v1_trips__trip_id__live_activity_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveActivityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Open Live Activity Api V1 Trips  Trip Id  Live Activity Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Open Live Activity",
+        "tags": [
+          "trips"
         ]
       }
     },

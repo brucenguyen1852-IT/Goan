@@ -43,7 +43,7 @@ function RealtimeBridge() {
     const ask = async () => {
       const began = Date.now();
       try {
-        const list = await api.get<Omit<Offer, "received_at">[]>("/matching/offers?chain=true");
+        const list = await api.get<Omit<Offer, "received_at">[]>("/matching/offers?chain=true&hourly=true");
         last = began;
         const next = list.find((o) => !seenOffer(o));
         if (next && alive && !useShift.getState().offer && !useShift.getState().taking) {

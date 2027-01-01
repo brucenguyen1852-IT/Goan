@@ -33,7 +33,7 @@ export default function Membership() {
   const usable = !!mine && mine.trips_left > 0;
   return (
     <Screen back title={tr("Hội viên GoAn")} footer={!store ? undefined : mine
-      ? <Button title={usable ? tr("Dùng cho chuyến tới") : tr("Bạn đã dùng hết lượt")} disabled={!usable} onPress={() => { setDraft({ promoCode: mine.code }); router.push("/search"); }} />
+      ? <Button title={usable ? tr("Dùng cho chuyến tới") : tr("Bạn đã dùng hết lượt")} disabled={!usable} onPress={() => { useRider.getState().newTrip(); setDraft({ promoCode: mine.code }); router.push("/search"); }} />
       : <Button title={store.open ? tr("Mua gói {0}", formatVnd(store.plan.price)) : tr("Sắp mở bán")} disabled={!store.open} loading={busy} onPress={buy} />}>
       {error ? <Note tone="danger">{error}</Note> : null}
       {plan ? (

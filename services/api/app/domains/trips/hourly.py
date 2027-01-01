@@ -81,6 +81,7 @@ def clock(trip: Trip) -> dict | None:
         "elapsed_seconds": seconds,
         "overtime_minutes": overtime_minutes(trip, used),
         "overtime_fee": overtime_fee(trip, used),
+        "round_to": settings.FARE_ROUND_TO,
     }
 
 

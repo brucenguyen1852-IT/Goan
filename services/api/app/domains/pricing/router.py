@@ -107,4 +107,7 @@ async def hourly_packages(
         overtime_per_minute=tariffs[0]["overtime_per_minute"],
         overtime_max_minutes=settings.HOURLY_OVERTIME_MAX_MINUTES,
         end_radius_km=settings.HOURLY_END_RADIUS_KM,
+        wait_free_minutes=settings.WAIT_FREE_MINUTES,
+        wait_fee_per_minute=settings.WAIT_FEE_PER_MINUTE,
+        wait_max_minutes=settings.WAIT_MAX_BILLABLE_MINUTES,
     )

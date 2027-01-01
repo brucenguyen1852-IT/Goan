@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -23,6 +23,7 @@ from app.core.money import vnd
 from app.core.timeutil import ensure_utc
 from app.domains.escrow import service as escrow_service
 from app.domains.fraud.models import DriverOnlineSession, FraudIncident, FraudReviewQueue
+from app.domains.trips.hourly import HOURLY
 from app.domains.trips.models import Trip
 from app.domains.users import service as users_service
 from app.domains.users.models import DriverProfile, User
@@ -208,6 +209,24 @@ async def scan_off_app_payment_signals(
         online_seconds[s.driver_id] = online_seconds.get(s.driver_id, 0.0) + max(
             (end - ensure_utc(s.started_at)).total_seconds(), 0.0
         )
+
+    hires = await db.execute(
+        select(Trip.driver_id, Trip.started_at, Trip.completed_at, Trip.cancelled_at).where(
+            Trip.service == HOURLY,
+            Trip.driver_id.in_(online_seconds),
+            Trip.started_at.is_not(None),
+            or_(Trip.completed_at.is_(None), Trip.completed_at >= since),
+            or_(Trip.cancelled_at.is_(None), Trip.cancelled_at >= since),
+        )
+    )
+    for driver_id, hired_at, completed_at, cancelled_at in hires:
+        done = ensure_utc(completed_at or cancelled_at)
+        for s in sessions:
+            if s.driver_id == driver_id:
+                start = max(ensure_utc(s.started_at), ensure_utc(hired_at))
+                end = ensure_utc(s.ended_at) or now
+                shared = min(end, done or end) - start
+                online_seconds[driver_id] -= max(shared.total_seconds(), 0.0)
 
     trip_rows = (
         await db.execute(

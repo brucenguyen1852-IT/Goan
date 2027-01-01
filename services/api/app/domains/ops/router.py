@@ -335,11 +335,21 @@ async def trip_nearby_drivers(
     redis: Redis = Depends(get_redis),
     _: StaffUser = Depends(require_permission("trip:trip:assign")),
 ) -> list[OpsNearbyDriver]:
-    """Tài xế rảnh gần điểm đón nhất, để điều phối viên gọi hỏi rồi gán."""
+    """Tài xế rảnh gần điểm đón nhất, để điều phối viên gọi hỏi rồi gán.
+
+    `old_app` là người ở gần nhưng app bản cũ không chạy được loại chuyến này, gán sẽ bị từ chối.
+    """
     trip = await _get_trip(db, trip_id)
     found = await matching_service.find_nearby_drivers(
-        db, redis, lat=trip.pickup_lat, lng=trip.pickup_lng, limit=10
+        db, redis, lat=trip.pickup_lat, lng=trip.pickup_lng, limit=10, for_trip=trip
     )
+    able = {d.driver_id for d in found}
+    if matching_service.needs_new_app(trip):
+        near = await matching_service.find_nearby_drivers(
+            db, redis, lat=trip.pickup_lat, lng=trip.pickup_lng, limit=10
+        )
+        old = await matching_service.able_to_run(redis, trip, [str(d.driver_id) for d in near])
+        found += [d for d in near if str(d.driver_id) not in old]
     users = await _users_by_id(db, {d.driver_id for d in found})
     return [
         OpsNearbyDriver(
@@ -347,6 +357,7 @@ async def trip_nearby_drivers(
             name=users[d.driver_id].full_name if d.driver_id in users else None,
             phone_masked=mask_phone(users[d.driver_id].phone) if d.driver_id in users else None,
             distance_km=d.distance_km,
+            old_app=d.driver_id not in able,
         )
         for d in found
     ]

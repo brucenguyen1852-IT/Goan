@@ -1188,6 +1188,7 @@ async def cancel_trip(
         charge_fee = False
 
     previous_status = trip.status
+    unconfirmed = trip.errand_overnight and trip.prepaid_at is None and trip.amount_due is not None
     met = trip.driver_id is not None and (
         previous_status is TripStatus.IN_PROGRESS or await driver_made_real_progress(db, trip)
     )
@@ -1223,8 +1224,8 @@ async def cancel_trip(
                 db, trip.driver_id, trip.cancellation_fee, trip_id=trip.id
             )
 
-    if trip.prepaid_at is not None:
-        await errands.open_refund_ticket(db, trip)
+    if trip.prepaid_at is not None or unconfirmed:
+        await errands.open_prepay_ticket(db, trip)
     await db.commit()
     if met and redis is not None and trip.driver_id is not None:
         with contextlib.suppress(Exception):
@@ -1452,6 +1453,7 @@ async def dispatch_due_scheduled(db: AsyncSession, redis) -> int:
             lng=trip.pickup_lng,
             dropoff_lat=trip.dropoff_lat,
             dropoff_lng=trip.dropoff_lng,
+            for_trip=trip,
         )
         if not drivers and trip.scheduled_at is not None and now < ensure_utc(trip.scheduled_at):
             continue

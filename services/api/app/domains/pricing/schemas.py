@@ -72,6 +72,9 @@ class HourlyPackagesResponse(BaseModel):
     overtime_per_minute: Decimal
     overtime_max_minutes: int
     end_radius_km: Decimal
+    wait_free_minutes: int
+    wait_fee_per_minute: Decimal
+    wait_max_minutes: int
 
 
 class FareEstimateResponse(BaseModel):
