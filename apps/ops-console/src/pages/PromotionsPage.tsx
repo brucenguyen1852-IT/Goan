@@ -51,7 +51,7 @@ const vnDate = (iso: string) => asDate(iso).toLocaleString("vi-VN", { timeZone: 
 const span = (from: string | null, to: string | null) => !from && !to ? "Không thời hạn" : `${from ? vnDate(from) : "Ngay"} tới ${to ? vnDate(to) : "khi ngừng"}`;
 const liveNow = (p: OpsPromotion) => p.approval_status === "approved" && p.is_active && (!p.starts_at || asDate(p.starts_at) <= new Date()) && (!p.ends_at || asDate(p.ends_at) >= new Date());
 
-const EMPTY = { code: "", title: "", description: "", kind: "amount", value: "", max_discount: "", a_price: "", b_price: "", min_fare: "", min_distance_km: "", day: "", from: "00:00", to: "23:59", total_limit: "", per_user_limit: "1", first_trip_only: false, featured: true, level: "1", purpose: "", conditions_note: "" };
+const EMPTY = { code: "", title: "", description: "", kind: "amount", value: "", max_discount: "", a_price: "", b_price: "", min_fare: "", min_distance_km: "", day: "", until: "", from: "00:00", to: "23:59", total_limit: "", per_user_limit: "1", first_trip_only: false, featured: true, level: "1", purpose: "", conditions_note: "" };
 
 const discountText = (p: OpsPromotion) =>
   p.a_price !== null || p.b_price_per_km !== null
@@ -111,7 +111,7 @@ export function PromotionsPage() {
         purpose: form.purpose || null,
         conditions_note: form.conditions_note || null,
         starts_at: form.day ? at(form.day, form.from || "00:00") : null,
-        ends_at: form.day ? at(form.day, form.to || "23:59") : null,
+        ends_at: form.day || form.until ? at(form.until || form.day, form.to || "23:59") : null,
         featured: form.featured,
         total_limit: form.total_limit ? Number(form.total_limit) : null,
         per_user_limit: Number(form.per_user_limit || "1"),
@@ -278,16 +278,17 @@ export function PromotionsPage() {
               <label>Điều kiện khác khách thấy<input value={form.conditions_note} onChange={(e) => setForm({ ...form, conditions_note: e.target.value })} /></label>
               <Pick label="Mức (level)" value={form.level} options={{ 1: "1", 2: "2", 3: "3", 4: "4", 5: "5" }} onChange={(level) => setForm({ ...form, level })} />
             </div>
-            <div className="form-3">
-              <label>Ngày áp dụng<input type="date" value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} /></label>
+            <div className="form-2">
+              <label>Từ ngày<input type="date" value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} /></label>
               <label>Từ giờ<input type="time" value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} /></label>
+              <label>Đến ngày<input type="date" min={form.day || today()} value={form.until} onChange={(e) => setForm({ ...form, until: e.target.value })} /></label>
               <label>Đến giờ<input type="time" value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} /></label>
             </div>
             <div className="chips">
-              <button type="button" onClick={() => setForm({ ...form, day: today() })}>Hôm nay</button>
-              <button type="button" onClick={() => setForm({ ...form, day: addDay(today(), 1) })}>Ngày mai</button>
+              <button type="button" onClick={() => setForm({ ...form, day: today(), until: "" })}>Hôm nay</button>
+              <button type="button" onClick={() => setForm({ ...form, day: addDay(today(), 1), until: "" })}>Ngày mai</button>
             </div>
-            <p className="hint">Không chọn ngày thì mã chạy ngay khi được duyệt, tới khi bấm Ngừng.</p>
+            <p className="hint">Trống Từ ngày thì mã chạy ngay khi được duyệt. Trống Đến ngày thì mã chỉ chạy trong ngày bắt đầu, không có ngày bắt đầu thì chạy tới khi bấm Ngừng.</p>
             <label className="inline"><input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} />Hiện ở trang chủ app khách</label>
             <label className="inline"><input type="checkbox" checked={form.first_trip_only} onChange={(e) => setForm({ ...form, first_trip_only: e.target.checked })} />Chỉ chuyến đầu tiên</label>
             <FormEnd busy={saving} error={formError ?? ""} onClose={() => setForm(null)} save="Gửi duyệt" />
