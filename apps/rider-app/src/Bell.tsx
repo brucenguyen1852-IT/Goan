@@ -15,10 +15,8 @@ export function Bell({ color }: { color: string }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={unread ? tr("Thông báo, {0} chưa đọc", unread) : tr("Thông báo")} onPress={() => { tap(); router.push("/inbox"); }}
       style={({ pressed }) => ({ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-      <View>
-        <Icon name="bell" size={24} color={color} />
-        <Badge n={unread} />
-      </View>
+      <Icon name="bell" size={24} color={color} />
+      <View pointerEvents="none" style={{ position: "absolute", left: 10, top: 10, width: 24, height: 24 }}><Badge n={unread} /></View>
     </Pressable>
   );
 }
