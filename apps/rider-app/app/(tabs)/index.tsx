@@ -272,13 +272,12 @@ export default function Home() {
         <View style={{ backgroundColor: color.paper, borderRadius: 24, padding: 12, ...elevation() }}>
           <Pressable accessibilityRole="button" accessibilityLabel={`${tr("Đón tại")} ${where}`} onPress={() => { tap(); router.push({ pathname: "/search", params: { k: "pickup" } }); }} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, minHeight: 46, paddingHorizontal: 8, opacity: pressed ? 0.6 : 1 })}>
             <StopDot kind="pickup" />
-            <Text numberOfLines={1} style={[type.body, { flex: 1 }]}>{where}</Text>
+            <Text numberOfLines={1} style={[type.body, { flex: 1 }]}><Text style={{ color: color.muted }}>{tr("Đón tại")} </Text>{where}</Text>
           </Pressable>
-          <View style={{ position: "absolute", left: 25, top: 44, width: 2, height: 30, backgroundColor: color.border }} />
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 14, minHeight: 50, paddingLeft: 8 }}>
-            <StopDot kind="dropoff" />
-            <Pressable accessibilityRole="search" onPress={() => { tap(); startSearch(); }} style={({ pressed }) => ({ flex: 1, minHeight: 50, justifyContent: "center", borderTopWidth: 1, borderTopColor: color.line, opacity: pressed ? 0.6 : 1 })}>
-              <Text style={{ fontFamily: font.bold, fontSize: 20, lineHeight: 27, letterSpacing: -0.3, color: color.text }}>{tr("Bạn muốn về đâu?")}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", minHeight: 58, marginTop: 4, paddingRight: 5, borderRadius: 16, borderWidth: 1.5, borderColor: color.primary, backgroundColor: color.canvas }}>
+            <Pressable accessibilityRole="search" onPress={() => { tap(); startSearch(); }} style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 55, paddingLeft: 14, opacity: pressed ? 0.6 : 1 })}>
+              <Icon name="search" size={22} color={color.primary} />
+              <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.medium, fontSize: 17, lineHeight: 24, color: color.hint }}>{tr("Nhập nơi bạn muốn đến")}</Text>
             </Pressable>
             <SayButton />
           </View>

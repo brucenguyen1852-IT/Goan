@@ -69,7 +69,7 @@ export const EN: Record<string, string> = {
  "Chuyến lái hộ": "Designated driver",
  "Vị trí của bạn": "Your location",
  "Bạn": "You",
- "Bạn muốn về đâu?": "Where are you going?",
+ "Nhập nơi bạn muốn đến": "Enter your destination",
  "Hẹn giờ": "Schedule",
  "Đón tại": "Pick up at",
  "· đổi": "· change",
