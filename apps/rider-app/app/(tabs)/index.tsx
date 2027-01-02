@@ -277,7 +277,7 @@ export default function Home() {
           <View style={{ flexDirection: "row", alignItems: "center", minHeight: 58, marginTop: 4, paddingRight: 5, borderRadius: 16, borderWidth: 1.5, borderColor: color.primary, backgroundColor: color.canvas }}>
             <Pressable accessibilityRole="search" onPress={() => { tap(); startSearch(); }} style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 55, paddingLeft: 14, opacity: pressed ? 0.6 : 1 })}>
               <Icon name="search" size={22} color={color.primary} />
-              <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.medium, fontSize: 17, lineHeight: 24, color: color.hint }}>{tr("Nhập nơi bạn muốn đến")}</Text>
+              <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.medium, fontSize: 17, lineHeight: 24, color: color.hint }}>{tr("GoAn đưa bạn đến đâu?")}</Text>
             </Pressable>
             <SayButton />
           </View>
