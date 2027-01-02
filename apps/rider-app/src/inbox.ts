@@ -1,4 +1,5 @@
 import { create, pollDue, tr, useSession, type InboxItem, type InboxScreen } from "@goan/mobile";
+import * as Notifications from "expo-notifications";
 import type { Href } from "expo-router";
 import { Platform } from "react-native";
 import { api } from "@/api";
@@ -8,12 +9,23 @@ export const useInbox = create<{ unread: number; opened: string[] }>(() => ({ un
 let askedAt = 0;
 let turn = 0;
 
+async function offersOnScreen(): Promise<string[]> {
+  if (Platform.OS === "web") return [];
+  const shown = await Notifications.getPresentedNotificationsAsync();
+  return shown.filter((n) => n.request.content.data?.type === "offer").map((n) => n.request.identifier);
+}
+
 export async function askUnread(force = false): Promise<void> {
   if (!useSession.getState().accessToken || (!force && !pollDue(askedAt, 60_000))) return;
   const mine = ++turn;
   askedAt = Date.now();
+  let answered = false;
+  offersOnScreen().then((ids) => {
+    if (mine === turn && !answered && ids.length > useInbox.getState().unread) useInbox.setState({ unread: ids.length });
+  }).catch(() => undefined);
   try {
     const { unread } = await api.get<{ unread: number }>("/inbox/unread");
+    answered = true;
     if (mine === turn) useInbox.setState({ unread });
   } catch {
     if (mine === turn) askedAt = 0;
@@ -24,6 +36,7 @@ export async function markSeen(): Promise<void> {
   turn++;
   await api.post("/inbox/seen");
   useInbox.setState({ unread: 0 });
+  offersOnScreen().then((ids) => ids.forEach((id) => void Notifications.dismissNotificationAsync(id).catch(() => undefined))).catch(() => undefined);
 }
 
 useSession.subscribe(() => {
